@@ -89,25 +89,26 @@ def dark_eyes(a):
     return out
 
 
-rows, tiles = {}, []
-for name, (src, blob, h, k, meth, box, lk) in PICKS.items():
-    rgb = np.asarray(Image.open(T + blob + '.png').convert('RGB'))
-    if box: rgb = rgb[box[1]:box[3], box[0]:box[2]]
-    a = (area2px if meth == 'area' else pix2px)(rgb, h, k=k)
-    if lk != 1.0: a = lift(a, lk)
-    if name == 'hero_down': a = dark_eyes(a)
-    a = fewer_colours(a)
-    Image.fromarray(a, 'RGBA').save(os.path.join(HERE, name + '.png'))
-    o = enc(a)
-    if name.startswith('hero_'): o['c'] = cloak_bands(o)
-    rows[name] = o; tiles.append(show(a, 4))
-    print(name, a.shape[1], 'x', a.shape[0], len(o['p'].split(',')), 'colours', o.get('c', ''))
-W = sum(t.width + 12 for t in tiles) + 12; H = max(t.height for t in tiles) + 24
-sh = Image.new('RGBA', (W, H), (20, 16, 24, 255)); x = 12
-for t in tiles: sh.alpha_composite(t, (x, 12)); x += t.width + 12
-sh.save(os.path.join(HERE, 'world_sheet.png'))
-block = 'const WORLD_ROWS={\n' + ',\n'.join(' %s:%s' % (k, json.dumps(v, separators=(',', ':'))) for k, v in rows.items()) + '};\n'
-s = open(SRC, encoding='utf-8').read()
-s2 = re.sub(r'// WORLD ART START\n.*?// WORLD ART END\n', lambda m: '// WORLD ART START\n' + block + '// WORLD ART END\n', s, flags=re.S)
-assert s2 != s or block in s, 'markers not found'
-open(SRC, 'w', encoding='utf-8').write(s2); print('src.html updated', len(block), 'bytes')
+if __name__ == '__main__':
+    rows, tiles = {}, []
+    for name, (src, blob, h, k, meth, box, lk) in PICKS.items():
+        rgb = np.asarray(Image.open(T + blob + '.png').convert('RGB'))
+        if box: rgb = rgb[box[1]:box[3], box[0]:box[2]]
+        a = (area2px if meth == 'area' else pix2px)(rgb, h, k=k)
+        if lk != 1.0: a = lift(a, lk)
+        if name == 'hero_down': a = dark_eyes(a)
+        a = fewer_colours(a)
+        Image.fromarray(a, 'RGBA').save(os.path.join(HERE, name + '.png'))
+        o = enc(a)
+        if name.startswith('hero_'): o['c'] = cloak_bands(o)
+        rows[name] = o; tiles.append(show(a, 4))
+        print(name, a.shape[1], 'x', a.shape[0], len(o['p'].split(',')), 'colours', o.get('c', ''))
+    W = sum(t.width + 12 for t in tiles) + 12; H = max(t.height for t in tiles) + 24
+    sh = Image.new('RGBA', (W, H), (20, 16, 24, 255)); x = 12
+    for t in tiles: sh.alpha_composite(t, (x, 12)); x += t.width + 12
+    sh.save(os.path.join(HERE, 'world_sheet.png'))
+    block = 'const WORLD_ROWS={\n' + ',\n'.join(' %s:%s' % (k, json.dumps(v, separators=(',', ':'))) for k, v in rows.items()) + '};\n'
+    s = open(SRC, encoding='utf-8').read()
+    s2 = re.sub(r'// WORLD ART START\n.*?// WORLD ART END\n', lambda m: '// WORLD ART START\n' + block + '// WORLD ART END\n', s, flags=re.S)
+    assert s2 != s or block in s, 'markers not found'
+    open(SRC, 'w', encoding='utf-8').write(s2); print('src.html updated', len(block), 'bytes')

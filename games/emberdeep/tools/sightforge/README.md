@@ -57,6 +57,16 @@ The scripts live on the studio PC in `Documents\Emberdeep-SightForge\`:
   Pip Ashwick's in-dungeon sprite (19x26) comes from his companion picture (pix s33). He waits in the flooded grotto,
   joins when you reach him, and then starts every run at your side (saved under `emberdeep-comps`).
 
+- **HD pass, to Sir's FF Resonance spec** (no new runs: the same picks, shrunk less): every sprite now uses one
+  shared pixel density, twice the old one, with full colour (up to 255 colours each, soft shading kept) and coloured
+  outlines. `world/hd_assets.py` writes `WORLD_HD` into `src.html` and `world/hd_*.png` / `world/hd_sheet.png`.
+  Sizes in pixels: hero 28-33 x 58, Pip 41x58, rat 36x40, bat 52x38, skeleton 55x54, shade 41x54, elites 41-44 x
+  46-60, Gloam Warden 106x126. The game draws them at half a world unit per pixel, so they keep their size in the
+  world; the screen scale is always a whole number of screen pixels per sprite pixel (2x at 720p, 3x at 1080p), with
+  nearest-neighbour filtering. Light is now smooth (no bands) and a bloom pass makes torches, flames and sparks glow.
+  Weapons and sparks are drawn at the finer density too. Tiles, pets, Cinder and item icons are still at the old
+  density.
+
 ## What we learned
 
 - Large sprites (44-64 px: bosses, portraits, item art) come out well after the cleanup.
