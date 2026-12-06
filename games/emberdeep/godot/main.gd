@@ -1185,7 +1185,7 @@ func _film_setup() -> void:
 			["Lanternmoss", 2.0, 0.86, Vector2.ZERO, "Flame Wave in the Mirewood at night", {"pack": ["shade", "shade", "rat", "bat", "rat"], "skill": "wave", "at": 70, "after": 0.14}],
 			["Thornwall Keep", 2.0, 0.58, Vector2.ZERO, "a knight's warning painted on the ground", {"pack": ["knight", "skel"], "watch": true, "idle": true}],
 			["Gallowsport", 2.0, 0.55, Vector2.ZERO, "Firebolt", {"pack": ["cultist", "rat", "skel"], "skill": "firebolt", "at": 60, "after": 0.12}],
-			["Briarhome", 2.0, 0.50, Vector2.ZERO, "the fully charged heavy blow", {"pack": ["rat", "rat", "skel", "skel"], "heavy": true}],
+			["Briarhome", 2.0, 0.50, Vector2.ZERO, "the fully charged heavy blow", {"pack": ["rat", "rat", "skel", "skel"], "heavy": true, "wait": 280}],
 			["The Cinder Pits", 2.0, 0.92, Vector2.ZERO, "Sunflare at night", {"pack": ["cultist", "skel", "skel", "knight", "rat"], "skill": "sunflare", "at": 60, "after": 0.05}],
 			["Sun's Core Rim", 2.0, 0.50, Vector2.ZERO, "the Gloam Warden, a boss", {"pack": ["warden"], "watch": true, "idle": true, "wait": 260}],
 		]
@@ -1280,9 +1280,9 @@ func _film_fight(f: Dictionary) -> bool:
 	if f.has("skill") and _film_wait == int(f["at"]):
 		hero.want_skill(str(f["skill"]))
 	if f.get("heavy", false):
-		if _film_wait == 120:
+		if _film_wait == 250:
 			hero.heavy_down()
-		elif _film_wait == 40:
+		elif _film_wait == 70:
 			hero.heavy_up()
 		if hero.act == "h2" and hero.act_t >= hero._s + 0.05:
 			return true

@@ -168,15 +168,14 @@ func busy() -> bool:
 	return act != "" or _dash_t > 0.0 or _hurt_t > 0.0
 
 
-## the hero is hit (combat.gd calls this): a short stagger pushed away from the blow, a red flash
+## the hero is hit (combat.gd calls this): a red flash; a blow never breaks the hero's own swing or skill (ARPG
+## heroes do not flinch mid-attack), but a hero who is only walking is shoved a step away from it
 func hurt(from: Vector2) -> void:
-	if act == "sunflare" or act == "charge":
-		return                                  # these hold through a blow
-	_end_act()
-	heavy_held = false
-	_hurt_t = 0.16
-	_hurt_v = (global_position - from).normalized() * 240.0
 	_red_t = 0.25
+	if act != "" or _dash_t > 0.0 or heavy_held:
+		return
+	_hurt_t = 0.12
+	_hurt_v = (global_position - from).normalized() * 220.0
 
 
 # ------------------------------------------------------------------------------------------------ every frame
@@ -433,10 +432,10 @@ func _on_blow(center: Vector2) -> void:
 			combat.burst(global_position, FIRE, 30, reach * 0.5, true)
 			combat.trauma = minf(1.0, combat.trauma + 0.2)
 		"sunflare":
-			combat.screen_flash(Color(1.0, 0.9, 0.6, 0.55), 0.45)
+			combat.screen_flash(Color(1.0, 0.85, 0.55, 0.28), 0.35)
 			combat.ring(global_position, reach, Color(1.0, 0.85, 0.4), 0.55, 16.0, 0.1)
 			combat.ring(global_position, reach * 0.7, Color(1.0, 1.0, 0.85), 0.4, 8.0, 0.1)
-			combat.bloom(global_position + Vector2(0, -20), reach * 1.2, Color(1.0, 0.8, 0.4), 0.6)
+			combat.bloom(global_position + Vector2(0, -20), reach * 0.7, Color(0.75, 0.5, 0.2), 0.5)
 			combat.burst(global_position, Color(1.0, 0.85, 0.4), 60, reach * 0.7, true)
 			combat._world_stop(0.17)
 
