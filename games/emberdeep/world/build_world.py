@@ -298,10 +298,11 @@ def raise_places(m, D, ed, kitnames, T, seed=5):
 
 
 # ------------------------------------------------------------------------------------------------ ground pictures
-GROUND = {"grass": ("g_grass", 11), "forest": ("g_forest", 11), "swamp": ("g_swamp", 11), "desert": ("g_ash", 11),
-          "snow": ("g_snow", 11), "stone": ("g_stone", 11), "sand": ("g_sand", 11), "road": ("g_road", 11),
+# (picked from SightForge's second pass, which has no bricks; the ash is darkened for the Ashen Waste)
+GROUND = {"grass": ("g_grass", 11), "forest": ("g_forest", 11), "swamp": ("g_swamp", 11), "desert": ("g_ash", 33, 0.72),
+          "snow": ("g_snow", 33), "stone": ("g_stone", 11), "sand": ("g_sand", 33), "road": ("g_road", 11),
           "paved": ("g_paved", 11), "bridge": ("g_planks", 22), "cliff": ("g_cliff", 11)}
-OVERLAY = {"lava": ("g_lava", 11), "ice": ("g_ice", 11)}
+OVERLAY = {"lava": ("g_lava", 11), "ice": ("g_ice", 22)}
 
 
 def picture(name, seed, darken=1.0):
@@ -342,7 +343,7 @@ def main():
         print("planted", plan["total"], "limited" if plan.get("limited") else "", flush=True)
         return plan
     WB.plant = plant
-    pics = {layer: picture(n, s) for layer, (n, s) in GROUND.items()}
+    pics = {layer: picture(*v) for layer, v in GROUND.items()}
     info = ME.build(WS, m, kit, NAME, seed=7, density=dens, chunk_tiles=32, max_level=50, spawn_every=9.0, pictures=pics)
     WB.plant = orig
     d = info["folder"]
@@ -354,8 +355,8 @@ def main():
     lava = np.asarray(Image.open(os.path.join(src, "lava.png")).convert("L")).astype(np.float32) / 255.0
     glow = ndimage.gaussian_filter(lava, 5.0) * 2.2 + ndimage.gaussian_filter(lava, 1.5) * 0.6
     Image.fromarray((np.clip(glow, 0, 1) * 255).astype(np.uint8), "L").save(os.path.join(d, "lava_glow.png"))
-    for layer, (n, s) in OVERLAY.items():
-        tile = np.asarray(TM.from_picture(picture(n, s), 128, 32)[0])
+    for layer, v in OVERLAY.items():
+        tile = np.asarray(TM.from_picture(picture(*v), 128, 32)[0])
         Image.fromarray(tile, "RGBA").save(os.path.join(d, "tex_%s.png" % layer))
     print("emberdeep layers ok", flush=True)
     if "--no-godot" not in ARGS:
