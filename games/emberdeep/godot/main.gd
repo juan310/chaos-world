@@ -7,6 +7,8 @@ extends Node2D
 ##   * the hero (hero.gd) with Pip and Sister Ione (follower.gd); creatures at the world's spawn spots (critter.gd)
 ##   * lava that glows and moves, frozen lakes, the Gloam (darkness that thickens toward the Maw), a day and night
 ##     cycle, lights in every settlement, a lantern for the hero, region banners, place names, the minimap
+##   * the air of every region (snow, ash, embers, leaves, fireflies, spores, mist, rain), and trees and buildings
+##     that let you see the party through them
 ## Keys: WASD / arrows walk, Shift runs, Space dashes, mouse wheel or +/- zooms, M map, L lantern, T time, F3 info.
 ## Pad: left stick walks, A dashes, RB runs.
 ## Film (for checks and pictures): godot --path <project> -- film <shots folder>   prints ED_FILM {json}, quits.
@@ -88,8 +90,11 @@ void fragment() {
 	float gl = texture(glow, UV).r;
 	add += vec3(1.0, 0.42, 0.12) * gl * 1.4;
 	float dark = max(night, g);
-	vec3 col = base + add * (0.3 + 0.7 * dark);
+	vec3 col = base + add * smoothstep(0.08, 0.7, dark);       // lights show only once it is dark
 	col = floor(col * 12.0 + 0.5) / 12.0;
+	// the edges of the screen sink into the dark (more at night)
+	float vg = smoothstep(0.85, 0.30, distance(SCREEN_UV, vec2(0.5)));
+	col *= mix(0.78 - 0.16 * dark, 1.0, vg);
 	COLOR = vec4(min(col, vec3(1.0)), 1.0);
 }
 """
@@ -132,6 +137,18 @@ var _film_i := -1
 var _film_wait := 0
 var _film_out: Array = []
 var _fps_acc: Array = []
+var _tall := {}                   # cell -> trees and buildings there (Sprite2D), for seeing the party through them
+var _faded := {}                  # Sprite2D -> true while see-through
+var _see_t := 0.0
+var _sweep_t := 10.0
+var _air := {}                    # name -> CPUParticles2D
+var _air_t := 0.0
+const SEE_CELL := 256.0
+## the air of each region: [Cinderfall Vale, Mirewood, Saltgrave Coast, Hollowpeak, Ashen Waste, Thornreach,
+## Hollow Capital, the Maw, Skyrift Isles, Sunken Isles]
+const AIR := {1: ["leaves", "fireflies"], 2: ["spores", "mist", "fireflies_green"], 3: ["drizzle", "mist_sea"], 4: ["snow"],
+	5: ["ash", "embers"], 6: ["leaves", "spores", "fireflies"], 7: ["dust", "ash_light"], 8: ["ash", "embers_rise"],
+	9: ["snow_wind"], 10: ["rain", "mist_sea"]}
 
 
 func _ready() -> void:
@@ -144,6 +161,7 @@ func _ready() -> void:
 	_meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites.json"))
 	world = World.new()
 	world.world_file = DIR + "ashen_world.sfworld.json"
+	world.piece_made.connect(_on_piece)
 	add_child(world)
 	if world.info.is_empty():
 		push_error("Emberdeep: the world did not load")
@@ -400,6 +418,8 @@ func _process(delta: float) -> void:
 	_update_light(delta)
 	_update_region(delta)
 	_update_critters(delta)
+	_update_see_through(delta)
+	_update_air(delta)
 	_update_labels()
 	_update_hud()
 
@@ -407,7 +427,7 @@ func _process(delta: float) -> void:
 func _sky() -> Array:
 	# [time, colour, night]
 	var keys := [[0.0, Color(0.30, 0.33, 0.52), 1.0], [0.22, Color(0.34, 0.36, 0.55), 0.95], [0.28, Color(0.92, 0.68, 0.62), 0.35],
-		[0.36, Color(0.97, 0.95, 0.92), 0.0], [0.64, Color(1.0, 0.95, 0.86), 0.0], [0.72, Color(0.98, 0.62, 0.48), 0.35],
+		[0.36, Color(0.90, 0.88, 0.88), 0.0], [0.64, Color(0.93, 0.88, 0.80), 0.0], [0.72, Color(0.98, 0.62, 0.48), 0.35],
 		[0.80, Color(0.42, 0.40, 0.62), 0.85], [1.0, Color(0.30, 0.33, 0.52), 1.0]]
 	for i in keys.size() - 1:
 		var a: Array = keys[i]
@@ -599,13 +619,187 @@ func _update_hud() -> void:
 	_hud.text = txt
 
 
+# ------------------------------------------------------------------------------------------------ seeing through
+## trees and buildings standing in front of the hero or a companion turn see-through, so the party is never lost
+## behind a forest or a house
+func _on_piece(node: Node2D, _id: int, p: Dictionary) -> void:
+	var k := str(p.get("kind", ""))
+	if (k != "tree" and k != "other") or float(p["size"][1]) < 40.0:
+		return
+	var spr: Sprite2D = node as Sprite2D
+	if spr == null:
+		for ch in node.get_children():
+			if ch is Sprite2D:
+				spr = ch
+	if spr == null:
+		return
+	var wp := node.position
+	var par := node.get_parent()
+	if par is Node2D:
+		wp += (par as Node2D).position
+	var cell := Vector2i(floori(wp.x / SEE_CELL), floori(wp.y / SEE_CELL))
+	if not _tall.has(cell):
+		_tall[cell] = []
+	_tall[cell].append(spr)
+
+
+func _update_see_through(delta: float) -> void:
+	_sweep_t -= delta
+	if _sweep_t <= 0.0:                               # forget what the streamer has let go
+		_sweep_t = 10.0
+		for cell in _tall.keys():
+			var arr: Array = _tall[cell]
+			for i in range(arr.size() - 1, -1, -1):
+				if not is_instance_valid(arr[i]):
+					arr.remove_at(i)
+			if arr.is_empty():
+				_tall.erase(cell)
+	_see_t -= delta
+	if _see_t > 0.0:
+		return
+	_see_t = 0.05
+	var want := {}
+	for a in [hero, pip, ione]:
+		if a == null:
+			continue
+		var ap: Vector2 = a.global_position
+		var body := ap + Vector2(0, -22)
+		var c := Vector2i(floori(ap.x / SEE_CELL), floori(ap.y / SEE_CELL))
+		for dy in range(0, 2):
+			for dx in range(-1, 2):
+				var arr = _tall.get(c + Vector2i(dx, dy))
+				if arr == null:
+					continue
+				for spr in arr:
+					if not is_instance_valid(spr) or not spr.is_inside_tree():
+						continue
+					var feet: Vector2 = spr.global_position
+					if feet.y <= ap.y + 2.0 or feet.y - ap.y > 300.0:
+						continue
+					var r := Rect2(feet + spr.offset * spr.scale, spr.texture.get_size() * spr.scale).grow(-6.0)
+					if r.has_point(body) or r.has_point(ap):
+						want[spr] = true
+	for spr in want:
+		_faded[spr] = true
+	for spr in _faded.keys():
+		if not is_instance_valid(spr):
+			_faded.erase(spr)
+			continue
+		var to := 0.38 if want.has(spr) else 1.0
+		spr.modulate.a = move_toward(spr.modulate.a, to, 0.12)
+		if to == 1.0 and spr.modulate.a >= 1.0:
+			_faded.erase(spr)
+
+
+# ------------------------------------------------------------------------------------------------ the air
+## snow, ash and embers, leaves, fireflies, spores, mist and rain: particles round the camera that stay where they
+## fall; the glowing ones (embers, fireflies) sit above the darkness so they shine at night
+func _dot(r: int, soft: bool) -> Texture2D:
+	var n := r * 2 + 1
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x - r, y - r).length() / maxf(1.0, float(r) + 0.5)
+			var a := clampf(1.0 - d, 0.0, 1.0)
+			a = a * a if soft else (1.0 if d <= 1.0 else 0.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	return ImageTexture.create_from_image(img)
+
+
+func _px(w: int, h: int) -> Texture2D:
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	return ImageTexture.create_from_image(img)
+
+
+func _make_air(name: String) -> CPUParticles2D:
+	# name: [texture, amount, lifetime, direction, spread, speed min, max, gravity, scale min, max, colour, z, spin]
+	var specs := {
+		"snow": [_px(2, 2), 260, 8.0, Vector2(0.15, 1), 20.0, 22.0, 48.0, Vector2(6, 10), 1.0, 2.0, Color(0.95, 0.97, 1.0, 0.9), 30, false],
+		"snow_wind": [_px(2, 2), 320, 6.0, Vector2(1, 0.35), 15.0, 70.0, 120.0, Vector2(30, 8), 1.0, 2.0, Color(0.93, 0.96, 1.0, 0.9), 30, false],
+		"ash": [_px(2, 2), 200, 9.0, Vector2(0.3, 1), 30.0, 12.0, 30.0, Vector2(5, 5), 1.0, 2.0, Color(0.55, 0.52, 0.50, 0.8), 30, false],
+		"ash_light": [_px(2, 2), 70, 9.0, Vector2(0.3, 1), 30.0, 10.0, 24.0, Vector2(4, 4), 1.0, 1.5, Color(0.6, 0.58, 0.56, 0.5), 30, false],
+		"embers": [_dot(1, false), 50, 4.5, Vector2(0.2, -1), 40.0, 14.0, 36.0, Vector2(0, -6), 1.0, 2.0, Color(1.0, 0.55, 0.15, 1.0), 41, false],
+		"embers_rise": [_dot(1, false), 110, 5.0, Vector2(0, -1), 30.0, 20.0, 50.0, Vector2(0, -10), 1.0, 2.5, Color(1.0, 0.45, 0.12, 1.0), 41, false],
+		"fireflies": [_dot(2, true), 45, 7.0, Vector2(0, -1), 180.0, 4.0, 14.0, Vector2.ZERO, 1.0, 1.6, Color(1.0, 0.92, 0.45, 1.0), 41, false],
+		"fireflies_green": [_dot(2, true), 55, 7.0, Vector2(0, -1), 180.0, 4.0, 14.0, Vector2.ZERO, 1.0, 1.6, Color(0.62, 1.0, 0.55, 1.0), 41, false],
+		"leaves": [_px(3, 2), 40, 10.0, Vector2(0.6, 1), 25.0, 16.0, 34.0, Vector2(8, 6), 1.0, 1.6, Color(0.70, 0.30, 0.16, 0.95), 30, true],
+		"spores": [_dot(1, true), 80, 8.0, Vector2(0, -1), 180.0, 3.0, 10.0, Vector2(0, -2), 1.0, 2.0, Color(0.78, 0.92, 0.58, 0.7), 30, false],
+		"dust": [_dot(1, true), 60, 9.0, Vector2(1, 0), 180.0, 3.0, 9.0, Vector2.ZERO, 1.0, 2.0, Color(0.86, 0.80, 0.70, 0.45), 30, false],
+		"mist": [_dot(28, true), 16, 16.0, Vector2(1, 0.1), 20.0, 6.0, 14.0, Vector2.ZERO, 3.0, 6.0, Color(0.70, 0.80, 0.72, 0.10), 30, false],
+		"mist_sea": [_dot(28, true), 12, 16.0, Vector2(1, 0.1), 20.0, 8.0, 18.0, Vector2.ZERO, 3.0, 6.0, Color(0.80, 0.86, 0.92, 0.08), 30, false],
+		"drizzle": [_px(1, 5), 220, 1.3, Vector2(0.2, 1), 4.0, 260.0, 320.0, Vector2.ZERO, 1.0, 1.0, Color(0.75, 0.82, 0.92, 0.45), 30, false],
+		"rain": [_px(1, 6), 380, 1.2, Vector2(0.25, 1), 4.0, 300.0, 380.0, Vector2.ZERO, 1.0, 1.0, Color(0.72, 0.80, 0.92, 0.55), 30, false],
+	}
+	var s: Array = specs[name]
+	var p := CPUParticles2D.new()
+	p.texture = s[0]
+	p.amount = s[1]
+	p.lifetime = s[2]
+	p.preprocess = s[2]
+	p.local_coords = false
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.direction = s[3]
+	p.spread = s[4]
+	p.initial_velocity_min = s[5]
+	p.initial_velocity_max = s[6]
+	p.gravity = s[7]
+	p.scale_amount_min = s[8]
+	p.scale_amount_max = s[9]
+	p.color = s[10]
+	p.z_index = s[11]
+	if s[12]:
+		p.angle_min = 0.0
+		p.angle_max = 360.0
+		p.angular_velocity_min = -160.0
+		p.angular_velocity_max = 160.0
+		p.hue_variation_min = -0.04
+		p.hue_variation_max = 0.06
+	var fade := Gradient.new()                       # every speck fades in and out
+	fade.set_color(0, Color(1, 1, 1, 0))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	fade.add_point(0.15, Color.WHITE)
+	fade.add_point(0.8, Color.WHITE)
+	if name.begins_with("fireflies"):
+		fade.add_point(0.45, Color(1, 1, 1, 0.25))       # a firefly blinks
+		fade.add_point(0.6, Color.WHITE)
+	p.color_ramp = fade
+	p.emitting = false
+	cam.add_child(p)
+	return p
+
+
+func _update_air(delta: float) -> void:
+	_air_t -= delta
+	if _air_t > 0.0:
+		return
+	_air_t = 0.25
+	var view := get_viewport().get_visible_rect().size / cam.zoom
+	var want: Array = AIR.get(_region, []) if cam.zoom.x >= 0.5 else []
+	var night: float = _sky()[1]
+	for n in want:
+		if not _air.has(n):
+			_air[n] = _make_air(n)
+	for n in _air.keys():
+		var p: CPUParticles2D = _air[n]
+		var on: bool = n in want
+		if on and not p.emitting:
+			p.restart()
+		p.emitting = on
+		p.emission_rect_extents = view * 0.6
+		if n.begins_with("fireflies"):
+			p.modulate.a = smoothstep(0.25, 0.8, night)
+		elif n.begins_with("embers"):
+			p.modulate.a = 0.55 + 0.45 * smoothstep(0.2, 0.8, maxf(night, 0.5))
+
+
 # ------------------------------------------------------------------------------------------------ film (checks)
 func _film_setup() -> void:
 	# [place, zoom, time of day, walk direction, what it shows]
 	_film_list = [
 		["Start", 2.0, 0.42, Vector2(1, 0), "the start, the Homestead and Wick's End"],
 		["Wick's End", 2.0, 0.76, Vector2(0, 1), "a town at dusk"],
-		["Lanternmoss", 2.0, 0.50, Vector2(-1, 0), "the Mirewood"],
+		["Lanternmoss", 2.0, 0.86, Vector2(-1, 0), "the Mirewood at night"],
 		["Gallowsport", 1.0, 0.55, Vector2(0, 1), "a port on the Saltgrave Coast"],
 		["Emberhold", 1.0, 0.45, Vector2(1, 0), "Hollowpeak, the mountain city"],
 		["The Cinder Pits", 1.0, 0.92, Vector2(1, 0), "lava in the Ashen Waste at night"],

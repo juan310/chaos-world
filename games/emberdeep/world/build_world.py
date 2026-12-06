@@ -6,7 +6,7 @@
 # their places. Then Emberdeep's own layers go beside it (lava, ice, gloam, regions, a lava glow, the overlay
 # textures) and the whole world is copied into the Godot project.
 # Reads SightForge's files only; writes under <here>\sfws and <here>\godot\world.
-#   python build_world.py [--run <world_art run>] [--run2 <world_art2 run>] [--density 1.0] [--no-godot]
+#   python build_world.py [--run <an art run to prefer>] [--density 1.0] [--no-godot]
 import glob, json, math, os, shutil, sys, time
 import numpy as np
 from PIL import Image
@@ -26,23 +26,19 @@ def arg(k, d=None):
     return ARGS[ARGS.index(k) + 1] if k in ARGS else d
 
 
-def latest(tag):
-    runs = sorted(glob.glob(os.path.join(HERE, "runs", "*_" + tag)))
-    return runs[-1] if runs else None
-
-
-RUN = arg("--run") or latest("world_art")
-RUN2 = arg("--run2") or latest("world_art2")
+# every art run, newest first: a later pass redraws what an earlier one got wrong (art2: no bricks or pots, art3: the
+# swamp, snow, rock and street again); --run / --run2 put a chosen run in front
+RUNS = sorted(glob.glob(os.path.join(HERE, "runs", "*_world_art*")), key=lambda r: os.path.basename(r)[:15], reverse=True)
+RUNS = [r for r in (arg("--run2"), arg("--run")) if r] + RUNS
 ME.TEX_TILES = 4          # a ground texture covers 4 x 4 tiles: 128 px, one art pixel per world pixel at tile 32
 
 # ------------------------------------------------------------------------------------------------ cutting the art
 def art(name, seed):
-    """the picture's 128 x 128 art pixels (the 1024 picture is pixel art on an 8 px grid); the second pass wins"""
-    for run in (RUN2, RUN):
-        if run:
-            f = os.path.join(run, "%s_s%d_pix_full.png" % (name, seed))
-            if os.path.exists(f):
-                return np.asarray(Image.open(f).convert("RGB").resize((128, 128), Image.NEAREST)).astype(np.int32)
+    """the picture's 128 x 128 art pixels (the 1024 picture is pixel art on an 8 px grid); the newest pass wins"""
+    for run in RUNS:
+        f = os.path.join(run, "%s_s%d_pix_full.png" % (name, seed))
+        if os.path.exists(f):
+            return np.asarray(Image.open(f).convert("RGB").resize((128, 128), Image.NEAREST)).astype(np.int32)
     raise FileNotFoundError("%s seed %d" % (name, seed))
 
 
@@ -180,14 +176,14 @@ def pieces():
 
 
 # ------------------------------------------------------------------------------------------------ towns and castles
-NEED = {"city": 18, "town": 12, "port": 12, "village": 8, "homestead": 6, "castle": 9, "crypt": 5, "dungeon": 3,
+NEED = {"city": 22, "town": 14, "port": 12, "village": 8, "homestead": 6, "castle": 9, "crypt": 5, "dungeon": 3,
         "landmark": 3, "lighthouse": 4, "beacon": 2, "shrine": 2, "lair": 4, "start": 3}
 LAYOUT = {
-    "city": ["h_keep", "h_chapel", "h_tavern", "h_smithy", "h_well", "h_statue", "h_stall", "h_stall", "h_stall", "h_tower",
-             "h_tower", "h_stonehouse", "h_stonehouse", "h_stonehouse", "h_stonehouse", "h_house", "h_house", "h_house",
-             "h_house", "h_windmill"],
-    "town": ["h_tavern", "h_smithy", "h_chapel", "h_well", "h_stall", "h_stall", "h_stonehouse", "h_stonehouse", "h_house",
-             "h_house", "h_house", "h_windmill"],
+    "city": ["h_keep", "h_chapel", "h_tavern", "h_tavern", "h_smithy", "h_smithy", "h_well", "h_well", "h_statue", "h_statue",
+             "h_stall", "h_stall", "h_stall", "h_stall", "h_stall", "h_tower", "h_tower", "h_tower", "h_tower"]
+            + ["h_stonehouse"] * 12 + ["h_house"] * 12 + ["h_windmill", "h_windmill"],
+    "town": ["h_tavern", "h_smithy", "h_chapel", "h_well", "h_statue", "h_stall", "h_stall", "h_stall", "h_tower"]
+            + ["h_stonehouse"] * 5 + ["h_house"] * 7 + ["h_windmill"],
     "port": ["@h_dock", "@h_dock", "~h_ship", "h_tavern", "h_stall", "h_stall", "h_house", "h_house", "h_stonehouse",
              "h_well", "h_smithy"],
     "village": ["h_house", "h_house", "h_house", "h_well", "h_windmill"],
@@ -314,7 +310,7 @@ def picture(name, seed, darken=1.0):
 def main():
     t0 = time.time()
     dens = float(arg("--density", "1.0"))
-    print("art", RUN, RUN2, flush=True)
+    print("art", [os.path.basename(r) for r in RUNS], flush=True)
     m = ME.load_map(WS, NAME)
     ed = json.load(open(os.path.join(WS, "gametools", "maps", NAME, "emberdeep_world.json")))
     rich = {p["name"]: p for p in ed["places"]}
