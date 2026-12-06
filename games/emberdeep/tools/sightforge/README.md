@@ -89,6 +89,17 @@ The scripts live on the studio PC in `Documents\Emberdeep-SightForge\`:
   greaves and gauntlets), keeping each part's shading. Rare and better armour gets a coloured trim, unique and better a
   gem; the cloak is dyed by rarity (uniques and set pieces keep their own). The starting Worn Jerkin keeps the old look.
 
+- **New back view** (Sir: "the back on the player character looks off"). The SightForge back picture had another pose and
+  outline (a cape corner flaring out like an arm, a short cape), so the hero changed shape when turning round.
+  `world/hd_back.py` builds the back view from the front view instead: the same outline, the back of the hood with a
+  seam, a capelet, the long cloak with folds to the knees, the front's boots. Every cloak pixel carries a shade mark,
+  so armour dyes it like the front; plate adds pauldrons and greaves. Run it after `hd_assets.py`, then `hd_gear.py`.
+
+- **Weapon elements** (game code only, no art run): magic and better weapons roll Fire, Frost, Storm, Venom, Shadow or
+  Radiant. The element tints the blade and colours its glow, floor light, swing and sparks, and the blade sheds its own
+  particles. Its power grows with rarity; from rare up every few hits releases a charged strike (pips under the weapon
+  slot in the HUD). The Ember Blade is Fire, Gravecleaver Shadow, the Lamplighter's Hook Radiant.
+
 ## What we learned
 
 - Large sprites (44-64 px: bosses, portraits, item art) come out well after the cleanup.

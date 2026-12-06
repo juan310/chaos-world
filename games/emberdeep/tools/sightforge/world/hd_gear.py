@@ -21,7 +21,7 @@ GRIP = {'sword': .13, 'axe': .12, 'dagger': .17, 'mace': .12, 'emberblade': .13,
 
 # zones of the HD hero views (x0, y0, x1, y1 inclusive), read off the 14x zoomed grids
 ZONES = {'down': dict(head=24, legs=44, belt=(9, 34, 20, 37), torso=[(10, 25, 18, 27), (8, 28, 20, 44)], arms=[(4, 33, 9, 42), (19, 33, 24, 42)]),
-         'up': dict(head=26, legs=47, belt=(9, 32, 28, 36), torso=[(9, 36, 25, 47)], arms=[(5, 33, 12, 41), (22, 31, 28, 37)]),
+         'up': dict(head=24, legs=46, belt=(0, 0, -1, -1), torso=[], arms=[]),   # back view (hd_back.py): cloak and boots
          'side': dict(head=20, legs=44, belt=(12, 32, 28, 36), torso=[(12, 29, 28, 44)], arms=[(10, 29, 17, 41)], mantle=(20, 29))}
 
 
