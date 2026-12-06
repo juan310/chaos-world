@@ -101,7 +101,7 @@ func _fight(delta: float) -> Vector2:
 	_atk_cd -= delta
 	_heal_cd -= delta
 	_swing_t = maxf(0.0, _swing_t - delta)
-	if _foe == null or not is_instance_valid(_foe) or _foe.dead or _foe.state in ["wander", "return"] \
+	if _foe == null or not is_instance_valid(_foe) or _foe.dead or _foe.state in ["wander", "return", "sleep", "curl"] \
 			or _foe.global_position.distance_to(hero.global_position) > 280.0:
 		_foe = _nearest(230.0)
 	if sprite_name == "ione":
@@ -139,7 +139,7 @@ func _nearest(r: float):
 	var best = null
 	var bd := r
 	for e in combat.enemies:
-		if not is_instance_valid(e) or e.dead or e.state in ["wander", "return"]:
+		if not is_instance_valid(e) or e.dead or e.state in ["wander", "return", "sleep", "curl"]:
 			continue
 		var d: float = e.global_position.distance_to(hero.global_position)
 		if d < bd:

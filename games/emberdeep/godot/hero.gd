@@ -89,6 +89,7 @@ var _hurt_v := Vector2.ZERO
 var _red_t := 0.0
 var _sweep := 1.0
 var _no_ember_t := 0.0
+var chill_t := 0.0                    # chilled (a frost gust): slower for a while
 
 
 func _init() -> void:
@@ -164,6 +165,13 @@ func _queue(what: String, aim: Vector2) -> void:
 	_buf_aim = aim
 
 
+## pushed without harm (a wing gust), and maybe chilled
+func shove(v: Vector2, chill := 0.0) -> void:
+	_hurt_t = 0.22
+	_hurt_v = v / 0.22 * 1.25
+	chill_t = maxf(chill_t, chill)
+
+
 func busy() -> bool:
 	return act != "" or _dash_t > 0.0 or _hurt_t > 0.0
 
@@ -181,6 +189,7 @@ func hurt(from: Vector2) -> void:
 # ------------------------------------------------------------------------------------------------ every frame
 func step(delta: float) -> void:
 	_red_t = maxf(0.0, _red_t - delta)
+	chill_t = maxf(0.0, chill_t - delta)
 	_no_ember_t = maxf(0.0, _no_ember_t - delta)
 	if freeze_t > 0.0:                         # hit-stop: nothing moves, the pose holds
 		freeze_t -= delta
@@ -427,11 +436,13 @@ func _on_blow(center: Vector2) -> void:
 			combat.bolt(center + _aim * 16.0, _aim, 520.0, 0.0, true, FIRE, {"mult": _ad["m"], "kb": _ad["kb"], "stop": _ad["stop"],
 				"burn": 0.3, "fire": true})
 		"wave":
+			combat.melt(global_position, reach)
 			combat.ring(global_position, reach, FIRE, 0.4, 12.0, 0.15)
 			combat.ring(global_position, reach * 0.8, Color(1.0, 0.85, 0.45), 0.32, 5.0, 0.15)
 			combat.burst(global_position, FIRE, 30, reach * 0.5, true)
 			combat.trauma = minf(1.0, combat.trauma + 0.2)
 		"sunflare":
+			combat.melt(global_position, reach)
 			combat.screen_flash(Color(1.0, 0.85, 0.55, 0.28), 0.35)
 			combat.ring(global_position, reach, Color(1.0, 0.85, 0.4), 0.55, 16.0, 0.1)
 			combat.ring(global_position, reach * 0.7, Color(1.0, 1.0, 0.85), 0.4, 8.0, 0.1)
@@ -472,6 +483,12 @@ func _terrain() -> void:
 		max_speed *= 0.86
 	elif land == "snow":
 		max_speed *= 0.93
+	if chill_t > 0.0:
+		max_speed *= 0.8
+	if combat != null and not combat.ice.is_empty() and combat.on_ice(p):
+		accel_time = 0.6
+		decel_time = 0.9
+		land = "ice"
 	if ice_img != null:
 		var tx := int(p.x / tile)
 		var ty := int(p.y / tile)
@@ -544,6 +561,8 @@ func _show() -> void:
 		_spr.modulate = Color(1.7, 0.55, 0.5, 1.0)
 	elif invulnerable:
 		_spr.modulate = Color(1.25, 1.25, 1.35, 1.0)
+	elif chill_t > 0.0:
+		_spr.modulate = Color(0.8, 0.92, 1.25, 1.0)
 	elif heavy_held:
 		var g := clampf(heavy_t / HEAVY_T2, 0.0, 1.0)
 		_spr.modulate = Color(1.0 + 0.45 * g, 1.0 + 0.2 * g, 1.0, 1.0)

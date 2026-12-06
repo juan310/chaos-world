@@ -43,6 +43,8 @@ var _glow: Texture2D
 var _iframes := 0.0
 var _clock := 0.0
 var _flash_layer: ColorRect
+var ice: Array = []                   # frost on the ground (a dragon's breath): [pos, radius, seconds left]
+var _ice_layer: Node2D
 
 
 func _ready() -> void:
@@ -63,6 +65,11 @@ func _ready() -> void:
 	_flash_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_flash_layer.color = Color(1, 0.9, 0.7, 0)
 	layer.add_child(_flash_layer)
+	var il := IceLayer.new()
+	il.combat = self
+	il.z_index = -8                      # on the ground: above the land and lava, under everyone
+	_ice_layer = il
+	add_child(il)
 
 
 func _make_dot(r: int, soft: bool) -> Texture2D:
@@ -87,11 +94,49 @@ func _process(delta: float) -> void:
 		cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * s
 	if _clock - last_fight > 5.0 and hp < hp_max:       # out of a fight, the hero mends
 		hp = minf(hp_max, hp + delta * 4.0)
+	for i in range(ice.size() - 1, -1, -1):
+		ice[i][2] -= delta
+		if ice[i][2] <= 0.0:
+			ice.remove_at(i)
 	for t in tokens:
 		var arr: Array = tokens[t]
 		for i in range(arr.size() - 1, -1, -1):
 			if not is_instance_valid(arr[i]) or arr[i].dead:
 				arr.remove_at(i)
+
+
+## the ground as it is drawn: circles on the ground are drawn squashed (0.62 high); undo that to measure on it
+func ground(v: Vector2) -> Vector2:
+	return Vector2(v.x, v.y / 0.62)
+
+
+func in_ellipse(center: Vector2, p: Vector2, r: float) -> bool:
+	return ground(p - center).length() <= r
+
+
+# ------------------------------------------------------------------------------------------------ frost on the ground
+func add_ice(at: Vector2, r: float, sec: float) -> void:
+	if ice.size() > 220:
+		ice.remove_at(0)
+	ice.append([at, r, sec])
+
+
+func on_ice(p: Vector2) -> bool:
+	for c in ice:
+		if in_ellipse(c[0], p, c[1]):
+			return true
+	return false
+
+
+## fire melts frost: every patch whose middle is within r goes, with a puff of steam
+func melt(at: Vector2, r: float) -> void:
+	var n := 0
+	for i in range(ice.size() - 1, -1, -1):
+		if in_ellipse(at, ice[i][0], r + ice[i][1] * 0.5):
+			ice.remove_at(i)
+			n += 1
+	if n > 0:
+		burst(at, Color(0.85, 0.9, 1.0, 0.7), mini(6 + n * 2, 24), r * 0.4, true)
 
 
 func in_fight() -> bool:
@@ -240,6 +285,13 @@ func hurt_hero(dmg: float, from: Vector2) -> void:
 	if hp <= 0.0:
 		hp = 0.0
 		hero_fell.emit()
+
+
+## a push without harm (a dragon's wing gust): the dash's i-frames ignore it
+func shove_hero(v: Vector2, chill := 0.0) -> void:
+	if hero == null or hero.invulnerable or hp <= 0.0:
+		return
+	hero.shove(v, chill)
 
 
 func _world_stop(sec: float) -> void:
@@ -454,12 +506,56 @@ func telegraph(center: Vector2, radius: float, sec: float, dir := Vector2.ZERO, 
 	return t
 
 
+## a lane on the ground (breath): from center along dir, `length` long and `width` wide
+func telegraph_lane(center: Vector2, dir: Vector2, length: float, width: float, sec: float) -> Node2D:
+	var t := Telegraph.new()
+	t.position = center
+	t.dir = dir.normalized()
+	t.total = sec
+	t.lane = length
+	t.width = width
+	_fx(t, 41)
+	return t
+
+
+## a safe spot (blue): stand here when the big one comes
+func safe_spot(center: Vector2, radius: float, sec: float) -> Node2D:
+	var t := Telegraph.new()
+	t.position = center
+	t.radius = radius
+	t.total = sec
+	t.safe = true
+	_fx(t, 41)
+	return t
+
+
+class IceLayer extends Node2D:
+	var combat
+
+	func _process(_delta: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		for c in combat.ice:
+			var r: float = c[1]
+			var a: float = clampf(float(c[2]) / 1.5, 0.0, 1.0)
+			var pts := PackedVector2Array()
+			for i in 21:
+				var ang := TAU * i / 20.0
+				pts.append(c[0] + Vector2(cos(ang), sin(ang) * 0.62) * r)
+			draw_colored_polygon(pts, Color(0.72, 0.86, 1.0, 0.42 * a))
+			draw_polyline(pts, Color(0.92, 0.97, 1.0, 0.5 * a), 1.5)
+
+
 class Telegraph extends Node2D:
 	var radius := 40.0
 	var total := 0.5
 	var t := 0.0
 	var dir := Vector2.ZERO
 	var arc := 360.0
+	var lane := 0.0
+	var width := 0.0
+	var safe := false
 
 	func _process(delta: float) -> void:
 		t += delta
@@ -469,6 +565,10 @@ class Telegraph extends Node2D:
 
 	func _shape(r: float) -> PackedVector2Array:
 		var pts := PackedVector2Array()
+		if lane > 0.0:
+			var n := dir.orthogonal() * width * 0.5
+			var l := dir * lane * (r / maxf(radius, 0.01))
+			return PackedVector2Array([n, n + l, -n + l, -n])
 		if arc >= 359.0:
 			for i in 33:
 				var a := TAU * i / 32.0
@@ -484,6 +584,11 @@ class Telegraph extends Node2D:
 	func _draw() -> void:
 		var u := clampf(t / maxf(total, 0.01), 0.0, 1.0)
 		var flash := 1.0 if t > total else 0.0
+		if safe:
+			var so := _shape(radius)
+			draw_colored_polygon(so, Color(0.4, 0.75, 1.0, 0.22 + 0.15 * sin(t * 8.0)))
+			draw_polyline(so + PackedVector2Array([so[0]]), Color(0.7, 0.9, 1.0, 0.85), 2.0)
+			return
 		var outline := _shape(radius)
 		draw_polyline(outline + PackedVector2Array([outline[0]]), Color(1.0, 0.25, 0.15, 0.55 + 0.4 * flash), 2.0)
 		draw_colored_polygon(_shape(maxf(2.0, radius * u)), Color(1.0, 0.2 + 0.5 * flash, 0.1, 0.22 + 0.3 * u))
@@ -538,6 +643,8 @@ class Bolt extends Node2D:
 	func _process(delta: float) -> void:
 		life -= delta
 		position += vel * delta
+		if by_hero and opts.get("fire", false) and not combat.ice.is_empty():
+			combat.melt(position + Vector2(0, 22), 36.0)
 		if life <= 0.0:
 			queue_free()
 			return

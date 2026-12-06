@@ -24,6 +24,7 @@ const Hero = preload("res://hero.gd")
 const Follower = preload("res://follower.gd")
 const Critter = preload("res://critter.gd")
 const Combat = preload("res://combat.gd")
+const Dragon = preload("res://dragon.gd")
 const DIR := "res://world/ashen_world/"
 const DAY_LEN := 600.0
 const ZOOMS := [0.25, 0.5, 1.0, 2.0, 3.0]
@@ -161,6 +162,9 @@ var _mouse_t := -99.0
 var _trig := [false, false]
 var _fallen := 0.0
 var _film_pack: Array = []
+var _dragon                       # Hoarwing at Rimecrown Keep, while she is near
+var _dragon_done := ""            # "slain" or "spared": she does not come back
+var _zoom_hold := false
 ## the light a building gives at night: [radius px, colour, strength, flicker, height share]
 const WINDOW := {"h_house": [112.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4], "h_stonehouse": [112.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4],
 	"h_stilt": [104.0, Color(1.0, 0.76, 0.45), 0.75, 0.1, 0.45], "h_tent": [88.0, Color(1.0, 0.62, 0.3), 0.75, 0.15, 0.3],
@@ -540,6 +544,8 @@ func _process(delta: float) -> void:
 		_film_step(delta)
 	day_t = fposmod(day_t + delta / DAY_LEN, 1.0)
 	cam.position = hero.global_position + hero.velocity * 0.12
+	if not _film:
+		_boss_camera(delta)
 	if _fallen > 0.0:
 		_fallen -= delta
 		if _fallen <= 0.0:
@@ -674,6 +680,7 @@ func _update_critters(delta: float) -> void:
 	if _spawn_t > 0.0:
 		return
 	_spawn_t = 0.5
+	_update_dragon()
 	var c: Vector2 = cam.global_position
 	var view := get_viewport().get_visible_rect().size / cam.zoom
 	var keep := Rect2(c - view, view * 2.0)
@@ -702,6 +709,63 @@ func _update_critters(delta: float) -> void:
 			continue
 		_critters[key] = _spawn_enemy(_kind_for(_region_at(pos), int(sp[4]) if sp.size() > 4 else 0),
 			pos, int(sp[2]) if sp.size() > 2 else 1)
+
+
+# ------------------------------------------------------------------------------------------------ the dragons
+## Hoarwing sleeps on her nest in front of Rimecrown Keep; she is there whenever the hero comes within 45 tiles
+func _update_dragon() -> void:
+	if _dragon != null and not is_instance_valid(_dragon):
+		_dragon = null
+		if _dragon_done == "":
+			_dragon_done = "slain"
+	if _dragon_done != "" or _film:
+		return
+	var p: Dictionary = world.place("Rimecrown Keep")
+	if p.is_empty():
+		return
+	var at := Vector2(p["x"], p["y"])
+	var near := hero.global_position.distance_to(at) < 45.0 * T
+	if near and _dragon == null:
+		_dragon = _spawn_dragon(_nest_at(at))
+	elif not near and _dragon != null and _dragon.state in ["sleep", "return"]:
+		_dragon.queue_free()
+		_dragon = null
+
+
+func _nest_at(keep: Vector2) -> Vector2:
+	var ft: Vector2i = world._free_tile(Vector2i(int(keep.x / T), int(keep.y / T)) + Vector2i(0, 8))
+	return (Vector2(ft) + Vector2(0.5, 0.5)) * T if ft.x >= 0 else keep + Vector2(0, 8.0 * T)
+
+
+func _spawn_dragon(at: Vector2):
+	var d = Dragon.new()
+	d.world = world
+	d.hero = hero
+	d.combat = combat
+	d.level = 22
+	d.nest = at
+	d.position = at
+	world._entities.add_child(d)
+	d.setup()
+	d.yielded.connect(func(_x):
+		_dragon_done = "spared"
+		_say("Hoarwing yields. A Dragon Egg is yours - hatch it at the Homestead."))
+	return d
+
+
+## the boss camera: a dragon fight pulls the view out to 1.4 (never past it), and lets go after
+func _boss_camera(delta: float) -> void:
+	var fight: bool = _dragon != null and is_instance_valid(_dragon) and not _dragon.dead \
+		and not (_dragon.state in ["sleep", "return"])
+	if fight and not _big_map:
+		_zoom_hold = true
+		var tz: float = minf(ZOOMS[zoom_i], 1.4)
+		cam.zoom = cam.zoom.lerp(Vector2.ONE * tz, minf(1.0, delta * 2.5))
+	elif _zoom_hold:
+		cam.zoom = cam.zoom.lerp(Vector2.ONE * ZOOMS[zoom_i], minf(1.0, delta * 2.5))
+		if absf(cam.zoom.x - ZOOMS[zoom_i]) < 0.01:
+			cam.zoom = Vector2.ONE * ZOOMS[zoom_i]
+			_zoom_hold = false
 
 
 func _spawn_enemy(kind: String, pos: Vector2, lv: int) -> Node2D:
@@ -1189,6 +1253,19 @@ func _film_setup() -> void:
 			["The Cinder Pits", 2.0, 0.92, Vector2.ZERO, "Sunflare at night", {"pack": ["cultist", "skel", "skel", "knight", "rat"], "skill": "sunflare", "at": 60, "after": 0.05}],
 			["Sun's Core Rim", 2.0, 0.50, Vector2.ZERO, "the Gloam Warden, a boss", {"pack": ["warden"], "watch": true, "idle": true, "wait": 260}],
 		]
+	if a.size() > 2 and a[2] == "dragon":
+		# Hoarwing at Rimecrown Keep: each shot sets her up, forces a move, and snaps it at its moment
+		_film_list = [
+			["Rimecrown Keep", 1.4, 0.40, Vector2.ZERO, "Hoarwing asleep on her nest", {"dragon": "sleep", "hero": Vector2(0, 12), "wait": 90}],
+			["Rimecrown Keep", 1.4, 0.42, Vector2.ZERO, "she wakes with a roar", {"dragon": "wake", "hero": Vector2(2, 6)}],
+			["Rimecrown Keep", 1.4, 0.44, Vector2.ZERO, "Rime Lane: the breath's warning on the ground", {"dragon": "lane", "hero": Vector2(7, 3), "snap": "tell", "at": 0.8}],
+			["Rimecrown Keep", 1.4, 0.46, Vector2.ZERO, "the frost breath, leaving ice", {"dragon": "lane", "hero": Vector2(7, 3), "snap": "act", "at": 0.6}],
+			["Rimecrown Keep", 1.4, 0.48, Vector2.ZERO, "Tail Scythe", {"dragon": "tail", "hero": Vector2(-3, 1), "snap": "tell", "at": 0.5}],
+			["Rimecrown Keep", 1.4, 0.80, Vector2.ZERO, "phase 2 at dusk: Eave Shake (icicles)", {"dragon": "eave", "hp": 0.55, "hero": Vector2(5, 3), "snap": "tell", "at": 0.85}],
+			["Rimecrown Keep", 1.4, 0.82, Vector2.ZERO, "Wing Chill (a gust that shoves, no harm)", {"dragon": "gust", "hp": 0.55, "hero": Vector2(3, 1), "snap": "act", "at": 0.08}],
+			["Rimecrown Keep", 1.4, 0.90, Vector2.ZERO, "Rimefall: hide in the shade of her wing", {"dragon": "rimefall", "hp": 0.24, "hero": Vector2(4, 4), "snap": "tell", "at": 0.75}],
+			["Rimecrown Keep", 1.4, 0.92, Vector2.ZERO, "mercy: she curls round her eggs", {"dragon": "curl", "hp": 0.14, "hero": Vector2(2, 2), "wait": 320}],
+		]
 	DirAccess.make_dir_recursive_absolute(_shots_dir)
 
 
@@ -1232,7 +1309,9 @@ func _film_step(_delta: float) -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	_film_pack.clear()
-	if s.size() > 5:
+	if s.size() > 5 and s[5].has("dragon"):
+		_film_dragon_setup(s[5], pos)
+	elif s.size() > 5:
 		var f: Dictionary = s[5]
 		_film_wait = int(f.get("wait", 150))
 		combat.hp_max = 400.0
@@ -1253,8 +1332,72 @@ func _film_step(_delta: float) -> void:
 			_film_pack.append(e)
 
 
+func _film_dragon_setup(f: Dictionary, keep: Vector2) -> void:
+	_film_wait = int(f.get("wait", 220))
+	combat.hp_max = 400.0
+	combat.hp = 400.0
+	combat.ice.clear()
+	if _dragon != null and is_instance_valid(_dragon):
+		_dragon.queue_free()
+	var p: Dictionary = world.place("Rimecrown Keep")
+	var nest := _nest_at(Vector2(p["x"], p["y"]) if not p.is_empty() else keep)
+	_dragon = _spawn_dragon(nest)
+	var hp_share: float = f.get("hp", 1.0)
+	_dragon.hp = _dragon.hp_max * hp_share
+	_dragon._phase2 = hp_share <= 0.6
+	_dragon._phase3 = hp_share <= 0.25
+	var mode: String = f["dragon"]
+	if mode != "sleep" and mode != "wake":
+		_dragon.state = "fight"
+		_dragon._st = 0.0
+		if mode != "curl" and mode != "rimefall":
+			_dragon.force_next = mode
+	var hv: Vector2 = f.get("hero", Vector2(0, 6))
+	var at := nest + hv * T
+	var ft: Vector2i = world._free_tile(Vector2i(int(at.x / T), int(at.y / T)))
+	if ft.x >= 0:
+		at = (Vector2(ft) + Vector2(0.5, 0.5)) * T
+	hero.global_position = at
+	hero.set_move_input(Vector2.ZERO)
+	pip.global_position = at + Vector2(-30, 30)
+	ione.global_position = at + Vector2(30, 30)
+	if mode == "rimefall":                       # stand in the wing's shade when the warning shows
+		_dragon._face = 1.0 if hv.x >= 0.0 else -1.0
+	cam.reset_smoothing()
+
+
+## the film's autopilot for a dragon shot
+func _film_dragon(f: Dictionary) -> bool:
+	if _dragon == null or not is_instance_valid(_dragon):
+		return _film_wait <= 1
+	var d = _dragon
+	hero.set_move_input(Vector2.ZERO)
+	match str(f["dragon"]):
+		"wake":
+			return d.state == "roar" and d._st >= 0.95
+		"curl":
+			if d.state == "curl" and d._calm_t >= 2.6:
+				return true
+			if d.state == "curl":
+				var to: Vector2 = d.position + Vector2(0, 40) - hero.global_position
+				hero.set_move_input(to.normalized() * 0.6 if to.length() > 110.0 else Vector2.ZERO)
+			return false
+		"rimefall":
+			if d.state == "tell" and d._move == "rimefall":
+				var to: Vector2 = d._safe_at - hero.global_position
+				hero.set_move_input(to.normalized() if to.length() > 12.0 else Vector2.ZERO)
+	if f.has("snap"):
+		var want: String = f["snap"]
+		if d.state == want and d._move == str(f["dragon"]):
+			var total: float = d._tell_time() if want == "tell" else float(Dragon.MOVES[d._move][1])
+			return d._st >= total * float(f["at"])
+	return false
+
+
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
+	if f.has("dragon"):
+		return _film_dragon(f)
 	var foe = null
 	var bd := 1e9
 	for e in combat.enemies:
@@ -1305,4 +1448,6 @@ func _film_snap() -> void:
 		"land": hero.land, "tile": [int(hero.global_position.x / T), int(hero.global_position.y / T)], "stats": world.stats(),
 		"fight": {"hp": int(combat.hp), "kills": combat.kills, "hits": combat.hits, "hurt": int(combat.hurt_taken),
 			"ember": int(combat.ember), "level": combat.level, "foes": combat.enemies.size(), "act": hero.act,
-			"telling": combat.enemies.filter(func(e): return is_instance_valid(e) and e.state == "tell").size()}})
+			"telling": combat.enemies.filter(func(e): return is_instance_valid(e) and e.state == "tell").size(),
+			"dragon": {} if _dragon == null or not is_instance_valid(_dragon) else {"state": _dragon.state, "move": _dragon._move,
+				"hp": int(_dragon.hp), "hp_max": int(_dragon.hp_max), "ice": combat.ice.size(), "spared": _dragon.spared}}})

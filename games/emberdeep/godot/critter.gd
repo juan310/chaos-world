@@ -405,7 +405,7 @@ func _attack_step(delta: float) -> void:
 				_did_hit = true
 				var c := position + _dir * float(K["reach"]) * 0.2
 				_shock(c, float(K["aoe"]), Color(0.9, 0.7, 0.5))
-				if c.distance_to(hp_at) < float(K["aoe"]) + 6.0:
+				if combat.in_ellipse(c, hp_at, float(K["aoe"]) + 6.0):
 					combat.hurt_hero(dmg, c)
 
 
@@ -420,7 +420,7 @@ func _boss_step(_delta: float) -> void:
 			if u >= 1.0 and not _did_hit:
 				_did_hit = true
 				_shock(_leap_to, float(K["aoe"]), Color(0.8, 0.5, 1.0))
-				if _leap_to.distance_to(hp_at) < float(K["aoe"]) + 6.0:
+				if combat.in_ellipse(_leap_to, hp_at, float(K["aoe"]) + 6.0):
 					combat.hurt_hero(dmg, _leap_to)
 				if _phase2:                       # in its second phase the landing throws bolts too
 					for i in 8:
@@ -438,8 +438,9 @@ func _shock(at: Vector2, r: float, col: Color) -> void:
 	combat.trauma = minf(1.0, combat.trauma + (0.45 if boss else 0.25))
 
 
+## inside the warning painted on the ground (drawn squashed, so measured unsquashed)
 func _in_arc(from: Vector2, p: Vector2, reach: float, arc: float) -> bool:
-	var to := p - from
+	var to: Vector2 = combat.ground(p - from)
 	if to.length() > reach:
 		return false
 	return absf(rad_to_deg(_dir.angle_to(to))) <= arc * 0.5 + 12.0
