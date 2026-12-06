@@ -727,7 +727,7 @@ Each one then adds its own word.
 
 | # | Dragon | Element | Where | Level | The player's verb | Size |
 |---|---|---|---|---|---|---|
-| 1 | **Hoarwing** | Frost | Rimecrown Keep courtyard (Hollowpeak) | ~22 | Melt the frozen floor with fire; spare her for a Dragon Egg | 4.5 heroes |
+| 1 | **Hoarwing** | Frost | Rimecrown Keep courtyard (Hollowpeak) | ~22 | Melt the frozen floor with fire; spare her for a Dragon Egg | 3.8 heroes tall, wings spread wider (built) |
 | 2 | **Slagfin** | Ash and lava | The Glass Dunes, at night (Ashen Waste) | ~25 | Read the fin's wake in the ash; bait it to breach under glass pillars | Head 3×, body 18 tiles |
 | 3 | **Fumewallow** | Marsh gas | Heron's Drown, a two-floor dungeon (Mirewood) | ~18 | Light its gas clouds from outside to blast it out | 3.5× |
 | 4 | **Skerrywing** | Sea wind | The cliffs and Wreck Graveyard (Saltgrave Coast) | ~28 | Read the shadows of falling wreckage, use it as cover, bring it down with a flare | Wingspan 13 tiles |
