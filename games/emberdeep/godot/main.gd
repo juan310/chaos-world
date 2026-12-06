@@ -90,8 +90,8 @@ void fragment() {
 	float gl = texture(glow, UV).r;
 	add += vec3(1.0, 0.42, 0.12) * gl * 1.4;
 	float dark = max(night, g);
-	vec3 col = base + add * smoothstep(0.08, 0.7, dark);       // lights show only once it is dark
-	col = floor(col * 12.0 + 0.5) / 12.0;
+	vec3 col = base + add * smoothstep(0.25, 0.85, dark);      // lights show only once it is dark
+	col = floor(min(col, vec3(0.94)) * 12.0 + 0.5) / 12.0;    // and never wash the ground out to white
 	// the edges of the screen sink into the dark (more at night)
 	float vg = smoothstep(0.85, 0.30, distance(SCREEN_UV, vec2(0.5)));
 	col *= mix(0.78 - 0.16 * dark, 1.0, vg);

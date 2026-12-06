@@ -296,9 +296,10 @@ def raise_places(m, D, ed, kitnames, T, seed=5):
 
 # ------------------------------------------------------------------------------------------------ ground pictures
 # (picked from SightForge's second pass, which has no bricks; the ash is darkened for the Ashen Waste)
-GROUND = {"grass": ("g_grass", 11), "forest": ("g_forest", 11), "swamp": ("g_swamp", 11), "desert": ("g_ash", 33, 0.72),
-          "snow": ("g_snow", 33), "stone": ("g_stone", 11), "sand": ("g_sand", 33), "road": ("g_road", 11),
-          "paved": ("g_paved", 11), "bridge": ("g_planks", 22), "cliff": ("g_cliff", 11)}
+#  (the swamp, snow, rock and street from the third pass, which drew them without grids, trees or walls)
+GROUND = {"grass": ("g_grass", 11), "forest": ("g_forest", 11), "swamp": ("g_swamp", 44), "desert": ("g_ash", 33, 0.72),
+          "snow": ("g_snow", 44), "stone": ("g_stone", 44), "sand": ("g_sand", 33), "road": ("g_road", 11),
+          "paved": ("g_paved", 33), "bridge": ("g_planks", 22), "cliff": ("g_cliff", 11)}
 OVERLAY = {"lava": ("g_lava", 11), "ice": ("g_ice", 22)}
 
 
