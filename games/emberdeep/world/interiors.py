@@ -239,7 +239,7 @@ def texture(name, seed):
     pic = np.dstack([np.clip(a, 0, 255), np.full(a.shape[:2], 255)]).astype(np.uint8)
     tile = np.asarray(BW.TM.from_picture(pic, 128, 32)[0])
     if name.startswith("w_"):
-        tile = tile[32:96]                          # the inner wall's face: two tiles tall
+        tile = tile[16:112]                         # the inner wall's face: three tiles tall
     return tile
 
 

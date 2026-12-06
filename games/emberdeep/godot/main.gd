@@ -25,6 +25,8 @@ const Follower = preload("res://follower.gd")
 const Critter = preload("res://critter.gd")
 const Combat = preload("res://combat.gd")
 const Dragon = preload("res://dragon.gd")
+const Interior = preload("res://interior.gd")
+const INSIDE_AT := Vector2(-90000.0, -90000.0)    # Claude, 2026-12-06: rooms are built out here, far off the map
 const DIR := "res://world/ashen_world/"
 const DAY_LEN := 600.0
 const ZOOMS := [0.25, 0.5, 1.0, 2.0, 3.0]
@@ -162,9 +164,23 @@ var _mouse_t := -99.0
 var _trig := [false, false]
 var _fallen := 0.0
 var _film_pack: Array = []
+var _film_t := 0
+var _film_phase := 0
 var _dragon                       # Hoarwing at Rimecrown Keep, while she is near
 var _dragon_done := ""            # "slain" or "spared": she does not come back
 var _zoom_hold := false
+var _bld: Dictionary = {}         # Claude, 2026-12-06: the buildings one can enter (assets/buildings.json)
+var _int_atlas: Texture2D
+var _int_rects: Dictionary = {}
+var _doors := {}                  # cell -> [[door pos, piece name, mirrored, node]]
+var _room = null                  # the room the party is in
+var _room_door: Array = []        # the door they came in by
+var _room_zoom := 1.0
+var _door_cool := 0.0
+var _push_up := false             # the player pushes up (into a door)
+var _use_here: Array = []         # the use at hand inside: [stand pos, use, label, node]
+var _used_at := {}                # once-only uses (chests) and how recently others were used
+var _hint: Label
 ## the light a building gives at night: [radius px, colour, strength, flicker, height share]
 const WINDOW := {"h_house": [112.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4], "h_stonehouse": [112.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4],
 	"h_stilt": [104.0, Color(1.0, 0.76, 0.45), 0.75, 0.1, 0.45], "h_tent": [88.0, Color(1.0, 0.62, 0.3), 0.75, 0.15, 0.3],
@@ -194,6 +210,7 @@ func _ready() -> void:
 	ed = JSON.parse_string(FileAccess.get_file_as_string(DIR + "emberdeep_world.json"))
 	_sheet = load("res://assets/sprites.png")
 	_meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites.json"))
+	_load_interiors()
 	world = World.new()
 	world.world_file = DIR + "ashen_world.sfworld.json"
 	world.piece_made.connect(_on_piece)
@@ -385,6 +402,9 @@ func _make_hud() -> void:
 	layer.add_child(_hud)
 	_note = _label(20, Color(1.0, 0.92, 0.75))
 	layer.add_child(_note)
+	_hint = _label(20, Color(1.0, 0.86, 0.55))
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	layer.add_child(_hint)
 	_banner = _label(44, Color(0.96, 0.86, 0.66))
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.modulate.a = 0.0
@@ -421,7 +441,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton:
 		_mouse_t = _now()
 		if e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
-			hero.want_attack(_mouse_aim())
+			if _room != null:
+				_use()
+			else:
+				hero.want_attack(_mouse_aim())
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
 			if e.pressed:
 				hero.heavy_down(_mouse_aim())
@@ -436,6 +459,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			hero.heavy_down(_key_aim())
 		else:
 			hero.heavy_up(_key_aim())
+	elif e is InputEventKey and e.pressed and not e.echo and _room != null and e.keycode in [KEY_E, KEY_J, KEY_ENTER, KEY_Q, KEY_R, KEY_F, KEY_C]:
+		if e.keycode in [KEY_E, KEY_J, KEY_ENTER]:      # indoors: E (or attack) uses what is at hand; no fighting
+			_use()
+	elif e is InputEventJoypadButton and e.pressed and _room != null and e.button_index in [JOY_BUTTON_X, JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_STICK]:
+		if e.button_index == JOY_BUTTON_X:
+			_use()
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_SPACE:
@@ -487,7 +516,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventJoypadMotion and (e.axis == JOY_AXIS_TRIGGER_LEFT or e.axis == JOY_AXIS_TRIGGER_RIGHT):
 		var i := 0 if e.axis == JOY_AXIS_TRIGGER_LEFT else 1
 		var down: bool = e.axis_value > 0.5
-		if down and not _trig[i]:
+		if down and not _trig[i] and _room == null:
 			hero.want_skill("charge" if i == 0 else "wave", _pad_aim())
 		_trig[i] = down
 
@@ -534,6 +563,7 @@ func _physics_process(_delta: float) -> void:
 	var run := Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER)
 	if _fallen > 0.0:
 		v = Vector2.ZERO
+	_push_up = v.y < -0.5
 	hero.set_move_input(v.limit_length(1.0), run)
 
 
@@ -543,6 +573,10 @@ func _process(delta: float) -> void:
 	if _film:
 		_film_step(delta)
 	day_t = fposmod(day_t + delta / DAY_LEN, 1.0)
+	if _room != null:                               # Claude, 2026-12-06: inside a building, the world waits
+		_inside_step(delta)
+		_update_hud()
+		return
 	cam.position = hero.global_position + hero.velocity * 0.12
 	cam.position = _boss_frame(cam.position)
 	if not _film:
@@ -552,6 +586,7 @@ func _process(delta: float) -> void:
 		if _fallen <= 0.0:
 			_rise()
 	_update_light(delta)
+	_check_doors(delta)
 	_update_region(delta)
 	_update_critters(delta)
 	_update_see_through(delta)
@@ -976,12 +1011,15 @@ func _update_hud() -> void:
 	minimap.size = Vector2(s, s)
 	minimap.position = Vector2(vp.x - s - 14, 14) if not _big_map else (vp - Vector2(s, s)) * 0.5
 	_note.position = Vector2(18, vp.y - 160)
+	_hint.position = Vector2(vp.x * 0.5 - 300.0, vp.y - 150.0)
+	_hint.size = Vector2(600.0, 30.0)
+	minimap.visible = _room == null
 	_bars.queue_redraw()
 	if Time.get_ticks_msec() / 1000.0 > _note_until:
 		_note.text = ""
 	var hours := int(day_t * 24.0)
 	var mins := int(fmod(day_t * 24.0 * 60.0, 60.0))
-	var zone: Dictionary = world.zone_at(hero.global_position)
+	var zone: Dictionary = world.zone_at(hero.global_position if _room == null else _room_door[0])
 	var reg := ""
 	for r in ed.get("regions", []):
 		if int(r["id"]) == _region:
@@ -1049,6 +1087,7 @@ func _draw_edge() -> void:
 ## trees and buildings standing in front of the hero or a companion turn see-through, so the party is never lost
 ## behind a forest or a house
 func _on_piece(node: Node2D, _id: int, p: Dictionary) -> void:
+	_door_of(node, p)
 	var base := str(p.get("name", "")).rsplit("_", true, 1)[0]
 	if WINDOW.has(base):
 		var w: Array = WINDOW[base]
@@ -1092,6 +1131,13 @@ func _update_see_through(delta: float) -> void:
 					arr.remove_at(i)
 			if arr.is_empty():
 				_tall.erase(cell)
+		for cell in _doors.keys():
+			var dl: Array = _doors[cell]
+			for i in range(dl.size() - 1, -1, -1):
+				if not is_instance_valid(dl[i][3]):
+					dl.remove_at(i)
+			if dl.is_empty():
+				_doors.erase(cell)
 		for cell in _blights.keys():
 			var bl: Array = _blights[cell]
 			for i in range(bl.size() - 1, -1, -1):
@@ -1268,6 +1314,22 @@ func _film_setup() -> void:
 			["The Cinder Pits", 2.0, 0.92, Vector2.ZERO, "Sunflare at night", {"pack": ["cultist", "skel", "skel", "knight", "rat"], "skill": "sunflare", "at": 60, "after": 0.05}],
 			["Sun's Core Rim", 2.0, 0.50, Vector2.ZERO, "the Gloam Warden, a boss", {"pack": ["warden"], "watch": true, "idle": true, "wait": 260}],
 		]
+	if a.size() > 2 and a[2] == "inside":
+		# Claude, 2026-12-06: into the buildings: each shot walks into the nearest building of a kind (or stands at its door)
+		_film_list = [
+			["Wick's End", 2.0, 0.78, Vector2.ZERO, "at the tavern's door, at dusk", {"door": "tavern", "wait": 400}],
+			["Wick's End", 2.0, 0.80, Vector2.ZERO, "inside the tavern: its outline, the bar and keeper, the hearth", {"inside": "tavern", "wait": 400}],
+			["Wick's End", 2.0, 0.82, Vector2.ZERO, "at the bar: rent a room, hear a rumour", {"inside": "tavern", "use": "inn", "wait": 400}],
+			["Wick's End", 2.0, 0.50, Vector2.ZERO, "the smithy by day: forge, anvil, the smith", {"inside": "smithy", "use": "sharpen", "wait": 400}],
+			["Wick's End", 2.0, 0.86, Vector2.ZERO, "the chapel at night: altar, pews, candles", {"inside": "chapel", "wait": 400}],
+			["Wick's End", 2.0, 0.45, Vector2.ZERO, "a cottage in the morning: bed, hearth, table", {"inside": "house", "use": "rest", "wait": 400}],
+			["Wick's End", 2.0, 0.55, Vector2.ZERO, "the mill", {"inside": "windmill", "wait": 400}],
+			["Lanternmoss", 2.0, 0.84, Vector2.ZERO, "a stilt hut in the Mirewood", {"inside": "stilt", "wait": 400}],
+			["Emberhold", 2.0, 0.60, Vector2.ZERO, "the great hall of the mountain city", {"inside": "keep", "wait": 400}],
+			["Emberhold", 2.0, 0.40, Vector2.ZERO, "a stone house in the snow", {"inside": "stonehouse", "wait": 400}],
+			["Thornwall Keep", 2.0, 0.50, Vector2.ZERO, "a round tower", {"inside": "tower", "use": "lookout", "wait": 400}],
+			["Calder's Lighthouse", 2.0, 0.74, Vector2.ZERO, "the lighthouse", {"inside": "lighthouse", "wait": 400}],
+		]
 	if a.size() > 2 and a[2] == "dragon":
 		# Hoarwing at Rimecrown Keep: each shot sets her up, forces a move, and snaps it at its moment
 		_film_list = [
@@ -1297,6 +1359,10 @@ func _film_step(_delta: float) -> void:
 			_film_snap()
 		return
 	_film_i += 1
+	if _room != null:
+		_leave()
+	_film_t = 0
+	_film_phase = 0
 	if _film_i >= _film_list.size():
 		print("ED_FILM " + JSON.stringify({"shots": _film_out, "critters": _critters.size()}))
 		get_tree().quit()
@@ -1326,6 +1392,8 @@ func _film_step(_delta: float) -> void:
 	_film_pack.clear()
 	if s.size() > 5 and s[5].has("dragon"):
 		_film_dragon_setup(s[5], pos)
+	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door")):
+		_film_wait = int(s[5].get("wait", 400))
 	elif s.size() > 5:
 		var f: Dictionary = s[5]
 		_film_wait = int(f.get("wait", 150))
@@ -1413,6 +1481,8 @@ func _film_dragon(f: Dictionary) -> bool:
 func _film_fight(f: Dictionary) -> bool:
 	if f.has("dragon"):
 		return _film_dragon(f)
+	if f.has("inside") or f.has("door"):
+		return _film_inside(f)
 	var foe = null
 	var bd := 1e9
 	for e in combat.enemies:
@@ -1465,4 +1535,342 @@ func _film_snap() -> void:
 			"ember": int(combat.ember), "level": combat.level, "foes": combat.enemies.size(), "act": hero.act,
 			"telling": combat.enemies.filter(func(e): return is_instance_valid(e) and e.state == "tell").size(),
 			"dragon": {} if _dragon == null or not is_instance_valid(_dragon) else {"state": _dragon.state, "move": _dragon._move,
-				"hp": int(_dragon.hp), "hp_max": int(_dragon.hp_max), "ice": combat.ice.size(), "spared": _dragon.spared}}})
+				"hp": int(_dragon.hp), "hp_max": int(_dragon.hp_max), "ice": combat.ice.size(), "spared": _dragon.spared}},
+		"room": {} if _room == null else {"kind": _room.kind, "w": _room.W, "d": _room.D, "uses": _room.uses.size(),
+			"things": _room.actors.get_child_count(), "lights": _room.lights.size(), "mirrored": _room.flip, "piece": _room_door[1]},
+		"hint": _hint.text})
+
+
+# ------------------------------------------------------------------------------------------------ inside buildings
+## Claude, 2026-12-06: houses, taverns, smithies, chapels, keeps, towers, lighthouses, windmills and swamp huts open their
+## doors. Each room has the building's own outline (see interior.gd); walking up into a door goes in, walking down out
+## of the doorway comes out.
+const ROOM_NAME := {"house": "a cottage", "stonehouse": "a stone house", "tavern": "the tavern", "smithy": "the smithy",
+	"chapel": "the chapel", "keep": "the great hall", "tower": "the tower", "lighthouse": "the lighthouse",
+	"windmill": "the mill", "stilt": "a stilt hut"}
+
+
+func _load_interiors() -> void:
+	var bj := "res://assets/buildings.json"
+	if FileAccess.file_exists(bj):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(bj))
+		if d is Dictionary:
+			_bld = d
+	var ij := "res://assets/interior.json"
+	if FileAccess.file_exists(ij):
+		var r = JSON.parse_string(FileAccess.get_file_as_string(ij))
+		if r is Dictionary:
+			_int_rects = r
+	var ip := "res://assets/interior.png"
+	if ResourceLoader.exists(ip):
+		_int_atlas = load(ip)
+	elif FileAccess.file_exists(ip):                 # fetched but not imported yet: read the png itself
+		var img := Image.load_from_file(ProjectSettings.globalize_path(ip))
+		if img != null and not img.is_empty():
+			_int_atlas = ImageTexture.create_from_image(img)
+	if _int_atlas == null:
+		_bld = {}                                    # no pictures for the insides yet: the doors stay shut
+
+
+## a building piece the world has just made: if it can be entered, remember where its door is
+func _door_of(node: Node2D, p: Dictionary) -> void:
+	var name := str(p.get("name", ""))
+	if not _bld.has(name):
+		return
+	var info: Dictionary = _bld[name]
+	var spr: Sprite2D = node as Sprite2D
+	if spr == null:
+		for ch in node.get_children():
+			if ch is Sprite2D:
+				spr = ch
+	var mirrored := spr != null and spr.flip_h
+	var wp := node.position
+	var par := node.get_parent()
+	if par is Node2D:
+		wp += (par as Node2D).position
+	var d: Array = info["door"]
+	var at := wp + Vector2(float(d[0]) * (-1.0 if mirrored else 1.0), float(d[1]))
+	var cell := Vector2i(floori(at.x / SEE_CELL), floori(at.y / SEE_CELL))
+	if not _doors.has(cell):
+		_doors[cell] = []
+	_doors[cell].append([at, name, mirrored, node])
+
+
+func _check_doors(delta: float) -> void:
+	_door_cool = maxf(0.0, _door_cool - delta)
+	_hint.text = ""
+	if _fallen > 0.0 or _bld.is_empty():
+		return
+	var hp: Vector2 = hero.global_position
+	var c := Vector2i(floori(hp.x / SEE_CELL), floori(hp.y / SEE_CELL))
+	var best: Array = []
+	var bd := 1e9
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			for d in _doors.get(c + Vector2i(dx, dy), []):
+				var rel: Vector2 = hp - d[0]
+				if absf(rel.x) < 60.0 and rel.y > -12.0 and rel.y < 70.0:
+					var dist := rel.length()
+					if dist < bd:
+						bd = dist
+						best = d
+	if best.is_empty():
+		return
+	var room: String = ROOM_NAME.get(str(_bld[best[1]]["room"]), "inside")
+	var rel2: Vector2 = hp - best[0]
+	var foes := false
+	for e in combat.enemies:
+		if is_instance_valid(e) and not e.dead and e.state in ["chase", "tell", "attack"] and e.global_position.distance_to(hp) < 420.0:
+			foes = true
+	if foes:
+		_hint.text = "Foes at your back - the door stays shut"
+		return
+	_hint.text = "Walk up to enter %s" % room
+	if not _film and _door_cool <= 0.0 and absf(rel2.x) < 24.0 and rel2.y < 40.0 and (_push_up or hero.velocity.y < -30.0):
+		_enter(best)
+
+
+func _enter(d: Array) -> void:
+	var info: Dictionary = _bld[d[1]]
+	var r = Interior.new()
+	r.info = info
+	r.flip = d[2]
+	r.atlas = _int_atlas
+	r.rects = _int_rects
+	r.shader_code = DARK_SHADER
+	r.seed_n = int(d[0].x) * 7919 + int(d[0].y) * 31
+	r.position = INSIDE_AT
+	add_child(r)
+	r.setup()
+	_room = r
+	_room_door = d
+	_room_zoom = cam.zoom.x
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	world.visible = false
+	for a in [hero, pip, ione]:
+		if a != null:
+			a.reparent(r.actors, false)
+			a.world = null
+	hero.global_position = r.global_position + r.entry()
+	hero.velocity = Vector2.ZERO
+	if pip != null:
+		pip.global_position = hero.global_position + Vector2(-22, 2)
+	if ione != null:
+		ione.global_position = hero.global_position + Vector2(22, 2)
+	for e in combat.enemies:
+		if is_instance_valid(e) and not e.dead and e.has_method("calm"):
+			e.calm()
+	cam.zoom = Vector2.ONE * maxf(cam.zoom.x, 2.0)
+	_inside_cam()
+	cam.reset_smoothing()
+	combat.ice.clear()
+	combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.45)
+	_air_visible(false)
+	_say("You step into %s." % ROOM_NAME.get(str(info["room"]), "the building"))
+
+
+func _leave() -> void:
+	var d := _room_door
+	var out: Vector2 = d[0] + Vector2(0, 30)
+	world.process_mode = Node.PROCESS_MODE_INHERIT
+	world.visible = true
+	for a in [hero, pip, ione]:
+		if a != null:
+			a.reparent(world._entities, false)
+			a.world = world
+	hero.global_position = out
+	hero.velocity = Vector2.ZERO
+	if pip != null:
+		pip.global_position = out + Vector2(-24, 18)
+	if ione != null:
+		ione.global_position = out + Vector2(24, 18)
+	_room.queue_free()
+	_room = null
+	_use_here = []
+	cam.zoom = Vector2.ONE * _room_zoom
+	cam.position = hero.global_position
+	cam.reset_smoothing()
+	_door_cool = 1.0
+	combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.4)
+	_air_visible(true)
+
+
+func _air_visible(on: bool) -> void:
+	for n in _air:
+		var p = _air[n]
+		if is_instance_valid(p):
+			p.visible = on
+	if _edge != null:
+		_edge.visible = on
+
+
+func _inside_cam() -> void:
+	var r = _room
+	var view := get_viewport().get_visible_rect().size / cam.zoom
+	var cp: Vector2 = hero.global_position
+	var w: float = r.W * T
+	var h: float = (r.D + Interior.FACE) * T
+	if w + 2.0 * T <= view.x:
+		cp.x = r.global_position.x + w * 0.5
+	else:
+		cp.x = clampf(cp.x, r.global_position.x + view.x * 0.5 - T, r.global_position.x + w - view.x * 0.5 + T)
+	if h + 2.0 * T <= view.y:
+		cp.y = r.global_position.y + (r.D - Interior.FACE) * T * 0.5
+	else:
+		cp.y = clampf(cp.y, r.global_position.y - Interior.FACE * T + view.y * 0.5 - T, r.global_position.y + r.D * T - view.y * 0.5 + T)
+	cam.position = cp
+
+
+func _inside_step(_delta: float) -> void:
+	var r = _room
+	_inside_cam()
+	var sky := _sky()
+	var local: Vector2 = hero.global_position - r.global_position
+	r.shade(sky[0], sky[1], local, hero.lantern)
+	_use_here = r.use_near(local)
+	_hint.text = ("E  " + str(_use_here[2])) if not _use_here.is_empty() else ""
+	if local.y > r.D * T + 2.0 and not _film:
+		_leave()
+
+
+## what the hero does with the thing at hand
+func _use() -> void:
+	if _room == null or _use_here.is_empty():
+		return
+	var u: Array = _use_here
+	var key := "%d,%d,%s" % [int(_room_door[0].x), int(_room_door[0].y), str(u[1])]
+	var now := _now()
+	match str(u[1]):
+		"rest", "inn":
+			combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 1.4)
+			combat.hp = combat.hp_max
+			combat.ember = 100.0
+			hero.chill_t = 0.0
+			day_t = 0.29 if (day_t > 0.62 or day_t < 0.25) else fposmod(day_t + 0.25, 1.0)
+			if str(u[1]) == "inn":
+				_say("You rent a room and sleep. Over breakfast: " + _rumour())
+			else:
+				_say("You sleep a while. Mended, and the Ember full.")
+		"warm":
+			hero.chill_t = 0.0
+			combat.heal(combat.hp_max * 0.2)
+			_say("The fire's warmth soaks into your bones.")
+		"chest":
+			if _used_at.has(key):
+				_say("The chest is empty now.")
+				return
+			_used_at[key] = now
+			var gain: int = 20 + 10 * combat.level
+			combat.give_xp(gain)
+			combat.ember = minf(100.0, combat.ember + 30.0)
+			combat.number(hero.global_position + Vector2(0, -70), "+%d xp" % gain, Color(0.75, 0.9, 1.0), false)
+			_say("In the chest: a flask of ember-oil and an old keepsake (+%d xp)." % gain)
+		"sharpen":
+			combat.honed_t = 300.0
+			combat.sparks(hero.global_position + Vector2(0, -30), Vector2.UP, Color(1.0, 0.7, 0.3), 14, 0.8)
+			_say("The smith hones your blade: +25% damage for five minutes.")
+		"bless":
+			combat.hp = combat.hp_max
+			combat.ember = 100.0
+			hero.chill_t = 0.0
+			combat.ward_t = 300.0
+			combat.bloom(hero.global_position + Vector2(0, -24), 70.0, Color(1.0, 0.92, 0.6), 0.8)
+			_say("A blessing of the old sun: mended, and a fifth less harm for five minutes.")
+		"lookout":
+			var reach := 60.0 if str(_bld[_room_door[1]]["room"]) == "lighthouse" else 45.0
+			minimap.reveal(_room_door[0], reach)
+			_say("From up high you see the land for %d tiles around. Your map is filled in." % int(reach))
+		"bread":
+			combat.heal(combat.hp_max * 0.4)
+			_say("Warm bread from the mill. You feel stronger.")
+		"brew":
+			combat.heal(combat.hp_max * 0.3)
+			hero.chill_t = 0.0
+			_say("The bitter brew burns going down, and the cold leaves you.")
+		"talk":
+			_say(_talk())
+
+
+## the innkeeper's rumour: the nearest place worth the walk that the map does not show yet, marked on it
+func _rumour() -> String:
+	var at: Vector2 = _room_door[0]
+	if _dragon_done == "":
+		var rk: Dictionary = world.place("Rimecrown Keep")
+		if not rk.is_empty() and at.distance_to(Vector2(rk["x"], rk["y"])) < 700.0 * T:
+			var v0: Vector2 = Vector2(rk["x"], rk["y"]) - at
+			if randf() < 0.35:
+				minimap.reveal(Vector2(rk["x"], rk["y"]), 8.0)
+				return "\"A frost drake sleeps at Rimecrown Keep, %s. Fire is the only thing she fears.\"" % _dir_words(v0)
+	var found := {}
+	for f in minimap.found_places():
+		found[str(f["name"])] = true
+	var best := {}
+	var bd := 1e18
+	for p in ed.get("places", []):
+		if not str(p["kind"]) in ["crypt", "dungeon", "lair", "castle", "landmark", "shrine", "lighthouse"]:
+			continue
+		if found.has(str(p["name"])):
+			continue
+		var pos := Vector2(float(p["x"]), float(p["y"])) * T
+		var dd := at.distance_squared_to(pos)
+		if dd < bd:
+			bd = dd
+			best = p
+	if best.is_empty():
+		return "\"You've seen more of this land than I ever will.\""
+	var bp := Vector2(float(best["x"]), float(best["y"])) * T
+	minimap.reveal(bp, 6.0)
+	return "\"Folk speak of %s, %s. It's on your map now.\"" % [str(best["name"]), _dir_words(bp - at)]
+
+
+func _dir_words(v: Vector2) -> String:
+	var names := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+	var i := int(round(fposmod(v.angle(), TAU) / (TAU / 8.0))) % 8
+	var tiles := v.length() / T
+	var far := "a short walk" if tiles < 60.0 else "a day's walk" if tiles < 220.0 else "far"
+	return "%s to the %s" % [far, names[i]]
+
+
+func _talk() -> String:
+	var lines := ["\"Keep your lantern lit. The Gloam comes closer every winter.\"",
+		"\"My brother went to the crypt on the hill. He never came back up.\"",
+		"\"The smith can put an edge on that blade, if you ask.\"",
+		"\"Rest here if you like. The fire is the one thing we have plenty of.\"",
+		"\"They say the old sun is not dead, only sleeping, under the Maw.\""]
+	return lines[int(absf(_room_door[0].x + _room_door[0].y)) % lines.size()]
+
+
+## the film's autopilot for a building shot: find the nearest building of the kind, go in (or stand at its door)
+func _film_inside(f: Dictionary) -> bool:
+	_film_t += 1
+	hero.set_move_input(Vector2.ZERO)
+	if _film_phase == 0:
+		if _film_t < 50:
+			return false
+		var want := str(f.get("inside", f.get("door", "")))
+		var best: Array = []
+		var bd := 1e18
+		for cell in _doors:
+			for d in _doors[cell]:
+				if is_instance_valid(d[3]) and str(_bld[d[1]]["room"]) == want:
+					var dd: float = d[0].distance_squared_to(hero.global_position)
+					if dd < bd:
+						bd = dd
+						best = d
+		if best.is_empty():
+			return _film_t > 160
+		if f.has("door"):
+			hero.global_position = best[0] + Vector2(0, 34)
+			cam.position = hero.global_position
+			cam.reset_smoothing()
+		else:
+			_enter(best)
+		_film_phase = 1
+		_film_t = 0
+		return false
+	if f.has("use") and _room != null and _film_t == 20:
+		for u in _room.uses:
+			if str(u[1]) == str(f["use"]):
+				hero.global_position = _room.global_position + u[0]
+				break
+	return _film_t >= int(f.get("settle", 60))

@@ -45,6 +45,8 @@ var _clock := 0.0
 var _flash_layer: ColorRect
 var ice: Array = []                   # frost on the ground (a dragon's breath): [pos, radius, seconds left]
 var _ice_layer: Node2D
+var honed_t := 0.0                    # Claude, 2026-12-06: a smith's honing (+25% damage), seconds left
+var ward_t := 0.0                     # a chapel's blessing (a fifth less harm), seconds left
 
 
 func _ready() -> void:
@@ -86,6 +88,8 @@ func _make_dot(r: int, soft: bool) -> Texture2D:
 func _process(delta: float) -> void:
 	_clock += delta
 	_iframes = maxf(0.0, _iframes - delta)
+	honed_t = maxf(0.0, honed_t - delta)
+	ward_t = maxf(0.0, ward_t - delta)
 	for k in cooldowns:
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	trauma = maxf(0.0, trauma - delta * 1.2)
@@ -169,7 +173,7 @@ func release_token(e) -> void:
 
 
 func hero_damage() -> float:
-	return 10.0 + 2.2 * (level - 1)
+	return (10.0 + 2.2 * (level - 1)) * (1.25 if honed_t > 0.0 else 1.0)
 
 
 ## the hero's blow lands on every enemy in an arc (arc 360 = all round). opts: mult, kb, stop (frames), stagger,
@@ -252,8 +256,13 @@ func _killed(e) -> void:
 	hero.freeze_t = maxf(hero.freeze_t, 0.12 if (e.elite or e.boss) else 0.05)
 	trauma = minf(1.0, trauma + (0.5 if e.boss else 0.25 if e.elite else 0.1))
 	var gain: int = (6 + 3 * e.level) * (15 if e.boss else 3 if e.elite else 1)
-	xp += gain
 	number(e.global_position + Vector2(0, -e.body_h - 18), "+%d xp" % gain, Color(0.75, 0.9, 1.0), false)
+	give_xp(gain)
+
+
+## experience from anything (a kill, a found chest): levels come as it fills
+func give_xp(gain: int) -> void:
+	xp += gain
 	while xp >= xp_need():
 		xp -= xp_need()
 		level += 1
@@ -272,7 +281,7 @@ func xp_need() -> int:
 func hurt_hero(dmg: float, from: Vector2) -> void:
 	if hero == null or hero.invulnerable or _iframes > 0.0 or hp <= 0.0:
 		return
-	dmg = roundf(dmg * randf_range(0.92, 1.08))
+	dmg = roundf(dmg * randf_range(0.92, 1.08) * (0.8 if ward_t > 0.0 else 1.0))
 	hp -= dmg
 	hurt_taken += dmg
 	last_fight = _clock
