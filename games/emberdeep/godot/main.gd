@@ -544,6 +544,7 @@ func _process(delta: float) -> void:
 		_film_step(delta)
 	day_t = fposmod(day_t + delta / DAY_LEN, 1.0)
 	cam.position = hero.global_position + hero.velocity * 0.12
+	cam.position = _boss_frame(cam.position)
 	if not _film:
 		_boss_camera(delta)
 	if _fallen > 0.0:
@@ -612,6 +613,10 @@ func _update_light(delta: float) -> void:
 		var hp: Vector2 = hero.global_position + Vector2(0, -20)
 		pos.append(Color(hp.x, hp.y, 190.0 + 6.0 * sin(now * 5.3), 0.95))
 		cols.append(Color(1.0, 0.83, 0.56, 1.0))
+	if _dragon != null and is_instance_valid(_dragon) and not _dragon.dead:   # Claude, 2026-12-06: her own cold
+		var dp: Vector2 = _dragon.position - Vector2(0, _dragon.body_h * 0.5)  # glow, so she reads at night
+		pos.append(Color(dp.x, dp.y, 230.0 + 10.0 * sin(now * 1.7), 0.75))
+		cols.append(Color(0.55, 0.8, 1.0, 1.0))
 	for item in near:
 		if pos.size() >= MAX_LIGHTS:
 			break
@@ -751,6 +756,16 @@ func _spawn_dragon(at: Vector2):
 		_dragon_done = "spared"
 		_say("Hoarwing yields. A Dragon Egg is yours - hatch it at the Homestead."))
 	return d
+
+
+## Claude, 2026-12-06: near a dragon the view is framed between the hero and her body, so both stay on screen
+func _boss_frame(at: Vector2) -> Vector2:
+	if _dragon == null or not is_instance_valid(_dragon) or _dragon.dead:
+		return at
+	var mid: Vector2 = _dragon.position - Vector2(0, _dragon.body_h * 0.55)
+	var d: float = hero.global_position.distance_to(_dragon.position)
+	var w: float = clampf((18.0 * T - d) / (6.0 * T), 0.0, 1.0) * 0.45
+	return at.lerp(mid, w)
 
 
 ## the boss camera: a dragon fight pulls the view out to 1.4 (never past it), and lets go after
@@ -1259,7 +1274,7 @@ func _film_setup() -> void:
 			["Rimecrown Keep", 1.4, 0.40, Vector2.ZERO, "Hoarwing asleep on her nest", {"dragon": "sleep", "hero": Vector2(0, 12), "wait": 90}],
 			["Rimecrown Keep", 1.4, 0.42, Vector2.ZERO, "she wakes with a roar", {"dragon": "wake", "hero": Vector2(2, 6)}],
 			["Rimecrown Keep", 1.4, 0.44, Vector2.ZERO, "Rime Lane: the breath's warning on the ground", {"dragon": "lane", "hero": Vector2(7, 3), "snap": "tell", "at": 0.8}],
-			["Rimecrown Keep", 1.4, 0.46, Vector2.ZERO, "the frost breath, leaving ice", {"dragon": "lane", "hero": Vector2(7, 3), "snap": "act", "at": 0.6}],
+			["Rimecrown Keep", 1.4, 0.46, Vector2.ZERO, "the frost breath, leaving ice", {"dragon": "lane", "hero": Vector2(7, 3), "snap": "act", "at": 0.6, "wait": 480}],
 			["Rimecrown Keep", 1.4, 0.48, Vector2.ZERO, "Tail Scythe", {"dragon": "tail", "hero": Vector2(-3, 1), "snap": "tell", "at": 0.5}],
 			["Rimecrown Keep", 1.4, 0.80, Vector2.ZERO, "phase 2 at dusk: Eave Shake (icicles)", {"dragon": "eave", "hp": 0.55, "hero": Vector2(5, 3), "snap": "tell", "at": 0.85}],
 			["Rimecrown Keep", 1.4, 0.82, Vector2.ZERO, "Wing Chill (a gust that shoves, no harm)", {"dragon": "gust", "hp": 0.55, "hero": Vector2(3, 1), "snap": "act", "at": 0.08}],

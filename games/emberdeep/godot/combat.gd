@@ -525,7 +525,7 @@ func safe_spot(center: Vector2, radius: float, sec: float) -> Node2D:
 	t.radius = radius
 	t.total = sec
 	t.safe = true
-	_fx(t, 41)
+	_fx(t, 42)
 	return t
 
 
@@ -584,10 +584,13 @@ class Telegraph extends Node2D:
 	func _draw() -> void:
 		var u := clampf(t / maxf(total, 0.01), 0.0, 1.0)
 		var flash := 1.0 if t > total else 0.0
-		if safe:
+		if safe:                                  # Claude, 2026-12-06: bright and pulsing, on top of the red
 			var so := _shape(radius)
-			draw_colored_polygon(so, Color(0.4, 0.75, 1.0, 0.22 + 0.15 * sin(t * 8.0)))
-			draw_polyline(so + PackedVector2Array([so[0]]), Color(0.7, 0.9, 1.0, 0.85), 2.0)
+			var pulse := 0.5 + 0.5 * sin(t * 7.0)
+			draw_colored_polygon(so, Color(0.45, 0.85, 1.0, 0.42 + 0.18 * pulse))
+			draw_polyline(so + PackedVector2Array([so[0]]), Color(0.85, 0.97, 1.0, 1.0), 3.0)
+			var inner := _shape(radius * (0.35 + 0.5 * fmod(t * 0.9, 1.0)))
+			draw_polyline(inner + PackedVector2Array([inner[0]]), Color(1.0, 1.0, 1.0, 0.7 * (1.0 - fmod(t * 0.9, 1.0))), 2.0)
 			return
 		var outline := _shape(radius)
 		draw_polyline(outline + PackedVector2Array([outline[0]]), Color(1.0, 0.25, 0.15, 0.55 + 0.4 * flash), 2.0)

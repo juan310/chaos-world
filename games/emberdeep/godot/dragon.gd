@@ -332,7 +332,7 @@ func _begin(m: String) -> void:
 			_rimefall_done = true
 			_safe_at = position + Vector2(-_face * (_w * 0.25), 30.0)
 			_tel = combat.telegraph(position, 13.0 * T, tt)
-			_tel2 = [combat.safe_spot(_safe_at, 52.0, tt + 0.3)]
+			_tel2 = [combat.safe_spot(_safe_at, 64.0, tt + 0.3)]  # Claude, 2026-12-06: wider, easier to read
 			combat.number(position + Vector2(0, -_h - 24), "RIMEFALL - hide under her wing!", Color(0.8, 0.95, 1.0), true)
 
 
@@ -386,10 +386,10 @@ func _act_start() -> void:
 				var a := TAU * i / 40.0
 				for rr in [3.0, 6.0, 9.0, 12.0]:
 					var at: Vector2 = position + Vector2(cos(a), sin(a) * 0.62) * rr * T
-					if at.distance_to(_safe_at) > 60.0:
+					if at.distance_to(_safe_at) > 72.0:
 						combat.add_ice(at, 1.6 * T, 30.0)
 			combat.ring(position, 13.0 * T, FROST, 0.6, 14.0, 0.95)
-			if not combat.in_ellipse(_safe_at, hp_at, 56.0):
+			if not combat.in_ellipse(_safe_at, hp_at, 68.0):
 				combat.hurt_hero(dmg * 1.6, position)
 			_drop_tels()
 
