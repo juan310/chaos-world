@@ -132,13 +132,13 @@ NATURE = [
 ]
 # buildings: (art name, seed, scale, footprint radius in tiles, collider radius as a share of the width)
 BUILD = {
-    "h_house": ((11, 22, 33), 1.0, 2.0), "h_stonehouse": ((11, 22), 1.0, 2.0), "h_tavern": ((11,), 1.0, 2.6),
-    "h_smithy": ((11,), 1.0, 2.4), "h_stilt": ((11, 22), 1.0, 2.0), "h_tent": ((11,), 0.75, 1.4),
-    "h_lighthouse": ((11,), 1.5, 2.2), "h_dock": ((11,), 1.0, 2.0), "h_ship": ((11,), 2.0, 4.2),
-    "h_keep": ((11,), 2.0, 4.4), "h_tower": ((11, 22), 1.0, 1.8), "h_wall": ((11,), 1.0, 1.8),
-    "h_crypt": ((11,), 1.0, 2.2), "h_cave": ((11,), 1.0, 2.2), "h_beacon": ((11,), 1.0, 1.6),
-    "h_well": ((11,), 0.5, 1.0), "h_windmill": ((11,), 1.0, 2.0), "h_chapel": ((11,), 1.0, 2.4),
-    "h_stall": ((11,), 0.5, 1.2), "h_statue": ((11,), 0.75, 1.2),
+    "h_house": ((11, 22, 33, 44), 1.0, 2.0), "h_stonehouse": ((33, 44), 1.0, 2.0), "h_tavern": ((11, 44), 1.0, 2.6),
+    "h_smithy": ((33, 44), 1.0, 2.4), "h_stilt": ((33,), 1.0, 2.0), "h_tent": ((33, 44), 0.75, 1.4),
+    "h_lighthouse": ((22, 33, 44), 1.5, 2.2), "h_dock": ((33, 44), 1.0, 2.0), "h_ship": ((33, 44), 2.0, 4.2),
+    "h_keep": ((22, 33, 44), 2.0, 4.4), "h_tower": ((11, 33, 44), 1.0, 1.8), "h_wall": ((11, 33, 44), 1.0, 1.8),
+    "h_crypt": ((22, 33, 44), 1.0, 2.2), "h_cave": ((11, 33, 44), 1.0, 2.2), "h_beacon": ((33, 44), 1.0, 1.6),
+    "h_well": ((33,), 0.5, 1.0), "h_windmill": ((11, 33), 1.0, 2.0), "h_chapel": ((33, 44), 1.0, 2.4),
+    "h_stall": ((33, 44), 0.5, 1.2), "h_statue": ((11, 22, 33, 44), 0.75, 1.2),
 }
 PICKS = {}            # (filled in after looking at the art: name -> seeds; else BUILD's seeds)
 

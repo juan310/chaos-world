@@ -16,7 +16,11 @@ GAME = ["project.godot", "main.tscn", "main.gd", "hero.gd", "follower.gd", "crit
 TOOLS = ["continent.py", "build_world.py", "setup_godot.py"]
 SF = os.path.join(os.environ["LOCALAPPDATA"], "ClaudeEyesStudio", "app", "eyeslib", "sprite", "godot")
 SF_FILES = ["sf_world.gd", "sf_minimap.gd", "sf_mover.gd", "sf_skeleton.gd", "sf_skeleton_node.gd", "sf_fx.gd", "sf_directions.gd"]
-GODOT = os.path.join(os.environ["LOCALAPPDATA"], "Microsoft", "WinGet", "Links", "godot_console.exe")
+sys.path.insert(0, os.path.join(os.environ["LOCALAPPDATA"], "ClaudeEyesStudio", "app"))
+# the Godot SightForge uses: the real exe in its own folder (the .NET build looks for its assemblies beside it; run
+# through WinGet's link it stops on a ".NET assemblies not found" window)
+from eyeslib.sprite.godotpreview import find_godot  # noqa: E402
+GODOT = find_godot() or ""
 
 
 def fetch(url, dst):
