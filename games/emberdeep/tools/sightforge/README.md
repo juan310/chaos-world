@@ -29,6 +29,20 @@ The scripts live on the studio PC in `Documents\Emberdeep-SightForge\`:
   between `SIGHTFORGE ASSETS START/END` in `src.html` (`build_assets.py`). The game builds the second bat and skeleton
   poses from one picture (`flapC`, `stepC`). See `batch2_sheet.png` (unlit, 4x) and `batch2_in_game.png`.
 
+- **Companions** (runs `20261205_223810_companions`, `..._224809_...`, `..._225214_...`): the eight companions of
+  the design bible in the chibi battle-sprite style Sir picked (big heads, bright colours, big weapons, about 56 px
+  tall). `gen_companions.py` (on the PC; copy in `companions/`) draws 4-5 seeds each in two ways: painted art (the
+  pixel-art LoRA switched off) and SightForge's pixel mode. The pixel-mode pictures won: the model draws on an even
+  8 px grid, so `companions/px.py` rebuilds that grid, halves it by the most common colour per block, keeps 30-40
+  colours (k-means in Lab), removes the ground shadow and stray pixels, and adds a dark sel-out outline.
+  `put_comp.py` writes the PNGs into `src.html` (Companions tab). Picks: Pip s33, Ione s33, Kestrel s44, Tova s33,
+  Briar s44 (first run); Ashka s66, Nan s66, Morrow s66 (redo runs with sharper prompts: her spear, an old witch,
+  ram horns). See `companions_sheet.png`.
+- **Painted art first, then pixel** (`img2pix.py` on the PC: SightForge's model redraws the painted picture with the
+  pixel LoRA on, strength 0.5). It gives richer designs (Ashka, Ione), but the painted pictures come with soft or
+  busy backgrounds and light clothes merge into them, so the cut is not clean yet. Next time: ask for the painted art
+  on a solid bright green background, then cut on that colour.
+
 ## What we learned
 
 - Large sprites (44-64 px: bosses, portraits, item art) come out well after the cleanup.
