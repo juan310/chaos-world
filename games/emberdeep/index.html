@@ -127,9 +127,14 @@ const P_LEGS={front:[["...kpp..ppk...","...kpp..ppk...","...kpo..opk...","...koo
   ["...kpp..ppk...","...kpp..ppk...","...kpo..opk...","...koo..ook...","....kk..kk...."],["...kpp..ppk...","...kop..ppk...","....ko..ook...",".....k..kk....",".............."]],
  side:[["...kpppk......","...kppppk.....","..kpp.kppk....","..koo..kook...","..kk....kk...."],["...kpppk......","...kpppk......","...kpppk......","...koook......","....kkk......."],
   ["...kpppk......","..kppppk......",".kppk.kpk.....",".kook..kook...",".kk....kk....."],["...kpppk......","...kpppk......","...kpppk......","...koook......","....kkk......."]]};
+// Claude, 2026-12-06: hand edits from the SpriteForge editor (tools/spriteforge_pull.py writes this block).
+// When set, each direction is 4 full 14x20 walk frames and replaces P_TOP + P_LEGS.
+// SPRITEFORGE HERO START
+const P_EDIT=null;
+// SPRITEFORGE HERO END
 const PSPR_CACHE={};
 function playerSprites(cl){const key=cl.join();if(PSPR_CACHE[key])return PSPR_CACHE[key];const pal=Object.assign({},PAL,{H:cl[0],h:cl[1],c:cl[2],C:cl[3]});const out={};
- for(const d of ['down','up','side']){const legs=d==='side'?P_LEGS.side:P_LEGS.front;out[d]=legs.map(l=>polish(spr(P_TOP[d].concat(l),pal)));out[d+'W']=out[d].map(whiteC);}
+ for(const d of ['down','up','side']){const legs=d==='side'?P_LEGS.side:P_LEGS.front;out[d]=(P_EDIT?P_EDIT[d]:legs.map(l=>P_TOP[d].concat(l))).map(r=>polish(spr(r,pal)));out[d+'W']=out[d].map(whiteC);}
  out.left=out.side.map(flipC);out.leftW=out.left.map(whiteC);return PSPR_CACHE[key]=out;}
 const CLOAK_DEFAULT=['#5fb3a0','#2f6f6a','#1f4f4e','#143536'];
 let PSPR=playerSprites(CLOAK_DEFAULT);
