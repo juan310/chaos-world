@@ -279,11 +279,13 @@ def raise_places(m, D, ed, kitnames, T, seed=5):
                         if not (water[yi, xi] and 2.5 <= ldist[yi, xi] <= 6 and free(x, y, fp, taken)):
                             continue
                     else:
-                        if mode == "@" and not (1.0 <= wdist[yi, xi] <= 3.0):
+                        if mode == "@" and not (1.0 <= wdist[yi, xi] <= 3.5):
                             continue
-                        if not free(x, y, fp * 0.9, bad | taken):
+                        # Claude, 2026-12-06: a shore piece stands at the water's edge - only its foot must be on dry
+                        # land, or no dock or lighthouse ever fits at the new sizes
+                        if not free(x, y, min(fp, 1.2) * 0.9 if mode == "@" else fp * 0.9, bad | taken):
                             continue
-                        if mode != "@" and base != "h_cave" and ring > R and kind not in ("crypt", "lair"):
+                        if mode != "@" and base != "h_cave" and ring > R + 2.5 and kind not in ("crypt", "lair"):
                             continue
                     put(base, x, y)
                     mark(x, y, fp)
