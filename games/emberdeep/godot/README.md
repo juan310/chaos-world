@@ -8,9 +8,10 @@ The open world for Emberdeep, built with SightForge Studio on the studio PC. The
 | File | What it does |
 |---|---|
 | `main.gd` | Runs the world: streaming, camera, lava and ice, the Gloam darkness, day and night, settlement lights, region banners, place names, minimap, creatures, and a `film` mode for checks |
-| `hero.gd` | The hero. Smooth walk and run, a dash with i-frames and input buffering, and terrain effects (roads, water, bog, slippery ice) |
-| `follower.gd` | Pip and Sister Ione, who follow the hero, find a way round when stuck, and catch up when left behind |
-| `critter.gd` | Creatures at the world's spawn spots. They wander and watch the hero (combat comes next) |
+| `hero.gd` | The hero. Smooth walk and run, a dash with i-frames and input buffering, terrain effects (roads, water, bog, slippery ice), a 3-hit combo, a charged heavy blow, a dash attack, and the skills Cleave, Charge, Firebolt, Flame Wave and Sunflare |
+| `combat.gd` | The fighting: hit-stop, screen shake, sparks, slashes, rings, damage numbers, ground warnings, bolts, attack turns (2 melee and 2 ranged at once), health, Ember, the Sun meter, experience and levels |
+| `follower.gd` | Pip and Sister Ione, who follow the hero, find a way round when stuck, and catch up when left behind. In a fight Pip goes in with his blade; Ione shoots light and heals |
+| `critter.gd` | Monsters at the world's spawn spots. They wander, then fight: each kind has one clear attack with a warning on the ground, they take turns, and they give up past their leash. The Gloam Warden is a boss with a leap, a sweep, a ring of bolts and a second phase |
 | `assets/sprites.png` | The HD hero, companions and monsters from the browser game |
 
 Files not in this folder:
@@ -27,6 +28,7 @@ python build_world.py                                          # kit + towns + S
 python setup_godot.py                                          # project files + SightForge runtime + import
 godot --path godot                                             # play
 godot --path godot -- film <folder>                            # pictures of 13 places, prints ED_FILM {json}
+godot --path godot -- film <folder> fight                      # pictures of 7 fights
 ```
 
 ## Controls
@@ -36,6 +38,14 @@ godot --path godot -- film <folder>                            # pictures of 13 
 | Walk | WASD or arrow keys | Left stick |
 | Run | Shift | RB |
 | Dash | Space | A |
+| Attack (3-hit combo) | Left click or J | X |
+| Heavy blow (hold to charge) | Right click or K | Y |
+| Cleave | Q | LB |
+| Charge | E | LT |
+| Firebolt | R | B |
+| Flame Wave | F | RT |
+| Sunflare (when the Sun meter is full) | C | Right stick click |
+| Aim | Mouse | Right stick |
 | Zoom | Mouse wheel or +/- | |
 | Map | M | |
 | Lantern | L | |

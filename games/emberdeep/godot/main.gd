@@ -9,15 +9,21 @@ extends Node2D
 ##     cycle, lights in every settlement, a lantern for the hero, region banners, place names, the minimap
 ##   * the air of every region (snow, ash, embers, leaves, fireflies, spores, mist, rain), and trees and buildings
 ##     that let you see the party through them
-## Keys: WASD / arrows walk, Shift runs, Space dashes, mouse wheel or +/- zooms, M map, L lantern, T time, F3 info.
-## Pad: left stick walks, A dashes, RB runs.
-## Film (for checks and pictures): godot --path <project> -- film <shots folder>   prints ED_FILM {json}, quits.
+##   * fighting (combat.gd): the hero's combo, heavy blow, dash attack and skills; monsters that warn, take turns
+##     and fight back; Pip and Ione fighting beside the hero; health, Ember, the Sun meter, levels; a boss bar
+## Keys: WASD / arrows walk, Shift runs, Space dashes, left click or J attacks (hold right click or K for a heavy
+## blow), Q Cleave, E Charge, R Firebolt, F Flame Wave, C Sunflare, mouse wheel or +/- zooms, M map, L lantern,
+## T time, F3 info.
+## Pad: left stick walks, RB runs, A dashes, X attacks, hold Y heavy, LB Cleave, LT Charge, B Firebolt, RT Flame Wave,
+## right stick click Sunflare; the right stick aims.
+## Film (for checks and pictures): godot --path <project> -- film <shots folder> [fight]   prints ED_FILM {json}, quits.
 
 const World = preload("res://sf_world.gd")
 const Minimap = preload("res://sf_minimap.gd")
 const Hero = preload("res://hero.gd")
 const Follower = preload("res://follower.gd")
 const Critter = preload("res://critter.gd")
+const Combat = preload("res://combat.gd")
 const DIR := "res://world/ashen_world/"
 const DAY_LEN := 600.0
 const ZOOMS := [0.25, 0.5, 1.0, 2.0, 3.0]
@@ -101,6 +107,7 @@ void fragment() {
 
 var world: Node2D
 var hero
+var combat
 var pip
 var ione
 var cam: Camera2D
@@ -148,6 +155,12 @@ var _blights := {}                # cell -> [[pos, radius, colour, strength, fli
 var _edge: Control                # glows at the screen's edge toward beacons, towns and dungeons out of sight
 var _edge_marks: Array = []
 var _edge_t := 0.0
+var _dead_until := {}             # spawn key -> time its monster may come back (90 s after it died)
+var _bars: Control                # health, Ember, Sun, experience, skills, the boss's bar
+var _mouse_t := -99.0
+var _trig := [false, false]
+var _fallen := 0.0
+var _film_pack: Array = []
 ## the light a building gives at night: [radius px, colour, strength, flicker, height share]
 const WINDOW := {"h_house": [70.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4], "h_stonehouse": [70.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4],
 	"h_stilt": [65.0, Color(1.0, 0.76, 0.45), 0.75, 0.1, 0.45], "h_tent": [55.0, Color(1.0, 0.62, 0.3), 0.75, 0.15, 0.3],
@@ -329,6 +342,15 @@ func _spawn_party() -> void:
 	cam.position = pos
 	add_child(cam)
 	cam.make_current()
+	combat = Combat.new()
+	combat.hero = hero
+	combat.cam = cam
+	add_child(combat)
+	combat.hero_fell.connect(_on_fell)
+	combat.leveled.connect(func(l): _say("Level %d - stronger, and fully mended" % l))
+	hero.combat = combat
+	pip.combat = combat
+	ione.combat = combat
 
 
 func _make_hud() -> void:
@@ -349,6 +371,11 @@ func _make_hud() -> void:
 	layer.add_child(minimap)
 	minimap.setup(world, hero)
 	minimap.place_found.connect(func(p): _say("Found: " + str(p["name"])))
+	_bars = Control.new()
+	_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bars.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bars.draw.connect(_draw_bars)
+	layer.add_child(_bars)
 	_hud = _label(16, Color(0.95, 0.9, 0.8))
 	_hud.position = Vector2(16, 12)
 	layer.add_child(_hud)
@@ -383,15 +410,44 @@ func _say(t: String) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not _ready_done or _film:
 		return
-	if e is InputEventMouseButton and e.pressed:
-		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+	if _fallen > 0.0:
+		return
+	if e is InputEventMouseMotion:
+		_mouse_t = _now()
+	elif e is InputEventMouseButton:
+		_mouse_t = _now()
+		if e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+			hero.want_attack(_mouse_aim())
+		elif e.button_index == MOUSE_BUTTON_RIGHT:
+			if e.pressed:
+				hero.heavy_down(_mouse_aim())
+			else:
+				hero.heavy_up(_mouse_aim())
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom(1)
-		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom(-1)
+	elif e is InputEventKey and e.keycode == KEY_K and not e.echo:
+		if e.pressed:
+			hero.heavy_down(_key_aim())
+		else:
+			hero.heavy_up(_key_aim())
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_SPACE:
 				hero.want_dash()
+			KEY_J:
+				hero.want_attack(_key_aim())
+			KEY_Q:
+				hero.want_skill("cleave", _key_aim())
+			KEY_E:
+				hero.want_skill("charge", _key_aim())
+			KEY_R:
+				hero.want_skill("firebolt", _key_aim())
+			KEY_F:
+				hero.want_skill("wave", _key_aim())
+			KEY_C:
+				hero.want_skill("sunflare", _key_aim())
 			KEY_EQUAL, KEY_KP_ADD:
 				_zoom(1)
 			KEY_MINUS, KEY_KP_SUBTRACT:
@@ -406,8 +462,49 @@ func _unhandled_input(e: InputEvent) -> void:
 				_show_info = not _show_info
 			KEY_ESCAPE:
 				get_tree().quit()
-	elif e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_A:
-		hero.want_dash()
+	elif e is InputEventJoypadButton:
+		if e.button_index == JOY_BUTTON_Y:
+			if e.pressed:
+				hero.heavy_down(_pad_aim())
+			else:
+				hero.heavy_up(_pad_aim())
+		elif e.pressed:
+			match e.button_index:
+				JOY_BUTTON_A:
+					hero.want_dash()
+				JOY_BUTTON_X:
+					hero.want_attack(_pad_aim())
+				JOY_BUTTON_B:
+					hero.want_skill("firebolt", _pad_aim())
+				JOY_BUTTON_LEFT_SHOULDER:
+					hero.want_skill("cleave", _pad_aim())
+				JOY_BUTTON_RIGHT_STICK:
+					hero.want_skill("sunflare", _pad_aim())
+	elif e is InputEventJoypadMotion and (e.axis == JOY_AXIS_TRIGGER_LEFT or e.axis == JOY_AXIS_TRIGGER_RIGHT):
+		var i := 0 if e.axis == JOY_AXIS_TRIGGER_LEFT else 1
+		var down: bool = e.axis_value > 0.5
+		if down and not _trig[i]:
+			hero.want_skill("charge" if i == 0 else "wave", _pad_aim())
+		_trig[i] = down
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## aim toward the mouse from the hero's chest
+func _mouse_aim() -> Vector2:
+	return (get_global_mouse_position() - hero.global_position - Vector2(0, -24)).normalized()
+
+
+## keys aim at the mouse while it is in use, otherwise where the hero faces (with the pull toward a foe)
+func _key_aim() -> Vector2:
+	return _mouse_aim() if _now() - _mouse_t < 2.5 else Vector2.ZERO
+
+
+func _pad_aim() -> Vector2:
+	var rs := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	return rs.normalized() if rs.length() > 0.35 else Vector2.ZERO
 
 
 func _zoom(d: int) -> void:
@@ -431,6 +528,8 @@ func _physics_process(_delta: float) -> void:
 	if stick.length() > 0.18:                       # a round dead zone, then the push rescaled from there
 		v += stick.normalized() * inverse_lerp(0.18, 1.0, minf(stick.length(), 1.0))
 	var run := Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER)
+	if _fallen > 0.0:
+		v = Vector2.ZERO
 	hero.set_move_input(v.limit_length(1.0), run)
 
 
@@ -441,6 +540,10 @@ func _process(delta: float) -> void:
 		_film_step(delta)
 	day_t = fposmod(day_t + delta / DAY_LEN, 1.0)
 	cam.position = hero.global_position + hero.velocity * 0.12
+	if _fallen > 0.0:
+		_fallen -= delta
+		if _fallen <= 0.0:
+			_rise()
 	_update_light(delta)
 	_update_region(delta)
 	_update_critters(delta)
@@ -575,8 +678,14 @@ func _update_critters(delta: float) -> void:
 	var view := get_viewport().get_visible_rect().size / cam.zoom
 	var keep := Rect2(c - view, view * 2.0)
 	for key in _critters.keys():
-		var n: Node2D = _critters[key]
-		if not keep.has_point(n.position):
+		var n = _critters[key]
+		if not is_instance_valid(n):                  # it died: its spot stays empty for a while
+			_critters.erase(key)
+			_dead_until[key] = _now() + 90.0
+			continue
+		if n.dead:
+			continue
+		if not keep.has_point(n.position) and n.state in ["wander", "return"]:
 			n.queue_free()
 			_critters.erase(key)
 	if cam.zoom.x < 0.9:
@@ -586,21 +695,166 @@ func _update_critters(delta: float) -> void:
 		if _critters.size() >= MAX_CRITTERS:
 			break
 		var key := "%d,%d" % [int(sp[0]), int(sp[1])]
-		if _critters.has(key):
+		if _critters.has(key) or float(_dead_until.get(key, 0.0)) > _now():
 			continue
 		var pos := Vector2(sp[0], sp[1])
 		if pos.distance_to(hero.global_position) < 200.0 or world.is_blocked(pos):
 			continue
-		var cr = Critter.new()
-		cr.world = world
-		cr.hero = hero
-		cr.kind = _kind_for(_region_at(pos), int(sp[4]) if sp.size() > 4 else 0)
-		cr.level = int(sp[2]) if sp.size() > 2 else 1
-		cr.home = pos
-		cr.position = pos
-		world._entities.add_child(cr)
-		cr.setup(_sheet, _meta)
-		_critters[key] = cr
+		_critters[key] = _spawn_enemy(_kind_for(_region_at(pos), int(sp[4]) if sp.size() > 4 else 0),
+			pos, int(sp[2]) if sp.size() > 2 else 1)
+
+
+func _spawn_enemy(kind: String, pos: Vector2, lv: int) -> Node2D:
+	var cr = Critter.new()
+	cr.world = world
+	cr.hero = hero
+	cr.combat = combat
+	cr.kind = kind
+	cr.level = maxi(1, lv)
+	cr.home = pos
+	cr.position = pos
+	world._entities.add_child(cr)
+	cr.setup(_sheet, _meta)
+	return cr
+
+
+# ------------------------------------------------------------------------------------------------ falling and rising
+func _on_fell() -> void:
+	_fallen = 2.6
+	_say("You fell. The Ember carries you to the nearest hearth...")
+	combat.screen_flash(Color(0.08, 0.0, 0.02, 0.92), 2.6)
+	hero.set_move_input(Vector2.ZERO)
+
+
+func _rise() -> void:
+	var hp: Vector2 = hero.global_position
+	var best := Vector2(-1, -1)
+	var bd := 1e18
+	for p in ed.get("places", []):
+		if not (str(p["kind"]) in ["town", "city", "port", "start"]):
+			continue
+		var wp := Vector2(float(p["x"]), float(p["y"])) * T
+		var d := hp.distance_squared_to(wp)
+		if d < bd:
+			bd = d
+			best = wp
+	if best.x >= 0.0:
+		var ft: Vector2i = world._free_tile(Vector2i(int(best.x / T), int(best.y / T)) + Vector2i(0, 3))
+		if ft.x >= 0:
+			best = (Vector2(ft) + Vector2(0.5, 0.5)) * T
+		hero.global_position = best
+		pip.global_position = best + Vector2(-30, 30)
+		ione.global_position = best + Vector2(30, 30)
+		cam.reset_smoothing()
+	combat.revive()
+	_say("You rise again by the fire.")
+
+
+# ------------------------------------------------------------------------------------------------ the fighting HUD
+func _draw_bars() -> void:
+	if combat == null:
+		return
+	var c := _bars
+	var vp := get_viewport().get_visible_rect().size
+	var f := ThemeDB.fallback_font
+	var x := 18.0
+	var y := vp.y - 112.0
+	c.draw_string(f, Vector2(x, y - 8.0), "Lv %d" % combat.level, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1.0, 0.88, 0.6))
+	c.draw_string(f, Vector2(x + 58.0, y - 8.0), "kills %d" % combat.kills, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.78, 0.8))
+	_meter(c, Rect2(x, y, 290, 18), combat.hp / combat.hp_max, Color(0.85, 0.2, 0.2), "%d / %d" % [int(ceilf(combat.hp)), int(combat.hp_max)])
+	y += 24.0
+	_meter(c, Rect2(x, y, 290, 11), combat.ember / 100.0, Color(1.0, 0.55, 0.16), "Ember %d" % int(combat.ember))
+	y += 17.0
+	var full: bool = combat.sun >= 100.0
+	var glow := 0.75 + 0.25 * sin(_now() * 6.0) if full else 1.0
+	_meter(c, Rect2(x, y, 290, 9), combat.sun / 100.0, Color(1.0, 0.85, 0.35) * glow, "Sun - ready (C)" if full else "")
+	y += 15.0
+	_meter(c, Rect2(x, y, 290, 5), float(combat.xp) / float(combat.xp_need()), Color(0.55, 0.75, 1.0), "")
+	# skills, bottom middle
+	var n: int = Combat.SKILL_ORDER.size()
+	var sz := 58.0
+	var gap := 10.0
+	var sx := (vp.x - (sz * n + gap * (n - 1))) * 0.5
+	var sy := vp.y - sz - 16.0
+	for i in n:
+		var id: String = Combat.SKILL_ORDER[i]
+		var sk: Array = Combat.SKILLS[id]
+		var r := Rect2(sx + i * (sz + gap), sy, sz, sz)
+		var ult := id == "sunflare"
+		var lit: bool = combat.can_use(id)
+		c.draw_rect(r, Color(0.07, 0.05, 0.07, 0.82))
+		_skill_icon(c, id, r.get_center(), lit)
+		var cd: float = combat.cooldowns[id]
+		if cd > 0.0:
+			_pie(c, r.get_center(), sz * 0.72, cd / float(sk[1]), Color(0, 0, 0, 0.62))
+			c.draw_string(f, r.position + Vector2(0, sz * 0.62), "%.1f" % cd if cd < 10.0 else str(int(cd)), HORIZONTAL_ALIGNMENT_CENTER, sz, 16, Color.WHITE)
+		elif not lit:
+			c.draw_rect(r, Color(0, 0, 0, 0.45))
+		var edge := Color(1.0, 0.82, 0.4) if ult else Color(0.75, 0.6, 0.5)
+		if lit and ult:
+			edge = edge * (0.8 + 0.2 * sin(_now() * 6.0))
+		c.draw_rect(r, edge, false, 2.0)
+		c.draw_string(f, r.position + Vector2(4, 15), str(sk[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.95, 0.85))
+		if not ult:
+			c.draw_string(f, r.position + Vector2(0, sz - 4), str(int(sk[0])), HORIZONTAL_ALIGNMENT_RIGHT, sz - 4, 12, Color(1.0, 0.65, 0.3))
+		c.draw_string(f, r.position + Vector2(0, sz + 13), str(sk[2]), HORIZONTAL_ALIGNMENT_CENTER, sz, 11, Color(0.85, 0.82, 0.8))
+	# a boss in the fight: its name and its bar across the top
+	var b = null
+	for e in combat.enemies:
+		if is_instance_valid(e) and e.boss and not e.dead and not (e.state in ["wander", "return"]) \
+				and e.global_position.distance_to(hero.global_position) < 800.0:
+			b = e
+	if b != null:
+		var w := minf(560.0, vp.x * 0.5)
+		var br := Rect2((vp.x - w) * 0.5, 64.0, w, 14.0)
+		c.draw_string(f, Vector2(br.position.x, br.position.y - 8.0), "%s   Lv %d" % [b.display_name, b.level], HORIZONTAL_ALIGNMENT_CENTER, w, 20, Color(0.92, 0.82, 1.0))
+		_meter(c, br, b.hp / b.hp_max, Color(0.65, 0.3, 0.95) if not b._phase2 else Color(0.9, 0.3, 0.6), "")
+		c.draw_line(br.position + Vector2(w * 0.5, -2), br.position + Vector2(w * 0.5, 16), Color(1, 1, 1, 0.5), 1.0)
+
+
+func _meter(c: Control, r: Rect2, u: float, col: Color, text: String) -> void:
+	c.draw_rect(r.grow(2.0), Color(0.03, 0.02, 0.03, 0.85))
+	c.draw_rect(r, Color(0.16, 0.11, 0.13, 0.9))
+	var fill := Rect2(r.position, Vector2(r.size.x * clampf(u, 0.0, 1.0), r.size.y))
+	c.draw_rect(fill, col)
+	c.draw_rect(Rect2(fill.position, Vector2(fill.size.x, maxf(1.0, r.size.y * 0.3))), Color(1, 1, 1, 0.18))
+	if text != "" and r.size.y >= 9.0:
+		c.draw_string(ThemeDB.fallback_font, r.position + Vector2(0, r.size.y - 2.0), text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x,
+			int(r.size.y) - 2 if r.size.y < 16.0 else 14, Color(1, 1, 1, 0.92))
+
+
+func _pie(c: Control, at: Vector2, r: float, u: float, col: Color) -> void:
+	if u <= 0.0:
+		return
+	var pts := PackedVector2Array([at])
+	var steps := maxi(3, int(32.0 * u))
+	for i in steps + 1:
+		var a := -PI * 0.5 + TAU * u * i / steps
+		pts.append(at + Vector2(cos(a), sin(a)) * r)
+	c.draw_colored_polygon(pts, col)
+
+
+## a small drawn sign for each skill (SightForge icons come later)
+func _skill_icon(c: Control, id: String, at: Vector2, lit: bool) -> void:
+	var k := 1.0 if lit else 0.5
+	match id:
+		"cleave":
+			c.draw_arc(at, 15.0, 0.0, TAU * 0.85, 24, Color(1.0, 0.92, 0.75) * k, 4.0)
+		"charge":
+			for i in 3:
+				c.draw_line(at + Vector2(-14 + i * 9, -9), at + Vector2(-5 + i * 9, 0), Color(0.75, 0.9, 1.0) * k, 3.0)
+				c.draw_line(at + Vector2(-5 + i * 9, 0), at + Vector2(-14 + i * 9, 9), Color(0.75, 0.9, 1.0) * k, 3.0)
+		"firebolt":
+			c.draw_circle(at + Vector2(6, -2), 7.0, Color(1.0, 0.55, 0.18) * k)
+			c.draw_line(at + Vector2(-14, 6), at + Vector2(2, 0), Color(1.0, 0.75, 0.3) * k, 3.0)
+		"wave":
+			c.draw_arc(at, 8.0, 0.0, TAU, 20, Color(1.0, 0.55, 0.18) * k, 3.0)
+			c.draw_arc(at, 16.0, 0.0, TAU, 28, Color(1.0, 0.7, 0.3) * k, 2.0)
+		"sunflare":
+			c.draw_circle(at, 8.0, Color(1.0, 0.88, 0.45) * k)
+			for i in 8:
+				var a := TAU * i / 8.0
+				c.draw_line(at + Vector2(cos(a), sin(a)) * 11.0, at + Vector2(cos(a), sin(a)) * 18.0, Color(1.0, 0.85, 0.4) * k, 2.0)
 
 
 func _update_labels() -> void:
@@ -642,7 +896,8 @@ func _update_hud() -> void:
 	var s := 230.0 if not _big_map else minf(vp.x, vp.y) * 0.8
 	minimap.size = Vector2(s, s)
 	minimap.position = Vector2(vp.x - s - 14, 14) if not _big_map else (vp - Vector2(s, s)) * 0.5
-	_note.position = Vector2(16, vp.y - 48)
+	_note.position = Vector2(18, vp.y - 160)
+	_bars.queue_redraw()
 	if Time.get_ticks_msec() / 1000.0 > _note_until:
 		_note.text = ""
 	var hours := int(day_t * 24.0)
@@ -922,14 +1177,29 @@ func _film_setup() -> void:
 		["The Ice Caves", 1.0, 0.48, Vector2(0, 1), "frozen north"],
 		["Last Bell", 0.25, 0.50, Vector2.ZERO, "zoomed far out"],
 	]
+	var a := OS.get_cmdline_user_args()
+	if a.size() > 2 and a[2] == "fight":
+		# fights: a pack round the hero; the autopilot fights, fires the shot's move, and the picture is taken on its blow
+		_film_list = [
+			["Wick's End", 2.0, 0.42, Vector2.ZERO, "a road fight: the combo, then Cleave", {"pack": ["skel", "skel", "rat", "rat"], "skill": "cleave", "at": 70, "after": 0.03}],
+			["Lanternmoss", 2.0, 0.86, Vector2.ZERO, "Flame Wave in the Mirewood at night", {"pack": ["shade", "shade", "rat", "bat", "rat"], "skill": "wave", "at": 70, "after": 0.14}],
+			["Thornwall Keep", 2.0, 0.58, Vector2.ZERO, "a knight's warning painted on the ground", {"pack": ["knight", "skel"], "watch": true, "idle": true}],
+			["Gallowsport", 2.0, 0.55, Vector2.ZERO, "Firebolt", {"pack": ["cultist", "rat", "skel"], "skill": "firebolt", "at": 60, "after": 0.12}],
+			["Briarhome", 2.0, 0.50, Vector2.ZERO, "the fully charged heavy blow", {"pack": ["rat", "rat", "skel", "skel"], "heavy": true}],
+			["The Cinder Pits", 2.0, 0.92, Vector2.ZERO, "Sunflare at night", {"pack": ["cultist", "skel", "skel", "knight", "rat"], "skill": "sunflare", "at": 60, "after": 0.05}],
+			["Sun's Core Rim", 2.0, 0.50, Vector2.ZERO, "the Gloam Warden, a boss", {"pack": ["warden"], "watch": true, "idle": true, "wait": 260}],
+		]
 	DirAccess.make_dir_recursive_absolute(_shots_dir)
 
 
 func _film_step(_delta: float) -> void:
+	if _film_wait > 0 and _film_i >= 0 and _film_list[_film_i].size() > 5:
+		if _film_fight(_film_list[_film_i][5]):
+			_film_wait = 1                             # the moment the shot is for: take the picture now
 	if _film_wait > 0:
 		_film_wait -= 1
 		_fps_acc.append(Engine.get_frames_per_second())
-		if _film_wait == 40 and _film_i >= 0:
+		if _film_wait == 40 and _film_i >= 0 and _film_list[_film_i].size() <= 5:
 			hero.set_move_input(Vector2.ZERO)
 		if _film_wait == 0 and _film_i >= 0:
 			_film_snap()
@@ -958,6 +1228,67 @@ func _film_step(_delta: float) -> void:
 	hero.set_move_input(s[3] * 0.8)
 	_fps_acc.clear()
 	_film_wait = 150
+	for n in _film_pack:
+		if is_instance_valid(n):
+			n.queue_free()
+	_film_pack.clear()
+	if s.size() > 5:
+		var f: Dictionary = s[5]
+		_film_wait = int(f.get("wait", 150))
+		combat.hp_max = 400.0
+		combat.hp = 400.0
+		combat.ember = 100.0
+		combat.sun = 100.0 if f.get("skill", "") == "sunflare" else 40.0
+		for k in combat.cooldowns:
+			combat.cooldowns[k] = 0.0
+		var kinds: Array = f["pack"]
+		for i in kinds.size():
+			var a := TAU * i / kinds.size() + 0.4
+			var at := pos + Vector2(cos(a), sin(a) * 0.7) * (150.0 if kinds[i] == "warden" else randf_range(95.0, 135.0))
+			var ft2: Vector2i = world._free_tile(Vector2i(int(at.x / T), int(at.y / T)))
+			if ft2.x >= 0:
+				at = (Vector2(ft2) + Vector2(0.5, 0.5)) * T
+			var e = _spawn_enemy(str(kinds[i]), at, 3)
+			e.engage()
+			_film_pack.append(e)
+
+
+## the film's autopilot for a fight shot; true when the picture should be taken now
+func _film_fight(f: Dictionary) -> bool:
+	var foe = null
+	var bd := 1e9
+	for e in combat.enemies:
+		if is_instance_valid(e) and not e.dead:
+			var d: float = e.global_position.distance_to(hero.global_position)
+			if d < bd:
+				bd = d
+				foe = e
+	if f.get("watch", false):
+		for e in combat.enemies:
+			if is_instance_valid(e) and not e.dead and e.state == "tell" and e._st >= e._tell_time() * 0.6:
+				return true
+	if f.get("idle", false) or foe == null:
+		hero.set_move_input(Vector2.ZERO)
+	else:
+		var to: Vector2 = foe.global_position - hero.global_position
+		if to.length() > 48.0:
+			hero.set_move_input(to.normalized() * 0.9)
+		else:
+			hero.set_move_input(Vector2.ZERO)
+			if _film_wait % 14 == 0 and not f.get("heavy", false):
+				hero.want_attack()
+	if f.has("skill") and _film_wait == int(f["at"]):
+		hero.want_skill(str(f["skill"]))
+	if f.get("heavy", false):
+		if _film_wait == 120:
+			hero.heavy_down()
+		elif _film_wait == 40:
+			hero.heavy_up()
+		if hero.act == "h2" and hero.act_t >= hero._s + 0.05:
+			return true
+	if f.has("skill") and hero.act == str(f["skill"]) and hero.act_t >= hero._s + float(f.get("after", 0.05)):
+		return true
+	return false
 
 
 func _film_snap() -> void:
@@ -971,4 +1302,7 @@ func _film_snap() -> void:
 		avg += f
 	avg /= maxf(1.0, _fps_acc.size())
 	_film_out.append({"i": _film_i, "name": s[0], "shows": s[4], "file": fn, "fps": round(avg), "region": _region,
-		"land": hero.land, "tile": [int(hero.global_position.x / T), int(hero.global_position.y / T)], "stats": world.stats()})
+		"land": hero.land, "tile": [int(hero.global_position.x / T), int(hero.global_position.y / T)], "stats": world.stats(),
+		"fight": {"hp": int(combat.hp), "kills": combat.kills, "hits": combat.hits, "hurt": int(combat.hurt_taken),
+			"ember": int(combat.ember), "level": combat.level, "foes": combat.enemies.size(), "act": hero.act,
+			"telling": combat.enemies.filter(func(e): return is_instance_valid(e) and e.state == "tell").size()}})

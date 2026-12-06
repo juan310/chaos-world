@@ -1,0 +1,560 @@
+extends Node2D
+## Claude, 2026-12-06: Emberdeep's combat on the open world, built on the numbers from the research
+## (reports/Emberdeep open world and combat.md, "Combat feel comes from fast starts, short buffers, cancellable
+## recoveries and scaled hit-stop"):
+##   * every hit fires one bundle on its contact frame: hit-stop (attacker and victim freeze, 3-12 frames), a white
+##     flash, sparks, a damage number, knockback that eases out, and screen shake by the trauma model (shake = trauma²)
+##   * when the hero is hurt the whole game stops for a moment, so nothing else closes in
+##   * attack tokens: at most 2 enemies swing and 2 shoot at the hero at once
+##   * Ember is built by landing hits and spent on skills; the Sun meter fills by hits and kills for the ultimate
+##   * effects are additive and sit above the darkness, so a fight lights up the night
+## Hero skills keep the browser game's names: Cleave, Charge, Firebolt, Flame Wave; the ultimate is Sunflare.
+
+signal hero_fell
+signal leveled(level)
+
+const FX_Z := 44
+const TOKENS := {"melee": 2, "ranged": 2}
+## skill: [Ember cost, cooldown s, name, key]
+const SKILLS := {"cleave": [30.0, 3.5, "Cleave", "Q"], "charge": [25.0, 4.5, "Charge", "E"],
+	"firebolt": [18.0, 0.9, "Firebolt", "R"], "wave": [40.0, 6.0, "Flame Wave", "F"], "sunflare": [0.0, 45.0, "Sunflare", "C"]}
+const SKILL_ORDER := ["cleave", "charge", "firebolt", "wave", "sunflare"]
+
+var hero
+var cam: Camera2D
+var enemies: Array = []
+var tokens := {"melee": [], "ranged": []}
+var hp := 100.0
+var hp_max := 100.0
+var ember := 40.0
+var sun := 0.0
+var level := 1
+var xp := 0
+var kills := 0
+var hits := 0
+var hurt_taken := 0.0
+var cooldowns := {}
+var trauma := 0.0
+var last_fight := -99.0               # seconds (game clock) when the hero last hit or was hit
+var _add: CanvasItemMaterial
+var _dot: Texture2D
+var _px: Texture2D
+var _glow: Texture2D
+var _iframes := 0.0
+var _clock := 0.0
+var _flash_layer: ColorRect
+
+
+func _ready() -> void:
+	_add = CanvasItemMaterial.new()
+	_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_dot = _make_dot(3, false)
+	_glow = _make_dot(10, true)
+	var img := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	img.fill(Color.WHITE)
+	_px = ImageTexture.create_from_image(img)
+	for k in SKILLS:
+		cooldowns[k] = 0.0
+	var layer := CanvasLayer.new()
+	layer.layer = 4
+	add_child(layer)
+	_flash_layer = ColorRect.new()
+	_flash_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flash_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash_layer.color = Color(1, 0.9, 0.7, 0)
+	layer.add_child(_flash_layer)
+
+
+func _make_dot(r: int, soft: bool) -> Texture2D:
+	var n := r * 2 + 1
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x - r, y - r).length() / (float(r) + 0.5)
+			var a := clampf(1.0 - d, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a * a if soft else (1.0 if d <= 1.0 else 0.0)))
+	return ImageTexture.create_from_image(img)
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	_iframes = maxf(0.0, _iframes - delta)
+	for k in cooldowns:
+		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
+	trauma = maxf(0.0, trauma - delta * 1.2)
+	if cam != null:
+		var s := trauma * trauma * 7.0 / maxf(cam.zoom.x, 0.25)
+		cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * s
+	if _clock - last_fight > 5.0 and hp < hp_max:       # out of a fight, the hero mends
+		hp = minf(hp_max, hp + delta * 4.0)
+	for t in tokens:
+		var arr: Array = tokens[t]
+		for i in range(arr.size() - 1, -1, -1):
+			if not is_instance_valid(arr[i]) or arr[i].dead:
+				arr.remove_at(i)
+
+
+func in_fight() -> bool:
+	return _clock - last_fight < 4.0
+
+
+# ------------------------------------------------------------------------------------------------ enemies
+func register(e) -> void:
+	enemies.append(e)
+
+
+func unregister(e) -> void:
+	enemies.erase(e)
+	release_token(e)
+
+
+func take_token(e, kind: String) -> bool:
+	var arr: Array = tokens[kind]
+	if e in arr:
+		return true
+	if arr.size() >= TOKENS[kind] + (1 if e.boss else 0):
+		return false
+	arr.append(e)
+	return true
+
+
+func release_token(e) -> void:
+	for t in tokens:
+		tokens[t].erase(e)
+
+
+func hero_damage() -> float:
+	return 10.0 + 2.2 * (level - 1)
+
+
+## the hero's blow lands on every enemy in an arc (arc 360 = all round). opts: mult, kb, stop (frames), stagger,
+## burn, fire, crit, once (Dictionary of enemies already hit by this swing). Returns how many were hit.
+func hit_arc(origin: Vector2, dir: Vector2, reach: float, arc_deg: float, opts: Dictionary) -> int:
+	var n := 0
+	var once: Dictionary = opts.get("once", {})
+	for e in enemies.duplicate():
+		if not is_instance_valid(e) or e.dead or once.has(e):
+			continue
+		var to: Vector2 = e.global_position + Vector2(0, -e.body_h * 0.4) - origin
+		var d := to.length()
+		if d > reach + e.radius:
+			continue
+		if arc_deg < 359.0 and d > e.radius:
+			var ang := absf(rad_to_deg(dir.angle_to(to)))
+			if ang > arc_deg * 0.5 + rad_to_deg(atan2(e.radius, d)):
+				continue
+		once[e] = true
+		_strike(e, to.normalized() if d > 0.5 else dir, opts)
+		n += 1
+	if n > 0 and opts.get("ally", false):          # Pip's and Ione's blows: no stop for the hero, a little Ember
+		last_fight = _clock
+		ember = minf(100.0, ember + 1.0 * n)
+	elif n > 0:
+		hits += n
+		last_fight = _clock
+		ember = minf(100.0, ember + (5.0 + 2.0 * float(opts.get("stop", 3)) / 3.0) * (1.0 if n == 1 else 1.4))
+		sun = minf(100.0, sun + 1.5 * n)
+		var stop: int = opts.get("stop", 3)
+		hero.freeze_t = maxf(hero.freeze_t, stop / 60.0)
+		trauma = minf(1.0, trauma + float(opts.get("shake", 0.08 + stop * 0.02)))
+	return n
+
+
+func _strike(e, dir: Vector2, opts: Dictionary) -> void:
+	var dmg := hero_damage() * float(opts.get("mult", 1.0))
+	var crit := randf() < 0.08 + float(opts.get("crit", 0.0))
+	if crit:
+		dmg *= 1.8
+	if opts.get("fire", false) and e.kind == "shade":
+		dmg *= 2.0
+	dmg = roundf(dmg * randf_range(0.92, 1.08))
+	var stop: int = opts.get("stop", 3) + (2 if crit else 0)
+	var killed: bool = e.take_hit(dmg, dir, float(opts.get("kb", 60.0)), bool(opts.get("stagger", true)), stop / 60.0)
+	if opts.get("burn", 0.0) > 0.0 and not killed:
+		e.burn(hero_damage() * float(opts["burn"]), 1.5)
+	var col := Color(1.0, 0.62, 0.2) if opts.get("fire", false) else Color(1.0, 0.95, 0.8)
+	var p: Vector2 = e.global_position + Vector2(0, -e.body_h * 0.5)
+	sparks(p, dir, col, 10 if crit else 6, 1.3 if crit else 1.0)
+	number(p + Vector2(0, -e.body_h * 0.5), str(int(dmg)) + ("!" if crit else ""), Color(1.0, 0.85, 0.3) if crit else Color(1, 1, 1), crit)
+	if killed:
+		_killed(e)
+
+
+## damage over time (burning): a number and the kill counted, no push
+func dot(e, amount: float, col: Color) -> void:
+	if not is_instance_valid(e) or e.dead:
+		return
+	amount = roundf(amount)
+	var killed: bool = e.take_hit(amount, Vector2.ZERO, 0.0, false, 0.0)
+	number(e.global_position + Vector2(0, -e.body_h - 4), str(int(amount)), col, false)
+	if killed:
+		_killed(e)
+
+
+func heal(amount: float) -> void:
+	if hp <= 0.0 or hp >= hp_max:
+		return
+	hp = minf(hp_max, hp + amount)
+	number(hero.global_position + Vector2(0, -74), "+%d" % int(amount), Color(0.55, 1.0, 0.6), false)
+	bloom(hero.global_position + Vector2(0, -24), 34.0, Color(0.7, 1.0, 0.75), 0.5)
+	burst(hero.global_position, Color(0.75, 1.0, 0.8), 10, 14.0, true)
+
+
+func _killed(e) -> void:
+	kills += 1
+	ember = minf(100.0, ember + 12.0)
+	sun = minf(100.0, sun + (20.0 if e.boss else 8.0 if e.elite else 4.0))
+	hero.freeze_t = maxf(hero.freeze_t, 0.12 if (e.elite or e.boss) else 0.05)
+	trauma = minf(1.0, trauma + (0.5 if e.boss else 0.25 if e.elite else 0.1))
+	var gain: int = (6 + 3 * e.level) * (15 if e.boss else 3 if e.elite else 1)
+	xp += gain
+	number(e.global_position + Vector2(0, -e.body_h - 18), "+%d xp" % gain, Color(0.75, 0.9, 1.0), false)
+	while xp >= xp_need():
+		xp -= xp_need()
+		level += 1
+		hp_max += 10.0
+		hp = hp_max
+		ring(hero.global_position + Vector2(0, -20), 90.0, Color(1.0, 0.85, 0.4), 0.6, 4.0)
+		number(hero.global_position + Vector2(0, -80), "LEVEL %d" % level, Color(1.0, 0.85, 0.4), true)
+		leveled.emit(level)
+
+
+func xp_need() -> int:
+	return 40 + 30 * level
+
+
+# ------------------------------------------------------------------------------------------------ the hero is hit
+func hurt_hero(dmg: float, from: Vector2) -> void:
+	if hero == null or hero.invulnerable or _iframes > 0.0 or hp <= 0.0:
+		return
+	dmg = roundf(dmg * randf_range(0.92, 1.08))
+	hp -= dmg
+	hurt_taken += dmg
+	last_fight = _clock
+	_iframes = 0.6
+	hero.hurt(from)
+	trauma = minf(1.0, trauma + 0.4)
+	number(hero.global_position + Vector2(0, -70), str(int(dmg)), Color(1.0, 0.35, 0.3), false)
+	sparks(hero.global_position + Vector2(0, -28), (hero.global_position - from).normalized(), Color(1.0, 0.3, 0.25), 8, 1.0)
+	_world_stop(0.07)                                      # the whole game holds its breath
+	if hp <= 0.0:
+		hp = 0.0
+		hero_fell.emit()
+
+
+func _world_stop(sec: float) -> void:
+	Engine.time_scale = 0.05
+	get_tree().create_timer(sec, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+
+
+func revive() -> void:
+	hp = hp_max
+	_iframes = 2.0
+	for e in enemies:
+		if is_instance_valid(e):
+			e.calm()
+
+
+# ------------------------------------------------------------------------------------------------ skills
+func can_use(id: String) -> bool:
+	var s: Array = SKILLS[id]
+	if cooldowns[id] > 0.0:
+		return false
+	if id == "sunflare":
+		return sun >= 100.0
+	return ember >= s[0]
+
+
+func spend(id: String) -> void:
+	var s: Array = SKILLS[id]
+	cooldowns[id] = s[1]
+	if id == "sunflare":
+		sun = 0.0
+	else:
+		ember -= s[0]
+
+
+func screen_flash(col: Color, sec: float) -> void:
+	_flash_layer.color = col
+	var tw := _flash_layer.create_tween()
+	tw.tween_property(_flash_layer, "color:a", 0.0, sec)
+
+
+# ------------------------------------------------------------------------------------------------ effects
+func _fx(n: Node2D, z := FX_Z) -> Node2D:
+	n.z_index = z
+	add_child(n)
+	return n
+
+
+## a crescent slash: the blade's path as a bright arc that sweeps and fades
+func slash(center: Vector2, dir: Vector2, r_in: float, r_out: float, arc_deg: float, col: Color, sec: float, sweep := 1.0) -> void:
+	var root := Node2D.new()
+	root.position = center
+	root.rotation = dir.angle()
+	root.material = _add
+	var half := deg_to_rad(arc_deg) * 0.5
+	for layer in 2:
+		var poly := Polygon2D.new()
+		var pts := PackedVector2Array()
+		var steps := 18
+		var ro := r_out if layer == 0 else r_out - (r_out - r_in) * 0.25
+		for i in steps + 1:
+			var a := -half + 2.0 * half * i / steps
+			pts.append(Vector2(cos(a), sin(a)) * ro)
+		for i in range(steps, -1, -1):
+			var u := float(i) / steps
+			var a := -half + 2.0 * half * u
+			var thick := sin(u * PI)                             # thickest in the middle of the swing
+			var ri := lerpf(ro - 2.0, r_in, thick) if layer == 0 else lerpf(ro - 1.0, lerpf(r_in, ro, 0.55), thick)
+			pts.append(Vector2(cos(a), sin(a)) * ri)
+		poly.polygon = pts
+		poly.color = col if layer == 0 else Color(1, 1, 1, 0.9)
+		poly.use_parent_material = true
+		root.add_child(poly)
+	_fx(root)
+	root.rotation -= half * 0.35 * sweep
+	root.scale = Vector2(0.88, 0.88)
+	var tw := root.create_tween().set_parallel(true)
+	tw.tween_property(root, "rotation", root.rotation + half * 0.5 * sweep, sec * 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(root, "scale", Vector2(1.06, 1.06), sec * 0.6).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "modulate:a", 0.0, sec).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(root.queue_free)
+
+
+## an expanding ring (shockwaves, Flame Wave, level up)
+func ring(center: Vector2, radius: float, col: Color, sec: float, width := 6.0, from := 0.15) -> void:
+	var l := Line2D.new()
+	var pts := PackedVector2Array()
+	for i in 41:
+		var a := TAU * i / 40.0
+		pts.append(Vector2(cos(a), sin(a) * 0.62) * radius)
+	l.points = pts
+	l.width = width
+	l.default_color = col
+	l.material = _add
+	l.position = center
+	l.scale = Vector2(from, from)
+	_fx(l)
+	var tw := l.create_tween().set_parallel(true)
+	tw.tween_property(l, "scale", Vector2.ONE, sec).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
+	tw.tween_property(l, "modulate:a", 0.0, sec).set_ease(Tween.EASE_IN)
+	tw.tween_property(l, "width", width * 0.4, sec)
+	tw.chain().tween_callback(l.queue_free)
+
+
+## a soft glow that blooms and fades (impacts, casting)
+func bloom(center: Vector2, radius: float, col: Color, sec: float) -> void:
+	var s := Sprite2D.new()
+	s.texture = _glow
+	s.material = _add
+	s.modulate = col
+	s.position = center
+	s.scale = Vector2.ONE * radius / 10.0 * 0.5
+	_fx(s)
+	var tw := s.create_tween().set_parallel(true)
+	tw.tween_property(s, "scale", Vector2.ONE * radius / 10.0, sec).set_ease(Tween.EASE_OUT)
+	tw.tween_property(s, "modulate:a", 0.0, sec).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(s.queue_free)
+
+
+## a burst of sparks thrown along dir
+func sparks(center: Vector2, dir: Vector2, col: Color, n: int, power := 1.0) -> void:
+	var p := CPUParticles2D.new()
+	p.texture = _px
+	p.material = _add
+	p.position = center
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = n
+	p.lifetime = 0.32
+	p.direction = dir if dir.length() > 0.1 else Vector2.UP
+	p.spread = 55.0
+	p.initial_velocity_min = 90.0 * power
+	p.initial_velocity_max = 260.0 * power
+	p.damping_min = 380.0
+	p.damping_max = 520.0
+	p.gravity = Vector2(0, 160)
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 2.0
+	p.color = col
+	var fade := Gradient.new()
+	fade.set_color(0, Color.WHITE)
+	fade.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = fade
+	p.local_coords = false
+	_fx(p)
+	p.emitting = true
+	get_tree().create_timer(0.8).timeout.connect(p.queue_free)
+
+
+## embers or snow that rise or fall from a spot for a while (fire skills, the ultimate)
+func burst(center: Vector2, col: Color, n: int, radius: float, up := true) -> void:
+	var p := CPUParticles2D.new()
+	p.texture = _dot
+	p.material = _add
+	p.position = center
+	p.one_shot = true
+	p.explosiveness = 0.85
+	p.amount = n
+	p.lifetime = 0.8
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = radius
+	p.direction = Vector2.UP if up else Vector2.DOWN
+	p.spread = 70.0
+	p.initial_velocity_min = 30.0
+	p.initial_velocity_max = 110.0
+	p.gravity = Vector2(0, -60 if up else 60)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	p.color = col
+	var fade := Gradient.new()
+	fade.set_color(0, Color.WHITE)
+	fade.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = fade
+	p.local_coords = false
+	_fx(p)
+	p.emitting = true
+	get_tree().create_timer(1.4).timeout.connect(p.queue_free)
+
+
+## a damage number (or a word) that hops up and fades; it keeps one size on screen whatever the zoom
+func number(at: Vector2, text: String, col: Color, big: bool) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 26 if big else 19)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.05))
+	l.add_theme_constant_override("outline_size", 6)
+	var holder := Node2D.new()
+	holder.position = at + Vector2(randf_range(-8, 8), 0)
+	var z := 1.0 / maxf(0.5, cam.zoom.x if cam != null else 1.0)
+	holder.scale = Vector2(z, z)
+	holder.add_child(l)
+	l.position = Vector2(-40, -14)
+	l.size = Vector2(80, 28)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fx(holder, 46)
+	var tw := holder.create_tween()
+	tw.tween_property(holder, "position:y", holder.position.y - 26.0, 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(holder, "position:y", holder.position.y - 34.0, 0.45)
+	tw.parallel().tween_property(holder, "modulate:a", 0.0, 0.45).set_delay(0.1)
+	tw.tween_callback(holder.queue_free)
+
+
+## the warning painted on the ground before an enemy strikes: an outline at once, filling as the blow comes
+func telegraph(center: Vector2, radius: float, sec: float, dir := Vector2.ZERO, arc_deg := 360.0) -> Node2D:
+	var t := Telegraph.new()
+	t.position = center
+	t.radius = radius
+	t.total = sec
+	t.dir = dir
+	t.arc = arc_deg
+	_fx(t, 41)
+	return t
+
+
+class Telegraph extends Node2D:
+	var radius := 40.0
+	var total := 0.5
+	var t := 0.0
+	var dir := Vector2.ZERO
+	var arc := 360.0
+
+	func _process(delta: float) -> void:
+		t += delta
+		if t > total + 0.12:
+			queue_free()
+		queue_redraw()
+
+	func _shape(r: float) -> PackedVector2Array:
+		var pts := PackedVector2Array()
+		if arc >= 359.0:
+			for i in 33:
+				var a := TAU * i / 32.0
+				pts.append(Vector2(cos(a), sin(a) * 0.62) * r)
+		else:
+			pts.append(Vector2.ZERO)
+			var half := deg_to_rad(arc) * 0.5
+			for i in 17:
+				var a := dir.angle() - half + 2.0 * half * i / 16.0
+				pts.append(Vector2(cos(a), sin(a) * 0.62) * r)
+		return pts
+
+	func _draw() -> void:
+		var u := clampf(t / maxf(total, 0.01), 0.0, 1.0)
+		var flash := 1.0 if t > total else 0.0
+		var outline := _shape(radius)
+		draw_polyline(outline + PackedVector2Array([outline[0]]), Color(1.0, 0.25, 0.15, 0.55 + 0.4 * flash), 2.0)
+		draw_colored_polygon(_shape(maxf(2.0, radius * u)), Color(1.0, 0.2 + 0.5 * flash, 0.1, 0.22 + 0.3 * u))
+
+
+## a bolt (Firebolt, a shade's gloam bolt, a cultist's fire): flies, glows, trails sparks, hits the first thing
+func bolt(from: Vector2, dir: Vector2, speed: float, dmg: float, by_hero: bool, col: Color, opts := {}) -> void:
+	var b := Bolt.new()
+	b.combat = self
+	b.position = from
+	b.vel = dir.normalized() * speed
+	b.dmg = dmg
+	b.by_hero = by_hero
+	b.col = col
+	b.opts = opts
+	b.material = _add
+	var s := Sprite2D.new()
+	s.texture = _glow
+	s.modulate = col
+	s.scale = Vector2(1.1, 1.1)
+	s.use_parent_material = true
+	b.add_child(s)
+	var core := Sprite2D.new()
+	core.texture = _dot
+	core.modulate = Color(1, 1, 0.9)
+	core.use_parent_material = true
+	b.add_child(core)
+	var trail := CPUParticles2D.new()
+	trail.texture = _px
+	trail.amount = 24
+	trail.lifetime = 0.3
+	trail.local_coords = false
+	trail.spread = 180.0
+	trail.initial_velocity_min = 5.0
+	trail.initial_velocity_max = 25.0
+	trail.color = col
+	trail.use_parent_material = true
+	b.add_child(trail)
+	trail.emitting = true
+	_fx(b, 43)
+
+
+class Bolt extends Node2D:
+	var combat
+	var vel := Vector2.ZERO
+	var dmg := 10.0
+	var by_hero := true
+	var col := Color.WHITE
+	var opts := {}
+	var life := 1.4
+
+	func _process(delta: float) -> void:
+		life -= delta
+		position += vel * delta
+		if life <= 0.0:
+			queue_free()
+			return
+		if combat.hero != null and combat.hero.world != null and combat.hero.world.is_blocked(position + Vector2(0, 22)):
+			combat.bloom(position, 22.0, col, 0.25)
+			queue_free()
+			return
+		if by_hero:
+			var o: Dictionary = opts.duplicate()
+			o["once"] = {}
+			if combat.hit_arc(position, vel.normalized(), 10.0, 360.0, o) > 0:
+				combat.bloom(position, 34.0, col, 0.3)
+				combat.burst(position, col, 10, 6.0)
+				queue_free()
+		else:
+			var h: Vector2 = combat.hero.global_position + Vector2(0, -24)
+			if position.distance_to(h) < 16.0:
+				combat.hurt_hero(dmg, position - vel)
+				combat.bloom(position, 28.0, col, 0.25)
+				queue_free()

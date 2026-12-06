@@ -3,6 +3,8 @@ extends "res://sf_mover.gd"
 ## movement controller under the same rules as the hero; it keeps a spot a little behind the hero, runs to catch
 ## up, walks round what is in the way by the world's path finding when stuck, and steps back beside the hero when
 ## left far behind (research: companions that block doors or get stuck are the top complaint, so it never stays lost).
+## In a fight (combat.gd) each has one job: Pip goes in with his blade at the foe nearest the hero; Sister Ione keeps
+## by the hero, shoots bolts of light and mends the hero when hurt. They cannot fall, and never block the hero's way.
 
 var hero                              # the hero (hero.gd)
 var world: Node
@@ -13,6 +15,11 @@ var _stuck_t := 0.0
 var _path := PackedVector2Array()
 var _pi := 0
 var _repath_t := 0.0
+var combat                            # combat.gd
+var _foe = null
+var _atk_cd := 0.0
+var _heal_cd := 0.0
+var _swing_t := 0.0
 
 
 func _init() -> void:
@@ -50,6 +57,9 @@ func _physics_process(delta: float) -> void:
 		return
 	var back := Vector2.RIGHT.rotated(hero.facing * PI / 4.0)
 	var spot: Vector2 = hero.global_position - back * 46.0 + back.orthogonal() * side * 30.0
+	var fight := _fight(delta)
+	if fight != Vector2.INF:
+		spot = fight
 	var to := spot - global_position
 	var far := to.length()
 	if far > 720.0:
@@ -84,6 +94,60 @@ func _physics_process(delta: float) -> void:
 	_draw_pose()
 
 
+## Claude, 2026-12-06: the companion's part in a fight; returns where to stand, or Vector2.INF to follow the hero
+func _fight(delta: float) -> Vector2:
+	if combat == null:
+		return Vector2.INF
+	_atk_cd -= delta
+	_heal_cd -= delta
+	_swing_t = maxf(0.0, _swing_t - delta)
+	if _foe == null or not is_instance_valid(_foe) or _foe.dead or _foe.state in ["wander", "return"] \
+			or _foe.global_position.distance_to(hero.global_position) > 280.0:
+		_foe = _nearest(230.0)
+	if sprite_name == "ione":
+		if combat.hp < combat.hp_max * 0.75 and _heal_cd <= 0.0 and combat.in_fight():
+			_heal_cd = 3.0
+			_swing_t = 0.25
+			combat.heal(6.0 + 1.0 * (combat.level - 1))
+		if _foe != null and _atk_cd <= 0.0:
+			_atk_cd = 1.6
+			_swing_t = 0.2
+			var from := global_position + Vector2(0, -34)
+			var to: Vector2 = _foe.global_position + Vector2(0, -_foe.body_h * 0.4) - from
+			combat.bloom(from, 20.0, Color(0.85, 0.95, 1.0), 0.2)
+			combat.bolt(from + to.normalized() * 8.0, to, 430.0, 0.0, true, Color(0.8, 0.92, 1.0),
+				{"mult": 0.4, "kb": 40.0, "stop": 2, "ally": true})
+		return Vector2.INF
+	# Pip: in close with the blade
+	if _foe == null:
+		return Vector2.INF
+	var tv: Vector2 = _foe.global_position - global_position
+	var reach: float = 26.0 + _foe.radius
+	if tv.length() < reach + 6.0:
+		if _atk_cd <= 0.0:
+			_atk_cd = 0.9
+			_swing_t = 0.18
+			var c := global_position + Vector2(0, -22)
+			combat.slash(c, tv.normalized(), 14.0, 40.0, 110.0, Color(0.8, 0.9, 1.0, 0.8), 0.15)
+			combat.hit_arc(c, tv.normalized(), 42.0, 120.0, {"mult": 0.45, "kb": 50.0, "stop": 2, "ally": true, "once": {}})
+		facing = posmod(int(roundf(tv.angle() / (PI / 4.0))), 8)
+		return global_position
+	return _foe.global_position - tv.normalized() * reach
+
+
+func _nearest(r: float):
+	var best = null
+	var bd := r
+	for e in combat.enemies:
+		if not is_instance_valid(e) or e.dead or e.state in ["wander", "return"]:
+			continue
+		var d: float = e.global_position.distance_to(hero.global_position)
+		if d < bd:
+			bd = d
+			best = e
+	return best
+
+
 func _jump_to(spot: Vector2) -> void:
 	var p := spot
 	if world != null and world.is_blocked(p):
@@ -100,4 +164,8 @@ func _draw_pose() -> void:
 	var sz := _spr.texture.get_size()
 	var bob := -2.0 if moving and (anim_frame == 1 or anim_frame == 3) else 0.0
 	_spr.flip_h = facing >= 3 and facing <= 5
-	_spr.position = Vector2(-sz.x * 0.5, -sz.y + 2.0 + bob).round()
+	var lunge := Vector2.ZERO
+	if _swing_t > 0.0:
+		lunge = Vector2.RIGHT.rotated(facing * PI / 4.0) * 4.0
+	_spr.position = (Vector2(-sz.x * 0.5, -sz.y + 2.0 + bob) + lunge).round()
+	_spr.modulate = Color(1.25, 1.2, 1.1) if _swing_t > 0.0 else Color.WHITE

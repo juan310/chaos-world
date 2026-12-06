@@ -1,29 +1,102 @@
 extends Node2D
-## Claude, 2026-12-06: a creature of the open world at one of the world's spawn spots (SightForge zones). For now it
-## lives there: wanders round its spot, stops, looks about, turns to watch the hero who comes close, and bats flutter
-## above the ground. Fighting comes with the combat step (research: each enemy one clear job, readable telegraphs).
+## Claude, 2026-12-06: a monster of the open world at one of the world's spawn spots (SightForge zones). It lives
+## there (wanders, stops, looks about) until the hero comes into sight, then fights by the combat research:
+##   * one clear job per kind: rats bite, bats swoop through, skeletons slash, shades and cultists shoot from a
+##     distance, the rat king slams, knights swing wide, the Warden (a boss) mixes a leaping slam, a sweep and bolts
+##   * every attack is warned: the monster rears back, glows, and paints where the blow will land (>= 0.45 s)
+##   * the aim is locked when the warning starts, so a dash or a step aside beats it
+##   * only two monsters swing at the hero at once (attack tokens); the rest circle and wait their turn
+##   * hits flash it white, stop it for a few frames and push it back (less for elites, almost not for bosses)
+##   * it gives up past its leash, walks home and mends
+## hp and damage grow with the spot's level: hp x(1 + 0.10(L-1)), damage x(1 + 0.06(L-1)).
+
+const SIGHT := 224.0
+const LEASH := 576.0
+const FLASH_SHADER := """shader_type canvas_item;
+// the hit flash and the warning glow
+uniform float flash = 0.0;
+uniform vec4 tint : source_color = vec4(1.0);
+void fragment() {
+	vec4 c = texture(TEXTURE, UV) * COLOR;
+	c.rgb = mix(c.rgb * tint.rgb, vec3(1.0), flash);
+	COLOR = c;
+}
+"""
+## hp, dmg, speed (chase), walk (wander), atk, reach px, tell s, act s, rec s, cd s, r (body radius), lunge px/s,
+## arc deg, keep (shooters stay this far), aoe px, rank
+const KINDS := {
+	"rat": {"hp": 22, "dmg": 6, "speed": 76, "walk": 46, "atk": "bite", "reach": 30, "tell": 0.45, "act": 0.14, "rec": 0.5, "cd": 1.2, "r": 10, "lunge": 260, "arc": 70},
+	"bat": {"hp": 16, "dmg": 5, "speed": 98, "walk": 60, "atk": "swoop", "reach": 110, "tell": 0.5, "act": 0.4, "rec": 0.7, "cd": 1.8, "r": 9, "lunge": 330, "arc": 30},
+	"skel": {"hp": 40, "dmg": 10, "speed": 60, "walk": 32, "atk": "slash", "reach": 44, "tell": 0.55, "act": 0.12, "rec": 0.6, "cd": 1.6, "r": 11, "lunge": 140, "arc": 120},
+	"shade": {"hp": 34, "dmg": 9, "speed": 54, "walk": 28, "atk": "bolt", "reach": 210, "keep": 140, "tell": 0.6, "act": 0.1, "rec": 0.8, "cd": 2.2, "r": 10},
+	"ratking": {"hp": 90, "dmg": 14, "speed": 64, "walk": 36, "atk": "slam", "reach": 56, "aoe": 76, "tell": 0.8, "act": 0.14, "rec": 0.9, "cd": 2.4, "r": 16, "lunge": 200, "rank": "elite"},
+	"knight": {"hp": 110, "dmg": 16, "speed": 56, "walk": 30, "atk": "cleave", "reach": 66, "arc": 150, "tell": 0.75, "act": 0.14, "rec": 0.9, "cd": 2.2, "r": 14, "lunge": 120, "rank": "elite"},
+	"cultist": {"hp": 45, "dmg": 11, "speed": 58, "walk": 34, "atk": "fire", "reach": 230, "keep": 165, "tell": 0.6, "act": 0.1, "rec": 0.8, "cd": 2.4, "r": 11},
+	"warden": {"hp": 600, "dmg": 24, "speed": 52, "walk": 24, "atk": "boss", "reach": 100, "aoe": 92, "arc": 200, "tell": 1.1, "act": 0.25, "rec": 0.9, "cd": 1.4, "r": 24, "lunge": 0, "rank": "boss"},
+}
+const NAMES := {"warden": "The Gloam Warden", "ratking": "Rat King", "knight": "Hollow Knight"}
 
 var world: Node
+var hero: Node2D
+var combat
 var kind := "rat"
 var level := 1
 var home := Vector2.ZERO
-var hero: Node2D
+var dead := false
+var boss := false
+var elite := false
+var hp := 20.0
+var hp_max := 20.0
+var dmg := 5.0
+var body_h := 40.0
+var radius := 10.0
+var state := "wander"
+var display_name := ""
+var K: Dictionary = {}
+var freeze_t := 0.0
 var _spr: Sprite2D
+var _mat: ShaderMaterial
+var _bar: Node2D
 var _target := Vector2.ZERO
 var _wait := 0.0
-var _speed := 38.0
 var _t := 0.0
+var _st := 0.0                         # time in this state
 var _fly := false
+var _cd := 0.0
+var _kb := Vector2.ZERO
+var _flash := 0.0
+var _burn_t := 0.0
+var _burn_dps := 0.0
+var _burn_tick := 0.0
+var _dir := Vector2.RIGHT              # the attack's locked aim
+var _did_hit := false
+var _tel: Node2D
+var _orbit := 1.0
+var _move := ""                        # the boss's chosen move
+var _moves := 0
+var _phase2 := false
+var _leap_from := Vector2.ZERO
+var _leap_to := Vector2.ZERO
+var bar_t := 0.0
+var _hop := 0.0                        # the boss's leap height
 
 
 func setup(sheet: Texture2D, meta: Dictionary) -> void:
+	K = KINDS.get(kind, KINDS["rat"])
 	var r: Array = meta[kind]
 	var at := AtlasTexture.new()
 	at.atlas = sheet
 	at.region = Rect2(r[0], r[1], r[2], r[3])
 	_fly = kind == "bat"
-	_speed = {"rat": 46.0, "bat": 60.0, "skel": 32.0, "shade": 28.0, "ratking": 36.0, "knight": 30.0,
-		"cultist": 34.0, "warden": 24.0}.get(kind, 36.0)
+	boss = K.get("rank", "") == "boss"
+	elite = K.get("rank", "") == "elite"
+	display_name = NAMES.get(kind, kind.capitalize())
+	hp_max = roundf(float(K["hp"]) * (1.0 + 0.10 * (level - 1)))
+	hp = hp_max
+	dmg = float(K["dmg"]) * (1.0 + 0.06 * (level - 1))
+	body_h = float(r[3]) + (22.0 if _fly else 0.0)
+	radius = float(K["r"])
+	_orbit = 1.0 if randf() < 0.5 else -1.0
 	var sh := Polygon2D.new()
 	var pts := PackedVector2Array()
 	var w: float = float(r[2]) * 0.36
@@ -37,18 +110,134 @@ func setup(sheet: Texture2D, meta: Dictionary) -> void:
 	_spr.texture = at
 	_spr.centered = false
 	_spr.position = Vector2(-r[2] * 0.5, -r[3] + 2.0 - (22.0 if _fly else 0.0)).round()
+	var sha := Shader.new()
+	sha.code = FLASH_SHADER
+	_mat = ShaderMaterial.new()
+	_mat.shader = sha
+	_spr.material = _mat
 	add_child(_spr)
+	var bar := Bar.new()
+	bar.e = self
+	bar.z_as_relative = false
+	bar.z_index = 45
+	_bar = bar
+	add_child(bar)
 	_t = randf() * 10.0
 	_target = position
 	_wait = randf() * 2.0
+	if combat != null:
+		combat.register(self)
 
 
+func _exit_tree() -> void:
+	if combat != null:
+		combat.unregister(self)
+	_drop_tel()
+
+
+## aggro at once (film packs, or a monster that was hit)
+func engage() -> void:
+	if not dead and state in ["wander", "return"]:
+		_set("chase")
+		if combat != null:
+			combat.number(global_position + Vector2(0, -body_h - 10), "!", Color(1.0, 0.85, 0.3), false)
+
+
+func calm() -> void:
+	if dead:
+		return
+	_drop_tel()
+	if combat != null:
+		combat.release_token(self)
+	_set("return")
+
+
+func _set(s: String) -> void:
+	state = s
+	_st = 0.0
+
+
+# ------------------------------------------------------------------------------------------------ every frame
 func _process(delta: float) -> void:
 	_t += delta
-	if hero != null and position.distance_to(hero.global_position) < 150.0:
-		_spr.flip_h = hero.global_position.x < position.x
-		_wait = maxf(_wait, 0.4)
-	elif _wait > 0.0:
+	if dead or _spr == null:
+		return
+	_flash = maxf(0.0, _flash - delta * 7.0)
+	bar_t = maxf(0.0, bar_t - delta)
+	var warn := 0.0
+	if state == "tell":
+		warn = 0.5 + 0.5 * sin(_st * 26.0)
+	_mat.set_shader_parameter("flash", maxf(_flash, warn * 0.25))
+	_mat.set_shader_parameter("tint", Color(1.0, 1.0 - 0.35 * warn, 1.0 - 0.4 * warn, 1.0) if state == "tell" else Color.WHITE)
+	if _burn_t > 0.0:
+		_burn_t -= delta
+		_burn_tick -= delta
+		if _burn_tick <= 0.0:
+			_burn_tick = 0.5
+			if combat != null:
+				combat.dot(self, _burn_dps * 0.5, Color(1.0, 0.55, 0.2))
+				combat.burst(global_position + Vector2(0, -body_h * 0.5), Color(1.0, 0.5, 0.15), 4, 6.0, true)
+			if dead:
+				return
+	if freeze_t > 0.0:                        # hit-stop: frozen, shaking a little
+		freeze_t -= delta
+		_spr.offset = Vector2(randf_range(-1.5, 1.5), 0)
+		return
+	_spr.offset = Vector2.ZERO
+	if _kb.length() > 2.0:                     # knockback slides out and eases to a stop
+		_try_move(_kb * delta)
+		_kb = _kb.lerp(Vector2.ZERO, 1.0 - exp(-7.0 * delta))
+	_st += delta
+	var ok: bool = hero != null and combat != null and combat.hp > 0.0
+	var to_h: Vector2 = hero.global_position - position if hero != null else Vector2.ZERO
+	var dist := to_h.length()
+	match state:
+		"wander":
+			_wander(delta)
+			if ok and dist < SIGHT:
+				engage()
+		"chase":
+			_cd -= delta
+			if not ok or position.distance_to(home) > LEASH or dist > SIGHT * 2.2:
+				calm()
+			else:
+				_chase(delta, to_h, dist)
+		"tell":
+			if _st >= _tell_time():
+				_set("attack")
+				_attack_start()
+		"attack":
+			_attack_step(delta)
+			if _st >= float(K["act"]):
+				_set("recover")
+		"recover":
+			if _st >= float(K["rec"]) * (0.75 if _phase2 else 1.0):
+				if combat != null:
+					combat.release_token(self)
+				_cd = float(K["cd"]) * randf_range(0.8, 1.25)
+				_set("chase")
+		"hurt":
+			if _st >= 0.26:
+				_set("chase")
+		"return":
+			var to := home - position
+			hp = minf(hp_max, hp + hp_max * 0.25 * delta)
+			if to.length() < 8.0:
+				_set("wander")
+			else:
+				_try_move(to.normalized() * float(K["walk"]) * 1.6 * delta)
+	_pose()
+
+
+func _tell_time() -> float:
+	var t: float = K["tell"]
+	if _move == "bolts":
+		t *= 0.8
+	return t * (0.75 if _phase2 else 1.0)
+
+
+func _wander(delta: float) -> void:
+	if _wait > 0.0:
 		_wait -= delta
 		if _wait <= 0.0:
 			var a := randf() * TAU
@@ -59,22 +248,302 @@ func _process(delta: float) -> void:
 		var to := _target - position
 		if to.length() < 3.0:
 			_wait = randf_range(1.2, 3.5)
+		elif not _try_move(to.normalized() * float(K["walk"]) * delta):
+			_wait = randf_range(0.5, 1.5)
+
+
+func _chase(delta: float, to_h: Vector2, dist: float) -> void:
+	var spd: float = K["speed"]
+	var dir := to_h / maxf(dist, 0.01)
+	var tangent := dir.orthogonal() * _orbit
+	var want := Vector2.ZERO
+	if K.has("keep"):                          # shooters: keep away, strafe, shoot when their turn comes
+		var keep: float = K["keep"]
+		if dist < keep * 0.75:
+			want = -dir
+		elif dist > float(K["reach"]) * 0.9:
+			want = dir
 		else:
-			var stepv := to.normalized() * _speed * delta
-			var nxt := position + stepv
-			if world != null and world.is_blocked(nxt):
-				_wait = randf_range(0.5, 1.5)
+			want = tangent * 0.5
+		if dist < float(K["reach"]) and _cd <= 0.0 and combat.take_token(self, "ranged"):
+			_begin_tell(to_h)
+			return
+	else:
+		var tok := false
+		if _cd <= 0.0:
+			tok = combat.take_token(self, "melee")
+		var reach: float = K["reach"]
+		if boss:
+			reach = 150.0                       # the Warden picks its move from further away
+		if tok:
+			if dist <= reach + radius:
+				_begin_tell(to_h)
+				return
+			want = dir
+		else:                                   # no turn yet: circle at a distance, waiting
+			var ring := 92.0 + radius
+			if dist > ring + 20.0:
+				want = dir
+			elif dist < ring - 16.0:
+				want = -dir * 0.7 + tangent * 0.3
 			else:
-				position = nxt
-				_spr.flip_h = stepv.x < 0.0
-	var walking := _wait <= 0.0
-	var oy := -r_h() + 2.0
+				want = tangent * 0.55
+	_try_move(want.normalized() * spd * delta * (1.0 if want.length() > 0.9 else want.length()))
+	if absf(want.x) > 0.1:
+		_spr.flip_h = to_h.x < 0.0
+
+
+func _try_move(v: Vector2) -> bool:
+	var nxt := position + v
+	if world == null or _fly or not world.is_blocked(nxt):
+		position = nxt
+		return true
+	var nx := position + Vector2(v.x, 0)
+	if not world.is_blocked(nx):
+		position = nx
+		return true
+	var ny := position + Vector2(0, v.y)
+	if not world.is_blocked(ny):
+		position = ny
+		return true
+	return false
+
+
+# ------------------------------------------------------------------------------------------------ attacks
+func _begin_tell(to_h: Vector2) -> void:
+	_dir = to_h.normalized()
+	_spr.flip_h = _dir.x < 0.0
+	_set("tell")
+	var t := _tell_time()
+	var atk: String = K["atk"]
+	if boss:
+		_move = ["slam", "sweep", "bolts"][_moves % 3]
+		_moves += 1
+		if _move == "sweep" and to_h.length() > float(K["reach"]):
+			_move = "slam"                      # too far for the sweep: it leaps instead
+		t = _tell_time()
+		match _move:
+			"slam":
+				_leap_from = position
+				_leap_to = hero.global_position
+				_tel = combat.telegraph(_leap_to, float(K["aoe"]), t)
+			"sweep":
+				_tel = combat.telegraph(position, float(K["reach"]) + 10.0, t, _dir, float(K["arc"]))
+			"bolts":
+				combat.bloom(position + Vector2(0, -body_h * 0.55), 60.0, Color(0.7, 0.4, 1.0), t)
+		return
+	match atk:
+		"bite", "slash", "cleave":
+			_tel = combat.telegraph(position, float(K["reach"]) + 12.0, t, _dir, float(K.get("arc", 90)))
+		"swoop":
+			_tel = combat.telegraph(position, float(K["reach"]) + 30.0, t, _dir, 24.0)
+		"slam":
+			_tel = combat.telegraph(position + _dir * float(K["reach"]) * 0.6, float(K["aoe"]), t)
+		"bolt", "fire":
+			combat.bloom(position + Vector2(0, -body_h * 0.6) + _dir * 10.0, 22.0,
+				Color(0.65, 0.4, 1.0) if atk == "bolt" else Color(1.0, 0.5, 0.2), t)
+	if elite:
+		combat.bloom(position + Vector2(0, -body_h * 0.5), 46.0, Color(1.0, 0.3, 0.2), 0.25)
+
+
+func _drop_tel() -> void:
+	if _tel != null and is_instance_valid(_tel):
+		_tel.queue_free()
+	_tel = null
+
+
+func _attack_start() -> void:
+	_did_hit = false
+	_tel = null                                 # the decal flashes and fades by itself
+	var atk: String = K["atk"]
+	var mouth := position + Vector2(0, -body_h * 0.6)
+	if boss:
+		match _move:
+			"sweep":
+				combat.slash(position + Vector2(0, -40), _dir, 40.0, float(K["reach"]) + 10.0, float(K["arc"]), Color(0.75, 0.45, 1.0, 0.9), 0.3)
+			"bolts":
+				var n := 14 if _phase2 else 10
+				for i in n:
+					var a := TAU * i / n + _t
+					combat.bolt(mouth, Vector2(cos(a), sin(a)), 210.0, dmg * 0.55, false, Color(0.7, 0.4, 1.0))
+		return
+	match atk:
+		"slash", "cleave":
+			combat.slash(position + Vector2(0, -body_h * 0.45), _dir, float(K["reach"]) * 0.35, float(K["reach"]) + 6.0,
+				float(K["arc"]), Color(1.0, 0.45, 0.35, 0.85) if elite else Color(0.95, 0.85, 0.8, 0.8), 0.2)
+		"bolt":
+			combat.bolt(mouth + _dir * 10.0, (hero.global_position + Vector2(0, -24) - mouth).normalized(), 250.0, dmg, false, Color(0.65, 0.4, 1.0))
+		"fire":
+			var aim := (hero.global_position + Vector2(0, -24) - mouth).normalized()
+			for k in ([-0.22, 0.0, 0.22] if level >= 8 else [0.0]):
+				combat.bolt(mouth + aim * 10.0, aim.rotated(k), 290.0, dmg, false, Color(1.0, 0.5, 0.2))
+
+
+func _attack_step(delta: float) -> void:
+	var atk: String = K["atk"]
+	var act: float = K["act"]
+	if boss:
+		_boss_step(delta)
+		return
+	if atk in ["bite", "slash", "cleave", "swoop", "slam"]:
+		var u := clampf(_st / act, 0.0, 1.0)
+		_try_move(_dir * float(K["lunge"]) * (1.0 - u * 0.7) * delta)
+	if _did_hit:
+		return
+	var hp_at: Vector2 = hero.global_position
+	match atk:
+		"bite", "swoop":
+			if position.distance_to(hp_at) < radius + 16.0:
+				_did_hit = true
+				combat.hurt_hero(dmg, position)
+		"slash", "cleave":
+			if _in_arc(position, hp_at, float(K["reach"]) + 10.0, float(K["arc"])):
+				_did_hit = true
+				combat.hurt_hero(dmg, position)
+		"slam":
+			if _st >= act * 0.8:
+				_did_hit = true
+				var c := position + _dir * float(K["reach"]) * 0.2
+				_shock(c, float(K["aoe"]), Color(0.9, 0.7, 0.5))
+				if c.distance_to(hp_at) < float(K["aoe"]) + 6.0:
+					combat.hurt_hero(dmg, c)
+
+
+func _boss_step(_delta: float) -> void:
+	var act: float = K["act"]
+	var hp_at: Vector2 = hero.global_position
+	match _move:
+		"slam":                                  # a leap that lands where the warning was painted
+			var u := clampf(_st / act, 0.0, 1.0)
+			position = _leap_from.lerp(_leap_to, u * u * (3.0 - 2.0 * u))
+			_hop = sin(u * PI) * 46.0
+			if u >= 1.0 and not _did_hit:
+				_did_hit = true
+				_shock(_leap_to, float(K["aoe"]), Color(0.8, 0.5, 1.0))
+				if _leap_to.distance_to(hp_at) < float(K["aoe"]) + 6.0:
+					combat.hurt_hero(dmg, _leap_to)
+				if _phase2:                       # in its second phase the landing throws bolts too
+					for i in 8:
+						var a := TAU * i / 8.0
+						combat.bolt(_leap_to + Vector2(0, -30), Vector2(cos(a), sin(a)), 200.0, dmg * 0.5, false, Color(0.7, 0.4, 1.0))
+		"sweep":
+			if not _did_hit and _in_arc(position, hp_at, float(K["reach"]) + 12.0, float(K["arc"])):
+				_did_hit = true
+				combat.hurt_hero(dmg, position)
+
+
+func _shock(at: Vector2, r: float, col: Color) -> void:
+	combat.ring(at, r, col, 0.35, 8.0, 0.2)
+	combat.burst(at, Color(0.6, 0.55, 0.5), 16, r * 0.5, true)
+	combat.trauma = minf(1.0, combat.trauma + (0.45 if boss else 0.25))
+
+
+func _in_arc(from: Vector2, p: Vector2, reach: float, arc: float) -> bool:
+	var to := p - from
+	if to.length() > reach:
+		return false
+	return absf(rad_to_deg(_dir.angle_to(to))) <= arc * 0.5 + 12.0
+
+
+# ------------------------------------------------------------------------------------------------ being hit
+## returns true when the blow kills it
+func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float) -> bool:
+	if dead:
+		return false
+	hp -= amount
+	_flash = 1.0
+	freeze_t = maxf(freeze_t, stop)
+	bar_t = 5.0
+	var poise := 0.08 if boss else (0.45 if elite else 1.0)
+	_kb = dir * kb * poise
+	engage()
+	if boss and not _phase2 and hp <= hp_max * 0.5:
+		_phase2 = true
+		combat.number(global_position + Vector2(0, -body_h - 30), "ENRAGED", Color(0.85, 0.5, 1.0), true)
+		combat.ring(global_position, 140.0, Color(0.75, 0.4, 1.0), 0.5, 10.0)
+	if hp <= 0.0:
+		_die(dir)
+		return true
+	# a blow breaks a warning: always for the small ones, for elites only a heavy blow, never a boss
+	if stagger and not boss and (not elite or kb >= 200.0) and state in ["tell", "attack", "chase", "recover"]:
+		if state == "tell" or state == "attack":
+			_drop_tel()
+			combat.release_token(self)
+			_cd = 0.5
+		_set("hurt")
+	return false
+
+
+func burn(total: float, sec: float) -> void:
+	_burn_dps = total / sec
+	_burn_t = sec
+	_burn_tick = 0.5
+
+
+func _die(dir: Vector2) -> void:
+	dead = true
+	_drop_tel()
+	if combat != null:
+		combat.unregister(self)
+		combat.sparks(global_position + Vector2(0, -body_h * 0.5), dir, Color(1.0, 0.95, 0.85), 14 if (elite or boss) else 8, 1.3)
+		combat.bloom(global_position + Vector2(0, -body_h * 0.5), body_h * 0.9,
+			Color(0.6, 0.45, 1.0) if kind in ["shade", "warden"] else Color(1.0, 0.85, 0.6), 0.45)
+		if boss:
+			combat.ring(global_position, 220.0, Color(1.0, 0.85, 0.5), 0.9, 14.0)
+			combat.burst(global_position, Color(1.0, 0.8, 0.4), 60, 60.0, true)
+			combat.screen_flash(Color(1.0, 0.95, 0.8, 0.5), 0.6)
+	_bar.visible = false
+	_mat.set_shader_parameter("flash", 1.0)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(self, "position", position + dir * (8.0 if boss else 22.0), 0.35).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_spr, "rotation", (deg_to_rad(80.0) * (1.0 if dir.x >= 0.0 else -1.0)) if not _fly else 0.0, 0.3)
+	tw.tween_property(_spr, "modulate:a", 0.0, 0.55 if not boss else 1.4).set_delay(0.12)
+	tw.tween_method(func(v: float): _mat.set_shader_parameter("flash", v), 1.0, 0.0, 0.25)
+	tw.chain().tween_callback(queue_free)
+
+
+func _pose() -> void:
+	var walking := state in ["chase", "return"] or (state == "wander" and _wait <= 0.0)
+	var oy := -_spr.texture.get_size().y + 2.0
+	if state != "attack":
+		_hop = 0.0
+	oy -= _hop
 	if _fly:
 		oy += -22.0 + sin(_t * 6.0) * 3.0
 	elif walking:
 		oy += -2.0 if fmod(_t * 8.0, 2.0) < 1.0 else 0.0
-	_spr.position.y = roundf(oy)
+	var sx := 1.0
+	var sy := 1.0
+	var ox := 0.0
+	if state == "tell":                          # rearing back, swelling
+		var u := clampf(_st / _tell_time(), 0.0, 1.0)
+		sy = 1.0 + 0.08 * u
+		sx = 1.0 - 0.05 * u
+		ox = -_dir.x * 3.0 * u
+	elif state == "attack":
+		sy = 0.94
+		sx = 1.06
+		ox = _dir.x * 4.0
+	var w := _spr.texture.get_size().x
+	_spr.scale = Vector2(sx, sy)
+	_spr.position = Vector2(-w * 0.5 * sx + ox, oy * sy - (sy - 1.0) * 2.0).round()
 
 
-func r_h() -> float:
-	return _spr.texture.get_size().y if _spr != null else 0.0
+class Bar extends Node2D:
+	var e
+
+	func _process(_delta: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		if e == null or e.dead or e.boss:
+			return
+		if e.bar_t <= 0.0 and e.hp >= e.hp_max and not e.elite:
+			return
+		if e.state in ["wander", "return"] and e.bar_t <= 0.0:
+			return
+		var w := 34.0 if e.elite else 24.0
+		var y: float = -e.body_h - 8.0
+		var u: float = clampf(e.hp / e.hp_max, 0.0, 1.0)
+		draw_rect(Rect2(-w * 0.5 - 1.0, y - 1.0, w + 2.0, 5.0), Color(0.05, 0.03, 0.05, 0.85))
+		draw_rect(Rect2(-w * 0.5, y, w * u, 3.0), Color(0.95, 0.3, 0.25) if not e.elite else Color(1.0, 0.6, 0.2))
