@@ -1589,7 +1589,8 @@ function compDetails(x,y,w,h){const u=DPR,c=COMPS.find(c=>c.id===compSel)||COMPS
  txt(fit(c.name,tw2,15,true),tx,yy,15,c.col,'left',true);yy+=17;txt(fit(c.role,tw2,10),tx,yy,10,'#e8dcc4');yy+=18;
  const sec=(t,v,col)=>{txt(t,tx,yy,10,'#ffd27a','left',true);yy+=13;for(const l of wrap(v,tw2,10)){if(yy>y+h-8)return;txt(l,tx,yy,10,col);yy+=13;}yy+=4;};
  sec('Where you meet them',c.meet,'#cfc4ae');sec('Signature skill',c.skill,'#efe6d2');sec('At your Hearth',c.home,'#cfc4ae');
- if(yy<y+h-16)txt(fit('Companions join in the full game. Not met yet.',tw2,9),tx,Math.max(yy+4,y+h-12),9,'#8a8070');}
+ // Claude, 2026-12-06: the footnote wraps instead of being cut short on phones
+ {const fl=wrap('Companions join in the full game. Not met yet.',tw2,9),fy=Math.max(yy+4,y+h-8-fl.length*11);if(fy>yy)fl.forEach((l,i)=>txt(l,tx,fy+i*11,9,'#8a8070'));}}
 function compPanel(x,y,w,h){const side=w>=560;
  if(side){const gw=Math.round(w*.5),dw=w-gw-10;compGrid(x,y,gw,h);compDetails(x+gw+10,y,dw,h);}
  else{const dh=clamp(Math.round(h*.42),170,250);compDetails(x,y,w,dh);compGrid(x,y+dh+8,w,h-dh-8);}}
