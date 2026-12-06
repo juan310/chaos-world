@@ -695,7 +695,7 @@ There are 45 bosses on a five-tier ladder. At least two-thirds use unique rigs. 
 | The Buried Watcher | The Ashen Waste, at night | A half-buried statue wakes and walks; its arm sweeps drag you through the sand |
 | The Thorn-Stag Matriarch | Thornreach beast trails | Her antler charge leaves thorn walls; spare her calf to get the Thorn Fawn |
 | The Four Snuffed Lamplighters | One per Last Bell district, at night | Corrupted lamplighters with Gloam poles. Freeing each one relights a district and adds a merchant |
-| Stormroc | Circles the Skyrift Isles in storms | Gusts push you toward the edges; ground it with a lightning rod |
+| Stormroc | Circles the Skyrift Isles in storms (Stillheart's herald) | Gusts push you toward the edges; set its wing-sails alight to drive it down |
 | The Gloam Herald | The region with the highest notice meter | Steps out of shadows behind you and leaves rings of darkness |
 
 ### World bosses (3)
@@ -714,7 +714,57 @@ There are 45 bosses on a five-tier ladder. At least two-thirds use unique rigs. 
 | The Weeping Hearth | Bring a Rat Pup, a Cave Toad and a Glow Moth to the Homestead hearth on an Eclipse Night | A homely joke level: a haunted farmhouse of living furniture. **Old Tick, the Hearth-Clock** summons a wave with every chime |
 | The Lightless Knight | Cross the bridge of light from the Broken Sky Bridge | A duel in darkness; dodge by watching the sparks on its blade |
 
-Total: 10 story, 17 keep and dungeon, 10 field, 3 world and 5 secret, which makes 45.
+Total: 10 story, 17 keep and dungeon, 10 field, 3 world and 5 secret, which makes 45, plus the 8 dragons below (Hoarwing among them).
+
+### Dragons (8): the great bosses
+*Added 2026-12-06 at Sir's request ("powerful dragon bosses with unique fighting"). Full research, attack tables, arenas and
+animation budgets: `research_notes/Emberdeep dragon bosses/dragon_bosses.md`.*
+
+Every dragon asks the player for **one thing no other boss asks for**. It teaches that thing safely in the first phase,
+builds on it in the second, and pays it off in a last, desperate move. They all share one "dragon grammar" (an inhale before
+breath, a hop with a shadow before a slam, a glance back before the tail), so a player who has met one can read the next.
+Each one then adds its own word.
+
+| # | Dragon | Element | Where | Level | The player's verb | Size |
+|---|---|---|---|---|---|---|
+| 1 | **Hoarwing** | Frost | Rimecrown Keep courtyard (Hollowpeak) | ~22 | Melt the frozen floor with fire; spare her for a Dragon Egg | 4.5 heroes |
+| 2 | **Slagfin** | Ash and lava | The Glass Dunes, at night (Ashen Waste) | ~25 | Read the fin's wake in the ash; bait it to breach under glass pillars | Head 3×, body 18 tiles |
+| 3 | **Fumewallow** | Marsh gas | Heron's Drown, a two-floor dungeon (Mirewood) | ~18 | Light its gas clouds from outside to blast it out | 3.5× |
+| 4 | **Skerrywing** | Sea wind | The cliffs and Wreck Graveyard (Saltgrave Coast) | ~28 | Read the shadows of falling wreckage, use it as cover, bring it down with a flare | Wingspan 13 tiles |
+| 5 | **Graftjaw** | Thorn and sap-fire | Rootmender Grove, a dungeon (Thornreach) | ~24 | Two heads: turn the flesh head's fire on the grafted one; burn the graft or cut its root | 5× |
+| 6 | **Wickgorge** | Gloam, light-eater | Lamplighters' Ossuary (Hollow Capital) | ~36 | The light it swallows glows in its ribs; feed it false light until it chokes | 5× |
+| 7 | **Stillheart** | Storm | The Storm Eye plateau, only in storms (Skyrift Isles) | ~43 | The calm eye of the storm follows it: fight up close; the iron spikes take its lightning | 4× |
+| 8 | **The Daydrake** | Sun and eclipse | Sun's Core Rim (the Maw), secret | 50+ | Coiled round the dead sun; survive its sun pulses in the shade of its own body | 6×, seen in part |
+
+**Rules every dragon fight keeps:**
+- **The ground tells the truth.** Every attack paints its true shape on the ground and fills like a countdown. One danger style everywhere: a pale red-white rim, because Emberdeep's warm light means safety.
+- **Fair to the dash.** A circle aimed at the hero is at most 4 tiles across with a 1.0 s warning, or 6 tiles with 1.5 s. Anything meant to be dashed through is at most 1.5 tiles thick, and a breath sweep turns no faster than about 45° a second.
+- **Short flights.** At most a quarter to a third of the fight in the air, 4–8 s at a time. Dives come from off screen as a shadow that tracks, then locks. A lantern flare (or a Firebolt to the wings) always brings it down.
+- **Weak points come to you.** After breath the head comes low, topples put it on the floor, and every part you can reach takes at least half damage. Breaking a horn or a wing makes the fight easier.
+- **Roars never take control away.** At most a 0.6 s flinch, which a dash cancels. "Fear" shrinks your light, not your controls.
+- **A boss camera.** It pulls out to 1.25–1.5 during a dragon fight (never past 1.0), and the hero shows as a silhouette when the dragon covers them.
+- **Health from a time budget.** Field dragons last 3–5 minutes, keep and dungeon dragons 4–7, and the secret one 8–12. More health without new patterns only makes a fight drag.
+- **Few and far apart.** At most one dragon per region, and never two dragon fights in a row. Earlier, lesser wild drakes (elites) teach the shared grammar.
+
+**In the open world:**
+- **Perches and sightings.** Field dragons rest at 3–6 perches and fly between them. You see them before you fight them: a shadow crosses the screen, wildlife flees, and you find burnt carcasses and wake lines in the ash.
+- **When they come out.** Slagfin hunts at night, Skerrywing follows the tides, and Stillheart comes only in storms.
+- **A slain dragon stays dead.** Its perch becomes a landmark. Rematches are the Maw's Echo Remnants.
+- **On foot only.** Mounts bolt at a dragon's first roar.
+- **Two of the eight can be spared:** Hoarwing (for the Dragon Egg) and one other the story chooses.
+
+**Rewards:** each dragon drops its heart (a unique lantern core), scales for gear, and items from broken parts. Hoarwing's Heart keeps the lantern burning longer in the cold.
+
+**Stormroc and Stillheart** are both storm fliers on the Skyrift Isles. Stormroc becomes Stillheart's herald, met first, and gets a different counter (it is driven down by hitting its wing-sails with fire), so the lightning rod belongs to Stillheart alone.
+
+**Building them:** each dragon has one shared skeleton by body plan, with frame swaps for jaws, eyes and wings:
+- four legs and wings: Hoarwing, Stillheart, Wickgorge, the Daydrake
+- wyvern: Skerrywing
+- burrower: Slagfin
+- squat: Fumewallow
+- rooted: Graftjaw
+
+That is about 18–24 clips per dragon. SightForge draws the body parts at twice the pixel size, like the buildings. In Godot, combat.gd's telegraphs, rings, bolts and hit-stop already provide most of the parts a dragon fight needs. Hoarwing is built first.
 
 ---
 
