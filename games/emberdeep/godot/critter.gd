@@ -138,7 +138,7 @@ func _exit_tree() -> void:
 ## aggro at once (film packs, or a monster that was hit)
 func engage() -> void:
 	if not dead and state in ["wander", "return"]:
-		_set("chase")
+		_to_state("chase")
 		if combat != null:
 			combat.number(global_position + Vector2(0, -body_h - 10), "!", Color(1.0, 0.85, 0.3), false)
 
@@ -149,10 +149,10 @@ func calm() -> void:
 	_drop_tel()
 	if combat != null:
 		combat.release_token(self)
-	_set("return")
+	_to_state("return")
 
 
-func _set(s: String) -> void:
+func _to_state(s: String) -> void:
 	state = s
 	_st = 0.0
 
@@ -204,26 +204,26 @@ func _process(delta: float) -> void:
 				_chase(delta, to_h, dist)
 		"tell":
 			if _st >= _tell_time():
-				_set("attack")
+				_to_state("attack")
 				_attack_start()
 		"attack":
 			_attack_step(delta)
 			if _st >= float(K["act"]):
-				_set("recover")
+				_to_state("recover")
 		"recover":
 			if _st >= float(K["rec"]) * (0.75 if _phase2 else 1.0):
 				if combat != null:
 					combat.release_token(self)
 				_cd = float(K["cd"]) * randf_range(0.8, 1.25)
-				_set("chase")
+				_to_state("chase")
 		"hurt":
 			if _st >= 0.26:
-				_set("chase")
+				_to_state("chase")
 		"return":
 			var to := home - position
 			hp = minf(hp_max, hp + hp_max * 0.25 * delta)
 			if to.length() < 8.0:
-				_set("wander")
+				_to_state("wander")
 			else:
 				_try_move(to.normalized() * float(K["walk"]) * 1.6 * delta)
 	_pose()
@@ -313,7 +313,7 @@ func _try_move(v: Vector2) -> bool:
 func _begin_tell(to_h: Vector2) -> void:
 	_dir = to_h.normalized()
 	_spr.flip_h = _dir.x < 0.0
-	_set("tell")
+	_to_state("tell")
 	var t := _tell_time()
 	var atk: String = K["atk"]
 	if boss:
@@ -470,7 +470,7 @@ func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float
 			_drop_tel()
 			combat.release_token(self)
 			_cd = 0.5
-		_set("hurt")
+		_to_state("hurt")
 	return false
 
 
