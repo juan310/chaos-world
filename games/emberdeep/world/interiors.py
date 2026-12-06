@@ -77,37 +77,59 @@ def find_door(a):
 
 
 def plan_of(a, shape, door_x, x0, x1):
-    """the floor plan in tiles: [width, depths per column (the back wall's row), door column]"""
+    """the floor plan in tiles: [width, per column [front set-back, back wall row] counted from the front line, door column].
+    A part of the building drawn higher up the picture stands further back on the ground, so its floor starts further
+    back; a taller part reaches further back. Round buildings get a round floor."""
     m = a[..., 3] > 128
     ys = np.nonzero(m.any(1))[0]
     y1 = int(ys.max()) + 1
+    xs = np.nonzero(m.any(0))[0]
+    if shape != "round":
+        x0, x1 = int(xs.min()), int(xs.max()) + 1     # the whole width, wings and towers that stand back included
     W = max(5, int(round((x1 - x0) * SCALE / T)))
+    cols = []
     if shape == "round":
         d = max(4, int(round(W * 0.7)))
-        depths = []
         for i in range(W):
             u = (i + 0.5) / W * 2.0 - 1.0
-            depths.append(max(2, int(round(d * math.sqrt(max(0.0, 1.0 - u * u)) + 0.35))))
+            cols.append([0, max(2, int(round(d * math.sqrt(max(0.0, 1.0 - u * u)) + 0.35)))])
     else:
-        depths = []
         for i in range(W):
             c0 = x0 + int(i * (x1 - x0) / W)
             c1 = max(c0 + 1, x0 + int((i + 1) * (x1 - x0) / W))
-            hs = []
+            hs, bs = [], []
             for c in range(c0, c1):
                 col = np.nonzero(m[:, c])[0]
-                if col.size:
-                    hs.append(y1 - col.min())
-            h = float(np.median(hs)) if hs else 0.0
-            depths.append(max(3, int(round(h * DEPTH_K * SCALE / T))))
-        # no single-tile notches: a step in the back wall is at least two tiles wide
-        for i in range(1, W - 1):
-            if depths[i] != depths[i - 1] and depths[i] != depths[i + 1]:
-                depths[i] = max(depths[i - 1], depths[i + 1])
+                if col.size > 3:
+                    hs.append(col.max() + 1 - col.min())
+                    bs.append(col.max() + 1)
+            if not hs:
+                cols.append([0, 0])
+                continue
+            fr = int(round((y1 - float(np.median(bs))) * SCALE / T))
+            dep = max(3, int(round(float(np.median(hs)) * DEPTH_K * SCALE / T)))
+            cols.append([fr, fr + dep])
+        for i in range(1, W - 1):                   # no single-tile notches: steps are at least two tiles wide
+            for k in (0, 1):
+                if cols[i][k] != cols[i - 1][k] and cols[i][k] != cols[i + 1][k]:
+                    cols[i][k] = cols[i - 1][k] if k == 1 else min(cols[i - 1][k], cols[i + 1][k])
     dc = int(round((door_x - x0) * SCALE / T - 0.5))
     dc = min(max(dc, 1), W - 2)
-    depths[dc] = max(depths[dc], 4)
-    return W, depths, dc
+    cols[dc] = [0, max(cols[dc][1], 4)]              # the door opens on the front line
+    # keep only what the door reaches (a wing standing apart behind a gap is not part of the room)
+    D = max(c[1] for c in cols)
+    floor = np.zeros((D, W), bool)
+    for i, (fr, bk) in enumerate(cols):
+        if bk > fr:
+            floor[D - bk:D - fr, i] = True
+    from scipy import ndimage
+    lab, _ = ndimage.label(floor)
+    floor &= lab == lab[D - 1, dc]
+    out = []
+    for i in range(W):
+        rows = np.nonzero(floor[:, i])[0]
+        out.append([int(D - 1 - rows.max()), int(D - rows.min())] if rows.size else [0, 0])
+    return W, out, dc
 
 
 def buildings():
@@ -124,11 +146,12 @@ def buildings():
                 continue
             fx, fy = feet(a)
             dx, dy, x0, x1 = find_door(a)
-            W, depths, dc = plan_of(a, shape, dx, x0, x1)
+            W, cols, dc = plan_of(a, shape, dx, x0, x1)
             out["%s_%d" % (name, i)] = {"room": kind, "shape": shape, "floor": floor, "wall": wall,
-                                        "door": [round(dx - fx, 1), round(dy - fy, 1)], "w": W, "depths": depths, "door_col": dc,
+                                        "door": [round(dx - fx, 1), round(dy - fy, 1)], "w": W, "cols": cols, "door_col": dc,
                                         "size": [int(a.shape[1]), int(a.shape[0])]}
-            print("%s_%d" % (name, i), "door", out["%s_%d" % (name, i)]["door"], "room", W, "x", max(depths), "door col", dc, flush=True)
+            print("%s_%d" % (name, i), "door", out["%s_%d" % (name, i)]["door"], "room", W, "x", max(c[1] for c in cols),
+                  "door col", dc, flush=True)
     return out
 
 
@@ -268,7 +291,7 @@ def sheet(b):
     q = 6                                            # px per plan tile
     tiles = []
     for key, a, info in cells:
-        W, D = info["w"], max(info["depths"])
+        W, D = info["w"], max(c[1] for c in info["cols"])
         w = max(a.shape[1], W * q) + 10
         h = a.shape[0] + D * q + 30
         im = Image.new("RGBA", (w, h), (30, 32, 36, 255))
@@ -278,8 +301,8 @@ def sheet(b):
         dx, dy = fx + info["door"][0], fy + info["door"][1]
         d.rectangle([dx - 4, dy - 14, dx + 4, dy], outline=(255, 140, 30, 255), width=2)
         oy = a.shape[0] + 6
-        for c, dep in enumerate(info["depths"]):
-            for r in range(D - dep, D):
+        for c, (fr, bk) in enumerate(info["cols"]):
+            for r in range(D - bk, D - fr):
                 col = (255, 140, 30, 255) if (c == info["door_col"] and r == D - 1) else (150, 120, 90, 255)
                 d.rectangle([c * q, oy + r * q, c * q + q - 2, oy + r * q + q - 2], fill=col)
         d.text((2, h - 14), "%s %dx%d" % (key[2:], W, D), fill=(230, 230, 230, 255))
