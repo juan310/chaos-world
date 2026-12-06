@@ -43,6 +43,16 @@ The scripts live on the studio PC in `Documents\Emberdeep-SightForge\`:
   busy backgrounds and light clothes merge into them, so the cut is not clean yet. Next time: ask for the painted art
   on a solid bright green background, then cut on that colour.
 
+- **Hero and monsters, bigger and readable** (runs `20261205_230359_world`, `20261205_230849_world`): Sir asked that
+  people can clearly see what each sprite is. `world/gen_world.py` drew the hero (front, back, side) and the seven
+  monsters in the same chibi style; `world/world_assets.py` shrinks the picks (box average + k-means keeps eyes and
+  small marks; the skeleton uses the crisper block mode), marks the hero's cloak colours so they still follow the
+  armour, darkens the hero's eyes, and writes `WORLD_ROWS` into `src.html`. Sizes went up: hero 14x20 -> 13x26,
+  rat 12x7 -> 17x19, bat 26x19, skeleton 27x26, shade 20x26, elites 19-21 x 22-28. Picks: hero front s44, back s88
+  (crop), side s66 (crop, sword cut off: the game draws its own weapon), rat s44, bat s33, skeleton s44, shade s33,
+  Old Gnasher s33, Grave Knight s33, Hollow Mourner s33. In the game a second, faint draw after the darkness pass
+  (`drawLift`) keeps the hero, pet, monsters and loot standing out from the floor. See `world/before_after.png`.
+
 ## What we learned
 
 - Large sprites (44-64 px: bosses, portraits, item art) come out well after the cleanup.

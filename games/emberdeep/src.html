@@ -38,7 +38,7 @@ let usingTouch=isTouch;
 
 // ---------------- canvases ----------------
 const cv=document.getElementById('c'), sx=cv.getContext('2d');
-const view=document.createElement('canvas'), vx=view.getContext('2d');
+const view=document.createElement('canvas');let vx=view.getContext('2d');
 let DPR=1,PS=3,VW=320,VH=180,SW=0,SH=0,CW=0,CH=0;
 function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
 
@@ -119,6 +119,21 @@ const MON_ROWS={
  Z:{"p":"#120e16,#495063,#f4f4ff,#a5afc5,#1b120b,#231c2b,#905d36,#707b90","r":[".....aa......","....aaaa.....","....abba.....","...aabbaa....","...acddca....","..aadefda....","..abbebbaa...",".aabbggbbaa..","aafbbggbbbaa.","aaaadgdbaaaa.",".aaadddhaaa..",".aaahdhdaaa..",".aaahddhfaa..",".aafhdddfaa..",".aafhdddaaaa.","aaafhdddaaaa.","aaaaaaadaaaab","b..aa.aha....","...aaaaha....","...ahddha....","....aaaa....."]},
  R:{"p":"#292325,#aea2a7,#837b80,#b9b3b6,#70656a,#625358","r":[".....aaaa....","..aaaabbaaaa.",".aacccbbbdda.","aabccccbccca.","aaeaaaabccca.",".aaaaaafffcae","...aaafffaaa.","...aaaaffa.e.","...aa.aaaaa..","..........e.."]}};
 // SIGHTFORGE ASSETS END
+// Claude, 2026-12-06: bigger chibi hero and monsters (SightForge pixel mode, shrunk in tools/sightforge/world), so people can
+// clearly see what each one is. Hero: hero_down/up/side; .c marks the cloak colours (0 light .. 3 dark) that follow the armour.
+// WORLD ART START
+const WORLD_ROWS={
+ hero_down:{"p":"#1c3137,#122228,#111d24,#192d32,#386f69,#1f4a45,#1e3f3c,#121f26,#16282d,#2a5952,#142329,#2e2c25,#361a11,#41251a,#613724,#735141,#131219,#222521,#9c6f5a,#865a47,#1a3634,#101921,#140c13,#241613,#241822,#b19d87,#d7b196,#0d1018,#141f1e,#f5d4b6,#11161d,#111b22,#1b2d2b,#461b0f,#543c34,#10161d,#172930,#58230e,#1b1014,#1d1519,#2d1a1a,#251315,#73270d,#2c1615,#351310,#2f1211,#2a1111","r":["....abccb....","...defggfh...","..ijggffggk..","..hggfjjfgji.",".bfgjlllffgk.",".cgjmnoonggji",".bfnoooopnggc",".qrnspnostnuv",".wxoyzAAypnrq",".BCmADDDDoxuv",".cgxtADDznrE.","..FGmHIHHrgc.",".cguGrrGGuGJ.",".cggggCggguv.",".cgffGuggggk.",".KfuxlIgrGfji","aeunrnpILnGji","ijrIugGfunrfb","aeClgfxgjlCji","aeCCHmxmnxCgc","ijCCHHCmLCCgc",".iBMLHGHLoNc.","...OoLPQLR...","...SQQSTLU...","...ULT.ULU...","....U...U...."],"c":"13--001-202---------1-------3---2--------------"},
+ hero_up:{"p":"#242724,#1b1d1d,#282c28,#202321,#4a573c,#343e2b,#546244,#232623,#1c1e1e,#38412d,#3b4630,#1e201f,#17181b,#2b3425,#584832,#2a2120,#1f2221,#785644,#372728,#2f3929,#272323,#20291c,#47523d,#232525,#273021,#181b1c,#17191b,#1e2020,#212422,#202322,#231d1f,#22181a,#211819,#261b1b,#281315,#251116,#231619,#482d22,#532619,#642e1d,#4e221a,#464646,#ffbc9b,#463c38,#1b1d1e,#391a19,#7d3721,#272422,#321a1b,#2f1617,#6c3726,#391b1b,#1f0d13,#3f1912,#8b3c25,#3f1c1b","r":["......abbc....",".....deffghc..","....ijkjjjkgc.","....ifkjjkjkl.","...lkfkjjkjkl.","...mnfjfjjjop.","...qnfkfjjjrs.","..cgtjjfjtfu..","..mnnfjfjvnwx.","..mnnffnyyftz.","..Ayvyyvnttttz",".Btftnvvytjewx","xwtgktyntjkCx.",".xzcDwjfjkl...",".....EFGFHI...","...JKLMMMNMI..","..JOLtfttwji..","..PQrfjkjqi...","...Refjeji....","...ztfjeji....","....Skjeji....","....TUoViJW...","....IMNXJOYZ..","....01NXIMN23.","....JO23JOMUT.",".....J3..JIT.."],"c":"----020--11--2-----2-30-3-------------------------------"},
+ hero_side:{"p":"#23272a,#14181c,#181d1e,#47574b,#253429,#2d3f2e,#1d2224,#1a1e23,#202c25,#371b16,#441c16,#1d241f,#111218,#674d43,#5f261b,#2b201d,#171017,#13171b,#806e63,#a38c7c,#5e352d,#251918,#160f16,#44362a,#e8b193,#ffe2be,#2f252a,#1c1015,#241216,#4b251a,#1c0e14,#1c0f16,#1d1c21,#191919,#292026,#383532,#3a3135,#1c1920,#82463b,#3b2024,#ff9b80,#464441,#302226,#12151b,#111118,#15191c,#1a1016,#1a1217,#2c191e,#210e14,#2d1316,#271015","r":[".......abc.....","......adefca...",".....adeeefdg..",".....hieeefffg.","....adeeeeffida","....adeeeefjklm","....beeeefnokpq","....riieestuvw.","...beeeixyztA..","...Bvliiinnlm..","..CDkkkjvilpq..","..EjkDDoDxxkF..","..GpDDDjplHvpI.",".adlilJJliiHnsK",".LJiiHuJDnuHjMN",".hiilHkjpJlHpOP","adiilvsneeeHHQ.","beiilvpieeiHHiR","RiiieHHleilHHlm",".RiielHjpvpHSeb","..TfiivDjjDU.b.","...cRVkkkjuW...",".....XkkkkDC...",".....YooMkoZ...","......ZkkkkkX..",".......XXXXX..."],"c":"--3010--2--2----------------------------------------"},
+ rat:{"p":"#503956,#564056,#25162a,#442e4c,#a979a9,#b789bd,#543c56,#2b1b30,#5e395a,#8e628e,#412c49,#fb6e9f,#dc6396,#7d527a,#432e4b,#564756,#ff97c6,#813a5e,#996e9d,#e098ce,#70486c,#412d47,#a72645,#d96e40,#65435c,#2a1b2e,#3c2942,#93717e,#4b2942,#2c1c31,#221526,#3a2641,#211426,#543350,#3e2844,#291a2e,#281a2b,#1e1021,#2b1324,#451228,#771a33,#451f32,#4f142d,#261629,#1c0d1c,#2e0c1d,#241426,#27182c","r":["....ab..cd.......","...aefghijk......","..aelmennnnop....","..aeqlrjeeestb...","..djqlusfjnffev..","...djnnsfwxrffyz.","....AyysejBusfCuD",".....ECujssnuunF.","....GHuiCHHHnFI..","...JHnjeniCEI....","..InjnneisuyK....","..KyeuiessiCL....","..MyenHHusCyK....",".NOiseuuHiPnI....","QwOisssinHPR.....","QwBynsnCCCic.....","QwOPPuPPCPPS.....",".QTSUuunVSS......",".....DDI........."]},
+ bat:{"p":"#403546,#464646,#8d798f,#e3dee9,#f5f5f5,#463746,#463046,#443946,#cdc5db,#a57dc8,#402c46,#412946,#a26bc3,#9681ae,#734a8a,#3f2946,#7e4bab,#b09fc9,#8a5a94,#6a3e9a,#5f3783,#3a1b2f,#464146,#46245f,#8c2823,#40131a,#463146,#cf94ea,#463c46,#28173b,#5f1c26,#543072,#371744,#3a2246,#351f46,#a5344a,#311d46,#2b173d,#2d1a42,#331837,#241335,#2f1633,#332544,#2a183e,#2d0e1b,#2a132b,#271027","r":[".abb..................bba.","acdebf.............ghbeica",".beeijkg..........lmndedb.","beddinomp........lqoriddb.",".bddestuov..ww..gmutneddb.",".biedttuxyzABBCDzyutoeeib.",".beedtttxEyomjjFyEtttdeeb.","..bertttxGGmjjjsExtttieb..","...bqtttuGFomjsoxxtttnb...","...HqIIqFGuJsmJJxxtttqH...","....H..ItGGtsssuGxqIKH....",".......HqGFxxFxxFGL.......",".......HqqxsddiFFuM.......",".......HqxGseedFGuM.......","........NEGoeedxGO........",".........PtFnrotuM........",".........MuFFQxFR.........",".........SEET.UES.........","..........SS...S.........."]},
+ skel:{"p":"#464646,#fbfdfd,#302025,#66473f,#423a42,#463536,#a57767,#2a0d0b,#160810,#1c0911,#38100e,#101427,#1b2a42,#240a13,#521214,#331010,#bc907e,#441210,#2d3d46,#2a0e13,#6e2214,#2b0b13,#151c2f,#344e68,#a4eaff,#331113,#b72b29,#641712,#250b12,#273446,#270a13,#8d1a1f,#4e9ce3,#26151b,#1d2136,#280b12,#8e6254,#81d3fc,#1b0911,#b39f9c,#1a0912,#1f0a11,#1e0c14,#443b43,#331b1b,#190911,#180911,#2b1a1f,#2d1b20,#1a0e16,#1e0a12,#400e18,#321f24,#210a12","r":["..............aaaa.........",".............abbbba........","............cdbbbbbe.......","............fgbbbbbhi......","............jkbbbbbhi......","............jkbbbbbhi......",".ll.........abbbbbbhi......","lmml..l.....nopqbbprn......","lmmmssml...trupqbbpuov.....",".wxyyyml..zuoABbbboAuBC....","..Dyyxw...EoBABrrBBFBpkj...",".lmyGml...jkkrooFoohppkHj..","lmmmIrJ...jkghgbhKKhhpLdkM.",".lmljkBJ..abppbbbbbNdkkkkpO","..l..PrrQRbppphhbhbNuurkkkj","......PkSpbpThhhbhpkuuruukj","......ihhhpOUhhhbbpkuukrBpO",".......VKpOOpSShrrpkuuurBpO","........WpOXShrpBopKuuuurY.",".........O.OphppFApdkBrrpO.","............OpbpFppdBBrkM..","............jkbRZOpkkukkj..","............jkba..0gporP...","............Rbba..fgpY1....","...........Opbhi..ihbpO....","............Oai....iaO....."]},
+ shade:{"p":"#464646,#e8eef3,#bac8d7,#c9d6fe,#a2b4cb,#bedfe4,#2e9795,#639eb5,#899dc3,#3e4546,#267274,#78b9d0,#353a46,#7383ae,#30495d,#5c7665,#5a6786,#2b2e43,#272939,#3f536e,#2a3046,#303446,#5b7b99,#444646,#3d657f,#522e2b,#32394f,#834a3f,#3a3f46,#252130,#353d46,#2b3646,#1f2539,#272a40,#272d43,#1e2d40,#1a1b2c,#14101f,#202335,#171626,#1a1d2e,#201f2d,#192132,#2e4546,#1f293d,#27212e,#27161d,#151423,#3c2225","r":["........aaaa........",".......abccba.......","......acbbbbda......",".....adbbbbbca......",".....aebbbbbbda.....",".....acbfccbbea.....","....adfcggghbij.....","....aeekgflkhea.....","....mnoppfepkqr.....","....rqshffflotu.....","....vqqoohkotqnm....","...mnnqwntwwwiij....","...mncfiwqnicbcx....","...jiwqtyzytqqinm...","..jiqAyshBhysyAnC...","..ansthAlllwAhstij..",".adqDthtlllhthsDwE..",".FwsDowwhllhohDDoij.",".GtDDDswhlllAsDDDqr.",".HADDDshhlhlyDDDDoI.","mnsDDDAlwlhlwDDDDsnm","JyDDDswlylwhhyDDDsqr","GtKLMwtlohyhwtoANOtG",".G...FPoQRStATQK..G.",".....UzoQ.VsABW.....","......UQ...VKW......"]},
+ R:{"p":"#523c3e,#453236,#ab806b,#473337,#8d6758,#5c293c,#2f2024,#24161c,#291b20,#805b4b,#2d1e22,#2b1c21,#4c3943,#4a2433,#c85568,#281a1f,#623d35,#997560,#754e43,#9c7877,#964952,#5c3b55,#ff7b9e,#ff7ea6,#ac394b,#5c435c,#50302c,#76373e,#5c3f5a,#463236,#2e1c1a,#24171d,#5c4f54,#bf8019,#efb901,#5c5c5c,#e9d3cf,#a56a28,#4c3d47,#e76182,#1e1219,#180e16,#22161c,#ff8db4,#21151b,#21141b,#25181e,#4c3540,#2c1e22,#23171d,#daa5a7,#5c4c58","r":["........a.b..........",".......acdeb.........","..ffg.hijjjklmnff....",".foojpqqjcrsstuoof...",".vwxyqqjeccejsywwv...",".vwxoqsercrrjqyxxz...","..vwyAserccejqBwC....","..DsEqsecccrjjEAF....",".GcAAsHHjcrsIjqAsl...","JKjAseLLjrrsHeeAqh...",".MAAqjjeowNejejAqh...",".OAAEqsreNorjsqAqh...",".OAsEEABBBuuqAEqqh...",".PEsqEEEBqqqEEAjAO...",".OAqqqAEAAAEEqjsAOgO.",".hqqqejuNNNyseAAAQjAO",".lsAAAqNRRRwuAEAAEAO.","..FAAEABwxxoAEEAsSO..","..TAEEEEAuBAEEEEQ....",".hqqqEeUqAqTPEqqqV...",".mtttqW.hOh..XjtsYZ..","..mmmh........gmlZ..."]},
+ K:{"p":"#55444a,#453339,#4b373c,#b8938a,#4e3c42,#4d3c42,#322125,#4a3436,#8d6a62,#7d564a,#9f7f77,#4e3434,#4e3433,#a46f55,#bbaba4,#a45c3b,#dbcac1,#ffefe9,#472625,#934f35,#555555,#6c3f34,#2b191d,#321919,#7e3f27,#6a2a1e,#32181a,#bd8a5f,#230f15,#56241e,#c43d20,#201010,#f74425,#4a1617,#4e2c27,#4b2a26,#dd9157,#eeb87e,#2c1417,#31151b,#4c1f22,#7e231d,#b33636,#551b25,#913223,#4e1b21,#320f15,#452e31,#4d181b,#551f1d,#55221e,#4e3431,#551e1c,#41151a,#261015,#281216,#2a1115,#461a1e,#2e1015,#431d1e,#321317","r":["........a..........","......bcdef........","....ghijjiklm......","...gjndiooppnm.....","..gjioqkqrqkjg.....","..stnorkqrrdjjg....",".sttikqkorukjvw....",".xyviiiidurnjzA....",".stviiiiBkBivpts...",".wvviiiiiiiiByjg...",".CDvyikddokiyvnm...",".stDDEEDyFGDHppI...",".JtFnpyKLppBvyvw...","IppFHppLLLpzFDts...","stpMzpyBLntyvNs....",".sOPPztBLntzPQR....",".RQEGGEPjDPGGST....",".UPSSPyyizDHQEQR...",".VytDDpKBKzFvtPU...","fkyzHHynBjDHztPW...","bipHHzzvvDDDDyHEX..","urLkzKEpjvSQzzHPGY.",".uZDzjDrqrDtHHHHE0.","..CDDBDDdHptHzP1EE0","...2zSSSDPPy34UYGQR","...5SSS5C6zy7...YR.","...stz8..CDpS5.....","....s4....CI5......"]},
+ Z:{"p":"#464646,#463e46,#463546,#463f46,#c3a8df,#b08ece,#9b78b9,#462f46,#9f69c8,#463246,#885fa4,#3e2b46,#432d46,#cc8688,#7e6d8d,#855546,#674d70,#49692c,#dcad9d,#f1d9cb,#683b50,#352046,#74458e,#2c1a3d,#5e3777,#582619,#351f3b,#29182d,#4a2956,#24142f,#311f41,#362146,#dab51c,#a57c2b,#fae163,#2d1a3b,#311f3f,#30233a,#3a3046,#352a40,#463d46","r":[".......abccb.......","......defggfbh.....",".....cgeeeeefih....","....cgeeeeeeegj....","....jgeeeeeeefih...","...hifeeeeeeefkl...","...lkgeeeeeeefgj...","...mkgennnnnefgih..","..hikeopnnnppekkl..","..hikqrrsttrrukkl..","..vwkunstttsnukkl..","..xyyzntttttszukl..","..lkABBunsnpABAkl..","..lkBBCyCCCyCBBwv..","..vwBBwwfpekwABCD..","..DCBCwAzzuCyyBAE..","..DCBCguzzzugyBAih.","..FCBAqpGHGpqyAAkl.",".hiABACpIIIHyCAAyx.",".xyABBAuGIIuABABCD.",".xyBBBAwzzzkCBABCJ.",".KCBBBCkAzAfyBABAwv","lkCBBBygyywfyABBAqL","MoCAqCykkfkkyCACqqL","MooooqywwiwwyqooqqL",".MoooouCCyCCuooooN.","..MOefoqoooqogfta..","....abMLMMMLMcba..."]}};
+// WORLD ART END
 const SPX='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 function sprX(o){const P={};o.p.split(',').forEach((c,i)=>{P[SPX[i]]=c;});return spr(o.r,P);}
 // a second pose from one picture: wings dipped (bats) or one foot lifted (walkers)
@@ -145,15 +160,17 @@ const P_EDIT=null;
 // SPRITEFORGE HERO END
 const PSPR_CACHE={};
 function playerSprites(cl){const key=cl.join();if(PSPR_CACHE[key])return PSPR_CACHE[key];const pal=Object.assign({},PAL,{H:cl[0],h:cl[1],c:cl[2],C:cl[3]});const out={};
- for(const d of ['down','up','side']){const legs=d==='side'?P_LEGS.side:P_LEGS.front;out[d]=(P_EDIT?P_EDIT[d]:legs.map(l=>P_TOP[d].concat(l))).map(r=>polish(spr(r,pal)));out[d+'W']=out[d].map(whiteC);}
+ if(!P_EDIT&&WORLD_ROWS.hero_down)for(const d of ['down','up','side']){const o=WORLD_ROWS['hero_'+d],c=o.c||'',p=o.p.split(',').map((h,i)=>c[i]&&c[i]!=='-'?cl[+c[i]]:h).join(',');
+  const a=polish(sprX({p,r:o.r}));out[d]=[a,stepC(a,0),a,stepC(a,1)];out[d+'W']=out[d].map(whiteC);}
+ else for(const d of ['down','up','side']){const legs=d==='side'?P_LEGS.side:P_LEGS.front;out[d]=(P_EDIT?P_EDIT[d]:legs.map(l=>P_TOP[d].concat(l))).map(r=>polish(spr(r,pal)));out[d+'W']=out[d].map(whiteC);}
  out.left=out.side.map(flipC);out.leftW=out.left.map(whiteC);return PSPR_CACHE[key]=out;}
 const CLOAK_DEFAULT=['#5fb3a0','#2f6f6a','#1f4f4e','#143536'];
 let PSPR=playerSprites(CLOAK_DEFAULT);
 
-const RAT=pair(spr(["......kk.k..","....kkggkgk.",".kkkggggggRk","knnkggggggGk","...kgggggGk.","....kGkkGk..",".....k..k..."]));
-const BAT=(()=>{const a=sprX(MON_ROWS.bat);return [pair(flapC(a,false)),pair(flapC(a,true))];})();
-const SKEL=(()=>{const a=sprX(MON_ROWS.skel);return [pair(a),pair(stepC(a,0)),pair(stepC(a,1))];})();
-const SHADE=pair(sprX(MON_ROWS.shade));
+const RAT=WORLD_ROWS.rat?(()=>{const a=sprX(WORLD_ROWS.rat);return {r:pair(a),w:pair(stepC(a,1))};})():null;
+const BAT=(()=>{const a=sprX(WORLD_ROWS.bat||MON_ROWS.bat);return [pair(flapC(a,false)),pair(flapC(a,true))];})();
+const SKEL=(()=>{const a=sprX(WORLD_ROWS.skel||MON_ROWS.skel);return [pair(a),pair(stepC(a,0)),pair(stepC(a,1))];})();
+const SHADE=pair(sprX(WORLD_ROWS.shade||MON_ROWS.shade));
 // Claude, 2026-12-06: the Gloam Warden, made with SightForge Studio on the studio PC (SDXL + pixel-art LoRA, then
 // SightForge's pixelize snapped to this palette, its ground shadow removed). 46x64, drawn at native size.
 const BOSS=pair(spr([".G...................udd.........dd...........",".G.....G....Gm.......dd...........dd..........","oGa...Ggda..Gg......ddd...........du..........","aMGgGaGmmagGGgk.....dT............du..........","kMgggmmMmmgmmMk.....Tia...........dTd.........","kMgggpggdooggMa.....dfd....aa....durd.........","kgaodoGGpdooagk.....drra..aaGk..drfd..........","kaa..daggd..oaa......ufgaaaMmGdaGfid..........",".p....oggd...p.......dGmGGgMMmGdmad...........","......duud............dGGggmmgGGgo............","......drid............ddaggmgGGGoo............","......ddud.............dgggmGGGGo.............",".......dud.............agggmmmmma.............","......Gdid.............dGGgmGGaGa.............","......ddud......ddGG..dkdddgdddaaa..oGo.......",".......did.....daomddddgRfRiRRfuGoddaooa......",".......did....ddGggdddGadrRifdudGaddgaGadi....",".......didd..uuiGmamdaGgddrifdddGaddmagrru....","......ddidd.drfrrGmugddGgdrrRdgmGdaagdirfTu...",".......dud.duRffriggaooddgrrfdgGddagaurfffTd..",".......ddd.dRRRRRrugadGdddGiRddddddggdRfRRfu..",".......dud.dRRRRRriggddGaddifdddGdaggrRRRRRd..",".......duddurRRRRriGuuiugGdirdGGdidGgiRRRrrd..",".......didduiiRRrRiduigudgGGggmuimuddGTRfRruu.","......ddudaddGgSWGdduWirpagggmoridudddgUWTrd..","......kdddGddddadddduurfbgaaadgTRuudddddGGGd..",".....dkagadddddaGGddddTTgggaGGggruddddGGddada.",".....daaadddGdGGoGddGaGuRggggggRuaGddGGGGGdda.",".....dkaGddGGGdGGaddaGgGuRRTTSRtagGGdGaGGGGda.","......kaGddoGGadadddGGggggtRRTGgggGGdddaaGGda.",".......dddddoGdaddddaGGggggGGGgggGGdddddGdGga.","........duddddddddddaGGGgggSgggggGGddddGdGmGa.","........didddddddddddaGggggfggggGGGddddaGGdTTd","........dudddddddddddaaGGGGGGGGGGGGddddaggRRfd","........didddddddddiudaGGGGbbGGGGdduddddaggrTd","........didddddddddiiudddufyfUuduruudddddGGRu.","........kuddddddddduiiuiiiRRRRidiuudddddddogu.","........kuuddddddddduuduiiRrifudduddddddddood.","........duddddddddGuiuaddififiddduuGGddddGGGa.","........kiudddddddGuiidaGabttGaadiiGGdddGGmGa.","........kiddddddddGumudGgggaGggGdirGGddaddGGk.","........kudddddddGGddadGgggRggggGddGGdddddaao.","........kiiddddddGGgGGdggggTggggGdGGGGdddadda.","........auudddddGGGgmGdGGgggSgggadmGGGdddddGa.","........auidddddGGGGgadGggggggggadgGGGddddaGa.","........auiddddGGGmmgddGggggggggGdammgadddaGa.","........auidddddGGGaddGggggTggggGdddaaadddaGa.","........auidddddddddodGggggWggggGdddddddddaGa.","........auiudddddddoodGggggRggggGddooddddddGa.","........auTddddddddggadGgggSgggmgdaggadddddGa.","........adudddddddaggadGGgggggmgdogggddddddaa.","........adrdddddddkaakdddaaaaGaadookadddddda..",".........duuddddddd..kddd.....dddd..kdddddd...",".........duddddddudkdddddd...ddddddkddddddd...",".........dRd..ddduudddudddd.kddddddduiiddd....",".........drd...dddiuduudd..o.dddduduiuddd.....",".........dRd.....ddiuudd........dduuidd.......",".........dru......diiud.........dduuud........",".........dud......diiud..........duiid........","..........dd......dduud..........ddudd........",".................ddiiud..........duiid........",".................diiudd..........dduidd.......","................dduuudd..........dduiid.......",".................ddddd............ddddd......."]));
@@ -297,7 +314,7 @@ const EDEF={
 // Elites (step 1): named monsters with modifiers; tougher, and they always drop rare-or-better loot.
 const ELITES={R:{kind:'r',name:'Old Gnasher',mods:['brute','swift']},K:{kind:'k',name:'The Grave Knight',mods:['burning','brute']},Z:{kind:'w',name:'The Hollow Mourner',mods:['vampiric','swift']}};
 const MODNAME={brute:'Brute',swift:'Swift',burning:'Burning',vampiric:'Vampiric'};
-for(const k in ELITES)ELITES[k].img=pair(sprX(MON_ROWS[k]));
+for(const k in ELITES)ELITES[k].img=pair(sprX(WORLD_ROWS[k]||MON_ROWS[k]));
 // Claude, 2026-12-06: pets. One companion follows you and fights beside you. Pet Eggs (elites, chests, pots, foes) hatch on pickup;
 // legendary pets come from deeds, and the five dragonlings from the Dragon Egg in the store. Pets and their levels carry over between runs.
 const PETR=[{name:'Common',col:'#c9c4b8'},{name:'Rare',col:'#6aaaff'},{name:'Epic',col:'#c07aff'},{name:'Legendary',col:'#ffb347'}];
@@ -585,6 +602,19 @@ function buildLight(ox,oy){
  lmRect=[i0,j0,i1-i0+1,j1-j0+1];
  lmX.putImageData(lmD,0,0,i0,j0,lmRect[2],lmRect[3]);tmX.putImageData(tmD,0,0,i0,j0,lmRect[2],lmRect[3]);
 }
+// Claude, 2026-12-06: Sir asked that people can always see clearly what each sprite is. After the darkness pass the
+// hero, pet, monsters and loot are drawn once more, faintly (half strength near the hero, a faint shape far off),
+// so they stand out from the floor; props in front of them still hide them. The dark still hides what is out of sight.
+const actC=document.createElement('canvas'),acx=actC.getContext('2d');let liftList=[];
+function drawLift(ox,oy){if(state==='title'||!liftList.length)return;if(actC.width!==VW||actC.height!==VH){actC.width=VW;actC.height=VH;}
+ acx.setTransform(1,0,0,1,0,0);acx.globalCompositeOperation='source-over';acx.globalAlpha=1;acx.clearRect(0,0,VW,VH);acx.imageSmoothingEnabled=false;acx.translate(-ox,-oy);
+ const keep=vx;vx=acx;
+ try{for(const it of liftList){if(it[2]===1)it[1]();else if(it[2]===2){acx.globalCompositeOperation='destination-out';it[1]();acx.globalCompositeOperation='source-over';}}}
+ finally{vx=keep;}
+ acx.setTransform(1,0,0,1,0,0);acx.globalAlpha=1;acx.globalCompositeOperation='destination-in';
+ const R=torchR(),cx=player.x-ox,cy=player.y-8-oy,g=acx.createRadialGradient(cx,cy,R*.55,cx,cy,R*2.3);
+ g.addColorStop(0,'rgba(0,0,0,.5)');g.addColorStop(1,'rgba(0,0,0,.16)');acx.fillStyle=g;acx.fillRect(0,0,VW,VH);acx.globalCompositeOperation='source-over';
+ vx.drawImage(actC,0,0);}
 function drawLight(ox,oy){const [i0,j0,w,h]=lmRect;vx.imageSmoothingEnabled=false;
  vx.globalCompositeOperation='lighter';vx.drawImage(tmC,i0,j0,w,h,i0*SP-ox,j0*SP-oy,w*SP,h*SP);
  vx.globalCompositeOperation='source-over';vx.drawImage(lmC,i0,j0,w,h,i0*SP-ox,j0*SP-oy,w*SP,h*SP);}
@@ -1205,35 +1235,35 @@ function weaponPose(){const p=player,X=Math.round(p.x),Y=Math.round(p.y),a0=Math
  if(p.atkT>0){const k=1-p.atkT/p.atkDur,f=Math.min(5,Math.floor(k*6));return [X,Y-8,a0+p.swingDir*SWING_A[f],true];}
  const d=pdir(),wh=weaponHand();return [wh[0],wh[1],d==='down'?Math.PI/2+.3:d==='up'?Math.PI/2-.3:d==='side'?1.0:Math.PI-1.0,false];}
 function drawPlayer(t){const p=player,X=Math.round(p.x),Y=Math.round(p.y);
- vx.fillStyle='rgba(0,0,0,.45)';vx.beginPath();vx.ellipse(X,Y+1,6,2,0,0,6.283);vx.fill();
- if(!p.alive){const img=PSPR.side[0];vx.save();vx.translate(X,Y-4);vx.rotate(Math.PI/2);vx.drawImage(img,-7,-10);vx.restore();return;}
+ vx.fillStyle='rgba(0,0,0,.45)';vx.beginPath();vx.ellipse(X,Y+1,Math.max(6,(PSPR.down[0].width>>1)-1),2,0,0,6.283);vx.fill();
+ if(!p.alive){const img=PSPR.side[0];vx.save();vx.translate(X,Y-4);vx.rotate(Math.PI/2);vx.drawImage(img,-(img.width>>1),-(img.height>>1));vx.restore();return;}
  const d=pdir(),fr=p.moving?Math.floor(p.walkT*8)%4:0,white=p.hurtFlash>0,img=white?PSPR[d+'W'][fr]:PSPR[d][fr],bob=(fr===1||fr===3)?1:0;
  const th=torchHand(),wp=weaponPose(),wBehind=wp[3]?Math.sin(wp[2])<-.35:d==='up';
  if(th[2])torchStick(th);
  if(wBehind&&p.rollT<=0)drawWeapon(wp[0],wp[1],wp[2],p.gear.weapon);
  const blink=p.iT>0&&p.rollT<=0&&p.dashT<=0&&!white&&Math.floor(gameT*16)%2===0;
- if(p.rollT>0){vx.save();vx.translate(X,Y-9);vx.rotate((1-p.rollT/.3)*6.283*(p.rdx<0?-1:1));vx.drawImage(img,-7,-10);vx.restore();}
- else if(!blink)vx.drawImage(img,X-7,Y-19+bob);
+ if(p.rollT>0){vx.save();vx.translate(X,Y-(img.height>>1)+1);vx.rotate((1-p.rollT/.3)*6.283*(p.rdx<0?-1:1));vx.drawImage(img,-(img.width>>1),-(img.height>>1));vx.restore();}
+ else if(!blink)vx.drawImage(img,X-(img.width>>1),Y-img.height+1+bob);
  if(!wBehind&&p.rollT<=0)drawWeapon(wp[0],wp[1],wp[2],p.gear.weapon);
  if(!th[2]&&p.rollT<=0)torchStick(th);}
 function enemySprite(e){const right=e.fx>=0,fl=e.flash>0;
  if(e.elite&&e.elite.img){const b=e.elite.img;return fl?(right?b.wr:b.wl):(right?b.r:b.l);}
- if(e.kind==='r')return fl?(right?RAT.wr:RAT.wl):(right?RAT.r:RAT.l);
+ if(e.kind==='r'){const b=e.moving&&Math.floor(e.anim*10)%2?RAT.w:RAT.r;return fl?(right?b.wr:b.wl):(right?b.r:b.l);}
  if(e.kind==='v'){const b=BAT[Math.floor(e.anim*10)%2];return fl?(right?b.wr:b.wl):(right?b.r:b.l);}
  if(e.kind==='k'){const b=SKEL[e.moving?1+(Math.floor(e.anim*6)%2):0];return fl?(right?b.wr:b.wl):(right?b.r:b.l);}
  if(e.kind==='w')return fl?(right?SHADE.wr:SHADE.wl):(right?SHADE.r:SHADE.l);
  return fl?(right?BOSS.wr:BOSS.wl):(right?BOSS.r:BOSS.l);}
 const ELCOL={brute:'#ff5a3a',swift:'#7fe0ff',burning:'#ff9a2e',vampiric:'#e03a6a'};
 function drawEnemy(e,t){const img=enemySprite(e),X=Math.round(e.x),Y=Math.round(e.y);
- if(e.elite){const c=ELCOL[e.elite.mods[0]],c2=ELCOL[e.elite.mods[1]]||c;vx.strokeStyle=c;vx.globalAlpha=.55+.3*Math.sin(t*5);vx.lineWidth=1;vx.beginPath();vx.ellipse(X,Y+1,9,3.5,0,0,6.283);vx.stroke();
-  vx.strokeStyle=c2;vx.globalAlpha=.35;vx.beginPath();vx.ellipse(X,Y+1,11,4.5,0,0,6.283);vx.stroke();vx.globalAlpha=1;}
+ const er=Math.max(9,(img.width>>1)+1);
+ if(e.elite){const c=ELCOL[e.elite.mods[0]],c2=ELCOL[e.elite.mods[1]]||c;vx.strokeStyle=c;vx.globalAlpha=.55+.3*Math.sin(t*5);vx.lineWidth=1;vx.beginPath();vx.ellipse(X,Y+1,er,3.5,0,0,6.283);vx.stroke();
+  vx.strokeStyle=c2;vx.globalAlpha=.35;vx.beginPath();vx.ellipse(X,Y+1,er+2,4.5,0,0,6.283);vx.stroke();vx.globalAlpha=1;}
  if(e.kind==='W'){const z=Math.round(e.z||0);vx.fillStyle='rgba(0,0,0,.45)';vx.beginPath();vx.ellipse(X,Y+2,18-z*.2,6-z*.06,0,0,6.283);vx.fill();
   const sh=e.state==='dying'?rand(-2,2):0;vx.drawImage(img,X-(img.width>>1)+sh,Y-img.height+4-z);
   if(e.state==='stun'){for(let i=0;i<3;i++){const a=gameT*5+i*2.09;px(Math.round(X+Math.cos(a)*10),Math.round(Y-img.height+2+Math.sin(a)*3),2,2,'#ffd84a');}}return;}
- px(X-4,Y+1,8,2,'rgba(0,0,0,.35)');
- const w2=img.width>>1;
+ const w2=img.width>>1;if(e.kind!=='v')px(X-w2+2,Y,img.width-4,2,'rgba(0,0,0,.35)');
  if(e.kind==='v'){vx.drawImage(img,X-w2,Y-img.height-6+Math.round(Math.sin(e.anim*8)*2));return;}
- if(e.kind==='r'){vx.drawImage(img,X-w2,Y-img.height+1);return;}
+ if(e.kind==='r'){vx.drawImage(img,X-w2,Y-img.height+1+(e.moving&&Math.floor(e.anim*10)%2?-1:0));return;}
  if(e.kind==='w'){vx.globalAlpha=.78+.18*Math.sin(e.anim*7);vx.drawImage(img,X-w2,Y-img.height-1+Math.round(Math.sin(e.anim*3)*2));vx.globalAlpha=1;return;}
  vx.drawImage(img,X-w2,Y-img.height+1+(e.moving?-Math.abs(Math.round(Math.sin(e.anim*6))):0));}
 function drawPickup(k,t){const X=Math.round(k.x),Y=Math.round(k.y-k.z-Math.sin(t*4+k.x)*1);px(X-2,Math.round(k.y)+1,4,1,'rgba(0,0,0,.35)');
@@ -1270,14 +1300,14 @@ function drawWorld(ox,oy,t){
  const x0=ox-32,x1=ox+VW+32,y0=oy-32,y1=oy+VH+48;const vis=o=>o.x>x0&&o.x<x1&&o.y>y0&&o.y<y1;
  const tall=[];
  for(const o of objs){if(!vis(o))continue;if(o.type==='chest'||o.type==='pot'||o.type==='crystal'||o.type==='rock'||o.type==='brazier'||o.type==='sign'||o.type==='fire'||o.type==='cage')tall.push(o);else drawFlat(o,t);}
- const list=[];for(const o of tall)list.push([o.y+4,()=>drawTall(o,t)]);
- for(const k of pickups)if(vis(k))list.push([k.y,()=>drawPickup(k,t)]);
- for(const e of enemies){if(e.dead||!vis(e))continue;if(!sightVis[tileOf(e)]&&e.kind!=='W')continue;list.push([e.y,()=>drawEnemy(e,t)]);}
- for(const g of ghosts)list.push([g.y-.5,()=>{vx.globalAlpha=g.t/.22*.45;vx.drawImage(g.img,Math.round(g.x)-7,Math.round(g.y)-19);vx.globalAlpha=1;}]);
- if(pet)list.push([pet.y,()=>drawPet(t)]);
+ const list=[];for(const o of tall)list.push([o.y+4,()=>drawTall(o,t),2]);
+ for(const k of pickups)if(vis(k))list.push([k.y,()=>drawPickup(k,t),1]);
+ for(const e of enemies){if(e.dead||!vis(e))continue;if(!sightVis[tileOf(e)]&&e.kind!=='W')continue;list.push([e.y,()=>drawEnemy(e,t),1]);}
+ for(const g of ghosts)list.push([g.y-.5,()=>{vx.globalAlpha=g.t/.22*.45;vx.drawImage(g.img,Math.round(g.x)-(g.img.width>>1),Math.round(g.y)-g.img.height+1);vx.globalAlpha=1;}]);
+ if(pet)list.push([pet.y,()=>drawPet(t),1]);
  if(player.cinder){const c=player.cinder;list.push([c.y+16,()=>{vx.fillStyle='rgba(0,0,0,.25)';vx.beginPath();vx.ellipse(Math.round(c.x),Math.round(c.y)+16,3,1,0,0,6.283);vx.fill();}]);}
- list.push([player.y,()=>drawPlayer(t)]);
- list.sort((a,b)=>a[0]-b[0]);for(const it of list)it[1]();
+ list.push([player.y,()=>drawPlayer(t),1]);
+ list.sort((a,b)=>a[0]-b[0]);for(const it of list)it[1]();liftList=list;
  for(const q of parts){if(q.glow)continue;vx.fillStyle=q.col;vx.globalAlpha=Math.min(1,q.t/q.life*1.5);vx.fillRect(Math.round(q.x),Math.round(q.y),q.sz,q.sz);}vx.globalAlpha=1;
  vx.restore();}
 function crescent(cx,cy,r0,r1,aA,aB,col,alpha){if(alpha<=0)return;const a=Math.min(aA,aB),b=Math.max(aA,aB);vx.globalAlpha=Math.min(1,alpha);vx.fillStyle=col;vx.beginPath();vx.arc(cx,cy,r1,a,b);vx.arc(cx,cy,r0,b,a,true);vx.closePath();vx.fill();vx.globalAlpha=1;}
@@ -1643,7 +1673,7 @@ function render(){const t=gameT;
  const ox=Math.round(camX+sxo),oy=Math.round(camY+syo);
  vx.setTransform(1,0,0,1,0,0);vx.imageSmoothingEnabled=false;vx.fillStyle='#000';vx.fillRect(0,0,VW,VH);
  drawWorld(ox,oy,t);
- buildLight(ox,oy);drawLight(ox,oy);
+ buildLight(ox,oy);drawLight(ox,oy);drawLift(ox,oy);
  vx.save();vx.translate(-ox,-oy);drawEmissive(t);vx.restore();
  sx.setTransform(1,0,0,1,0,0);sx.imageSmoothingEnabled=false;sx.drawImage(view,0,0,VW*PS,VH*PS);
  if(vigC&&state!=='title')sx.drawImage(vigC,0,0);
