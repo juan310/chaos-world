@@ -101,6 +101,7 @@ def cutout(name, seed, kind, k=1.0):
 
 # ------------------------------------------------------------------------------------------------ the kit
 # (art name, seeds, kind, biomes {land: chance per tile}, spacing in tiles, scale on art pixels, extra)
+# seeds picked by looking at the art: the ones drawn in a flower pot are left out
 NATURE = [
     ("t_oak", (11, 33, 44), "tree", {"grass": 0.03, "forest": 0.13}, 1.0, 1.0, {}),
     ("t_pine", (33, 44), "tree", {"forest": 0.07, "stone": 0.035, "grass": 0.006}, 1.0, 1.0, {}),
@@ -120,11 +121,11 @@ NATURE = [
     ("b_berry", (11,), "bush", {"grass": 0.02, "forest": 0.02}, 0.8, 0.5, {}),
     ("b_bones", (33, 44), "bush", {"desert": 0.02, "stone": 0.006, "swamp": 0.004}, 1.0, 0.5, {}),
     ("b_mush", (33,), "bush", {"swamp": 0.04, "forest": 0.012}, 0.8, 0.5, {}),
-    ("b_fern", (11, 22, 33, 44), "bush", {"forest": 0.09, "swamp": 0.02}, 0.7, 0.5, {}),
-    ("b_reeds", (11, 22, 33, 44), "bush", {"swamp": 0.12, "grass": 0.01, "sand": 0.02}, 0.7, 0.5, {"shore": 2}),
-    ("b_flowers", (11, 22, 33, 44), "bush", {"grass": 0.03}, 0.7, 0.5, {}),
-    ("b_shrub", (11, 22, 33, 44), "bush", {"grass": 0.03, "stone": 0.025, "desert": 0.01, "snow": 0.01}, 0.7, 0.5, {}),
-    ("b_bramble", (11, 22, 33, 44), "bush", {"forest": 0.05, "grass": 0.015}, 0.7, 0.5, {}),
+    ("b_fern", (11,), "bush", {"forest": 0.09, "swamp": 0.02}, 0.7, 0.5, {}),
+    ("b_reeds", (33, 11), "bush", {"swamp": 0.12, "grass": 0.01, "sand": 0.02}, 0.7, 0.5, {"shore": 2}),
+    ("b_flowers", (11,), "bush", {"grass": 0.03}, 0.7, 0.5, {}),
+    ("b_shrub", (11, 22), "bush", {"grass": 0.03, "stone": 0.025, "desert": 0.01, "snow": 0.01}, 0.7, 0.5, {}),
+    ("b_bramble", (11, 44), "bush", {"forest": 0.05, "grass": 0.015}, 0.7, 0.5, {}),
     ("c_grass", (11, 22), "grass", {"grass": 0.45, "forest": 0.18}, 0.5, 0.25, {}),
     ("c_swampgrass", (11, 22), "grass", {"swamp": 0.45}, 0.5, 0.25, {}),
     ("c_snowgrass", (11, 22), "grass", {"snow": 0.12, "stone": 0.06}, 0.5, 0.25, {}),
