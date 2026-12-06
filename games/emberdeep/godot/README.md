@@ -12,7 +12,9 @@ The open world for Emberdeep, built with SightForge Studio on the studio PC. The
 | `combat.gd` | The fighting: hit-stop, screen shake, sparks, slashes, rings, damage numbers, ground warnings, bolts, attack turns (2 melee and 2 ranged at once), health, Ember, the Sun meter, experience and levels |
 | `follower.gd` | Pip and Sister Ione, who follow the hero, find a way round when stuck, and catch up when left behind. In a fight Pip goes in with his blade; Ione shoots light and heals |
 | `critter.gd` | Monsters at the world's spawn spots. They wander, then fight: each kind has one clear attack with a warning on the ground, they take turns, and they give up past their leash. The Gloam Warden is a boss with a leap, a sweep, a ring of bolts and a second phase |
+| `dragon.gd` | Hoarwing, the Frost Drake: the first of the eight dragons. She sleeps on her nest at Rimecrown Keep and wakes when you come close. Her moves are a frost-breath lane that leaves ice, a snap and a tail sweep up close, falling icicles, a wing gust that shoves and chills, and Rimefall, where only the spot under her wing is safe. She topples after Rimefall. At low health she curls up; if you stand by and hold your blade, she yields and leaves you an egg |
 | `assets/sprites.png` | The HD hero, companions and monsters from the browser game |
+| `assets/dragon_hoarwing.png` | Hoarwing, drawn by SightForge (about 3.8 times the hero's height) |
 
 Files not in this folder:
 
@@ -29,6 +31,7 @@ python setup_godot.py                                          # project files +
 godot --path godot                                             # play
 godot --path godot -- film <folder>                            # pictures of 13 places, prints ED_FILM {json}
 godot --path godot -- film <folder> fight                      # pictures of 7 fights
+godot --path godot -- film <folder> dragon                     # pictures of the Hoarwing fight, move by move
 ```
 
 ## Controls
