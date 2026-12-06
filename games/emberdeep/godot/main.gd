@@ -724,7 +724,7 @@ func _update_dragon() -> void:
 	if p.is_empty():
 		return
 	var at := Vector2(p["x"], p["y"])
-	var near := hero.global_position.distance_to(at) < 45.0 * T
+	var near: bool = hero.global_position.distance_to(at) < 45.0 * T
 	if near and _dragon == null:
 		_dragon = _spawn_dragon(_nest_at(at))
 	elif not near and _dragon != null and _dragon.state in ["sleep", "return"]:
