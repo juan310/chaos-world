@@ -22,7 +22,7 @@ const DIR := "res://world/ashen_world/"
 const DAY_LEN := 600.0
 const ZOOMS := [0.25, 0.5, 1.0, 2.0, 3.0]
 const MAX_CRITTERS := 40
-const MAX_LIGHTS := 48
+const MAX_LIGHTS := 64
 
 const OVERLAY_SHADER := """shader_type canvas_item;
 // Emberdeep's lava and ice over SightForge's ground: soft wandering edges, lava that pulses and creeps
@@ -73,8 +73,8 @@ uniform float tile_px = 32.0;
 uniform vec3 ambient = vec3(1.0);
 uniform float night = 0.0;
 uniform int nlights = 0;
-uniform vec4 lights[48];
-uniform vec4 lcols[48];
+uniform vec4 lights[64];
+uniform vec4 lcols[64];
 void fragment() {
 	vec2 p = UV * size_tiles;
 	vec2 wp = (floor(p * tile_px) + 0.5);
@@ -143,6 +143,24 @@ var _see_t := 0.0
 var _sweep_t := 10.0
 var _air := {}                    # name -> CPUParticles2D
 var _air_t := 0.0
+var _gloam_img: Image
+var _blights := {}                # cell -> [[pos, radius, colour, strength, flicker, building node]]: lit windows
+var _edge: Control                # glows at the screen's edge toward beacons, towns and dungeons out of sight
+var _edge_marks: Array = []
+var _edge_t := 0.0
+## the light a building gives at night: [radius px, colour, strength, flicker, height share]
+const WINDOW := {"h_house": [70.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4], "h_stonehouse": [70.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4],
+	"h_stilt": [65.0, Color(1.0, 0.76, 0.45), 0.75, 0.1, 0.45], "h_tent": [55.0, Color(1.0, 0.62, 0.3), 0.75, 0.15, 0.3],
+	"h_tavern": [115.0, Color(1.0, 0.72, 0.38), 1.0, 0.1, 0.35], "h_smithy": [105.0, Color(1.0, 0.48, 0.18), 1.0, 0.2, 0.3],
+	"h_chapel": [95.0, Color(1.0, 0.9, 0.66), 0.85, 0.04, 0.45], "h_keep": [140.0, Color(1.0, 0.7, 0.45), 0.9, 0.06, 0.3],
+	"h_tower": [70.0, Color(1.0, 0.7, 0.45), 0.8, 0.08, 0.6], "h_stall": [55.0, Color(1.0, 0.8, 0.5), 0.7, 0.1, 0.3],
+	"h_ship": [80.0, Color(1.0, 0.8, 0.5), 0.8, 0.12, 0.5], "h_dock": [55.0, Color(1.0, 0.78, 0.48), 0.7, 0.12, 0.6],
+	"h_beacon": [150.0, Color(1.0, 0.55, 0.22), 1.0, 0.15, 0.6], "h_crypt": [85.0, Color(0.55, 1.0, 0.7), 0.8, 0.08, 0.3],
+	"h_cave": [80.0, Color(0.72, 0.4, 1.0), 0.8, 0.08, 0.3], "h_lighthouse": [90.0, Color(1.0, 0.92, 0.7), 1.0, 0.05, 0.85]}
+## what glows at the screen's edge, and in what colour
+const EDGE := {"beacon": Color(1.0, 0.55, 0.2), "city": Color(1.0, 0.84, 0.5), "town": Color(1.0, 0.84, 0.5),
+	"port": Color(0.75, 0.9, 1.0), "castle": Color(0.95, 0.9, 1.0), "dungeon": Color(0.72, 0.45, 1.0),
+	"crypt": Color(0.55, 1.0, 0.7), "lighthouse": Color(1.0, 0.95, 0.75), "shrine": Color(0.45, 1.0, 0.95)}
 const SEE_CELL := 256.0
 ## the air of each region: [Cinderfall Vale, Mirewood, Saltgrave Coast, Hollowpeak, Ashen Waste, Thornreach,
 ## Hollow Capital, the Maw, Skyrift Isles, Sunken Isles]
@@ -169,6 +187,9 @@ func _ready() -> void:
 	T = float(world.info["tile"])
 	size_tiles = Vector2(world.info["sizePx"][0], world.info["sizePx"][1]) / T
 	region_img = _img("region.png")
+	_gloam_img = _img("gloam.png")
+	if _gloam_img != null:
+		_gloam_img.convert(Image.FORMAT_L8)
 	_overlay()
 	_darkness()
 	_make_lights()
@@ -318,6 +339,11 @@ func _make_hud() -> void:
 	_labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_labels.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_labels)
+	_edge = Control.new()
+	_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_edge.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_edge.draw.connect(_draw_edge)
+	layer.add_child(_edge)
 	minimap = Minimap.new()
 	minimap.size = Vector2(230, 230)
 	layer.add_child(minimap)
@@ -420,6 +446,7 @@ func _process(delta: float) -> void:
 	_update_critters(delta)
 	_update_see_through(delta)
 	_update_air(delta)
+	_update_edge(delta)
 	_update_labels()
 	_update_hud()
 
@@ -455,6 +482,19 @@ func _update_light(delta: float) -> void:
 		var d: float = c.distance_to(L[0])
 		if d < reach + L[1]:
 			near.append([d, L])
+	if sky[1] > 0.05 or _gloam_here() > 0.3:      # lit windows near the camera, only once it is dark
+		var c0 := Vector2i(floori(c.x / SEE_CELL), floori(c.y / SEE_CELL))
+		var rc := int(ceil(reach / SEE_CELL))
+		for dy in range(-rc, rc + 1):
+			for dx in range(-rc, rc + 1):
+				var bl = _blights.get(c0 + Vector2i(dx, dy))
+				if bl == null:
+					continue
+				for L in bl:
+					if is_instance_valid(L[5]):
+						var d: float = c.distance_to(L[0])
+						if d < reach:
+							near.append([d, L])
 	near.sort_custom(func(x, y): return x[0] < y[0])
 	var pos := PackedColorArray()                 # vec4 uniform arrays take colours: x, y, radius, strength
 	var cols := PackedColorArray()
@@ -470,7 +510,7 @@ func _update_light(delta: float) -> void:
 		var s: float = L[3]
 		var fl: float = L[4]
 		if fl > 0.0:
-			s *= 1.0 - fl + fl * sin(now * 7.0 + L[0].x * 0.01) * 0.5 + fl * 0.5
+			s *= 1.0 - fl + fl * sin(now * 7.0 + L[0].x * 0.013 + L[0].y * 0.007) * 0.5 + fl * 0.5
 		elif fl < 0.0:
 			s *= 0.75 + 0.25 * sin(now * 1.6)             # a lighthouse's slow sweep
 		var col: Color = L[2]
@@ -619,10 +659,74 @@ func _update_hud() -> void:
 	_hud.text = txt
 
 
+func _gloam_here() -> float:
+	if _gloam_img == null:
+		return 0.0
+	var u: Vector2 = hero.global_position / (size_tiles * T)
+	var x := clampi(int(u.x * _gloam_img.get_width()), 0, _gloam_img.get_width() - 1)
+	var y := clampi(int(u.y * _gloam_img.get_height()), 0, _gloam_img.get_height() - 1)
+	return _gloam_img.get_pixel(x, y).r
+
+
+## beacons, towns, castles and dungeons out of sight glow at the edge of the screen in their direction, brighter the
+## nearer they are (research: with no horizon in a top-down world, light is the way to show where things are)
+func _update_edge(delta: float) -> void:
+	_edge_t -= delta
+	if _edge_t > 0.0:
+		return
+	_edge_t = 0.1
+	_edge_marks.clear()
+	var vp := get_viewport().get_visible_rect().size
+	var xf := get_viewport().get_canvas_transform()
+	var hp: Vector2 = hero.global_position
+	var found: Array = []
+	for p in ed.get("places", []):
+		var kind := str(p["kind"])
+		if not EDGE.has(kind):
+			continue
+		var wp := Vector2(float(p["x"]), float(p["y"])) * T
+		var d := hp.distance_to(wp)
+		if d > 170.0 * T or d < 8.0 * T:
+			continue
+		var sp: Vector2 = xf * wp
+		if sp.x > 0 and sp.y > 0 and sp.x < vp.x and sp.y < vp.y:
+			continue
+		found.append([d, wp, EDGE[kind], kind])
+	found.sort_custom(func(a, b): return a[0] < b[0])
+	var ctr := vp * 0.5
+	for f in found.slice(0, 8):
+		var dir: Vector2 = (xf * f[1] - ctr).normalized()
+		var k := minf((ctr.x - 26.0) / maxf(0.001, absf(dir.x)), (ctr.y - 26.0) / maxf(0.001, absf(dir.y)))
+		var a := clampf(1.0 - f[0] / (170.0 * T), 0.15, 1.0)
+		var big := 1.0 if f[3] in ["beacon", "city", "lighthouse"] else 0.75
+		_edge_marks.append([ctr + dir * k, f[2], a, big])
+	_edge.queue_redraw()
+
+
+func _draw_edge() -> void:
+	for m in _edge_marks:
+		var c: Color = m[1]
+		for i in 4:
+			var r: float = (30.0 - i * 7.0) * m[3]
+			_edge.draw_circle(m[0], r, Color(c.r, c.g, c.b, m[2] * (0.08 + i * 0.09)))
+
+
 # ------------------------------------------------------------------------------------------------ seeing through
 ## trees and buildings standing in front of the hero or a companion turn see-through, so the party is never lost
 ## behind a forest or a house
 func _on_piece(node: Node2D, _id: int, p: Dictionary) -> void:
+	var base := str(p.get("name", "")).rsplit("_", true, 1)[0]
+	if WINDOW.has(base):
+		var w: Array = WINDOW[base]
+		var wp0 := node.position
+		var par0 := node.get_parent()
+		if par0 is Node2D:
+			wp0 += (par0 as Node2D).position
+		var lp := wp0 - Vector2(0, float(p["size"][1]) * float(w[4]))
+		var cell0 := Vector2i(floori(lp.x / SEE_CELL), floori(lp.y / SEE_CELL))
+		if not _blights.has(cell0):
+			_blights[cell0] = []
+		_blights[cell0].append([lp, w[0], w[1], w[2], w[3], node])
 	var k := str(p.get("kind", ""))
 	if (k != "tree" and k != "other") or float(p["size"][1]) < 40.0:
 		return
@@ -654,6 +758,13 @@ func _update_see_through(delta: float) -> void:
 					arr.remove_at(i)
 			if arr.is_empty():
 				_tall.erase(cell)
+		for cell in _blights.keys():
+			var bl: Array = _blights[cell]
+			for i in range(bl.size() - 1, -1, -1):
+				if not is_instance_valid(bl[i][5]):
+					bl.remove_at(i)
+			if bl.is_empty():
+				_blights.erase(cell)
 	_see_t -= delta
 	if _see_t > 0.0:
 		return
