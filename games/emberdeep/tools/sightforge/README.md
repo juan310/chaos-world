@@ -79,6 +79,16 @@ The scripts live on the studio PC in `Documents\Emberdeep-SightForge\`:
   the standing frame (feet lift in turn for front and back views; legs scissor for side views and rats). Magic and
   better weapons glow and light the floor in their rarity colour, shadows are soft, flames are drawn at the HD density.
 
+- **Gear changes the hero's look** (no new runs; Sir asked for it). `world/hd_gear.py` writes `WEAP_HD` and
+  `HERO_MAT` into `src.html` and `world/hd_gear.png`. In-hand weapons come from the same batch-2 pictures as the icons,
+  kept upright and shrunk to a length per weapon (sword 30 px, dagger 20, axe and mace 28, named ones 30-32), with the
+  grip point marked; the game turns them RotSprite-style (scale2x three times, then nearest sampling, 64 angles kept)
+  and colours bare metal by tier and rarity (Rusty with rust specks, Iron, Steel, Emberforged dark with glowing edges;
+  blue sheen for magic, gold guard from rare up). `HERO_MAT` marks the HD hero's torso, arms, hands, boots, belt,
+  buckle, shoulder mantle and collar; armour repaints them as leather, chain mail or plate (plate adds pauldrons, steel
+  greaves and gauntlets), keeping each part's shading. Rare and better armour gets a coloured trim, unique and better a
+  gem; the cloak is dyed by rarity (uniques and set pieces keep their own). The starting Worn Jerkin keeps the old look.
+
 ## What we learned
 
 - Large sprites (44-64 px: bosses, portraits, item art) come out well after the cleanup.
