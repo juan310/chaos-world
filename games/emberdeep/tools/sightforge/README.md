@@ -67,6 +67,18 @@ The scripts live on the studio PC in `Documents\Emberdeep-SightForge\`:
   Weapons and sparks are drawn at the finer density too. Tiles, pets, Cinder and item icons are still at the old
   density.
 
+- **HD tiles, pets, icons, Sister Ione, walking, glowing weapons** (run `20261206_115106_tiles`): Sir said "all".
+  Tiles: `world/gen_tiles.py` drew floor (cave, flagstone, cobble) and wall-brick textures, 4 seeds each. Each picture
+  is exact pixel art on an 8 px grid, so `world/hd_tiles.py` shrinks it to 128x128 art pixels with no blur, stitches
+  four seeds 2x2 along low-difference cuts into one 240x240 piece that repeats without seams, and keeps 16 shades of
+  grey; the game colours them per zone and lays them across the map at the HD density (`TILE_HD`). Pets and item
+  icons: `pack_b2hd.py` packed the batch-2 originals on the PC and `world/hd_items.py` shrinks them at twice the old
+  density (`PET_HD`, `ICON_HD`; weapons turned 45 degrees, the sword picture flipped first). The old ones stay for
+  small boxes. Sister Ione's sprite comes from her companion picture; she prays in the crypt's south alcove, joins,
+  casts motes of light and Sanctuary (heals, puts out burning, slows monsters). Walk cycles are made in the game from
+  the standing frame (feet lift in turn for front and back views; legs scissor for side views and rats). Magic and
+  better weapons glow and light the floor in their rarity colour, shadows are soft, flames are drawn at the HD density.
+
 ## What we learned
 
 - Large sprites (44-64 px: bosses, portraits, item art) come out well after the cleanup.
@@ -75,3 +87,5 @@ The scripts live on the studio PC in `Documents\Emberdeep-SightForge\`:
 - Diagonal weapons came out as thin sticks with the plain method; the detail method plus a hand-added outline fixed it.
 - Always remove the generated ground shadow (the game draws its own) and cut figures apart before pixelizing.
 - Write "front view, top-down three-quarter rpg view" in the prompt; the LoRA leans to side views and sprite sheets.
+- For textures the LoRA draws bricks and stones whatever the prompt says (even "cave floor"); that suits a dungeon.
+  Its pictures sit on an exact 8 px grid at 1024, so they shrink to 128 px with no loss.
