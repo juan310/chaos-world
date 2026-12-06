@@ -99,15 +99,15 @@ def cutout(name, seed, kind, k=1.0):
 # (art name, seeds, kind, biomes {land: chance per tile}, spacing in tiles, scale on art pixels, extra)
 # seeds picked by looking at the art: the ones drawn in a flower pot are left out
 NATURE = [
-    ("t_oak", (11, 33, 44), "tree", {"grass": 0.03, "forest": 0.13}, 1.0, 1.0, {}),
-    ("t_pine", (33, 44), "tree", {"forest": 0.07, "stone": 0.035, "grass": 0.006}, 1.0, 1.0, {}),
-    ("t_dead", (22, 44, 33), "tree", {"swamp": 0.04, "desert": 0.012, "grass": 0.004, "stone": 0.006}, 1.0, 1.0, {}),
-    ("t_willow", (11, 33, 44), "tree", {"swamp": 0.05, "grass": 0.004}, 1.0, 1.0, {"shore": 3}),
-    ("t_snowpine", (33, 44), "tree", {"snow": 0.06, "stone": 0.01}, 1.0, 1.0, {}),
-    ("t_thorn", (11, 33, 44), "tree", {"forest": 0.04, "swamp": 0.008}, 1.0, 1.0, {}),
-    ("t_charred", (44,), "tree", {"desert": 0.025, "stone": 0.004}, 1.2, 1.0, {}),
-    ("t_mushroom", (33, 44), "tree", {"swamp": 0.02, "forest": 0.006}, 1.2, 1.0, {}),
-    ("r_boulder", (33, 44), "rock", {"grass": 0.008, "forest": 0.008, "sand": 0.006}, 1.2, 0.5, {}),
+    ("t_oak", (11, 33, 44), "tree", {"grass": 0.018, "forest": 0.07}, 2.0, 2.0, {}),
+    ("t_pine", (33, 44), "tree", {"forest": 0.04, "stone": 0.02, "grass": 0.004}, 1.8, 2.0, {}),
+    ("t_dead", (22, 44, 33), "tree", {"swamp": 0.025, "desert": 0.008, "grass": 0.003, "stone": 0.004}, 2.0, 2.0, {}),
+    ("t_willow", (11, 33, 44), "tree", {"swamp": 0.03, "grass": 0.003}, 2.0, 2.0, {"shore": 3}),
+    ("t_snowpine", (33, 44), "tree", {"snow": 0.035, "stone": 0.006}, 1.8, 2.0, {}),
+    ("t_thorn", (11, 33, 44), "tree", {"forest": 0.025, "swamp": 0.005}, 2.0, 2.0, {}),
+    ("t_charred", (44,), "tree", {"desert": 0.015, "stone": 0.003}, 2.2, 2.0, {}),
+    ("t_mushroom", (33, 44), "tree", {"swamp": 0.012, "forest": 0.004}, 2.2, 2.0, {}),
+    ("r_boulder", (33, 44), "rock", {"grass": 0.006, "forest": 0.006, "sand": 0.005}, 1.6, 1.0, {}),
     ("r_dark", (33, 44), "rock", {"stone": 0.06, "desert": 0.012}, 1.2, 0.5, {}),
     ("r_snow", (11, 33, 44), "rock", {"snow": 0.04}, 1.2, 0.5, {}),
     ("r_crystal", (11, 33, 44), "rock", {"stone": 0.008, "snow": 0.004}, 1.5, 0.5, {}),
@@ -127,15 +127,19 @@ NATURE = [
     ("c_snowgrass", (11, 22), "grass", {"snow": 0.12, "stone": 0.06}, 0.5, 0.25, {}),
     ("c_ashgrass", (11, 22), "grass", {"desert": 0.18}, 0.5, 0.25, {}),
 ]
-# buildings: (art name, seed, scale, footprint radius in tiles, collider radius as a share of the width)
+# buildings: (art name, seeds, scale on whole art pixels, footprint radius in tiles)
+# Claude, 2026-12-06: sized from the hero by the scale research (research_notes/Emberdeep world asset scale): the hero
+# is 58 px; a cottage stands ~3-4 heroes tall, a tavern, chapel or tower ~5, a keep ~6-7, a tree ~3-3.5, a door ~1.
+# SightForge draws on an 8 px grid (128 art pixels), so the pieces grow in whole steps: x2 for houses and trees, x3 for
+# the big ones; the well, stalls and large boulders stay at the hero's own pixel size.
 BUILD = {
-    "h_house": ((11, 22, 33, 44), 1.0, 2.0), "h_stonehouse": ((33, 44), 1.0, 2.0), "h_tavern": ((11, 44), 1.0, 2.6),
-    "h_smithy": ((33, 44), 1.0, 2.4), "h_stilt": ((33,), 1.0, 2.0), "h_tent": ((33, 44), 0.75, 1.4),
-    "h_lighthouse": ((22, 33, 44), 1.5, 2.2), "h_dock": ((33, 44), 1.0, 2.0), "h_ship": ((33, 44), 2.0, 4.2),
-    "h_keep": ((22, 33, 44), 2.0, 4.4), "h_tower": ((11, 33, 44), 1.0, 1.8), "h_wall": ((11, 33, 44), 1.0, 1.8),
-    "h_crypt": ((22, 33, 44), 1.0, 2.2), "h_cave": ((11, 33, 44), 1.0, 2.2), "h_beacon": ((33, 44), 1.0, 1.6),
-    "h_well": ((33,), 0.5, 1.0), "h_windmill": ((11, 33), 1.0, 2.0), "h_chapel": ((33, 44), 1.0, 2.4),
-    "h_stall": ((33, 44), 0.5, 1.2), "h_statue": ((11, 22, 33, 44), 0.75, 1.2),
+    "h_house": ((11, 22, 33, 44), 2.0, 3.0), "h_stonehouse": ((33, 44), 2.0, 2.8), "h_tavern": ((11, 44), 3.0, 5.0),
+    "h_smithy": ((33, 44), 2.0, 3.0), "h_stilt": ((33,), 2.0, 2.8), "h_tent": ((33, 44), 2.0, 2.2),
+    "h_lighthouse": ((22, 33, 44), 3.0, 2.6), "h_dock": ((33, 44), 2.0, 3.0), "h_ship": ((33, 44), 3.0, 5.0),
+    "h_keep": ((22, 33, 44), 3.0, 6.0), "h_tower": ((11, 33, 44), 3.0, 3.2), "h_wall": ((11, 33, 44), 2.0, 3.2),
+    "h_crypt": ((22, 33, 44), 2.0, 3.6), "h_cave": ((11, 33, 44), 2.0, 3.6), "h_beacon": ((33, 44), 3.0, 2.6),
+    "h_well": ((33,), 1.0, 1.4), "h_windmill": ((11, 33), 3.0, 2.4), "h_chapel": ((33, 44), 3.0, 3.0),
+    "h_stall": ((33, 44), 1.0, 1.8), "h_statue": ((11, 22, 33, 44), 2.0, 1.8),
 }
 PICKS = {}            # (filled in after looking at the art: name -> seeds; else BUILD's seeds)
 
@@ -176,8 +180,8 @@ def pieces():
 
 
 # ------------------------------------------------------------------------------------------------ towns and castles
-NEED = {"city": 22, "town": 14, "port": 12, "village": 8, "homestead": 6, "castle": 9, "crypt": 5, "dungeon": 3,
-        "landmark": 3, "lighthouse": 4, "beacon": 2, "shrine": 2, "lair": 4, "start": 3}
+NEED = {"city": 34, "town": 22, "port": 18, "village": 12, "homestead": 8, "castle": 15, "crypt": 7, "dungeon": 4,
+        "landmark": 4, "lighthouse": 6, "beacon": 3, "shrine": 3, "lair": 5, "start": 4}
 LAYOUT = {
     "city": ["h_keep", "h_chapel", "h_tavern", "h_tavern", "h_smithy", "h_smithy", "h_well", "h_well", "h_statue", "h_statue",
              "h_stall", "h_stall", "h_stall", "h_stall", "h_stall", "h_tower", "h_tower", "h_tower", "h_tower"]

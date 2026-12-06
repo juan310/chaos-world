@@ -162,14 +162,14 @@ var _trig := [false, false]
 var _fallen := 0.0
 var _film_pack: Array = []
 ## the light a building gives at night: [radius px, colour, strength, flicker, height share]
-const WINDOW := {"h_house": [70.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4], "h_stonehouse": [70.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4],
-	"h_stilt": [65.0, Color(1.0, 0.76, 0.45), 0.75, 0.1, 0.45], "h_tent": [55.0, Color(1.0, 0.62, 0.3), 0.75, 0.15, 0.3],
-	"h_tavern": [115.0, Color(1.0, 0.72, 0.38), 1.0, 0.1, 0.35], "h_smithy": [105.0, Color(1.0, 0.48, 0.18), 1.0, 0.2, 0.3],
-	"h_chapel": [95.0, Color(1.0, 0.9, 0.66), 0.85, 0.04, 0.45], "h_keep": [140.0, Color(1.0, 0.7, 0.45), 0.9, 0.06, 0.3],
-	"h_tower": [70.0, Color(1.0, 0.7, 0.45), 0.8, 0.08, 0.6], "h_stall": [55.0, Color(1.0, 0.8, 0.5), 0.7, 0.1, 0.3],
-	"h_ship": [80.0, Color(1.0, 0.8, 0.5), 0.8, 0.12, 0.5], "h_dock": [55.0, Color(1.0, 0.78, 0.48), 0.7, 0.12, 0.6],
-	"h_beacon": [150.0, Color(1.0, 0.55, 0.22), 1.0, 0.15, 0.6], "h_crypt": [85.0, Color(0.55, 1.0, 0.7), 0.8, 0.08, 0.3],
-	"h_cave": [80.0, Color(0.72, 0.4, 1.0), 0.8, 0.08, 0.3], "h_lighthouse": [90.0, Color(1.0, 0.92, 0.7), 1.0, 0.05, 0.85]}
+const WINDOW := {"h_house": [112.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4], "h_stonehouse": [112.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4],
+	"h_stilt": [104.0, Color(1.0, 0.76, 0.45), 0.75, 0.1, 0.45], "h_tent": [88.0, Color(1.0, 0.62, 0.3), 0.75, 0.15, 0.3],
+	"h_tavern": [184.0, Color(1.0, 0.72, 0.38), 1.0, 0.1, 0.35], "h_smithy": [168.0, Color(1.0, 0.48, 0.18), 1.0, 0.2, 0.3],
+	"h_chapel": [152.0, Color(1.0, 0.9, 0.66), 0.85, 0.04, 0.45], "h_keep": [224.0, Color(1.0, 0.7, 0.45), 0.9, 0.06, 0.3],
+	"h_tower": [112.0, Color(1.0, 0.7, 0.45), 0.8, 0.08, 0.6], "h_stall": [88.0, Color(1.0, 0.8, 0.5), 0.7, 0.1, 0.3],
+	"h_ship": [128.0, Color(1.0, 0.8, 0.5), 0.8, 0.12, 0.5], "h_dock": [88.0, Color(1.0, 0.78, 0.48), 0.7, 0.12, 0.6],
+	"h_beacon": [240.0, Color(1.0, 0.55, 0.22), 1.0, 0.15, 0.6], "h_crypt": [136.0, Color(0.55, 1.0, 0.7), 0.8, 0.08, 0.3],
+	"h_cave": [128.0, Color(0.72, 0.4, 1.0), 0.8, 0.08, 0.3], "h_lighthouse": [144.0, Color(1.0, 0.92, 0.7), 1.0, 0.05, 0.85]}
 ## what glows at the screen's edge, and in what colour
 const EDGE := {"beacon": Color(1.0, 0.55, 0.2), "city": Color(1.0, 0.84, 0.5), "town": Color(1.0, 0.84, 0.5),
 	"port": Color(0.75, 0.9, 1.0), "castle": Color(0.95, 0.9, 1.0), "dungeon": Color(0.72, 0.45, 1.0),
@@ -1031,7 +1031,7 @@ func _update_see_through(delta: float) -> void:
 		var ap: Vector2 = a.global_position
 		var body := ap + Vector2(0, -22)
 		var c := Vector2i(floori(ap.x / SEE_CELL), floori(ap.y / SEE_CELL))
-		for dy in range(0, 2):
+		for dy in range(0, 3):
 			for dx in range(-1, 2):
 				var arr = _tall.get(c + Vector2i(dx, dy))
 				if arr == null:
@@ -1040,7 +1040,7 @@ func _update_see_through(delta: float) -> void:
 					if not is_instance_valid(spr) or not spr.is_inside_tree():
 						continue
 					var feet: Vector2 = spr.global_position
-					if feet.y <= ap.y + 2.0 or feet.y - ap.y > 300.0:
+					if feet.y <= ap.y + 2.0 or feet.y - ap.y > 470.0:
 						continue
 					var r := Rect2(feet + spr.offset * spr.scale, spr.texture.get_size() * spr.scale).grow(-6.0)
 					if r.has_point(body) or r.has_point(ap):
