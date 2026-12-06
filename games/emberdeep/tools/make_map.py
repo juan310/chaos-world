@@ -124,8 +124,11 @@ def free_spot(z, avoid=()):
             return x, y
     raise SystemExit("no spot in zone %d" % z)
 
-taken = [(6, 38)]
-for z, kind, n in ((0, 'r', 1), (2, 'r', 5), (4, 'v', 3), (6, 'k', 4), (6, 'r', 1), (9, 'w', 4), (9, 'v', 2)):
+# Cinder's cage (step 1): a small iron cage in the entrance cave, beside the first sign
+put(4, 33, 'C')
+taken = [(6, 38), (4, 33)]
+for z, kind, n in ((0, 'r', 2), (2, 'r', 5), (4, 'v', 4), (6, 'k', 5), (6, 'r', 1), (9, 'w', 5), (9, 'v', 3),
+                   (2, 'R', 1), (6, 'K', 1), (9, 'Z', 1)):   # R K Z = elites (Old Gnasher, a crypt elite, a hall elite)
     for _ in range(n):
         x, y = free_spot(z, taken)
         taken.append((x, y))
@@ -157,7 +160,7 @@ for z, n in ((0, 3), (2, 3), (4, 2), (6, 4), (11, 2), (1, 1), (3, 1), (10, 1)):
 rows = [''.join(r) for r in grid]
 
 # ---- checks ----
-WALK = set('.xS@GrvkwWE')
+WALK = set('.xS@GrvkwWERKZ')
 def reach(door_open):
     walk = WALK | ({'D'} if door_open else set())
     sx, sy = 6, 38
@@ -182,7 +185,7 @@ def touchable(seen, ch):
 
 closed, opened = reach(False), reach(True)
 bad = []
-for ch in '1234abcF':
+for ch in '1234abcFC':
     for (p, ok) in touchable(closed if ch not in '5d' else opened, ch):
         if ch == 'F' and p == (44, 34):
             ok = any((p[0] + dx, p[1] + dy) in opened for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
@@ -198,7 +201,7 @@ if (56, 28) not in opened and not any((56 + dx, 28 + dy) in opened for dx, dy in
     bad.append("the exit cannot be reached")
 if (49, 36) in closed:
     bad.append("the boss gate is reachable without the key")
-for (x, y) in [(x, y) for y, r in enumerate(rows) for x, c in enumerate(r) if c in 'rvkw']:
+for (x, y) in [(x, y) for y, r in enumerate(rows) for x, c in enumerate(r) if c in 'rvkwRKZ']:
     if (x, y) not in closed:
         bad.append("enemy at %s is shut away" % ((x, y),))
 
@@ -210,7 +213,7 @@ try:
     col = {'#': (40, 40, 52), '.': (110, 95, 80), 'T': (255, 160, 40), 'F': (255, 90, 20), 'X': (90, 200, 255),
            '~': (30, 90, 110), '^': (70, 60, 55), 'p': (160, 110, 70), 'B': (255, 120, 0), 'E': (255, 255, 255),
            'W': (200, 0, 200), 'D': (180, 180, 180), 'G': (150, 150, 150), 'x': (200, 60, 60), 'S': (230, 230, 230),
-           '@': (0, 255, 120), 'r': (220, 40, 40), 'v': (240, 80, 160), 'k': (240, 240, 200), 'w': (130, 130, 255)}
+           '@': (0, 255, 120), 'C': (255, 200, 60), 'R': (255, 0, 0), 'K': (255, 255, 255), 'Z': (0, 0, 255), 'r': (220, 40, 40), 'v': (240, 80, 160), 'k': (240, 240, 200), 'w': (130, 130, 255)}
     im = Image.new('RGB', (W, H))
     for y, r in enumerate(rows):
         for x, c in enumerate(r):
