@@ -36,6 +36,9 @@ SUBJ = {
                 "side view facing right, on all fours, snarling", GREEN),
     "knight": ("a skeleton knight in rusty iron armor and a horned helmet, burning orange eyes, big rusty sword and tattered red cape",
                "three-quarter view, battle stance", GREEN),
+    "warden": ("the Gloam Warden, a hulking armored giant boss, dark iron plate armor with green glowing cracks, horned great helm with glowing green eyes, "
+               "holding up a big lantern with a bright green flame in one hand and a huge iron mace in the other, tattered dark cloak",
+               "front view, menacing battle stance, wide stance", GREY),
     "mourner": ("a weeping ghost woman, violet veil and long tattered dress fading into mist, glowing pale eyes, holding a dim violet lantern",
                 "front view, floating", YELLOW),
 }

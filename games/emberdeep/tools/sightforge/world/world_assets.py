@@ -20,6 +20,8 @@ PICKS = {
     'R': ('230359 gnasher s33', '1796540953293-4672ka', 20, 22, 'area', None, 1.2),
     'K': ('230359 knight s33', '1796540954839-dzzc79', 26, 24, 'area', None, 1.1),
     'Z': ('230359 mourner s33', '1796540955764-6t7rxk', 26, 22, 'area', None, 1.0),
+    'W': ('20261206_112950 warden s44', '1796585507985-3az6mw', 58, 30, 'area', None, 1.08),
+    'pip': ('companions 223810 pip s33', '1796539433408-25s9ln', 24, 24, 'area', None, 1.05),
 }
 AL = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 
@@ -31,6 +33,15 @@ def lift(c, k):
         if v < .2: continue
         r, g, b = colorsys.hsv_to_rgb(h, s, min(1, v * k + .03)); out[y, x, :3] = [round(r * 255), round(g * 255), round(b * 255)]
     return out
+
+
+def fewer_colours(a, most=60):
+    """the outline ring gets one colour per pixel; round the dark ones until the sprite fits the 62-letter palette"""
+    a = a.copy(); step = 4
+    while len(np.unique(a[a[..., 3] > 0][:, :3], axis=0)) > most and step < 64:
+        dark = (a[..., 3] > 0) & (a[..., :3].max(2) <= 72)
+        a[dark, :3] = (a[dark, :3] // step) * step + step // 2; step += 4
+    return a
 
 
 def enc(c):
@@ -85,6 +96,7 @@ for name, (src, blob, h, k, meth, box, lk) in PICKS.items():
     a = (area2px if meth == 'area' else pix2px)(rgb, h, k=k)
     if lk != 1.0: a = lift(a, lk)
     if name == 'hero_down': a = dark_eyes(a)
+    a = fewer_colours(a)
     Image.fromarray(a, 'RGBA').save(os.path.join(HERE, name + '.png'))
     o = enc(a)
     if name.startswith('hero_'): o['c'] = cloak_bands(o)

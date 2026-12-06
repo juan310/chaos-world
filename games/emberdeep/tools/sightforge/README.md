@@ -52,6 +52,10 @@ The scripts live on the studio PC in `Documents\Emberdeep-SightForge\`:
   (crop), side s66 (crop, sword cut off: the game draws its own weapon), rat s44, bat s33, skeleton s44, shade s33,
   Old Gnasher s33, Grave Knight s33, Hollow Mourner s33. In the game a second, faint draw after the darkness pass
   (`drawLift`) keeps the hero, pet, monsters and loot standing out from the floor. See `world/before_after.png`.
+- **The Gloam Warden and Pip in the dungeon** (run `20261206_112950_world`): the boss redrawn the same way (warden
+  s44: horned helm, glowing green skull face, green-flame lantern staff; 50x60; its green light follows the flame).
+  Pip Ashwick's in-dungeon sprite (19x26) comes from his companion picture (pix s33). He waits in the flooded grotto,
+  joins when you reach him, and then starts every run at your side (saved under `emberdeep-comps`).
 
 ## What we learned
 
