@@ -100,6 +100,16 @@ The scripts live on the studio PC in `Documents\Emberdeep-SightForge\`:
   particles. Its power grows with rarity; from rare up every few hits releases a charged strike (pips under the weapon
   slot in the HUD). The Ember Blade is Fire, Gravecleaver Shadow, the Lamplighter's Hook Radiant.
 
+- **Strike effects drawn by SightForge** (Sir: "Have sight forge draw special attack effects"). `world/gen_fx.py` on the
+  studio PC drew 6 seeds of each strike (about 7 s a picture); `world/pack_fx.py` packed them into `hd\fx_atlas1.png`
+  (run 20261206_123811_fx) and `hd\fx_atlas2.png` (20261206_124242_fx, a second try at the storm strike). Picks:
+  Flame Burst = a ring of fire with embers, Frost Nova = ice crystals bursting out, Toxic Cloud = a dripping cloud in a
+  green ring, Soul Rend = purple rings round a dark eye, Sunburst = golden rays, Thunderclap = a single bolt plus an
+  electric shock ring. `world/hd_fx.py` keys out the background (black, or the flat light grey the LoRA often paints),
+  drops stray pixels, crops round the centre and writes small palette PNGs into the `FX HD` block. The game doubles
+  them with Scale2x, makes 6 dissolve steps, and plays each strike as a burst that grows to the strike's reach, holds,
+  then crumbles away pixel by pixel (the storm ring is drawn as light only). `world/fx_in_game.png` shows all six.
+
 ## What we learned
 
 - Large sprites (44-64 px: bosses, portraits, item art) come out well after the cleanup.
@@ -108,5 +118,9 @@ The scripts live on the studio PC in `Documents\Emberdeep-SightForge\`:
 - Diagonal weapons came out as thin sticks with the plain method; the detail method plus a hand-added outline fixed it.
 - Always remove the generated ground shadow (the game draws its own) and cut figures apart before pixelizing.
 - Write "front view, top-down three-quarter rpg view" in the prompt; the LoRA leans to side views and sprite sheets.
+- Effects: ask for "a ring shaped burst ... seen from straight above, a perfect circle centred in the picture". Rings
+  come out well; a lone lightning bolt came out as a texture of many bolts, a tree or a bolt in a bowl until the prompt
+  said "one single ... bolt ... nothing else in the picture" (and tree, pot, bowl, pattern went into the negative).
+  The LoRA often ignores "black background" and paints flat light grey; keying that out works fine.
 - For textures the LoRA draws bricks and stones whatever the prompt says (even "cave floor"); that suits a dungeon.
   Its pictures sit on an exact 8 px grid at 1024, so they shrink to 128 px with no loss.
