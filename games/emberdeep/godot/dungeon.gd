@@ -8,6 +8,8 @@ extends Node2D
 ##   * monsters of the land above in each room, an elite somewhere, and a boss in the top hall with a name and a bar
 ##   * chests to find (walk into them); slaying the boss clears the dungeon and leaves a great chest
 ## The party walks on the room's own walls (physics); monsters ask is_blocked(), so they stay inside too.
+## The things that move (party, monsters, chests, loot) live in `actors`, which sits back at the world's origin: their
+## positions are world positions, as everywhere else the game's fighting code (critter.gd, combat.gd) is used.
 
 const Critter = preload("res://critter.gd")
 const BOSSES := {"dungeon": ["the Pit Lord", "the Hollow Chieftain", "the Rust King", "the Deep Warden", "the Mire Tyrant"],
@@ -62,6 +64,7 @@ func setup() -> void:
 	add_child(_floor)
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
+	actors.position = -position                       # world coordinates for all that moves (see above)
 	add_child(actors)
 	_bodies = StaticBody2D.new()
 	_bodies.collision_layer = 1
@@ -97,9 +100,10 @@ func _dig(x: int, y: int) -> void:
 		grid[y * W + x] = 1
 
 
-## for the monsters: a point (in this dungeon's own coordinates) they may not step on
+## for the monsters: a point (a world position) they may not step on
 func is_blocked(p: Vector2) -> bool:
-	return not is_floor(floori(p.x / T), floori(p.y / T))
+	var q := p - position
+	return not is_floor(floori(q.x / T), floori(q.y / T))
 
 
 func _gen() -> void:
@@ -284,7 +288,7 @@ func _make_dark() -> void:
 ## each frame from the game: the hero's lantern and the torches nearest to it (the shader takes 64 lights)
 func shade(lantern_at: Vector2, lantern: bool) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	_dmat.set_shader_parameter("ambient", Vector3(0.20, 0.18, 0.21))
+	_dmat.set_shader_parameter("ambient", Vector3(0.27, 0.24, 0.27))
 	_dmat.set_shader_parameter("night", 1.0)
 	var pos := PackedColorArray()
 	var cols := PackedColorArray()
@@ -382,7 +386,7 @@ func _piece(name: String, at: Vector2, block: bool) -> Sprite2D:
 	s.texture = tex
 	s.centered = false
 	s.offset = Vector2(-float(r[2]) * 0.5, -float(r[3]))
-	s.position = at.round()
+	s.position = (at + position).round()
 	actors.add_child(s)
 	if block:
 		var cs := CollisionShape2D.new()
@@ -485,7 +489,7 @@ func _chests() -> void:
 
 func _chest(at: Vector2, idx: int, big: bool) -> void:
 	var holder := Node2D.new()
-	holder.position = at
+	holder.position = at + position
 	actors.add_child(holder)
 	var s := _piece("i_chest", Vector2.ZERO, false)
 	if s != null:
@@ -550,8 +554,8 @@ func _foe(k: String, at: Vector2, lv: int, chief: bool):
 	cr.combat = main.combat
 	cr.kind = k
 	cr.level = maxi(1, lv)
-	cr.home = at
-	cr.position = at
+	cr.home = at + position
+	cr.position = at + position
 	actors.add_child(cr)
 	cr.setup(sheet, meta)
 	if chief:
@@ -581,7 +585,7 @@ func step(hero_local: Vector2) -> void:
 	for c in chests:
 		if c[3] or not is_instance_valid(c[0]):
 			continue
-		if hero_local.distance_to(c[0].position) < 30.0:
+		if hero_local.distance_to(c[0].position - position) < 30.0:
 			c[3] = true
 			opened[c[1]] = true
 			c[0].modulate = Color(0.55, 0.5, 0.5)

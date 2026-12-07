@@ -1040,6 +1040,7 @@ func _update_hud() -> void:
 	_hint.position = Vector2(vp.x * 0.5 - 300.0, vp.y - 150.0)
 	_hint.size = Vector2(600.0, 30.0)
 	minimap.visible = not indoors()
+	_labels.visible = not indoors()                  # Claude, 2026-12-07: the world's place names stay outside
 	_bars.queue_redraw()
 	if Time.get_ticks_msec() / 1000.0 > _note_until:
 		_note.text = ""
@@ -1870,7 +1871,11 @@ func _enter_dungeon(d: Array) -> void:
 	dn.kind = "crypt" if str(place["kind"]) == "crypt" else "dungeon"
 	dn.kind_label = "Crypt" if dn.kind == "crypt" else "Dungeon"
 	dn.region = maxi(1, _region_at(d[0]))
-	dn.level = maxi(int(world.zone_at(d[0]).get("level", 1)), play._region_level(dn.region)) + 1
+	var lv := int(world.zone_at(d[0]).get("level", 1))  # the land's danger at the door, kept to its region's range
+	for r in ed.get("regions", []):
+		if int(r["id"]) == dn.region:
+			lv = clampi(lv, int(r["levels"][0]), int(r["levels"][1]))
+	dn.level = lv + 1
 	dn.seed_n = absi(hash(pname)) % 1000003 + 1
 	dn.cleared = play.cleared.has(pname)
 	dn.opened = play.dungeon_opened(pname)

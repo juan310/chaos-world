@@ -1108,6 +1108,7 @@ func film(what: String) -> void:
 		"close":
 			_menu_open = false
 			_journal = false
+			_banner_t = 0.0
 
 
 var _film_k := 0
