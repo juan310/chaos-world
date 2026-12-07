@@ -60,6 +60,20 @@ def key(a):
 
 
 def cutout(name, seed, kind, k=1.0):
+    if name == "h_curtain" and seed in CURTAIN:
+        src, sd, how = CURTAIN[seed]
+        o = cutout(src, sd, kind, 1.0)
+        w = o.shape[1]
+        side = o[:, :int(0.3 * w)]
+        o = np.concatenate([side, side[:, ::-1]] if how == "mirror" else [side, o[:, int(0.7 * w):]], 1)
+        if abs(k - 1.0) > 1e-6:
+            h, w = o.shape[:2]
+            o = np.asarray(Image.fromarray(np.ascontiguousarray(o), "RGBA").resize((max(1, int(round(w * k))), max(1, int(round(h * k)))), Image.NEAREST))
+        return np.ascontiguousarray(o)
+    return _cutout(name, seed, kind, k)
+
+
+def _cutout(name, seed, kind, k=1.0):
     """the piece alone: keyed, stray specks gone, only the main thing kept (the biggest part and what touches it),
     a tree's drawn shadow turned into a soft real one, trimmed, and scaled by k on whole art pixels"""
     a = art(name, seed)
@@ -144,18 +158,21 @@ BUILD = {
     "h_stall": ((33, 44), 1.0, 1.8), "h_statue": ((11, 22, 33, 44), 2.0, 1.8),
     # Claude, 2026-12-07: the fourth pass (gen_world_art4.py) - a plain stretch of castle wall, a fountain, a barn,
     # a tall town house and a shop, for the streets and squares towns.py lays out
-    "h_curtain": ((11, 22, 33, 44), 2.0, 3.2), "h_fountain": ((11, 22, 33, 44), 2.0, 2.0), "h_barn": ((11, 22, 33, 44), 2.0, 3.6),
-    "h_townhouse": ((11, 22, 33, 44), 2.0, 3.0), "h_shop": ((11, 22, 33, 44), 2.0, 3.0),
+    "h_curtain": ((11, 12, 33, 34), 2.0, 3.2), "h_fountain": ((11, 33, 44), 2.0, 2.0), "h_barn": ((11, 22, 44), 2.0, 3.6),
+    "h_townhouse": ((11, 22, 33, 44), 2.0, 3.0), "h_shop": ((11, 22, 44), 2.0, 3.0),
 }
 # Claude, 2026-12-07: what makes a place look lived in (gen_world_art4.py), set only where towns.py puts them:
-# (art name, seeds, scale on whole art pixels, blocks the way)
+# (art name, seeds picked from review\art4_sheet.png, scale on whole art pixels, blocks the way)
 PROPS = {
-    "p_fence": ((11, 22, 33, 44), 0.5, True), "p_stonewall": ((11, 22, 33, 44), 0.5, True), "p_lamp": ((11, 22, 33, 44), 1.0, True),
-    "p_barrels": ((11, 22, 33, 44), 0.5, True), "p_crates": ((11, 22, 33, 44), 0.5, True), "p_hay": ((11, 22, 33, 44), 0.5, True),
-    "p_cart": ((11, 22, 33, 44), 0.5, True), "p_woodpile": ((11, 22, 33, 44), 0.5, True), "p_bench": ((11, 22, 33, 44), 0.5, False),
-    "p_board": ((11, 22, 33, 44), 0.5, True), "p_banner": ((11, 22, 33, 44), 1.0, True), "p_scarecrow": ((11, 22, 33, 44), 0.5, False),
-    "p_planter": ((11, 22, 33, 44), 0.5, False), "p_garden": ((11, 22, 33, 44), 0.5, False), "p_wheat": ((11, 22, 33, 44), 0.5, False),
+    "p_fence": ((11, 44, 22), 1.0, True), "p_lamp": ((11, 22, 33, 44), 1.0, True), "p_barrels": ((11, 22, 33), 1.0, True),
+    "p_crates": ((11, 33, 44), 1.0, True), "p_hay": ((22, 33, 44), 0.5, True), "p_cart": ((11, 22, 33, 44), 1.0, True),
+    "p_woodpile": ((11, 22, 33), 1.0, True), "p_bench": ((11, 22, 33, 44), 1.0, False), "p_board": ((44,), 1.0, True),
+    "p_banner": ((11, 22, 33, 44), 1.0, True), "p_scarecrow": ((11, 33, 44), 1.0, False), "p_planter": ((11, 33, 44), 1.0, False),
+    "p_garden": ((11, 22, 33, 44), 1.0, False), "p_wheat": ((11, 22), 1.0, False),
 }
+# the model drew an arch into every stretch of wall it was asked for, so the plain curtain wall is made from them: the
+# solid towered sides kept and the arch between them left out (review\try_walls.png). "seed" -> (art, seed, how)
+CURTAIN = {11: ("h_curtain", 11, "mirror"), 12: ("h_curtain", 11, "solid"), 33: ("h_wall", 33, "solid"), 34: ("h_wall", 33, "mirror")}
 NOBLOCK = ("h_dock", "h_wall")     # a dock is walked on; a gatehouse is walked through (its arch is the way in)
 PICKS = {}            # (filled in after looking at the art: name -> seeds; else BUILD's seeds)
 
