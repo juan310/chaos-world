@@ -669,6 +669,34 @@ func travel_menu() -> void:
 	_open("Travel", opts)
 
 
+## Claude, 2026-12-07: boats. A pier in a port town takes you to any other port for a fare - the only way to the far
+## isles (the Skyrift and the Sunken Isles), and a quick way round the coast
+func sail_menu(from: String) -> void:
+	if main.indoors():
+		return
+	var here := Vector2.ZERO
+	for p in _places:
+		if p[0] == from:
+			here = p[2]
+	var regions := {}
+	for r in main.ed.get("regions", []):
+		regions[int(r["id"])] = r
+	var opts: Array = []
+	for p in _places:
+		if p[1] != "port" or p[0] == from:
+			continue
+		var tiles: float = here.distance_to(p[2]) / T
+		var fare := 15 + int(round(tiles / 20.0))
+		var r: Dictionary = regions.get(int(p[4]), {})
+		var lv: Array = r.get("levels", [1, 1])
+		var label := "%s  -  %s, levels %d-%d%s" % [p[0], str(r.get("name", "")), int(lv[0]), int(lv[1]),
+			"" if visited.has(p[0]) else "   (new)"]
+		opts.append([label, fare, true, "sail", p[2], str(p[0])])
+	opts.sort_custom(func(a, b): return a[1] < b[1])
+	opts.append(["Stay ashore", 0, true, "leave", null])
+	_open("Sail from %s" % from, opts)
+
+
 # ------------------------------------------------------------------------------------------------ saving
 func save_game(force := false) -> void:
 	_save_t = 60.0
@@ -779,6 +807,13 @@ func _choose(i: int) -> void:
 			main.combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.9)
 			_teleport(o[4] + Vector2(0, 2.0 * T))
 			_say("You travel to %s." % str(o[0]).get_slice("   ", 0))
+			save_game()
+		"sail":
+			main.combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 1.2)
+			_teleport(o[4] + Vector2(0, 2.0 * T))
+			main._door_cool = 4.0
+			_banner(str(o[5]).to_upper(), "the boat sets you ashore")
+			_say("You sail to %s for %d gold." % [str(o[5]), cost])
 			save_game()
 		"potion":
 			potions += 1

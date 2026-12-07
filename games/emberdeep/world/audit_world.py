@@ -24,6 +24,7 @@ import build_world as BW  # noqa: E402
 ME, WB = BW.ME, BW.WB
 NATURE = ("tree", "rock", "bush")
 WET_OK = ("h_dock", "h_ship", "h_lighthouse")
+PORTS = []
 ROOMS = json.load(open(os.path.join(HERE, "godot", "assets", "buildings.json")))
 
 
@@ -51,8 +52,10 @@ def load_world(d, name):
 
 
 def main():
+    global PORTS
     d = os.path.join(HERE, "godot", "world", BW.NAME)
     info, X, Y, P, F, S = load_world(d, BW.NAME)
+    PORTS = [p["name"] for p in json.load(open(os.path.join(d, "emberdeep_world.json")))["places"] if p["kind"] == "port"]
     T = float(info["tile"])
     pcs = info["pieces"]
     names = [p["name"] for p in pcs]
@@ -193,6 +196,16 @@ def main():
             best = lab[max(0, sy - r) + ys_[0], max(0, sx - r) + xs_[0]]
             break
     home = lab == best
+    # Claude, 2026-12-07: boats sail between the ports, so the land around every port counts as reached too
+    ports = []
+    for p in places:
+        if p.get("name") in PORTS:
+            px_, py_ = int(p["x"] / T), int(p["y"] / T)
+            win = lab[max(0, py_ - 8):py_ + 9, max(0, px_ - 8):px_ + 9]
+            ids = [int(v) for v in np.unique(win[win > 0])]
+            ports.append(p["name"])
+            home |= np.isin(lab, ids)
+    out["ports_by_boat"] = ports
     out["walkable_share_reached"] = round(float(home.sum() / max(1, walk.sum())), 4)
     cut = []
     for p in places:

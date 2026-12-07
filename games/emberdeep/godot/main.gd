@@ -182,6 +182,9 @@ var _room = null                  # the room the party is in
 var _room_door: Array = []        # the door they came in by
 var _room_zoom := 1.0
 var _door_cool := 0.0
+var _piers: Array = []             # Claude, 2026-12-07: [pier pos, node, port name] - boats to the other ports
+var _pier_t := 0.0
+var _pier_used := false
 var _push_up := false             # the player pushes up (into a door)
 var _use_here: Array = []         # the use at hand inside: [stand pos, use, label, node]
 var _used_at := {}                # once-only uses (chests) and how recently others were used
@@ -1417,6 +1420,13 @@ func _film_setup() -> void:
 		for sp in JSON.parse_string(FileAccess.get_file_as_string("res://audit_spots.json")):
 			_film_list.append(["spot", 1.0, 0.45, Vector2.ZERO, "%s: %s" % [sp["what"], sp["text"]],
 				{"at": sp["at"], "look": true, "wait": 70}])
+	if a.size() > 2 and a[2] == "sail":
+		# Claude, 2026-12-07: boats: the pier's menu, then a passage to the far isles
+		_film_list = [
+			["Gallowsport", 1.4, 0.45, Vector2.ZERO, "Gallowsport's pier: a boat to every other port", {"sail": "menu", "wait": 170}],
+			["Gallowsport", 1.0, 0.45, Vector2.ZERO, "sailing to Stormwatch in the Skyrift Isles", {"sail": "go", "to": "Stormwatch", "wait": 280}],
+			["Saltglass Port", 1.0, 0.85, Vector2.ZERO, "at night, sailing to Drowned Harbor in the Sunken Isles", {"sail": "go", "to": "Drowned Harbor", "wait": 280}],
+		]
 	if a.size() > 2 and a[2] == "touch":
 		# Claude, 2026-12-07: the phone controls over the game
 		_film_list = [
@@ -1496,6 +1506,8 @@ func _film_step(_delta: float) -> void:
 		_film_wait = int(s[5].get("wait", 400))
 	elif s.size() > 5 and s[5].has("look"):
 		_film_wait = int(s[5].get("wait", 70))
+	elif s.size() > 5 and s[5].has("sail"):
+		_film_wait = int(s[5].get("wait", 200))
 	elif s.size() > 5 and s[5].has("touch"):
 		_film_wait = int(s[5].get("wait", 100))
 		touch.film_show(Vector2(0.75, -0.45) if s[5]["touch"] == "stick" else Vector2.ZERO)
@@ -1601,6 +1613,30 @@ func _film_fight(f: Dictionary) -> bool:
 	if f.has("look"):
 		hero.set_move_input(Vector2.ZERO)
 		return false
+	if f.has("sail"):
+		hero.set_move_input(Vector2.ZERO)
+		if _film_wait == int(f.get("wait", 200)) - 80:     # the piers have streamed in: walk onto the nearest
+			var best: Array = []
+			var bd := 1e12
+			for pr in _piers:
+				if is_instance_valid(pr[1]) and hero.global_position.distance_squared_to(pr[0]) < bd:
+					bd = hero.global_position.distance_squared_to(pr[0])
+					best = pr
+			if best.is_empty():
+				return false
+			hero.global_position = best[0] + Vector2(0, 6)
+			pip.global_position = best[0] + Vector2(-34, 30)
+			ione.global_position = best[0] + Vector2(34, 30)
+			cam.position = hero.global_position
+			cam.reset_smoothing()
+			play.sail_menu(best[2])
+			if f["sail"] == "go":
+				play.gold += 1000
+				for i in play._menu.size():
+					if play._menu[i].size() > 5 and str(play._menu[i][5]) == str(f["to"]):
+						play._choose(i)
+						break
+		return false
 	if f.has("touch"):
 		hero.set_move_input(Vector2(0.75, -0.45) * 0.8 if f["touch"] == "stick" else Vector2.ZERO)
 		return false
@@ -1661,7 +1697,7 @@ func _film_snap() -> void:
 				"hp": int(_dragon.hp), "hp_max": int(_dragon.hp_max), "ice": combat.ice.size(), "spared": _dragon.spared}},
 		"room": {} if _room == null else {"kind": _room.kind, "w": _room.W, "d": _room.D, "uses": _room.uses.size(),
 			"things": _room.actors.get_child_count(), "lights": _room.lights.size(), "mirrored": _room.flip, "piece": _room_door[1]},
-		"hint": _hint.text, "play": play.film_info(),
+		"hint": _hint.text, "play": play.film_info(), "piers": _piers.size(), "menu": play._menu_title if play.menu_open() else "",
 		"dungeon": {} if _dun == null else {"name": _dun.place_name, "kind": _dun.kind, "level": _dun.level, "rooms": _dun.rooms.size(),
 			"size": [_dun.W, _dun.H], "foes": _dun.foes_left(), "lights": _dun.lights.size(), "chests": _dun.chests.size(),
 			"cleared": _dun.cleared, "boss": "" if _dun.boss == null or not is_instance_valid(_dun.boss) else _dun.boss.display_name,
@@ -1702,6 +1738,8 @@ func _load_interiors() -> void:
 ## a building piece the world has just made: if it can be entered, remember where its door is
 func _door_of(node: Node2D, p: Dictionary) -> void:
 	var name := str(p.get("name", ""))
+	if name.begins_with("h_dock"):
+		_pier_of(node)
 	if not _bld.has(name):
 		return
 	var info: Dictionary = _bld[name]
@@ -1733,6 +1771,52 @@ func _door_of(node: Node2D, p: Dictionary) -> void:
 	_doors[cell].append(entry)
 
 
+## Claude, 2026-12-07: a pier in a port: where boats leave for the other ports
+func _pier_of(node: Node2D) -> void:
+	var wp := node.position
+	var par := node.get_parent()
+	if par is Node2D:
+		wp += (par as Node2D).position
+	for pr in _piers:
+		if pr[0].distance_squared_to(wp) < 4.0:
+			pr[1] = node
+			return
+	var port := _place_near(wp, ["port"], 34.0 * T)
+	if port.is_empty():
+		return
+	_piers.append([wp, node, str(port["name"])])
+
+
+func _check_pier(delta: float) -> void:
+	var hp: Vector2 = hero.global_position
+	var near: Array = []
+	for pr in _piers:
+		if is_instance_valid(pr[1]) and hp.distance_to(pr[0]) < 72.0:
+			near = pr
+			break
+	if near.is_empty():
+		_pier_t = 0.0
+		_pier_used = false
+		return
+	if play.menu_open():
+		return
+	for e in combat.enemies:
+		if is_instance_valid(e) and not e.dead and e.state in ["chase", "tell", "attack"] and e.global_position.distance_to(hp) < 420.0:
+			_hint.text = "Foes at your back - no boat will wait"
+			return
+	_hint.text = "Stand still on the pier to take a boat from %s" % near[2]
+	if _pier_used or _film or _door_cool > 0.0:
+		return
+	if hero.velocity.length() < 25.0:
+		_pier_t += delta
+		if _pier_t > 0.7:
+			_pier_t = 0.0
+			_pier_used = true                              # step off the pier and back on to call it again
+			play.sail_menu(near[2])
+	else:
+		_pier_t = 0.0
+
+
 func _check_doors(delta: float) -> void:
 	_door_cool = maxf(0.0, _door_cool - delta)
 	_hint.text = ""
@@ -1752,6 +1836,7 @@ func _check_doors(delta: float) -> void:
 						bd = dist
 						best = d
 	if best.is_empty():
+		_check_pier(delta)
 		return
 	var room: String = ROOM_NAME.get(str(_bld[best[1]]["room"]), "inside")
 	var down := best.size() > 4                      # Claude, 2026-12-07: a cave mouth or crypt door

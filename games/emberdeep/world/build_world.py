@@ -204,9 +204,16 @@ LAYOUT = {
 CRYPTISH = ("crypt", "catacomb", "barrow", "chapel", "tomb", "grave")
 
 
-def raise_places(m, D, ed, kitnames, T, seed=5):
+DOORED = ("h_house", "h_stonehouse", "h_tavern", "h_smithy", "h_chapel", "h_keep", "h_crypt", "h_cave", "h_stilt")
+
+
+def raise_places(m, D, ed, kitnames, T, seed=5, sizes=None):
     """every place's buildings: big ones first, nearest the middle, never on a road, a cliff, water or each other.
-    @ wants the shore (a dock, a lighthouse), ~ wants open water beside it (a ship). -> plan columns"""
+    @ wants the shore (a dock, a lighthouse), ~ wants open water beside it (a ship). -> plan columns
+    Claude, 2026-12-07: the map audit found wells and stalls drawn inside taverns and keeps, and a windmill standing
+    on a tavern's doorstep: the old test only kept the feet apart, but a picture reaches far above its feet. Now
+    every building also claims the rectangle its picture covers and, if it has a door, a lane in front of the door;
+    a new building's picture may not cover any of that, nor its feet stand in it."""
     rng = np.random.default_rng(seed)
     H, W = D["biomes"].shape
     water = np.isin(D["biomes"], WB.WATER)
@@ -222,13 +229,27 @@ def raise_places(m, D, ed, kitnames, T, seed=5):
     def variants(base):
         return [i for n, i in idx.items() if n.rsplit("_", 1)[0] == base]
 
-    def put(base, tx, ty):
-        vs = variants(base)
-        if not vs:
-            return
+    def put(vi, tx, ty):
         cols["x"].append((tx + 0.5) * T)
         cols["y"].append((ty + 0.5) * T)
-        cols["piece"].append(vs[int(rng.integers(0, len(vs)))])
+        cols["piece"].append(vi)
+
+    def box(vi, x, y):
+        """the tiles the picture covers: [x0, x1) x [y0, y1) around the feet at (x, y)"""
+        w, h = sizes[vi] if sizes else (2 * T, 2 * T)
+        hw = 0.46 * w / T
+        return int(math.floor(x - hw)), int(math.ceil(x + hw)), int(math.floor(y - 0.88 * h / T)), int(math.ceil(y + 0.6))
+
+    def box_free(vi, x, y):
+        x0, x1, y0, y1 = box(vi, x, y)
+        x0, y0, x1, y1 = max(0, x0), max(0, y0), min(W, x1), min(H, y1)
+        return x1 <= x0 or y1 <= y0 or not taken[y0:y1, x0:x1].any()
+
+    def claim(vi, base, x, y):
+        x0, x1, y0, y1 = box(vi, x, y)
+        taken[max(0, y0):max(0, y1), max(0, x0):max(0, x1)] = True
+        if base in DOORED:                                  # the doorstep and the way up to it stay open
+            taken[max(0, int(y)):min(H, int(y) + 4), max(0, int(x) - 1):min(W, int(x) + 3)] = True
 
     def free(cx, cy, r, mask):
         y0, y1, x0, x1 = int(cy - r), int(cy + r) + 1, int(cx - r), int(cx + r) + 1
@@ -265,6 +286,11 @@ def raise_places(m, D, ed, kitnames, T, seed=5):
             mode = want[0] if want[0] in "@~" else ""
             base = want.lstrip("@~")
             fp = BUILD[base][2] if base in BUILD else 1.0
+            vs = variants(base)
+            if not vs:
+                continue
+            vi = vs[int(rng.integers(0, len(vs)))]
+            boxed = base in BUILD                               # trees and bones (crypts, lairs) need no rectangle
             done = False
             for ring in np.arange(0.0 if kind in ("dungeon", "crypt", "landmark", "beacon", "shrine", "lair") else 1.5, R + 6, 0.75):
                 n = max(1, int(2 * math.pi * ring / 1.2))
@@ -278,6 +304,8 @@ def raise_places(m, D, ed, kitnames, T, seed=5):
                     if mode == "~":
                         if not (water[yi, xi] and 2.5 <= ldist[yi, xi] <= 6 and free(x, y, fp, taken)):
                             continue
+                        if boxed and not box_free(vi, x, y):
+                            continue
                     else:
                         if mode == "@" and not (1.0 <= wdist[yi, xi] <= 3.5):
                             continue
@@ -287,8 +315,12 @@ def raise_places(m, D, ed, kitnames, T, seed=5):
                             continue
                         if mode != "@" and base != "h_cave" and ring > R + 2.5 and kind not in ("crypt", "lair"):
                             continue
-                    put(base, x, y)
+                        if boxed and not box_free(vi, x, y):
+                            continue
+                    put(vi, x, y)
                     mark(x, y, fp)
+                    if boxed:
+                        claim(vi, base, x, y)
                     placed += 1
                     done = True
                     break
@@ -298,6 +330,67 @@ def raise_places(m, D, ed, kitnames, T, seed=5):
                 missed.append("%s:%s" % (p["name"], base))
     print("buildings", placed, "missed", len(missed), missed[:12], flush=True)
     return cols
+
+
+# ------------------------------------------------------------------------------------------------ places you can reach
+# Claude, 2026-12-07: the map audit found beacons, lairs and shrines on islets and cliff tops no one could walk to, and
+# the two far isles reached by nothing at all. Boats now sail between the ports (play.gd), so the land around every
+# port counts as reached; any other place that is still cut off moves to the nearest open ground of its own region
+# that can be walked to (towns, cities and castles stay where they are).
+FIXED = ("city", "town", "port", "village", "homestead", "start", "castle")
+
+
+def settle_places(m, D, ed, region):
+    H, W = D["biomes"].shape
+    water = np.isin(D["biomes"], WB.WATER)
+    lab, n = ndimage.label(~D["solid"])
+    ok = set(np.unique(lab[D["reach"]]).tolist()) - {0}
+    for p in ed["places"]:
+        if p["kind"] == "port":                              # a boat calls here
+            x, y = int(p["x"]), int(p["y"])
+            win = lab[max(0, y - 8):y + 9, max(0, x - 8):x + 9]
+            ok |= set(np.unique(win[win > 0]).tolist())
+    allowed = np.isin(lab, sorted(ok)) & ~water & ~D["ring"] & ~D["ramp"] & ~D["bridge"]
+    road = ndimage.binary_dilation(D["road_tiles"], iterations=1)
+    room = ndimage.distance_transform_edt(allowed & ~road)
+    rad = {p["name"]: float(p.get("radius", 2)) for p in m["places"]}
+    at = {p["name"]: (float(p["x"]), float(p["y"])) for p in ed["places"]}
+    byname = {p["name"]: p for p in m["places"]}
+    moved = []
+    for p in ed["places"]:
+        if p["kind"] in FIXED:
+            continue
+        x, y = int(p["x"]), int(p["y"])
+        if allowed[max(0, y - 2):y + 3, max(0, x - 2):x + 3].any():
+            continue
+        need = min(4.0, max(2.5, NEED.get(p["kind"], 3) * 0.6))
+        mine = rad.get(p["name"], 2.0)
+        best = None
+        for R in (60, 200, 700, 2100):
+            y0, y1, x0, x1 = max(0, y - R), min(H, y + R + 1), max(0, x - R), min(W, x + R + 1)
+            cand = (room[y0:y1, x0:x1] >= need) & (region[y0:y1, x0:x1] == int(p.get("region", 0)))
+            ys, xs = np.nonzero(cand)
+            if not len(ys):
+                continue
+            ys, xs = ys + y0, xs + x0
+            for j in np.argsort((xs - x) ** 2 + (ys - y) ** 2)[:600]:
+                cx_, cy_ = xs[j] + 0.5, ys[j] + 0.5
+                if all((cx_ - a) ** 2 + (cy_ - b) ** 2 >= (mine + rad.get(nm, 2.0) + 3) ** 2
+                       for nm, (a, b) in at.items() if nm != p["name"]):
+                    best = (float(cx_), float(cy_))
+                    break
+            if best:
+                break
+        if best is None:
+            print("no reachable ground for", p["name"], flush=True)
+            continue
+        moved.append("%s %.0f tiles" % (p["name"], math.hypot(best[0] - p["x"], best[1] - p["y"])))
+        p["x"], p["y"] = best
+        at[p["name"]] = best
+        if p["name"] in byname:
+            byname[p["name"]]["x"], byname[p["name"]]["y"] = best
+    print("places moved to reachable ground", len(moved), moved, flush=True)
+    return moved
 
 
 # ------------------------------------------------------------------------------------------------ ground pictures
@@ -330,11 +423,45 @@ def main():
     print("kit", len(names), "pieces", round(time.time() - t0, 1), "s", flush=True)
     D = ME.derive(m)
     print("derived", D["report"], flush=True)
-    town = raise_places(m, D, ed, names, T)
+    region = np.asarray(Image.open(os.path.join(WS, "gametools", "maps", NAME, "region.png")).convert("L"))
+    settle_places(m, D, ed, region)
+    sizes = {i: (int(p["rgba"].shape[1]), int(p["rgba"].shape[0])) for i, p in enumerate(pcs)}
+    town = raise_places(m, D, ed, names, T, sizes=sizes)
     orig = WB.plant
+    kinds = np.array([{"grass": 0, "bush": 1, "rock": 2, "tree": 3}.get(p["kind"], 4) for p in pcs], np.int8)
+    pw = np.array([sizes[i][0] for i in range(len(pcs))], np.float32)
+    ph = np.array([sizes[i][1] for i in range(len(pcs))], np.float32)
+
+    def clear_buildings(plan):
+        """Claude, 2026-12-07: no tree, rock or bush inside a building's picture, or standing close in front of it
+        where its crown would hide the walls and the door (the audit found 66 of them, most in beacons and caves)"""
+        X, Y, P = plan["x"].astype(np.float32), plan["y"].astype(np.float32), plan["piece"].astype(np.int64)
+        K = kinds[P]
+        order = np.argsort(X)
+        xs = X[order]
+        drop = np.zeros(len(X), bool)
+        for bx, by, bp in zip(town["x"], town["y"], town["piece"]):
+            if kinds[bp] != 4:
+                continue
+            w, h = sizes[bp]
+            lo, hi = np.searchsorted(xs, bx - 0.5 * w - 140), np.searchsorted(xs, bx + 0.5 * w + 140)
+            j = order[lo:hi]
+            dx, dy = np.abs(X[j] - bx), Y[j] - by
+            k = K[j]
+            tall = (k >= 2) & (dx < 0.5 * w + 0.3 * pw[P[j]]) & (dy > -0.92 * h) & (dy < 0.55 * ph[P[j]] + 8)
+            low = (k == 1) & (dx < 0.47 * w) & (dy > -0.7 * h) & (dy < 40)
+            drop[j[tall | low]] = True
+        n0 = len(X)
+        keep = ~drop
+        for k_, v in list(plan.items()):
+            if isinstance(v, np.ndarray) and len(v) == n0:
+                plan[k_] = v[keep]
+        plan["total"] = int(keep.sum())
+        print("cleared from buildings", int(drop.sum()), "trees, rocks and bushes", flush=True)
+        return plan
 
     def plant(kit_, ground, seed=0, keep_clear=None, density=1.0, limit=3000000):
-        plan = orig(kit_, ground, seed, keep_clear, density, limit)
+        plan = clear_buildings(orig(kit_, ground, seed, keep_clear, density, limit))
         n = len(town["x"])
         if n:
             plan["x"] = np.concatenate([plan["x"], np.array(town["x"], np.float32)])
@@ -354,8 +481,9 @@ def main():
     print("built", d, info.get("seconds"), "s", info.get("report"), flush=True)
     # Emberdeep's own layers beside SightForge's
     src = os.path.join(WS, "gametools", "maps", NAME)
-    for f in ("region.png", "lava.png", "ice.png", "gloam.png", "danger.png", "emberdeep_world.json", "world_map.png"):
+    for f in ("region.png", "lava.png", "ice.png", "gloam.png", "danger.png", "world_map.png"):
         shutil.copy2(os.path.join(src, f), os.path.join(d, f))
+    json.dump(ed, open(os.path.join(d, "emberdeep_world.json"), "w"), indent=1)   # with the places that moved
     lava = np.asarray(Image.open(os.path.join(src, "lava.png")).convert("L")).astype(np.float32) / 255.0
     glow = ndimage.gaussian_filter(lava, 5.0) * 2.2 + ndimage.gaussian_filter(lava, 1.5) * 0.6
     Image.fromarray((np.clip(glow, 0, 1) * 255).astype(np.uint8), "L").save(os.path.join(d, "lava_glow.png"))
