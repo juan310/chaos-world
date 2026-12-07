@@ -17,6 +17,8 @@ sys.path.insert(0, APP)
 from eyeslib.sprite import mapengine as ME, worldbuild as WB, tilemaker as TM  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import towns as TW  # noqa: E402  (Claude, 2026-12-07: streets, squares and walls)
 WS = os.path.join(HERE, "sfws")
 NAME = "ashen_world"
 ARGS = sys.argv[1:]
@@ -140,7 +142,21 @@ BUILD = {
     "h_crypt": ((22, 33, 44), 2.0, 3.6), "h_cave": ((11, 33, 44), 2.0, 3.6), "h_beacon": ((33, 44), 3.0, 2.6),
     "h_well": ((33,), 1.0, 1.4), "h_windmill": ((11, 33), 3.0, 2.4), "h_chapel": ((33, 44), 3.0, 3.0),
     "h_stall": ((33, 44), 1.0, 1.8), "h_statue": ((11, 22, 33, 44), 2.0, 1.8),
+    # Claude, 2026-12-07: the fourth pass (gen_world_art4.py) - a plain stretch of castle wall, a fountain, a barn,
+    # a tall town house and a shop, for the streets and squares towns.py lays out
+    "h_curtain": ((11, 22, 33, 44), 2.0, 3.2), "h_fountain": ((11, 22, 33, 44), 2.0, 2.0), "h_barn": ((11, 22, 33, 44), 2.0, 3.6),
+    "h_townhouse": ((11, 22, 33, 44), 2.0, 3.0), "h_shop": ((11, 22, 33, 44), 2.0, 3.0),
 }
+# Claude, 2026-12-07: what makes a place look lived in (gen_world_art4.py), set only where towns.py puts them:
+# (art name, seeds, scale on whole art pixels, blocks the way)
+PROPS = {
+    "p_fence": ((11, 22, 33, 44), 0.5, True), "p_stonewall": ((11, 22, 33, 44), 0.5, True), "p_lamp": ((11, 22, 33, 44), 1.0, True),
+    "p_barrels": ((11, 22, 33, 44), 0.5, True), "p_crates": ((11, 22, 33, 44), 0.5, True), "p_hay": ((11, 22, 33, 44), 0.5, True),
+    "p_cart": ((11, 22, 33, 44), 0.5, True), "p_woodpile": ((11, 22, 33, 44), 0.5, True), "p_bench": ((11, 22, 33, 44), 0.5, False),
+    "p_board": ((11, 22, 33, 44), 0.5, True), "p_banner": ((11, 22, 33, 44), 1.0, True), "p_scarecrow": ((11, 22, 33, 44), 0.5, False),
+    "p_planter": ((11, 22, 33, 44), 0.5, False), "p_garden": ((11, 22, 33, 44), 0.5, False), "p_wheat": ((11, 22, 33, 44), 0.5, False),
+}
+NOBLOCK = ("h_dock", "h_wall")     # a dock is walked on; a gatehouse is walked through (its arch is the way in)
 PICKS = {}            # (filled in after looking at the art: name -> seeds; else BUILD's seeds)
 
 
@@ -173,14 +189,25 @@ def pieces():
                 print("skip", name, s, e)
                 continue
             out.append({"name": "%s_%d" % (name, i), "rgba": rgba, "kind": "other", "spacing": 1.0, "biomes": {"grass": 1e-9},
-                        "blocks": name not in ("h_dock",), "radius": max(8.0, 0.32 * rgba.shape[1]), "scale": [1.0, 1.0],
-                        "flip": name in ("h_house", "h_stonehouse", "h_stilt", "h_tent", "h_stall", "h_ship"), "sway": 0.0})
+                        "blocks": name not in NOBLOCK, "radius": max(8.0, 0.32 * rgba.shape[1]), "scale": [1.0, 1.0],
+                        "flip": name in TW.FLIPS or name == "h_ship", "sway": 0.0})
+            names.append(out[-1]["name"])
+    for name, (seeds, k, blocks) in PROPS.items():
+        for i, s in enumerate(PICKS.get(name, seeds)):
+            try:
+                rgba = cutout(name, s, "building", k)
+            except (FileNotFoundError, ValueError) as e:
+                print("skip", name, s, e)
+                continue
+            out.append({"name": "%s_%d" % (name, i), "rgba": rgba, "kind": "other", "spacing": 1.0, "biomes": {"grass": 1e-9},
+                        "blocks": blocks, "radius": max(5.0, 0.26 * rgba.shape[1]), "scale": [1.0, 1.0],
+                        "flip": name in TW.FLIPS, "sway": 0.0})
             names.append(out[-1]["name"])
     return out, names
 
 
 # ------------------------------------------------------------------------------------------------ towns and castles
-NEED = {"city": 34, "town": 22, "port": 18, "village": 12, "homestead": 8, "castle": 15, "crypt": 7, "dungeon": 4,
+NEED = {"city": 38, "town": 24, "port": 18, "village": 16, "homestead": 18, "castle": 16, "crypt": 7, "dungeon": 4,
         "landmark": 4, "lighthouse": 6, "beacon": 3, "shrine": 3, "lair": 5, "start": 4}
 LAYOUT = {
     "city": ["h_keep", "h_chapel", "h_tavern", "h_tavern", "h_smithy", "h_smithy", "h_well", "h_well", "h_statue", "h_statue",
@@ -204,10 +231,10 @@ LAYOUT = {
 CRYPTISH = ("crypt", "catacomb", "barrow", "chapel", "tomb", "grave")
 
 
-DOORED = ("h_house", "h_stonehouse", "h_tavern", "h_smithy", "h_chapel", "h_keep", "h_crypt", "h_cave", "h_stilt")
+DOORED = TW.DOORED + ("h_crypt", "h_cave")
 
 
-def raise_places(m, D, ed, kitnames, T, seed=5, sizes=None):
+def raise_places(m, D, ed, kitnames, T, seed=5, sizes=None, taken0=None, skip=()):
     """every place's buildings: big ones first, nearest the middle, never on a road, a cliff, water or each other.
     @ wants the shore (a dock, a lighthouse), ~ wants open water beside it (a ship). -> plan columns
     Claude, 2026-12-07: the map audit found wells and stalls drawn inside taverns and keeps, and a windmill standing
@@ -218,7 +245,7 @@ def raise_places(m, D, ed, kitnames, T, seed=5, sizes=None):
     H, W = D["biomes"].shape
     water = np.isin(D["biomes"], WB.WATER)
     bad = water | D["ring"] | D["ramp"] | D["bridge"] | ndimage.binary_dilation(D["road_tiles"], iterations=1)
-    taken = np.zeros((H, W), bool)
+    taken = taken0.copy() if taken0 is not None else np.zeros((H, W), bool)
     wdist = ndimage.distance_transform_edt(~water)
     ldist = ndimage.distance_transform_edt(water)
     biome_names = WB.BIOMES
@@ -270,6 +297,8 @@ def raise_places(m, D, ed, kitnames, T, seed=5, sizes=None):
         kind = rp.get("kind", p["kind"])
         if kind == "dungeon" and any(w in p["name"].lower() for w in CRYPTISH):
             kind = "crypt"
+        if kind in skip:
+            continue
         lay = list(LAYOUT.get(kind, []))
         if not lay:
             continue
@@ -407,6 +436,58 @@ def picture(name, seed, darken=1.0):
     return np.dstack([np.clip(a, 0, 255), np.full(a.shape[:2], 255, np.float32)]).astype(np.uint8)
 
 
+def preview(m, D, pcs, town, T, half=None):
+    """Claude, 2026-12-07: the layouts drawn without building the world (--plan-only): ground, streets and every
+    building and prop at its feet, for a city, a town, a port, two villages, two castles and the homestead
+    -> review\\plan_<place>.png"""
+    pics = {layer: picture(*v) for layer, v in GROUND.items()}
+    names_b = WB.BIOMES
+    water = np.isin(D["biomes"], WB.WATER)
+    road2, k = D["road2"], int(D["roadK"])
+    H, W = D["biomes"].shape
+    want = arg("--places", "Last Bell,Wick's End,Gallowsport,Ashford Mill,Coldbrook,Thornwall Keep,Kingsgate Castle,Homestead").split(",")
+    out = os.path.join(HERE, "review")
+    os.makedirs(out, exist_ok=True)
+    X, Y, P = np.array(town["x"]), np.array(town["y"]), np.array(town["piece"])
+    F = np.array(town["flip"])
+    for p in m["places"]:
+        if p["name"] not in want:
+            continue
+        hw = int(half or max(26, float(p["radius"]) + 8))
+        cx, cy = int(p["x"]), int(p["y"])
+        x0, y0 = max(0, cx - hw), max(0, cy - hw)
+        x1, y1 = min(W, cx + hw), min(H, cy + hw)
+        can = np.zeros(((y1 - y0) * T, (x1 - x0) * T, 4), np.uint8)
+        for ty in range(y0, y1):
+            for tx in range(x0, x1):
+                if water[ty, tx]:
+                    tile = np.array([18, 30, 44, 255], np.uint8)
+                else:
+                    rr = road2[ty * k:(ty + 1) * k, tx * k:(tx + 1) * k]
+                    lay = names_b[int(D["biomes"][ty, tx])]
+                    if rr.size and rr.max() > 110:
+                        lay = "paved" if rr[..., 1].max() >= rr[..., 0].max() else "road"
+                    pic = pics.get(lay, pics["grass"])
+                    tile = pic[(ty % 4) * 32:(ty % 4 + 1) * 32, (tx % 4) * 32:(tx % 4 + 1) * 32]
+                if D["ring"][ty, tx]:
+                    tile = (tile.astype(np.int32) * np.array([0.55, 0.55, 0.6, 1.0])).astype(np.uint8)
+                can[(ty - y0) * T:(ty - y0 + 1) * T, (tx - x0) * T:(tx - x0 + 1) * T] = tile
+        im = Image.fromarray(can, "RGBA")
+        sel = np.nonzero((X >= x0 * T - 200) & (X < x1 * T + 200) & (Y >= y0 * T - 50) & (Y < y1 * T + 400))[0]
+        for j in sel[np.argsort(Y[sel])]:
+            a = pcs[int(P[j])]["rgba"]
+            spr = Image.fromarray(a, "RGBA")
+            if F[j]:
+                spr = spr.transpose(Image.FLIP_LEFT_RIGHT)
+            lx, ty_ = int(X[j] - x0 * T - a.shape[1] / 2), int(Y[j] - y0 * T - a.shape[0])
+            im.alpha_composite(spr, (max(0, lx), max(0, ty_)), (max(0, -lx), max(0, -ty_)))
+        if im.width > 2600:
+            im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+        f = os.path.join(out, "plan_%s.png" % "".join(c for c in p["name"] if c.isalnum()))
+        im.convert("RGB").save(f)
+        print("preview", f, flush=True)
+
+
 def main():
     t0 = time.time()
     dens = float(arg("--density", "1.0"))
@@ -426,7 +507,25 @@ def main():
     region = np.asarray(Image.open(os.path.join(WS, "gametools", "maps", NAME, "region.png")).convert("L"))
     settle_places(m, D, ed, region)
     sizes = {i: (int(p["rgba"].shape[1]), int(p["rgba"].shape[0])) for i, p in enumerate(pcs)}
-    town = raise_places(m, D, ed, names, T, sizes=sizes)
+    # Claude, 2026-12-07: towns, cities, villages, ports, castles and the homestead laid out along streets and squares
+    # (towns.py); their streets go into the map as roads and the map is worked out again with them
+    tp = TW.plan(m, D, ed, names, sizes, T, WB.WATER, WB.BIOMES)
+    m["roads"] = list(m.get("roads") or []) + tp["streets"]
+    for p in m["places"]:
+        b = tp["boxes"].get(p["name"])
+        if b:
+            far = max(abs(b[0] - p["x"]), abs(b[2] - p["x"]), abs(b[1] - p["y"]), abs(b[3] - p["y"]))
+            p["radius"] = max(float(p["radius"]), round(far + 1.0, 1))
+    D = ME.derive(m)
+    print("derived with the streets", D["report"], flush=True)
+    town = raise_places(m, D, ed, names, T, sizes=sizes, taken0=tp["taken"], skip=TW.SETTLED)
+    for k in ("x", "y", "piece"):
+        town[k] = list(tp["cols"][k]) + list(town[k])
+    town["flip"] = list(tp["cols"]["flip"]) + [0] * (len(town["x"]) - len(tp["cols"]["flip"]))
+    if "--plan-only" in ARGS:
+        preview(m, D, pcs, town, T)
+        print("DONE plan", round(time.time() - t0, 1), "s", flush=True)
+        return
     orig = WB.plant
     kinds = np.array([{"grass": 0, "bush": 1, "rock": 2, "tree": 3}.get(p["kind"], 4) for p in pcs], np.int8)
     pw = np.array([sizes[i][0] for i in range(len(pcs))], np.float32)
@@ -468,7 +567,7 @@ def main():
             plan["y"] = np.concatenate([plan["y"], np.array(town["y"], np.float32)])
             plan["piece"] = np.concatenate([plan["piece"], np.array(town["piece"], np.uint16)])
             plan["variant"] = np.concatenate([plan["variant"], np.zeros(n, np.uint8)])
-            plan["flip"] = np.concatenate([plan["flip"], (np.arange(n) % 2).astype(np.uint8)])
+            plan["flip"] = np.concatenate([plan["flip"], np.array(town["flip"], np.uint8)])
             plan["scale"] = np.concatenate([plan["scale"], np.full(n, 128, np.uint8)])
             plan["total"] = int(plan["total"]) + n
         print("planted", plan["total"], "limited" if plan.get("limited") else "", flush=True)
