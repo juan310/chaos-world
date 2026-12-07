@@ -298,6 +298,10 @@ func _draw_ui() -> void:
 
 # ------------------------------------------------------------------------------------------------ the kit: basics
 func _shot(d: float, a: Vector3, al: Vector3, b: Vector3, bl: Vector3, who: String, say: String, fov := 50.0, fov2 := -1.0) -> void:
+	if a.distance_to(al) < 3.0:                     # pixel people blow up into squares nearer than this
+		a = al + (a - al).normalized() * 3.0
+	if b.distance_to(bl) < 3.0:
+		b = bl + (b - bl).normalized() * 3.0
 	_shots.append({"d": d, "a": a, "al": al, "b": b, "bl": bl, "who": who, "say": say, "fov": fov, "fov2": fov if fov2 < 0.0 else fov2})
 
 
@@ -312,7 +316,8 @@ func _make_env() -> void:
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_env.fog_enabled = true
-	_env.fog_sky_affect = 0.6
+	_env.fog_sky_affect = 0.25
+	_env.tonemap_exposure = 1.25
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.9
 	_env.glow_bloom = 0.12
@@ -708,8 +713,8 @@ func _fire(at: Vector3, s := 1.0, col := WARM, p: Node3D = null) -> Node3D:
 	var f := _parts(Vector3(0, 0.1 * s, 0), Vector3(0.16, 0.04, 0.16) * s, int(22 * s) + 6, col, 0.55 * s, Vector3(0, 1.3 * s, 0), 0.7, true, n)
 	f.spread = 10.0
 	_parts(Vector3(0, 0.4 * s, 0), Vector3(0.2, 0.1, 0.2) * s, 6, Color(1.0, 0.8, 0.45), 0.09 * s, Vector3(0, 1.8 * s, 0), 1.5, true, n)
-	_halo(Vector3(0, 0.5 * s, 0), col, 2.4 * s, n)
-	var l := _light(Vector3(0, 0.9 * s, 0), col, 2.0 * s, 7.0 * s, n, true)
+	_halo(Vector3(0, 0.5 * s, 0), Color(col, 0.4), 2.2 * s, n)
+	var l := _light(Vector3(0, 0.9 * s, 0), col, 1.6 * minf(s, 1.2), 7.0 * s, n, true)
 	n.set_meta("light", l)
 	return n
 
@@ -896,16 +901,16 @@ func _gate(at: Vector3, rot: float, w := 7.0, h := 6.5, p: Node3D = null) -> Arr
 
 ## a ring of walls and towers round c, with a gap toward +z for a gate
 func _ring(c: Vector3, r: float, n: int, h := 6.0, gap := true) -> void:
+	var off := PI * 0.5 - PI / n                     # stretch 0 is centred on +z
 	for i in n:
-		var a0 := TAU * i / n
-		var a1 := TAU * (i + 1) / n
+		var a0 := off + TAU * i / n
+		var a1 := off + TAU * (i + 1) / n
 		var p0 := c + Vector3(cos(a0), 0, sin(a0)) * r
 		var p1 := c + Vector3(cos(a1), 0, sin(a1)) * r
-		var mid := (a0 + a1) * 0.5
-		if gap and absf(wrapf(mid - PI * 0.5, -PI, PI)) < PI / n:
+		_tower(p0, 1.7, h + 3.5, i % 2 == 0)
+		if gap and i == 0:
 			continue
 		_wallseg(p0, p1, h, 1.4)
-		_tower(p0, 1.7, h + 3.5, i % 2 == 0)
 
 
 func _dead_tree(at: Vector3, h: float, p: Node3D = null) -> void:
@@ -1214,7 +1219,7 @@ func _set_wicks(blaze_at: float) -> Dictionary:
 			var k := _ease(blaze_at, blaze_at + 3.0, t)
 			blaze.visible = k > 0.02
 			embers.visible = k < 0.6
-			bl.set_meta("base", 5.5 * k)
+			bl.set_meta("base", 3.2 * k)
 			el.set_meta("base", 0.9 * (1.0 - k)))
 	return {"wins": wins, "lamps": lamps}
 
@@ -1250,7 +1255,7 @@ func _set_throne(gold: bool) -> Dictionary:
 	for z in [-6.0, -14.0, -22.0]:
 		for sx in [-2.6, 2.6]:
 			_brazier(Vector3(sx, 0, z), fc)
-	_sky(Color(0.02, 0.02, 0.03), Color(0.04, 0.03, 0.04), Color(0.05, 0.04, 0.05), 0.02, Color(0.35, 0.3, 0.3), 0.35)
+	_sky(Color(0.02, 0.02, 0.03), Color(0.04, 0.03, 0.04), Color(0.05, 0.04, 0.05), 0.02, Color(0.4, 0.34, 0.32), 0.5)
 	if gold:
 		_light(Vector3(0, 4, -24), Color(1.0, 0.78, 0.4), 5.0, 22.0, null, true)
 		_air("embers", Vector3(0, 2, -18), Vector3(6, 2, 10), 40)
@@ -1266,7 +1271,7 @@ func _rh(x: float, z: float) -> float:
 
 # ------------------------------------------------------------------------------------------------ the scenes
 func _s_sunfall() -> void:
-	_sky(Color(0.3, 0.45, 0.75), Color(0.95, 0.74, 0.45), Color(0.8, 0.65, 0.5), 0.004, Color(0.9, 0.8, 0.65), 0.9)
+	_sky(Color(0.22, 0.4, 0.75), Color(0.85, 0.76, 0.6), Color(0.62, 0.66, 0.74), 0.0028, Color(0.75, 0.75, 0.8), 0.55)
 	var sl := _sun_light(Vector3(-40, 20, 0), Color(1.0, 0.88, 0.7), 1.4)
 	_crater_on = false
 	var before := _terrain(260.0, 70, _kh, _kc)
@@ -1297,8 +1302,8 @@ func _s_sunfall() -> void:
 			s.visible = t > 12.0 and u < 1.0
 			s.scale = Vector3.ONE * 2.0
 			s.position = Vector3(0, 0, -60) + dir * far * u + Vector3(0, 55.0 * 4.0 * u * (1.0 - u), 0))
-	var top0 := Color(0.3, 0.45, 0.75)
-	var hor0 := Color(0.95, 0.74, 0.45)
+	var top0 := Color(0.22, 0.4, 0.75)
+	var hor0 := Color(0.85, 0.76, 0.6)
 	_fx.append(func(t: float):
 		var f := clampf((t - 6.0) / 5.8, 0.0, 1.0)
 		sun.visible = t < 11.9
@@ -1312,10 +1317,10 @@ func _s_sunfall() -> void:
 		_skym.sky_top_color = top0.lerp(Color(0.015, 0.01, 0.03), night)
 		_skym.sky_horizon_color = hor0.lerp(Color(0.14, 0.05, 0.14), night)
 		_skym.ground_horizon_color = _skym.sky_horizon_color
-		_env.ambient_light_color = Color(0.9, 0.8, 0.65).lerp(Color(0.35, 0.25, 0.45), night)
-		_env.ambient_light_energy = lerpf(0.9, 0.35, night)
-		_env.fog_light_color = Color(0.8, 0.65, 0.5).lerp(Color(0.12, 0.05, 0.16), night)
-		_env.fog_density = lerpf(0.004, 0.012, night)
+		_env.ambient_light_color = Color(0.75, 0.75, 0.8).lerp(Color(0.35, 0.25, 0.45), night)
+		_env.ambient_light_energy = lerpf(0.55, 0.35, night)
+		_env.fog_light_color = Color(0.62, 0.66, 0.74).lerp(Color(0.12, 0.05, 0.16), night)
+		_env.fog_density = lerpf(0.0028, 0.012, night)
 		sl.light_energy = lerpf(1.4, 0.15, _ease(8.0, 13.0, t))
 		cl.light_energy = 6.0 * _ease(11.8, 12.4, t)
 		var g := _ease(13.0, 24.0, t)
@@ -1324,11 +1329,11 @@ func _s_sunfall() -> void:
 		wisps.visible = imp)
 	_shot(6.0, Vector3(34, 20, 46), Vector3(0, 5, -8), Vector3(26, 15, 36), Vector3(0, 8, -18), "",
 		"Before the Sunfall, the Sun Kingdom ruled from Last Bell, under a crest of eight rays.")
-	_shot(5.8, Vector3(-6, 7, 30), Vector3(14, 60, -110), Vector3(-5, 7, 28), Vector3(3, 12, -62), "",
+	_shot(5.8, Vector3(-30, 14, 60), Vector3(14, 60, -110), Vector3(-28, 13, 56), Vector3(3, 12, -62), "",
 		"Then, one bright noon, the sun fell.", 60.0)
 	_shot(5.6, Vector3(64, 46, 34), Vector3(0, 0, -58), Vector3(54, 40, 26), Vector3(0, 2, -60), "",
 		"It struck the heart of the old kingdom and broke into eight burning shards.")
-	_shot(6.5, Vector3(4, 3.2, 16), Vector3(0, 7, -40), Vector3(2, 4.0, 10), Vector3(0, 9, -40), "",
+	_shot(6.5, Vector3(2, 8.8, -23), Vector3(0, 3, -60), Vector3(1, 9.2, -25.5), Vector3(0, 6, -60), "",
 		"Out of the crater spilled its shadow: the Gloam. Cold and patient, it wants the whole world to be still.")
 	_shot(5.6, Vector3(0, 32, 62), Vector3(0, 0, -20), Vector3(0, 55, 96), Vector3(0, 0, -30), "",
 		"Sixty years later, the last lights are going out.")
@@ -1383,7 +1388,7 @@ func _s_lamp() -> void:
 		"You wake in the ash, cold, beside a watchfire that went out long ago.")
 	_shot(5.5, Vector3(2.2, 0.6, 2.6), Vector3(0.6, 0.2, 1.0), Vector3(1.6, 0.5, 2.0), Vector3(0.6, 0.25, 1.0), "",
 		"In your hand is a lamplighter's lantern. Something inside it stirs.", 40.0)
-	_shot(6.0, Vector3(2.4, 1.5, 4.0), Vector3(0.8, 1.1, 0.6), Vector3(2.1, 1.7, 3.4), Vector3(0.9, 1.3, 0.5), "Cinder",
+	_shot(6.0, Vector3(-0.2, 1.5, -2.4), Vector3(0.9, 1.2, 0.6), Vector3(0.1, 1.6, -2.2), Vector3(0.95, 1.35, 0.6), "Cinder",
 		"...You can carry me? Then carry me. I am Cinder. Let's find a fire.")
 	_shot(6.0, Vector3(2.0, 2.2, 5.5), Vector3(-14, 1, -40), Vector3(2.4, 3.0, 7.0), Vector3(-16, 2, -52), "",
 		"To the south, the lamps of Wick's End are still burning. Just.")
@@ -1413,7 +1418,7 @@ func _s_guttering() -> void:
 
 
 func _s_warden() -> void:
-	_sky(Color(0.0, 0.0, 0.0), Color(0.01, 0.01, 0.01), Color(0.02, 0.04, 0.03), 0.05, Color(0.2, 0.25, 0.22), 0.3)
+	_sky(Color(0.0, 0.0, 0.0), Color(0.01, 0.01, 0.01), Color(0.02, 0.04, 0.03), 0.04, Color(0.35, 0.4, 0.36), 0.6)
 	var hf := func(x: float, z: float) -> float:
 		var d := Vector2(x, z * 0.8).length()
 		return 0.25 * _nz.get_noise_2d(x * 6.0, z * 6.0) + 9.0 * smoothstep(8.0, 13.0, d)
@@ -1435,29 +1440,31 @@ func _s_warden() -> void:
 	pil.rotation.z = 0.2
 	_fire(Vector3(-5.5, 2.2, 4.8), 0.4, WARM)
 	_fire(Vector3(5.5, 2.2, 4.8), 0.4, WARM)
+	_brazier(Vector3(-4.0, 0, -3.5))
+	_brazier(Vector3(4.2, 0, -1.0))
 	var wd := _actor("warden", Vector3(0, 0, 0), {"tint": Color(0.8, 0.95, 0.85)})
 	var gl := _light(Vector3(0.6, 2.6, 0.6), Color(0.35, 1.0, 0.5), 3.5, 13.0, null, true)
 	var gw := _air("gloam", Vector3(0, 1.5, 0), Vector3(1.5, 1.2, 1.5), 30)
-	_hero(Vector3(0, 0, 4.5), Vector3(0, 0, -1))
+	_hero(Vector3(-1.6, 0, 4.2), Vector3(0.3, 0, -1))
 	var sh := _shard(Vector3(0, 0.4, 0))
-	_rise(sh, Vector3(0, 0.4, 0), 9.0, 13.0, 1.8)
-	var cin := _cinder(Vector3(0.4, 1.2, 4.5))
+	_rise(sh, Vector3(0, 0.4, 0), 10.5, 14.0, 1.8)
+	var cin := _cinder(Vector3(-1.2, 1.2, 4.2))
 	_fx.append(func(t: float):
-		var gone := _ease(5.0, 9.0, t)
+		var gone := _ease(6.5, 11.0, t)
 		wd.position = Vector3(sin(t * 30.0) * 0.04 * (1.0 - gone), -2.4 * gone, 0)
 		wd.modulate = Color(0.8, 0.95, 0.85, 1.0 - gone)
 		gl.set_meta("base", 3.5 * (1.0 - gone) * (0.7 + 0.3 * sin(t * 17.0)))
 		gw.emitting = gone < 0.8
 		var fly := _ease(15.5, 18.0, t)
 		var o := Vector3(cos(t * 2.0) * 0.6, 2.2 + 0.1 * sin(t * 3.0), sin(t * 2.0) * 0.6)
-		cin.position = Vector3(0.4, 1.2, 4.5).lerp(o, fly))
-	_shot(5.5, Vector3(4.0, 1.0, 6.5), Vector3(0, 2.2, 0), Vector3(-2.0, 1.2, 7.0), Vector3(0, 2.2, 0), "",
+		cin.position = Vector3(-1.2, 1.2, 4.2).lerp(o, fly))
+	_shot(5.5, Vector3(5.0, 1.3, 7.5), Vector3(0, 2.0, 0), Vector3(3.0, 1.5, 8.0), Vector3(0, 2.0, 0), "",
 		"The Gloam Warden falls.")
 	_shot(5.0, Vector3(1.4, 2.4, 3.2), Vector3(0, 2.6, 0), Vector3(0.9, 2.1, 2.6), Vector3(0, 2.0, 0), "",
 		"Its green lantern cracks, and the light that ate the torches goes out.", 45.0)
 	_shot(5.5, Vector3(3.6, 1.0, 2.5), Vector3(0, 1.2, 0), Vector3(3.0, 2.6, 3.0), Vector3(0, 2.2, 0), "",
 		"Out of the dark rises the Hearthshard, a piece of the fallen sun.")
-	_shot(6.0, Vector3(-1.5, 1.7, 1.2), Vector3(0, 1.5, 4.5), Vector3(-1.2, 2.0, 0.8), Vector3(0, 1.8, 3.5), "Cinder",
+	_shot(6.0, Vector3(-1.0, 1.8, 0.6), Vector3(-1.5, 1.4, 4.2), Vector3(-0.6, 2.0, 0.4), Vector3(-1.0, 1.8, 3.0), "Cinder",
 		"Warm... I remember warm. Let's take it home.")
 
 
@@ -1485,13 +1492,13 @@ func _s_relit() -> void:
 			bm.scale = Vector3(1, maxf(0.001, k), 1)
 			tip.visible = k > 0.0
 			tip.position = Vector3(0, 2.0, 0).lerp(to, k))
-	_shot(6.0, Vector3(1.5, 1.4, 7.4), Vector3(0, 1.2, 0), Vector3(1.2, 1.5, 6.6), Vector3(0, 1.6, 0), "",
+	_shot(6.0, Vector3(3.5, 2.0, 10.0), Vector3(0, 1.2, 0), Vector3(3.0, 2.2, 9.0), Vector3(0, 1.6, 0), "",
 		"The Hearthshard comes home.")
 	_shot(6.0, Vector3(8, 4, 10), Vector3(0, 2, 0), Vector3(12, 9, 16), Vector3(0, 2, 0), "",
 		"Wick's End burns bright for the first time in a year.")
 	_shot(6.0, Vector3(18, 14, 26), Vector3(0, 10, 0), Vector3(26, 24, 36), Vector3(0, 22, -10), "",
 		"Then the shard throws five beams into the night, toward five far hearths that have gone dark.")
-	_shot(5.5, Vector3(-0.6, 1.4, 7.0), Vector3(-1.6, 1.1, 4.0), Vector3(-0.9, 1.4, 6.5), Vector3(-1.6, 1.15, 4.0), "Pip",
+	_shot(5.5, Vector3(-2.6, 1.5, 6.9), Vector3(-1.6, 1.1, 4.0), Vector3(-2.4, 1.5, 6.6), Vector3(-1.6, 1.15, 4.0), "Pip",
 		"Five roads, then. You're not walking them alone.", 40.0)
 
 
@@ -1551,9 +1558,11 @@ func _s_ledger() -> void:
 	for i in 8:
 		var a := _rng.randf() * TAU
 		_rock(Vector3(cos(a) * _rng.randf_range(5, 9), 0.2, -3 + sin(a) * _rng.randf_range(3, 6)), _rng.randf_range(0.8, 1.8), Color(0.1, 0.1, 0.11))
-	var wreck := _ship(Vector3(0.5, -0.4, -3.0), 0.5)
-	wreck.rotation = Vector3(0.1, 0.5, 0.38)
-	var lan := _n(Vector3(-1.2, 2.2, -1.6))
+	var wreck := _ship(Vector3(2.5, -0.5, -10.5), 0.9)
+	wreck.rotation = Vector3(0.12, 0.9, 0.35)
+	_cyl(0.05, 0.07, 2.6, _col(Color(0.15, 0.11, 0.08)), Vector3(-1.2, 1.8, -1.6), null, 6)
+	_box(Vector3(0.6, 0.05, 0.05), _col(Color(0.15, 0.11, 0.08)), Vector3(-0.95, 3.05, -1.6))
+	var lan := _n(Vector3(-0.7, 3.0, -1.6))
 	_box(Vector3(0.22, 0.3, 0.22), _glow(Color(0.7, 1.0, 0.75), 1.6), Vector3(0, -0.4, 0), lan)
 	_light(Vector3(0, -0.4, 0), Color(0.6, 0.95, 0.7), 1.6, 8.0, lan, true)
 	_fx.append(func(t: float): lan.rotation.z = 0.35 * sin(t * 1.6))
@@ -1563,7 +1572,7 @@ func _s_ledger() -> void:
 	var sh := _shard(Vector3(0.6, 0.6, -2.4), Color(0.55, 0.95, 0.9))
 	_rise(sh, Vector3(0.6, 0.6, -2.4), 12.5, 16.0, 2.0)
 	_air("mist", Vector3(0, 0.3, -6), Vector3(20, 0.3, 14), 18)
-	_shot(6.5, Vector3(-7, 2, 4), Vector3(0, 1, -2), Vector3(-5, 1.6, 1), Vector3(0.5, 1, -2), "",
+	_shot(6.5, Vector3(-7, 2.4, 5), Vector3(1.5, 1, -6), Vector3(-5.5, 2.0, 3), Vector3(2, 1, -7), "",
 		"The Salt-Eyed Bosun bought a shard from the Black Lantern, and drowned holding it.")
 	_shot(6.0, Vector3(3.3, 2.0, 4.6), Vector3(2.2, 1.95, 2.0), Vector3(3.0, 2.0, 4.1), Vector3(2.2, 2.0, 2.0), "Kestrel",
 		"His ledger. Every buyer, every seller. Someone in Gallowsport is going to pay for this.", 40.0)
@@ -1661,14 +1670,14 @@ func _s_furnace() -> void:
 
 
 func _s_root() -> void:
-	_sky(Color(0.01, 0.03, 0.02), Color(0.06, 0.1, 0.07), Color(0.06, 0.1, 0.07), 0.035, Color(0.3, 0.42, 0.32), 0.4)
-	_sun_light(Vector3(-50, 30, 0), Color(0.6, 0.8, 0.65), 0.3)
+	_sky(Color(0.01, 0.03, 0.02), Color(0.06, 0.1, 0.07), Color(0.06, 0.1, 0.07), 0.025, Color(0.35, 0.48, 0.38), 0.75)
+	_sun_light(Vector3(-50, 30, 0), Color(0.6, 0.8, 0.65), 0.55)
 	var hf := func(x: float, z: float) -> float: return 0.5 * _nz.get_noise_2d(x * 3.0, z * 3.0)
 	var cf := func(c: Vector3) -> Color: return Color(0.09, 0.14, 0.07).lerp(Color(0.15, 0.2, 0.09), _nz.get_noise_2d(c.x * 6.0, c.z * 6.0) * 0.5 + 0.5)
 	_terrain(80.0, 60, hf, cf)
 	var bark := _wallm("w_logs", Color(0.5, 0.42, 0.36), 0.35)
 	_cyl(2.6, 4.0, 14.0, bark, Vector3(0, 7.0, -5.0), null, 14)
-	_box(Vector3(2.2, 3.2, 1.0), _col(Color(0.01, 0.01, 0.01)), Vector3(0, 1.6, -1.3))
+	_box(Vector3(2.0, 3.0, 0.3), _col(Color(0.02, 0.015, 0.01)), Vector3(0, 1.5, -1.05))
 	for i in 9:
 		var a := TAU * i / 9.0 + 0.2
 		var dir := Vector3(cos(a), -0.35, sin(a)).normalized()
@@ -1691,20 +1700,20 @@ func _s_root() -> void:
 	_actor("wolf", Vector3(-4.2, 0, 0.5), {"tint": Color(0.8, 0.88, 0.8)})
 	_actor("briar", Vector3(1.8, 0, 3.5), {"tint": Color(0.85, 0.92, 0.85)})
 	_hero(Vector3(-0.4, 0, 4.0), Vector3(0, 0, -1))
-	var sh := _shard(Vector3(0, 0.3, -1.6), Color(0.75, 1.0, 0.45))
-	_rise(sh, Vector3(0, 0.3, -1.6), 12.5, 16.0, 1.6)
+	var sh := _shard(Vector3(0, 0.3, 0.6), Color(0.75, 1.0, 0.45))
+	_rise(sh, Vector3(0, 0.3, 0.6), 12.5, 16.0, 1.6)
 	_air("flies", Vector3(0, 1.5, 0), Vector3(10, 1.5, 8), 70)
 	_shot(6.5, Vector3(3, 1, 6), Vector3(0, 2, -5), Vector3(2, 3, 5), Vector3(0, 10, -5), "",
 		"Old Rootback slept on the Thorn Shard, with a dying tree on its back.")
 	_shot(6.0, Vector3(2.6, 1.4, 6.0), Vector3(1.8, 1.25, 3.5), Vector3(2.4, 1.4, 5.5), Vector3(1.8, 1.3, 3.5), "Briar",
 		"You didn't burn it. The Elders will hear of that.", 40.0)
-	_shot(6.0, Vector3(-2.5, 1.0, 2.5), Vector3(0, 1.0, -1.6), Vector3(-3, 2.5, 4), Vector3(0, 1.8, -1.6), "",
+	_shot(6.0, Vector3(-2.5, 1.0, 4.0), Vector3(0, 1.0, 0.6), Vector3(-3, 2.5, 5.5), Vector3(0, 1.8, 0.6), "",
 		"The Thorn Shard. The old forest breathes again.")
 
 
 func _s_gates() -> void:
-	_sky(Color(0.02, 0.02, 0.04), Color(0.1, 0.09, 0.13), Color(0.1, 0.09, 0.13), 0.012, Color(0.35, 0.35, 0.5), 0.4)
-	_sun_light(Vector3(-35, 150, 0), Color(0.6, 0.65, 0.9), 0.45)
+	_sky(Color(0.02, 0.02, 0.04), Color(0.1, 0.09, 0.13), Color(0.1, 0.09, 0.13), 0.012, Color(0.38, 0.38, 0.52), 0.7)
+	_sun_light(Vector3(-35, 150, 0), Color(0.6, 0.65, 0.9), 0.7)
 	var hf := func(x: float, z: float) -> float: return 0.6 * _nz.get_noise_2d(x * 2.0, z * 2.0) * smoothstep(4.0, 12.0, absf(x))
 	var cf := func(c: Vector3) -> Color: return Color(0.15, 0.16, 0.12) if absf(c.x) > 3.4 else Color(0.28, 0.27, 0.26)
 	_terrain(120.0, 60, hf, cf)
@@ -1724,11 +1733,11 @@ func _s_gates() -> void:
 		_house(Vector3(-9.0 + (i % 2) * 18.0, 0, -8.0 - (i / 2) * 6.0), PI * 0.5 * (1.0 if i % 2 == 0 else -1.0), 4.0, 5.0, 4.0,
 			"w_stone", _roofc(i))
 	var cold := Color(0.78, 0.82, 0.95)
-	_actor("guard", Vector3(-3.0, 0, 3.5), {"tint": cold})
-	_actor("guard", Vector3(3.0, 0, 3.5), {"tint": cold})
-	_actor("guard", Vector3(-3.0, 0, 7.0), {"tint": cold})
-	_actor("guard", Vector3(3.0, 0, 7.0), {"tint": cold})
-	_actor("captain", Vector3(1.2, 0, 2.0), {"tint": Color(1.0, 0.88, 0.76)})
+	_actor("guard", Vector3(-3.6, 0, 3.5), {"tint": cold})
+	_actor("guard", Vector3(3.6, 0, 3.5), {"tint": cold})
+	_actor("guard", Vector3(-3.6, 0, 7.0), {"tint": cold})
+	_actor("guard", Vector3(3.6, 0, 7.0), {"tint": cold})
+	_actor("captain", Vector3(1.0, 0, 6.5), {"tint": Color(1.0, 0.88, 0.76)})
 	var hs := _hero(Vector3(0, 0, 20), Vector3(0, 0, -1))
 	_fx.append(func(t: float):
 		var k := _ease(6.5, 12.0, t)
@@ -1740,9 +1749,9 @@ func _s_gates() -> void:
 		(hs[1] as Node3D).position = p)
 	_shot(6.5, Vector3(1.5, 2.5, 30), Vector3(0, 6, 0), Vector3(1.2, 2.3, 22), Vector3(0, 6, 0), "",
 		"Three shards burn in your lantern. On the Crown Way, the bells of Last Bell begin to ring.")
-	_shot(6.0, Vector3(6, 1.5, 12), Vector3(0, 4, 0), Vector3(4, 1.4, 9), Vector3(0, 4, 0), "",
+	_shot(6.0, Vector3(-7, 2.2, 16), Vector3(0, 3.5, 0), Vector3(-5.5, 2.0, 13), Vector3(0, 3.5, 0), "",
 		"For the first time in thirty years, the gates of the capital open.")
-	_shot(6.0, Vector3(2.6, 1.7, 5.0), Vector3(1.2, 1.4, 2.0), Vector3(2.3, 1.7, 4.4), Vector3(0.6, 1.5, -4.0), "Captain of the Watch",
+	_shot(6.0, Vector3(2.2, 1.7, 10.0), Vector3(1.0, 1.4, 6.5), Vector3(2.0, 1.7, 9.6), Vector3(0.6, 1.6, 2.0), "Captain of the Watch",
 		"The Regent bids you welcome, Torch-bearer. The King will see you now.", 42.0)
 	_shot(5.5, Vector3(0, 2, 3), Vector3(0, 2, -20), Vector3(0, 2.2, -2), Vector3(0, 2, -26), "",
 		"Inside, every street lamp burns with green Gloam fire.")
@@ -1769,14 +1778,14 @@ func _s_king() -> void:
 		"Ah! A Torch-bearer! In my day the lamplighters sang as they walked their rounds...")
 	_shot(5.5, Vector3(-0.4, 2.0, -21.6), Vector3(-1.2, 1.9, -25.6), Vector3(-0.6, 2.0, -22.2), Vector3(-1.2, 1.95, -25.6), "King Corvin",
 		"...Forgive me. Who are you, child?", 40.0)
-	_shot(6.0, Vector3(4.2, 2.0, -19), Vector3(2.0, 1.8, -26), Vector3(3.2, 2.0, -20), Vector3(1.2, 1.9, -25.4), "Regent Maelis",
+	_shot(6.0, Vector3(0.4, 2.0, -19.5), Vector3(1.6, 1.8, -26), Vector3(0.7, 2.0, -20.5), Vector3(1.2, 1.9, -25.4), "Regent Maelis",
 		"Father forgets. I remember for him. And I thank you, Torch-bearer...")
 	_shot(5.5, Vector3(1.7, 2.05, -22.5), Vector3(1.2, 1.95, -25.4), Vector3(1.55, 2.05, -23.0), Vector3(1.2, 2.0, -25.4), "Regent Maelis",
 		"...for bringing the shards so close to me.", 36.0)
 
 
 func _s_regent() -> void:
-	_sky(Color(0.01, 0.0, 0.02), Color(0.04, 0.02, 0.05), Color(0.05, 0.03, 0.07), 0.03, Color(0.3, 0.25, 0.38), 0.35)
+	_sky(Color(0.01, 0.0, 0.02), Color(0.04, 0.02, 0.05), Color(0.05, 0.03, 0.07), 0.025, Color(0.38, 0.34, 0.48), 0.75)
 	var stone := _wallm("w_stone", Color(0.55, 0.58, 0.56), 0.5)
 	_box(Vector3(22, 0.2, 30), _wallm("f_flagstone", Color(0.4, 0.42, 0.42), 0.4), Vector3(0, -0.12, -6))
 	_water(Vector2(22, 30), Vector3(0, 0.12, -6), Color(0.01, 0.03, 0.03), Color(0.08, 0.14, 0.14))
@@ -1838,10 +1847,6 @@ func _s_morrow() -> void:
 	_brazier(Vector3(-3, 0, -2))
 	_brazier(Vector3(3, 0, -2))
 	_actor("morrow", Vector3(0, -0.1, -1.0), {"lean": -0.35, "squash": 0.8, "tint": Color(0.88, 0.84, 0.82)})
-	var sw := _n(Vector3(0.7, 0, -0.5))
-	sw.rotation.z = 0.12
-	_box(Vector3(0.09, 1.3, 0.025), _col(Color(0.6, 0.62, 0.66), 0.3, 0.9), Vector3(0, 0.55, 0), sw)
-	_box(Vector3(0.42, 0.06, 0.06), _col(Color(0.3, 0.24, 0.16), 0.4, 0.6), Vector3(0, 1.22, 0), sw)
 	_hero(Vector3(0, 0, 2.0), Vector3(0, 0, -1))
 	_air("ash", Vector3(0, 6, 0), Vector3(14, 3, 14), 260)
 	_shot(6.5, Vector3(5, 1.5, 0.6), Vector3(0, 1, 0.4), Vector3(4.4, 1.3, 0.7), Vector3(0, 1, 0.4), "",
@@ -1853,13 +1858,14 @@ func _s_morrow() -> void:
 
 
 func _s_fog() -> void:
-	_sky(Color(0.0, 0.0, 0.01), Color(0.03, 0.03, 0.05), Color(0.03, 0.03, 0.05), 0.045, Color(0.3, 0.32, 0.42), 0.35)
-	_water(Vector2(500, 500), Vector3(0, 0, 0), Color(0.005, 0.015, 0.025), Color(0.04, 0.08, 0.12))
+	_sky(Color(0.0, 0.0, 0.01), Color(0.03, 0.03, 0.05), Color(0.03, 0.03, 0.05), 0.03, Color(0.36, 0.38, 0.5), 0.7)
+	_sun_light(Vector3(-30, 150, 0), Color(0.55, 0.6, 0.85), 0.45)
+	_water(Vector2(500, 500), Vector3(0, 0, 0), Color(0.01, 0.025, 0.04), Color(0.07, 0.12, 0.18))
 	var ship := _ship(Vector3(0, 0, 0), 0.0)
 	var crown := _crown(Vector3(0, 2.6, 4.2), ship)
 	crown.scale = Vector3.ONE * 2.0
 	_light(Vector3(0, 2.6, 5.0), Color(1.0, 0.75, 0.4), 4.0, 30.0, ship, true)
-	var bm := _cyl(6.0, 0.3, 40.0, _addm(Color(1.0, 0.75, 0.4, 0.10), false), Vector3(0, 2.6, 24.6), ship, 12)
+	var bm := _cyl(6.0, 0.3, 40.0, _addm(Color(1.0, 0.75, 0.4, 0.05), false), Vector3(0, 2.6, 24.6), ship, 12)
 	bm.rotation.x = PI * 0.5
 	var crew := Color(0.95, 0.85, 0.72)
 	_hero(Vector3(0, 0.96, 2.6), Vector3(0, 0, 1), {"p": ship, "tint": crew})
@@ -1872,8 +1878,8 @@ func _s_fog() -> void:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var z := 10.0 + (i / 2) * 7.0
 		var q := QuadMesh.new()
-		q.size = Vector2(22, 14)
-		var m := _mi(q, _shadem(Color(0.02, 0.02, 0.03, 0.92), true, true), Vector3(side * 3.0, 4.0, z))
+		q.size = Vector2(13, 12)
+		var m := _mi(q, _shadem(Color(0.02, 0.02, 0.03, 0.92), true, true), Vector3(side * 7.0, 4.0, z))
 		banks.append([m, side, z])
 	_fx.append(func(t: float):
 		ship.position.y = 0.12 * sin(t * 1.1)
@@ -1881,19 +1887,19 @@ func _s_fog() -> void:
 		ship.rotation.x = 0.025 * sin(t * 1.3)
 		for b in banks:
 			var part := _ease(4.0 + float(b[2]) * 0.12, 10.0 + float(b[2]) * 0.12, t)
-			(b[0] as Node3D).position = Vector3(float(b[1]) * lerpf(3.0, 17.0, part), 4.0, float(b[2]) - t * 0.8))
+			(b[0] as Node3D).position = Vector3(float(b[1]) * lerpf(7.0, 20.0, part), 4.0, float(b[2]) - t * 0.8))
 	_shot(6.5, Vector3(0, 7, -14), Vector3(0, 1, 10), Vector3(0, 6, -11), Vector3(0, 1, 14), "",
 		"No ship has crossed the black fog since the Sunfall.")
-	_shot(6.0, Vector3(2.6, 2.3, 4.6), Vector3(0, 2.0, 2.6), Vector3(2.3, 2.4, 5.6), Vector3(0, 2.2, 12), "",
+	_shot(6.0, Vector3(5, 4.5, -4), Vector3(0, 2.2, 8), Vector3(4, 5.0, -2), Vector3(0, 2.2, 18), "",
 		"But the light of the Ember Crown parts it like a curtain.")
-	_shot(6.5, Vector3(-0.2, 2.6, 2.1), Vector3(-0.6, 2.45, 0.5), Vector3(-0.3, 2.6, 1.7), Vector3(-0.6, 2.5, 0.5), "Kestrel",
+	_shot(6.5, Vector3(-3.0, 2.6, 2.4), Vector3(-0.6, 2.3, 0.5), Vector3(-2.8, 2.7, 2.1), Vector3(-0.6, 2.4, 0.5), "Kestrel",
 		"Isles ahead. Drowned Harbor to the south-west, Stormwatch where the storms are.", 40.0)
 	_shot(6.0, Vector3(-12, 10, -10), Vector3(5, 2, 40), Vector3(-14, 14, -14), Vector3(10, 2, 60), "",
 		"Act Four: Sea and Sky.")
 
 
 func _s_rim() -> void:
-	_sky(Color(0.01, 0.0, 0.02), Color(0.12, 0.04, 0.08), Color(0.1, 0.03, 0.07), 0.012, Color(0.35, 0.25, 0.4), 0.4)
+	_sky(Color(0.01, 0.0, 0.02), Color(0.12, 0.04, 0.08), Color(0.1, 0.03, 0.07), 0.012, Color(0.4, 0.3, 0.45), 0.6)
 	_sun_light(Vector3(-25, 20, 0), Color(0.7, 0.5, 0.8), 0.3)
 	var cf := func(c: Vector3) -> Color:
 		var deep := clampf(-c.y / 30.0, 0.0, 1.0)
@@ -1911,20 +1917,21 @@ func _s_rim() -> void:
 	_actor("ione", Vector3(1.0, _rh(1.0, -4.8), -4.8), {"tint": warm})
 	_actor("skel", Vector3(-2.5, _rh(-2.5, -9.0) + 0.06, -9.0), {"lie": true, "turn": 0.6, "tint": Color(0.8, 0.8, 0.78)})
 	for i in 3:
-		var pg := _box(Vector3(0.6, 0.01, 0.45), _col(Color(0.62, 0.55, 0.42)), Vector3(-1.7 + i * 0.4, _rh(-1.7, -8.3) + 0.04, -8.3 - i * 0.3))
+		var pg := _box(Vector3(0.36, 0.01, 0.27), _col(Color(0.45, 0.4, 0.3)), Vector3(-1.7 + i * 0.4, _rh(-1.7, -8.3) + 0.04, -8.3 - i * 0.3))
 		pg.rotation.y = i * 0.5
-		_box(Vector3(0.4, 0.012, 0.02), _glow(Color(0.45, 0.65, 1.0), 1.5), Vector3(0, 0.01, 0), pg)
-	_hero(Vector3(0, _rh(0, -11.0), -11.0), Vector3(0, 0, -1))
-	var cin := _cinder(Vector3(0.5, _rh(0, -11.0) + 1.9, -11.0))
+		_box(Vector3(0.24, 0.012, 0.015), _glow(Color(0.45, 0.65, 1.0), 1.5), Vector3(0, 0.01, 0), pg)
+	var hy := _rh(-1.5, -11.0)
+	_hero(Vector3(-1.5, hy, -11.0), Vector3(0, 0, -1))
+	var cin := _cinder(Vector3(-1.0, hy + 1.9, -11.0))
 	_fx.append(func(t: float):
-		cin.position = Vector3(0.5 * cos(t * 1.4), _rh(0, -11.0) + 1.9 + 0.1 * sin(t * 2.1), -11.0 + 0.5 * sin(t * 1.4)))
-	_shot(7.0, Vector3(0, 3, -5), Vector3(0, -10, -40), Vector3(0, 2.5, -8), Vector3(0, -24, -50), "",
+		cin.position = Vector3(-1.5 + 0.5 * cos(t * 1.4), hy + 1.9 + 0.1 * sin(t * 2.1), -11.0 + 0.5 * sin(t * 1.4)))
+	_shot(7.0, Vector3(1.5, 6, 0), Vector3(0, -18, -50), Vector3(1.0, 4.5, -4), Vector3(0, -22, -50), "",
 		"Sun's Core Rim. Below lies the Maw, and the sun's corpse, beating slowly like a heart.", 55.0)
 	_shot(6.0, Vector3(-1.0, _rh(-1.2, -7.5) + 1.3, -7.0), Vector3(-2.2, _rh(-2.2, -8.8), -8.8),
 		Vector3(-1.5, _rh(-1.6, -7.8) + 1.1, -7.6), Vector3(-2.4, _rh(-2.4, -9.0), -9.0), "",
 		"Beside Magister Orvane's bones lie his star charts. The sun did not die, they say. It split in two.", 45.0)
-	_shot(6.5, Vector3(1.2, _rh(0, -13.5) + 1.8, -13.5), Vector3(0, _rh(0, -11.0) + 1.5, -11.0),
-		Vector3(1.0, _rh(0, -13.0) + 1.9, -13.0), Vector3(0, _rh(0, -11.0) + 1.7, -11.0), "Cinder",
+	_shot(6.5, Vector3(-0.3, _rh(-0.3, -14.0) + 1.8, -14.0), Vector3(-1.5, hy + 1.5, -11.0),
+		Vector3(-0.5, _rh(-0.5, -13.8) + 1.9, -13.8), Vector3(-1.5, hy + 1.7, -11.0), "Cinder",
 		"...Why do I know that light down there?", 42.0)
 
 
@@ -1977,7 +1984,7 @@ func _s_dawn() -> void:
 	_terrain(260.0, 70, _kh, _kc)
 	var k := _set_kingdom()
 	_light_windows(k["wins"])
-	_halo(Vector3(0, -2, -60), Color(1.0, 0.45, 0.15), 40.0)
+	var cg := _halo(Vector3(0, -2, -60), Color(1.0, 0.45, 0.15), 40.0)
 	var dome := _dome(Vector3(0, -4, -60), Color(0.12, 0.04, 0.18, 0.5))
 	dome.scale = Vector3.ONE * 70.0
 	var meet := Vector3(0, 32, -95)
@@ -1996,8 +2003,8 @@ func _s_dawn() -> void:
 	_hero(hero_at, Vector3(-0.3, 0, -1))
 	_actor("pip", hero_at + Vector3(-1.4, 0, 0.4), {"tint": Color(1.0, 0.9, 0.8)})
 	_actor("ione", hero_at + Vector3(1.3, 0, 0.3), {"tint": Color(1.0, 0.9, 0.8)})
-	var top1 := Color(0.32, 0.5, 0.8)
-	var hor1 := Color(1.0, 0.72, 0.42)
+	var top1 := Color(0.24, 0.44, 0.8)
+	var hor1 := Color(0.95, 0.78, 0.6)
 	_fx.append(func(t: float):
 		cin.position = Vector3(0, 0, -60).lerp(meet, _ease(1.5, 9.0, t))
 		cin.visible = t < 10.0
@@ -2009,18 +2016,19 @@ func _s_dawn() -> void:
 		_skym.sky_top_color = Color(0.015, 0.01, 0.03).lerp(top1, day)
 		_skym.sky_horizon_color = Color(0.14, 0.05, 0.14).lerp(hor1, day)
 		_skym.ground_horizon_color = _skym.sky_horizon_color
-		_env.ambient_light_color = Color(0.35, 0.25, 0.45).lerp(Color(0.95, 0.82, 0.66), day)
-		_env.ambient_light_energy = lerpf(0.35, 0.9, day)
-		_env.fog_light_color = Color(0.12, 0.05, 0.16).lerp(Color(0.95, 0.75, 0.55), day)
-		_env.fog_density = lerpf(0.03, 0.004, day)
+		_env.ambient_light_color = Color(0.35, 0.25, 0.45).lerp(Color(0.8, 0.8, 0.82), day)
+		_env.ambient_light_energy = lerpf(0.35, 0.6, day)
+		_env.fog_light_color = Color(0.12, 0.05, 0.16).lerp(Color(0.68, 0.7, 0.76), day)
+		_env.fog_density = lerpf(0.03, 0.0025, day)
+		cg.visible = day < 0.6
 		sl.light_energy = 1.3 * day
 		sl.rotation_degrees = Vector3(lerpf(-3.0, -28.0, up), 180.0, 0)
 		dome.scale = Vector3.ONE * maxf(0.01, 70.0 * (1.0 - _ease(10.0, 20.0, t))))
 	_shot(7.0, Vector3(30, 20, 0), Vector3(0, 10, -60), Vector3(25, 22, -10), Vector3(0, 20, -72), "",
 		"You give the shards back to the sky, and Cinder with them.")
-	_shot(7.0, Vector3(10, 6, 30), Vector3(0, 28, -95), Vector3(8, 8, 24), Vector3(0, 40, -105), "",
+	_shot(7.0, Vector3(18, 14, 54), Vector3(0, 28, -95), Vector3(15, 15, 48), Vector3(0, 40, -105), "",
 		"And the sun rises over the old kingdom, for the first time in sixty years.")
-	_shot(6.0, hero_at + Vector3(1.5, 2.6, 6.0), Vector3(0, 30, -100), hero_at + Vector3(2.0, 3.2, 8.0), Vector3(0, 45, -110), "",
+	_shot(6.0, hero_at + Vector3(2.5, 1.7, 4.5), hero_at + Vector3(-8, 3, -40), hero_at + Vector3(3.0, 1.9, 5.5), hero_at + Vector3(-8, 4.5, -40), "",
 		"The embers in the ground go cold. The lava sleeps. Your lantern is only a lantern now.")
 	_shot(6.0, Vector3(-40, 35, 60), Vector3(0, 5, -20), Vector3(-50, 45, 75), Vector3(0, 5, -25), "",
 		"But it is morning.")
@@ -2041,7 +2049,7 @@ func _s_crowned() -> void:
 	_fx.append(func(t: float): cr.rotation.y = t * 0.5)
 	_shot(6.5, Vector3(0, 3, 2), Vector3(0, 2, -26), Vector3(0, 2.6, -10), Vector3(0, 2, -26), "",
 		"You take the Heart's fire into yourself, and the Ember Crown upon your brow.")
-	_shot(6.0, Vector3(2.5, 1.2, -19.5), Vector3(0, 1.2, -23), Vector3(2.2, 1.1, -20.5), Vector3(0, 1.3, -24), "Morrow",
+	_shot(6.0, Vector3(1.2, 1.2, -19.2), Vector3(0, 1.1, -22.6), Vector3(1.0, 1.1, -19.8), Vector3(0, 1.4, -24.5), "Morrow",
 		"Long live the living sun.")
 	_shot(6.5, Vector3(0, 2.3, -21.6), Vector3(0, 2.2, -26.2), Vector3(0, 2.4, -22.6), Vector3(0, 2.4, -26.2), "",
 		"Wherever you walk, it is day. Everywhere else, it is night. In time, you forget why.", 40.0)
@@ -2052,8 +2060,8 @@ func _hh(x: float, z: float) -> float:
 
 
 func _s_hearths() -> void:
-	_sky(Color(0.01, 0.01, 0.03), Color(0.06, 0.05, 0.1), Color(0.05, 0.05, 0.09), 0.006, Color(0.3, 0.3, 0.45), 0.35)
-	_sun_light(Vector3(-40, 120, 0), Color(0.55, 0.6, 0.85), 0.35)
+	_sky(Color(0.02, 0.03, 0.08), Color(0.1, 0.1, 0.18), Color(0.08, 0.08, 0.14), 0.005, Color(0.4, 0.42, 0.6), 0.65)
+	_sun_light(Vector3(-40, 120, 0), Color(0.55, 0.6, 0.85), 0.6)
 	var cf := func(c: Vector3) -> Color: return Color(0.1, 0.13, 0.09).lerp(Color(0.16, 0.17, 0.12), _nz.get_noise_2d(c.x * 3.0, c.z * 3.0) * 0.5 + 0.5)
 	_terrain(300.0, 80, _hh, cf)
 	_water(Vector2(600, 600), Vector3(0, -4.0, 0), Color(0.01, 0.02, 0.04), Color(0.04, 0.07, 0.11))
