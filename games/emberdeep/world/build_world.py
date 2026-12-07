@@ -526,7 +526,9 @@ def main():
     sizes = {i: (int(p["rgba"].shape[1]), int(p["rgba"].shape[0])) for i, p in enumerate(pcs)}
     # Claude, 2026-12-07: towns, cities, villages, ports, castles and the homestead laid out along streets and squares
     # (towns.py); their streets go into the map as roads and the map is worked out again with them
-    tp = TW.plan(m, D, ed, names, sizes, T, WB.WATER, WB.BIOMES)
+    ends = TW.prepare(m, ed, WB.WATER)                     # level ground under them, old roads stop at their edge
+    D = ME.derive(m)
+    tp = TW.plan(m, D, ed, names, sizes, T, WB.WATER, WB.BIOMES, ends=ends)
     m["roads"] = list(m.get("roads") or []) + tp["streets"]
     for p in m["places"]:
         b = tp["boxes"].get(p["name"])

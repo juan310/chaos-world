@@ -36,7 +36,101 @@ HOUSES = {   # what the streets are lined with, by share
 QUOTA = {"city": 46, "town": 22, "port": 10, "village": 6}
 
 
-def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=print):
+FLAT = {"city": (7, 8), "town": (3, 3), "port": (3, 3), "village": (4, 6), "castle": (7, 7), "homestead": (3, 3)}
+CUT = {"city": 1.0, "town": 1.0, "port": 1.0, "village": 0.55}      # roads stop at the edge of these (y radius share)
+
+
+def _kind(p, rich):
+    return rich.get(p["name"], {}).get("kind", p["kind"])
+
+
+def prepare(m, ed, water_names, log=print):
+    """before the map is worked out: every settlement stands on level ground (the level most of its land is on, so
+    the fewest tiles change; a terrace edge with ramps where roads come in is left round it), and the old roads that
+    ran through to its middle now stop at its edge - plan() joins them to the streets. -> {place: [road ends]}"""
+    lv = np.array(m["level"], dtype=np.int16) if m.get("level") is not None else None
+    biomes = np.asarray(m["biomes"])
+    H, W = biomes.shape
+    water = np.isin(biomes, water_names)
+    rich = {p["name"]: p for p in ed["places"]}
+    ends = {}
+    changed = 0
+    for p in m["places"]:
+        kind = _kind(p, rich)
+        if kind not in SETTLED:
+            continue
+        cx, cy = float(p["x"]), float(p["y"])
+        R = float(SIZE[kind])
+        if lv is not None:
+            ax, ay = R + FLAT[kind][0], 0.85 * R + FLAT[kind][1]
+            y0, y1 = max(0, int(cy - ay) - 1), min(H, int(cy + ay) + 2)
+            x0, x1 = max(0, int(cx - ax) - 1), min(W, int(cx + ax) + 2)
+            yy, xx = np.mgrid[y0:y1, x0:x1]
+            disc = ((xx + 0.5 - cx) / ax) ** 2 + ((yy + 0.5 - cy) / ay) ** 2 <= 1.0
+            land = disc & ~water[y0:y1, x0:x1]
+            if land.any():
+                vals, cnt = np.unique(lv[y0:y1, x0:x1][land], return_counts=True)
+                L = int(vals[int(np.argmax(cnt))])
+                sub = lv[y0:y1, x0:x1]
+                changed += int((land & (sub != L)).sum())
+                sub[land] = L
+        if kind in CUT:
+            ends[p["name"]] = []
+    if lv is not None:
+        m["level"] = lv.astype(np.asarray(m["level"]).dtype) if hasattr(m["level"], "dtype") else lv.tolist()
+    # the roads: cut where they enter a town, city, port or village
+    zones = []
+    for p in m["places"]:
+        kind = _kind(p, rich)
+        if kind in CUT:
+            R = float(SIZE[kind])
+            zones.append((p["name"], float(p["x"]), float(p["y"]), R + 0.5, CUT[kind] * 0.85 * R + 0.5))
+
+    def inside(x, y):
+        for nm, cx, cy, ax, ay in zones:
+            if ((x - cx) / ax) ** 2 + ((y - cy) / ay) ** 2 < 1.0:
+                return nm
+        return None
+
+    out = []
+    cut = 0
+    for r in m.get("roads") or []:
+        pts = [(float(a), float(b)) for a, b in r.get("points") or []]
+        if len(pts) < 2:
+            out.append(r)
+            continue
+        # dense points so the edge is found to a tile
+        dense = [pts[0]]
+        for (ax, ay), (bx, by) in zip(pts[:-1], pts[1:]):
+            n = max(1, int(math.hypot(bx - ax, by - ay) / 0.5))
+            dense += [(ax + (bx - ax) * t / n, ay + (by - ay) * t / n) for t in range(1, n + 1)]
+        piece, last_in = [], None
+        for x, y in dense:
+            nm = inside(x, y)
+            if nm is None:
+                if last_in is not None and not piece:
+                    ends[last_in].append({"at": (x, y), "width": r.get("width", 1.7), "kind": r.get("kind", "dirt")})
+                piece.append((x, y))
+            else:
+                if piece:
+                    ends[nm].append({"at": piece[-1], "width": r.get("width", 1.7), "kind": r.get("kind", "dirt")})
+                    if len(piece) >= 3:
+                        out.append(dict(r, points=[[round(a, 2), round(b, 2)] for a, b in piece[::4] + [piece[-1]]]))
+                    piece = []
+                    cut += 1
+                last_in = nm
+        if piece:
+            if len(piece) == len(dense):
+                out.append(r)
+            elif len(piece) >= 3:
+                out.append(dict(r, points=[[round(a, 2), round(b, 2)] for a, b in piece[::4] + [piece[-1]]]))
+    m["roads"] = out
+    log("levelled", changed, "tiles under the settlements; roads cut at town edges", cut,
+        "ends", sum(len(v) for v in ends.values()), flush=True)
+    return ends
+
+
+def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=print, ends=None):
     """-> {"streets": road dicts for m["roads"], "cols": {"x","y","piece","flip"} in px, "taken": the tiles used,
     "done": names of the places laid out here, "boxes": {place: (x0, y0, x1, y1) in tiles}}"""
     rng = np.random.default_rng(seed)
@@ -72,7 +166,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         hw = 0.46 * bw(vi)
         return int(math.floor(x - hw)), int(math.ceil(x + hw)), int(math.floor(y - 0.88 * bh(vi))), int(math.ceil(y + 0.6))
 
-    def site_ok(vi, x, y, lvl, door=False, roads_ok=False, on_street=False, box=True, over=0.05):
+    def site_ok(vi, x, y, lvl, door=False, roads_ok=False, on_street=False, box=True, over=0.05, free=False):
         w, h = bw(vi), bh(vi)
         fx0, fx1 = int(math.floor(x - 0.4 * w)), int(math.ceil(x + 0.4 * w))
         fy0, fy1 = int(math.floor(y - (min(1.6, 0.3 * h) if box else 0.5))), int(math.ceil(y + 0.2))
@@ -80,7 +174,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         if not inside(min(fx0, x0), min(fy0, y0), max(fx1, x1), max(fy1, y1)):
             return False
         f = (slice(fy0, fy1), slice(fx0, fx1))
-        bad = hard[f] | taken[f]
+        bad = hard[f] if free else (hard[f] | taken[f])
         if not on_street:
             bad = bad | street[f]
         if not roads_ok:
@@ -124,7 +218,11 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
     def variants(base):
         vs = list(var.get(base, []))
         rng.shuffle(vs)
+        if base in ONLY:
+            vs = [v for v in vs if kitnames[v] in ONLY[base]] or vs
         return vs
+
+    ONLY = {}
 
     def place(base, cands, lvl, **kw):
         """the first candidate feet (x, y) - or cands(vi) for each variant - where base fits -> (vi, x, y) or None"""
@@ -132,7 +230,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         box = kw.get("box", True)
         for vi in variants(base):
             for x, y in (cands(vi) if callable(cands) else cands):
-                if not (0 <= int(y) < H and 0 <= int(x) < W) or taken[int(y), int(x)]:
+                if not (0 <= int(y) < H and 0 <= int(x) < W) or (taken[int(y), int(x)] and not kw.get("free")):
                     continue
                 if site_ok(vi, x, y, lvl, door, **kw):
                     put(vi, x, y)
@@ -179,6 +277,22 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         for a, b in rs:
             paint([(x, a), (x, b)], width, kind)
         return rs
+
+    def connect(name):
+        """the old roads that stopped at this place's edge join its nearest street"""
+        for e in (ends or {}).get(name, []):
+            ex, ey = e["at"]
+            r = 30
+            y0, y1 = max(0, int(ey) - r), min(H, int(ey) + r + 1)
+            x0, x1 = max(0, int(ex) - r), min(W, int(ex) + r + 1)
+            ys, xs = np.nonzero(street[y0:y1, x0:x1])
+            if not len(ys):
+                continue
+            d = (xs + x0 + 0.5 - ex) ** 2 + (ys + y0 + 0.5 - ey) ** 2
+            j = int(np.argmin(d))
+            tx, ty = xs[j] + x0 + 0.5, ys[j] + y0 + 0.5
+            if (tx - ex) ** 2 + (ty - ey) ** 2 > 0.5:
+                paint([(ex, ey), (tx, ty)], float(e["width"]), str(e["kind"]))
 
     def prop(base, x, y, lvl, chance=1.0, **kw):
         if rng.random() > chance:
@@ -267,7 +381,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
                     continue
                 x = (xs[-1] if xs else cross) + 1.5
                 continue
-            res = place("h_curtain", lambda vi: [(x + 0.46 * bw(vi), y), (x + 0.46 * bw(vi) + 0.5, y)], lvl, over=1.0, box=box)
+            res = place("h_curtain", lambda vi: [(x + 0.46 * bw(vi), y), (x + 0.46 * bw(vi) + 0.5, y)], lvl, over=1.0, box=box, free=not box)
             if res:
                 x = res[1] + 0.46 * bw(res[0]) - 0.15
             else:
@@ -390,6 +504,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
             x += rng.uniform(-1.5, 1.5)
             half = 0.85 * math.sqrt(max(0.0, R * R - (x - cx) ** 2))
             vstreet(x, cy - half, cy + half, sw - 0.4, sk, lvl)
+        connect(NAME[0])
         # the houses along them
         q = []
         if kind == "city":
@@ -461,6 +576,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
             if back:
                 vstreet(back[0][0] + rng.uniform(1, 3), ym - S, ym, sw - 0.4, sk, lvl)
                 runs += back
+        connect(NAME[0])
         front = frontage_of(runs, hr, 0.35)
         order = sorted(front, key=lambda p: abs(p[0] - cx) + abs(p[1] - ym) * 0.6 + rng.uniform(0, 3))
         for base in q:
@@ -485,37 +601,40 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         return runs
 
     def fields(cx, ys, R, lvl):
-        """wheat south of the street, fenced top and bottom, with a scarecrow and hay"""
+        """a field of wheat south of the street, fenced along the top and the bottom, a scarecrow and hay"""
         if not var.get("p_wheat"):
             return
+        ONLY["p_wheat"] = {kitnames[v] for v in var["p_wheat"] if kitnames[v].endswith("_0")}
+        ONLY["p_fence"] = {kitnames[v] for v in var.get("p_fence", []) if bw(v) >= 3.0}
+        wv = [v for v in var["p_wheat"] if kitnames[v] in ONLY["p_wheat"]] or var["p_wheat"]
+        pw = max(bw(v) for v in wv) - 0.15
+        ph = 0.72 * max(bh(v) for v in wv)
         side = 1 if rng.random() < 0.5 else -1
-        fx0 = cx + side * rng.uniform(3, 6)
-        wv = var["p_wheat"]
-        pw = max(bw(v) for v in wv)
-        ph = max(0.6, 0.55 * max(bh(v) for v in wv))
         cols_ = int(rng.integers(4, 7))
         rows_ = int(rng.integers(2, 4))
-        x0 = fx0 if side > 0 else fx0 - cols_ * (pw + 0.2)
-        y0 = ys + 3.2
+        fx = cx + side * rng.uniform(3, 6)
+        x0 = fx if side > 0 else fx - cols_ * pw
+        y0 = ys + 3.4
         n = 0
         for r in range(rows_):
             for c in range(cols_):
-                if prop("p_wheat", x0 + (c + 0.5) * (pw + 0.2), y0 + (r + 1) * (ph + 0.25), lvl):
+                if prop("p_wheat", x0 + (c + 0.5) * pw, y0 + (r + 1) * ph, lvl):
                     n += 1
-        if not n:
-            return
-        fw = max([bw(v) for v in var.get("p_fence", [])] or [2.0])
-        for yy in (y0 + 0.2, y0 + (rows_ + 1) * (ph + 0.25) + 0.7):
-            x = x0 - 0.3
-            k = 0
-            while x + 0.5 * fw < x0 + cols_ * (pw + 0.2) + 0.3:
-                if k != 1:           # a gap to walk in
-                    prop("p_fence", x + 0.5 * fw, yy, lvl)
-                x += fw * 0.94
-                k += 1
-        prop("p_scarecrow", x0 + cols_ * (pw + 0.2) * rng.uniform(0.35, 0.65), y0 + (rows_ // 2 + 1) * (ph + 0.25) - 0.1, lvl)
-        prop("p_hay", x0 + cols_ * (pw + 0.2) + 1.2, y0 + 1.0, lvl, 0.8)
-        prop("p_hay", x0 + cols_ * (pw + 0.2) + 1.6, y0 + 2.4, lvl, 0.5)
+        if n:
+            fw = max([bw(v) for v in var.get("p_fence", []) if kitnames[v] in ONLY["p_fence"]] or [3.0])
+            for yy in (y0 + 0.1, y0 + rows_ * ph + 0.9):
+                x = x0 - 0.2
+                k = 0
+                while x < x0 + cols_ * pw - 0.5:
+                    if k != 1:           # a gap to walk in
+                        prop("p_fence", x + 0.5 * fw, yy, lvl)
+                    x += fw * 0.97
+                    k += 1
+            prop("p_scarecrow", x0 + cols_ * pw * rng.uniform(0.35, 0.65), y0 + (rows_ // 2 + 0.6) * ph, lvl)
+            prop("p_hay", x0 + cols_ * pw + 1.2, y0 + 1.0, lvl, 0.8)
+            prop("p_hay", x0 + cols_ * pw + 1.6, y0 + 2.4, lvl, 0.5)
+        ONLY.pop("p_wheat", None)
+        ONLY.pop("p_fence", None)
 
     def castle(cx, cy, R, lvl):
         n0 = len(cols["x"])
@@ -526,8 +645,9 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         kw = 0.46 * bw(vi)
         # the courtyard before the keep
         cw = max(5.0, kw)
-        if ground_ok(kx - cw, kx + cw, ky + 0.5, ky + 6.5, lvl):
-            paint([(kx - cw, ky + 3.5), (kx + cw, ky + 3.5)], 6.0, "dirt")
+        cs = (slice(int(ky + 0.5), int(ky + 7)), slice(int(kx - cw), int(kx + cw) + 1))
+        if not hard[cs].any():
+            paint([(kx - cw, ky + 3.5), (kx + cw, ky + 3.5)], 6.0, "paved")
         for sx in (-1, 1):
             prop("p_banner", kx + sx * (kw + 0.5), ky + 0.7, lvl, on_street=True, roads_ok=True)
             prop("p_barrels" if sx < 0 else "p_crates", kx + sx * (cw - 0.8), ky + 2.2, lvl, 0.8, on_street=True, roads_ok=True)
@@ -560,7 +680,9 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         kind = rich.get(p["name"], {}).get("kind", p["kind"])
         if kind in SETTLED:
             todo.append((order[kind], p["name"], kind, p))
+    NAME = [""]
     for _, name, kind, p in sorted(todo, key=lambda t: (t[0], t[1])):
+        NAME[0] = name
         cx, cy = float(p["x"]), float(p["y"])
         ti, tj = int(min(max(cy, 0), H - 1)), int(min(max(cx, 0), W - 1))
         lvl = int(level[ti, tj])
