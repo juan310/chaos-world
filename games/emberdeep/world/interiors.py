@@ -146,6 +146,7 @@ def buildings():
                     continue
                 fx, fy = feet(a)
                 dx, dy, x0, x1 = find_door(a)
+                dx = fx                              # the mouths are arches drawn round their middle: go in there
                 out["%s_%d" % (name, i)] = {"room": MOUTHS[name], "door": [round(dx - fx, 1), round(dy - fy, 1)],
                                             "size": [int(a.shape[1]), int(a.shape[0])]}
                 print("%s_%d" % (name, i), "door", out["%s_%d" % (name, i)]["door"], flush=True)
