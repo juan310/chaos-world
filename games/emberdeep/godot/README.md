@@ -15,6 +15,10 @@ The open world for Emberdeep, built with SightForge Studio on the studio PC. The
 | `dragon.gd` | Hoarwing, the Frost Drake: the first of the eight dragons. She sleeps on her nest at Rimecrown Keep and wakes when you come close. Her moves are a frost-breath lane that leaves ice, a snap and a tail sweep up close, falling icicles, a wing gust that shoves and chills, and Rimefall, where only the spot under her wing is safe. She topples after Rimefall. At low health she curls up; if you stand by and hold your blade, she yields and leaves you an egg |
 | `interior.gd` | The insides of houses, taverns, smithies, chapels, keeps, towers, lighthouses, mills and swamp huts. Each room has its building's own outline and door, furniture laid out by what the building is for, and something to do inside |
 | `play.gd` | The things to do: gold from every foe, healing potions, the smith's blade and armour upgrades, the innkeeper's bounties (hunt, find, slay a named elite, face the dragon) with a tracker and an arrow, treasure chests at lairs and ruins, shrine blessings, beacons, fast travel, the journal, and saving |
+| `dungeon.gd` | The halls under the 15 cave mouths and 5 crypt doors. Each has traps (spike bands that rise in a wave, flame vents), an ambush room whose gates slam shut for two waves, a boss hall sealed until the keybearer's key is found, elites with affixes (Swift, Hulking, Vampiric, Frenzied, Summoner, Ironclad, Splitting), an Ember shrine, and a boss that calls help at 66% and 33% and goes enraged. Six are **dread** dungeons, far above their land's level (18 to 58), with a richer hoard and +3 stat points for clearing them |
+| `loot.gd` | Gear: rarities, affixes, uniques, drops, the bag, comparing, and the town markets (sell, buy) |
+| `base.gd` | Your land at the Homestead: claimed on your first visit, staked plots that keep clear of the houses, water and roads, and nine buildings to put on them (Cabin, Well, Market Stall, Stash Tent, Forge, Windmill, Watchtower, Chapel, Hall of Trophies), each with a use |
+| `events.gd`, `touch.gd` | Gloam rifts at night; phone controls |
 | `assets/sprites.png` | The HD hero, companions and monsters from the browser game |
 | `assets/dragon_hoarwing.png` | Hoarwing, drawn by SightForge (about 3.8 times the hero's height) |
 | `assets/interior.png`, `interior.json`, `buildings.json` | Furniture, keepers, floors and walls drawn by SightForge, and each building's floor plan and door (made by `../world/interiors.py`) |
@@ -37,6 +41,9 @@ godot --path godot -- film <folder> fight                      # pictures of 7 f
 godot --path godot -- film <folder> dragon                     # pictures of the Hoarwing fight, move by move
 godot --path godot -- film <folder> inside                     # pictures inside the buildings
 godot --path godot -- film <folder> play                       # gold, shops, bounties, chests, elites, shrines, travel, saving
+godot --path godot -- film <folder> deep                       # the harder dungeons: dread door, traps, ambush, key, phases
+godot --path godot -- film <folder> base                       # your land: plots, the build menu, the buildings in use
+godot --path godot -- film <folder> loot                       # gear drops, the bag, the market
 ```
 
 ## Things to do
