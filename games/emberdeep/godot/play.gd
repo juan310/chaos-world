@@ -725,8 +725,8 @@ func sail_menu(from: String) -> void:
 		var fare := 15 + int(round(tiles / 20.0))
 		var r: Dictionary = regions.get(int(p[4]), {})
 		var lv: Array = r.get("levels", [1, 1])
-		var label := "%s  -  %s, levels %d-%d%s" % [p[0], str(r.get("name", "")), int(lv[0]), int(lv[1]),
-			"" if visited.has(p[0]) else "   (new)"]
+		var label := "%s  -  %s, Lv %d-%d%s" % [p[0], str(r.get("name", "")).trim_prefix("The "), int(lv[0]), int(lv[1]),
+			"" if visited.has(p[0]) else "  (new)"]
 		opts.append([label, fare, true, "sail", p[2], str(p[0])])
 	opts.sort_custom(func(a, b): return a[1] < b[1])
 	opts.append(["Stay ashore", 0, true, "leave", null])
