@@ -259,7 +259,7 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 		crits += 1
 	if opts.get("skill", false):
 		dmg *= 1.0 + 0.02 * stats["spirit"]
-	var broken := e.has_method("is_broken") and e.is_broken()
+	var broken: bool = e.has_method("is_broken") and e.is_broken()
 	if broken:
 		dmg *= 1.5
 	if opts.get("fire", false) and e.kind == "shade":
