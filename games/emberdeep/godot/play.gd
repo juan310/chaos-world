@@ -12,8 +12,8 @@ extends Node2D
 ##   * T (pad D-pad down) travels to any lit beacon or explored town, when no foe is on you
 ##   * the game saves itself (every minute, at doors, on bounties and levels) and picks up where you left off
 
-const Loot = preload("res://loot.gd")
-const DungeonS = preload("res://dungeon.gd")   # Claude, 2026-12-07: the dread list   # Claude, 2026-12-07: gear to find, wear and trade
+const Loot = preload("res://loot.gd")   # Claude, 2026-12-07: gear to find, wear and trade
+const DungeonS = preload("res://dungeon.gd")   # Claude, 2026-12-07: the dread list
 const POTION_COST := 20
 const ROOM_COST := 10
 const HONE_COST := 15
