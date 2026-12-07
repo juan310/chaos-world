@@ -483,6 +483,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if (e is InputEventMouseButton or e is InputEventMouseMotion) and e.device == InputEvent.DEVICE_ID_EMULATION:
 		return                                     # Claude, 2026-12-07: a tap, not a click: touch.gd has it
+	if base != null and _room == null and _dun == null and base.builder.handle_input(e):
+		return                                     # Claude, 2026-12-07: building on your land (build.gd)
 	if e is InputEventMouseMotion:
 		_mouse_t = _now()
 	elif e is InputEventMouseButton:
@@ -1156,6 +1158,7 @@ func _draw_edge() -> void:
 func _on_piece(node: Node2D, _id: int, p: Dictionary) -> void:
 	if base != null:
 		base.note(node, _id, p)
+		base.builder.note_res(node, _id, p)          # Claude, 2026-12-07: trees and rocks give wood and stone
 	if not node.has_meta("base"):                    # Claude, 2026-12-07: what you build is used from outside
 		_door_of(node, p)
 	var bname := str(p.get("name", "")).rsplit("_", true, 1)[0]
@@ -1419,10 +1422,12 @@ func _film_setup() -> void:
 	if a.size() > 2 and a[2] == "base":
 		# Claude, 2026-12-07: your land at the Homestead: claimed, a plot's menu, built up, and its buildings in use
 		_film_list = [
-			["Homestead", 0.8, 0.40, Vector2.ZERO, "the Homestead claimed: staked plots", {"base": "claim", "wait": 260}],
-			["Homestead", 1.0, 0.40, Vector2.ZERO, "a plot's build menu", {"base": "menu", "wait": 200}],
-			["Homestead", 0.7, 0.42, Vector2.ZERO, "the land built up: cabin, well, stall, stash, forge, windmill, tower, chapel, trophies", {"base": "built", "wait": 260}],
-			["Homestead", 0.7, 0.80, Vector2.ZERO, "your land at dusk", {"base": "built", "wait": 200}],
+			["Homestead", 0.8, 0.40, Vector2.ZERO, "the Homestead claimed: open land to build on", {"base": "claim", "wait": 260}],
+			["Homestead", 1.0, 0.40, Vector2.ZERO, "build mode: the bar of things to build, the ghost on the grid", {"base": "menu", "wait": 200}],
+			["Homestead", 0.7, 0.42, Vector2.ZERO, "a house built: walls, door, windows, roof, fence, garden; the land's buildings round it", {"base": "built", "wait": 260}],
+			["Homestead", 1.2, 0.45, Vector2.ZERO, "inside your house: the roof fades away; bed, hearth, chest, table", {"base": "inside", "wait": 200}],
+			["Homestead", 1.0, 0.90, Vector2.ZERO, "your house at night: lit windows, the hearth and the lamp", {"base": "night", "wait": 200}],
+			["Homestead", 1.2, 0.42, Vector2.ZERO, "striking a tree for wood", {"base": "chop", "wait": 200}],
 			["Homestead", 1.0, 0.42, Vector2.ZERO, "the Forge: reforge gear", {"base": "forge", "wait": 200}],
 			["Homestead", 1.0, 0.42, Vector2.ZERO, "the Stash Tent", {"base": "stash", "wait": 200}],
 			["Homestead", 1.0, 0.42, Vector2.ZERO, "the Windmill's gold", {"base": "mill", "wait": 200}],
@@ -1710,13 +1715,13 @@ func _film_fight(f: Dictionary) -> bool:
 		hero.set_move_input(Vector2.ZERO)
 		if _film_wait == int(f.get("wait", 200)) - 90:
 			hero.global_position = base.centre + Vector2(0, 2.0 * T)
+			base.film(f["base"])
 			if f["base"] in ["forge", "stash", "mill", "chapel"]:
-				base.film(f["base"])
-				for p in base.plots:
-					if p["b"] == {"forge": "forge", "stash": "stash", "mill": "windmill", "chapel": "chapel"}[f["base"]]:
-						hero.global_position = p["at"] + Vector2(0, 36)
-			else:
-				base.film(f["base"])
+				hero.global_position = base.film_at({"forge": "forge", "stash": "stash", "mill": "windmill", "chapel": "chapel"}[f["base"]]) + Vector2(0, 36)
+			elif f["base"] in ["inside", "night"]:
+				hero.global_position = base.film_at("rest") + Vector2(0, 40)
+			elif f["base"] == "chop":
+				hero.global_position = base.builder.film_chop()
 			cam.position = hero.global_position
 			cam.reset_smoothing()
 		return false

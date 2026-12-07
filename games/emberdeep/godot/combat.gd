@@ -65,6 +65,7 @@ var stats := {"might": 0, "vigor": 0, "agility": 0, "spirit": 0}
 var points := 0                       # stat points not spent yet
 var xp_mult := 1.0                    # Claude, 2026-12-07: the Watchtower on your land (base.gd)
 var home_dmg := 0.0                   # Claude, 2026-12-07: the Hall of Trophies (base.gd)
+var on_blow: Callable                 # Claude, 2026-12-07: the hero's blows strike trees and rocks too (build.gd)
 var gear := {"dmg": 0.0, "crit": 0.0, "critx": 0.0, "ember": 0.0, "harm": 0.0, "gold": 0.0}   # what the hero wears (loot.gd)
 var crits := 0
 
@@ -222,6 +223,8 @@ func spend_point(stat: String) -> bool:
 func hit_arc(origin: Vector2, dir: Vector2, reach: float, arc_deg: float, opts: Dictionary) -> int:
 	var n := 0
 	var once: Dictionary = opts.get("once", {})
+	if on_blow.is_valid():
+		on_blow.call(origin, dir, reach, arc_deg, opts)
 	for e in enemies.duplicate():
 		if not is_instance_valid(e) or e.dead or once.has(e):
 			continue

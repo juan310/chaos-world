@@ -46,10 +46,21 @@ func _k() -> float:
 	return clampf(minf(vp.x, vp.y) / 900.0, 0.7, 1.6)
 
 
+func _builder():
+	return main.base.builder if main.base != null else null
+
+
 func _layout() -> void:
 	var vp := _c.get_viewport_rect().size
 	var k := _k()
 	var a := Vector2(vp.x - 150.0 * k, vp.y - 160.0 * k)
+	var bd = _builder()
+	if bd != null and bd.active:                     # Claude, 2026-12-07: building on your land (build.gd)
+		_buttons = [["b_place", a, 64.0 * k, "Place"], ["b_remove", a + Vector2(-150.0 * k, 40.0 * k), 38.0 * k, "Remove"],
+			["b_flip", a + Vector2(-120.0 * k, -100.0 * k), 34.0 * k, "Flip"], ["b_prev", a + Vector2(-30.0 * k, -150.0 * k), 32.0 * k, "<"],
+			["b_next", a + Vector2(60.0 * k, -150.0 * k), 32.0 * k, ">"], ["b_group", a + Vector2(-230.0 * k, -60.0 * k), 34.0 * k, "Group"],
+			["b_done", Vector2(vp.x - 60.0 * k, 84.0 * k), 34.0 * k, "Done"]]
+		return
 	_buttons = [["attack", a, 64.0 * k, "Attack"]]
 	var angs := [180.0, 214.0, 248.0, 282.0, 316.0]
 	for i in Combat.SKILL_ORDER.size():
@@ -60,6 +71,9 @@ func _layout() -> void:
 	_buttons.append(["potion", a + Vector2(-290.0 * k, 96.0 * k), 34.0 * k, "Potion"])
 	var top := ["map", "journal", "travel", "lantern", "stats", "bag"]
 	var names := ["Map", "Journal", "Travel", "Light", "Stats", "Bag"]
+	if bd != null and bd.can_build_here():
+		top.append("build")
+		names.append("Build")
 	for i in top.size():
 		_buttons.append([top[i], Vector2(48.0 * k + i * 82.0 * k, 84.0 * k), 30.0 * k, names[i]])
 
@@ -86,8 +100,13 @@ func _input(e: InputEvent) -> void:
 	if play.menu_open() or play._journal:
 		return                                       # menus and the journal take the tap as a click
 	_layout()
+	var bd = _builder()
 	if e is InputEventScreenTouch:
 		if e.pressed:
+			if bd != null and bd.active and bd._on_bar_rect(e.position):
+				bd._on_bar(e.position)
+				get_viewport().set_input_as_handled()
+				return
 			var id := _hit(e.position)
 			if id != "":
 				_held[e.index] = id
@@ -96,6 +115,8 @@ func _input(e: InputEvent) -> void:
 				_stick_i = e.index
 				_stick_base = e.position
 				_stick_at = e.position
+			elif bd != null and bd.active:
+				bd.touch_aim(e.position)                 # build mode: a tap on the ground aims the piece
 			get_viewport().set_input_as_handled()
 		else:
 			if e.index == _stick_i:
@@ -145,6 +166,10 @@ func _press(id: String) -> void:
 			play.stats_menu()
 		"bag":
 			play.loot.bag_menu()
+		"build":
+			_builder().toggle(true)
+		"b_place", "b_remove", "b_flip", "b_prev", "b_next", "b_group", "b_done":
+			_builder().touch_do(id.substr(2))
 		_:
 			if main._room == null:
 				hero.want_skill(id, _aim())

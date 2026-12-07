@@ -1159,7 +1159,7 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 		if cleared.has(k):
 			dread_done += 1
 	lines.append(["   dread dungeons     %d / %d   (far above their lands)" % [dread_done, DungeonS.DREAD.size()], Color(1.0, 0.55, 0.45)])
-	lines.append(["   your land          %s" % ("%d / %d built" % [main.base.built_count(), main.base.ORDER.size()] if main.base.claimed
+	lines.append(["   your land          %s" % ("%d pieces built   wood %d   stone %d   (B to build)" % [main.base.built_count(), main.base.builder.wood, main.base.builder.stone] if main.base.claimed
 		else "unclaimed - walk into the Homestead"), Color(0.75, 0.95, 0.6)])
 	lines.append(["", Color.WHITE])
 	lines.append(["YOU", Color(1.0, 0.8, 0.45)])

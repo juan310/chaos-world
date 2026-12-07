@@ -1,38 +1,31 @@
 extends Node2D
-## Claude, 2026-12-07: your land. The Homestead in Cinderfall Vale is yours the first time you walk into it: staked
-## plots appear around it, each with room for one building (worked out from the houses already standing there, the
-## water, the cliffs and the roads, so nothing overlaps; the trees and rocks on a plot are cleared when you build).
-## Walk up to a plot to build; walk up to a building to use it:
-##   Cabin        rest and save; you rise here when you fall nearby
-##   Well         fills your potions (every 10 minutes of play), and you carry one more
-##   Market Stall sell and buy at home
-##   Stash Tent   keeps 30 pieces of gear safe
-##   Forge        reforge a piece (new affixes, same level and rarity); hone your blade for free
-##   Windmill     earns gold while you roam; collect it here
-##   Watchtower   +10% experience from every kill
-##   Chapel       take back your stat points to spend again (for a fee)
-##   Hall of Trophies  +3% damage for every dread dungeon cleared and dragon slain
-## The buildings are the world's own pictures (SightForge's atlas), so they match the towns.
+## Claude, 2026-12-07: your land. The Homestead in Cinderfall Vale is yours the first time you walk into it, and from
+## then on you build on it freely (build.gd: press B there). What you build works - walk up to it to use it:
+##   Cabin or a bed      rest and save; you rise here when you fall nearby
+##   Well                fills your potions (every 10 minutes of play), and you carry one more
+##   Market Stall        sell and buy at home
+##   Stash Tent or a chest  keeps 30 pieces of gear safe
+##   Forge or an anvil   reforge a piece (new affixes, same level and rarity); hone your blade for free
+##   Windmill            earns gold while you roam; collect it here
+##   Watchtower          +10% experience from every kill
+##   Chapel or an altar  take back your stat points to spend again (for a fee)
+##   Hall of Trophies    +3% damage for every dread dungeon cleared and dragon slain
+##   Hearth              warms you and heals a fifth of your health
+##   Map table, telescope  look out over the land
+##   Cauldron            a warming brew
+## The buildings are the world's own pictures (SightForge's atlas) and the furniture the town houses' own, so a home
+## you build matches the towns.
 
-const BUILDS := {
-	"cabin": ["Cabin", "h_house_3", 150, "rest, save, and rise here"],
-	"well": ["Well", "h_well_0", 120, "potions refilled; carry one more"],
-	"stall": ["Market Stall", "h_stall_1", 300, "sell and buy at home"],
-	"stash": ["Stash Tent", "h_tent_0", 250, "keeps 30 pieces of gear"],
-	"forge": ["Forge", "h_smithy_1", 500, "reforge gear; free honing"],
-	"windmill": ["Windmill", "h_windmill_1", 700, "earns gold while you roam"],
-	"tower": ["Watchtower", "h_tower_2", 900, "+10% experience from kills"],
-	"chapel": ["Chapel", "h_chapel_0", 1200, "take back your stat points"],
-	"statue": ["Hall of Trophies", "h_statue_2", 1500, "+3% damage per dread / dragon"],
-}
-const ORDER := ["cabin", "well", "stall", "stash", "forge", "windmill", "tower", "chapel", "statue"]
+const Build = preload("res://build.gd")
+const BUILDS := Build.BUILDS_FN
+const ORDER := Build.FN_ORDER
 const STASH_MAX := 30
 const WELL_EVERY := 600.0            # seconds of play
 const MILL_CAP := 600
 
 var main
+var builder                          # build.gd: what you have built, and building
 var claimed := false
-var plots: Array = []                # {"at": Vector2 (the feet), "b": "" or a BUILDS key}
 var stash: Array = []
 var clock := 0.0                     # seconds of play (saved)
 var well_t := -1e9
@@ -40,24 +33,26 @@ var mill_from := 0.0
 var centre := Vector2.ZERO
 var _houses := {}                    # sf id -> Rect2 (a standing building's picture and its doorstep)
 var _clutter := {}                   # sf id -> Vector2 (a tree, rock or bush's feet)
-var _nodes := {}                     # plot index -> the building's node
 var _apply_t := 0.0
+var _well_on := false
 var _font: Font
 
 
 func setup(m) -> void:
 	main = m
-	z_index = -8                                     # the plots are drawn on the ground, under everyone
 	_font = ThemeDB.fallback_font
 	var p: Dictionary = m.world.place("Homestead")
 	if not p.is_empty():
 		centre = Vector2(float(p["x"]), float(p["y"]))
+	builder = Build.new()
+	m.add_child(builder)
+	builder.setup(m, self)
 
 
 # ------------------------------------------------------------------------------------------------ the land
-## from main._on_piece: the houses standing near the Homestead (plots keep clear of them), and the trees and rocks
+## from main._on_piece: the houses standing near the Homestead (nothing is built over them), and the trees and rocks
 func note(node: Node2D, id: int, p: Dictionary) -> void:
-	if centre == Vector2.ZERO or node.has_meta("base"):
+	if centre == Vector2.ZERO or node.has_meta("base") or node.has_meta("built"):
 		return
 	var wp := node.position
 	var par := node.get_parent()
@@ -79,165 +74,16 @@ func claim() -> void:
 	if claimed:
 		return
 	claimed = true
-	plots.clear()
-	for at in _find_plots():
-		plots.append({"at": at, "b": ""})
-	main.play._banner("YOUR LAND", "The Homestead is yours: %d plots staked. Walk up to one to build." % plots.size())
-	main._say("Your land. Walk up to a staked plot to build - gold buys the timber and the hands.")
-	queue_redraw()
+	builder.wood += builder.START_WOOD
+	builder.stone += builder.START_STONE
+	var how := "Tap Build" if main.touch != null and main.touch.active else "Press B"
+	main.play._banner("YOUR LAND", "The Homestead is yours. %s to build: walls, floors, roofs, furniture, gardens." % how)
+	main._say("Your land. %s to build anything on it. Strike trees and rocks for wood and stone." % how)
 	main.play.save_game()
 
 
-func _ground_box(at: Vector2) -> Rect2:
-	var T: float = main.T
-	return Rect2(at + Vector2(-2.5 * T, -1.6 * T), Vector2(5.0 * T, 2.2 * T))
-
-
-func _picture_box(at: Vector2) -> Rect2:
-	var T: float = main.T
-	return Rect2(at + Vector2(-2.6 * T, -8.6 * T), Vector2(5.2 * T, 9.2 * T))
-
-
-## the plots: nearest the Homestead first, on open dry level ground off the roads, clear of the houses and each other
-func _find_plots() -> Array:
-	var w = main.world
-	var T: float = main.T
-	var out: Array = []
-	var boxes: Array = []
-	var lvl: int = w.level_at(centre)
-	var cands: Array = []
-	for dy in range(-16, 17):
-		for dx in range(-18, 19):
-			var at := (Vector2(floorf(centre.x / T) + dx, floorf(centre.y / T) + dy) + Vector2(0.5, 0.9)) * T
-			cands.append([at.distance_squared_to(centre), at])
-	cands.sort_custom(func(a, b): return a[0] < b[0])
-	for c in cands:
-		if out.size() >= ORDER.size() + 1:
-			break
-		var at: Vector2 = c[1]
-		var pic := _picture_box(at)
-		var ok := true
-		for b in boxes:
-			if pic.grow(4.0).intersects(b):
-				ok = false
-				break
-		if ok:
-			for id in _houses:
-				if pic.intersects(_houses[id]):
-					ok = false
-					break
-		if ok:
-			ok = _open_ground(_ground_box(at), lvl)
-		if ok:
-			out.append(at)
-			boxes.append(pic)
-	return out
-
-
-func _open_ground(r: Rect2, lvl: int) -> bool:
-	var w = main.world
-	var T: float = main.T
-	var y := r.position.y + T * 0.5
-	while y < r.end.y:
-		var x := r.position.x + T * 0.5
-		while x < r.end.x:
-			var p := Vector2(x, y)
-			var tx := int(floor(x / T))
-			var ty := int(floor(y / T))
-			if tx < 0 or ty < 0 or tx >= w._tw or ty >= w._th:
-				return false
-			if not w._walls.is_empty() and (int(w._walls[ty * w._tw + tx]) & (15 | 16 | 32 | 64)) != 0:
-				return false
-			if w.water_at(p) > 0 or w.on_road(p) or w.level_at(p) != lvl:
-				return false
-			x += T
-		y += T
-	return true
-
-
-# ------------------------------------------------------------------------------------------------ building
-func build_menu(pi: int) -> void:
-	var opts: Array = []
-	for k in ORDER:
-		if _built(k):
-			continue
-		var b: Array = BUILDS[k]
-		opts.append(["%s   -   %s" % [b[0], b[3]], int(b[2]), true, "call", _build.bind(pi, k)])
-	if opts.is_empty():
-		opts.append(["Everything is built - your land is complete", 0, false, "none", null])
-	opts.append(["Leave", 0, true, "leave", null])
-	main.play._menu_at = plots[pi]["at"]
-	main.play._open("Build on your land   (plot %d of %d)" % [pi + 1, plots.size()], opts)
-
-
 func _built(k: String) -> bool:
-	for p in plots:
-		if p["b"] == k:
-			return true
-	return false
-
-
-func _build(pi: int, k: String, quiet := false) -> void:
-	plots[pi]["b"] = k
-	var at: Vector2 = plots[pi]["at"]
-	var clear := _ground_box(at).grow(main.T * 0.6).merge(Rect2(at + Vector2(-2.2 * main.T, -6.0 * main.T), Vector2(4.4 * main.T, 6.0 * main.T)))
-	for id in _clutter.keys():
-		if clear.has_point(_clutter[id]):
-			main.world.remove_piece(id)
-			_clutter.erase(id)
-	_make(pi)
-	if k == "well":
-		main.play.potion_max += 1
-		well_t = -1e9
-	if k == "windmill":
-		mill_from = clock
-	apply()
-	queue_redraw()
-	if not quiet:
-		var b: Array = BUILDS[k]
-		main.combat.ring(at, 120.0, Color(1.0, 0.85, 0.5), 0.6, 8.0)
-		main.combat.burst(at, Color(0.75, 0.62, 0.45), 30, 50.0, true)
-		main.play._banner(str(b[0]).to_upper() + " BUILT", str(b[3]).substr(0, 1).to_upper() + str(b[3]).substr(1))
-		main.play.save_game()
-
-
-## the building's picture from the world's atlas, standing on its plot, solid like the world's own
-func _make(pi: int) -> void:
-	if _nodes.has(pi) and is_instance_valid(_nodes[pi]):
-		_nodes[pi].queue_free()
-	var k: String = plots[pi]["b"]
-	if k == "":
-		return
-	var w = main.world
-	var want: String = BUILDS[k][1]
-	var idx := -1
-	for i in w.pieces.size():
-		if str(w.pieces[i]["name"]) == want:
-			idx = i
-			break
-	if idx < 0:
-		return
-	var p: Dictionary = w.pieces[idx]
-	var sc := float(p["scale"][0])
-	var spr := Sprite2D.new()
-	spr.texture = w._atlas_tex(idx, 0)
-	spr.centered = false
-	spr.offset = Vector2(-float(p["feet"][0]), -float(p["feet"][1]))
-	spr.scale = Vector2(sc, sc)
-	var body := StaticBody2D.new()
-	body.collision_layer = 1
-	body.collision_mask = 0
-	var cs := CollisionShape2D.new()
-	var shape := CircleShape2D.new()
-	shape.radius = maxf(10.0, float(p["radius"]) * sc)
-	cs.shape = shape
-	body.add_child(cs)
-	body.add_child(spr)
-	body.position = plots[pi]["at"]
-	body.set_meta("base", k)
-	w._entities.add_child(body)
-	_nodes[pi] = body
-	main._on_piece(body, -1, p)                     # window lights and see-through, as the world's own houses
+	return builder.has_fn(k)
 
 
 # ------------------------------------------------------------------------------------------------ every frame
@@ -252,12 +98,12 @@ func _process(delta: float) -> void:
 	if not claimed and centre != Vector2.ZERO and not main.indoors() and not main._film \
 			and main.hero.global_position.distance_to(centre) < 7.0 * main.T:
 		claim()
-	if claimed and not main.indoors() and main.hero.global_position.distance_to(centre) < 30.0 * main.T:
-		queue_redraw()
 
 
 ## the passive gifts of the land: the Watchtower's experience, the Hall of Trophies' damage
 func apply() -> void:
+	if main.play == null:
+		return
 	var c = main.combat
 	c.xp_mult = 1.1 if _built("tower") else 1.0
 	var n := 0
@@ -267,6 +113,12 @@ func apply() -> void:
 				n += 1
 		n += int(main.play.dragons)
 	c.home_dmg = 0.03 * n
+	var w := _built("well")
+	if w != _well_on:
+		main.play.potion_max += 1 if w else -1
+		_well_on = w
+		if w:
+			well_t = -1e9
 
 
 func mill_gold() -> int:
@@ -275,32 +127,29 @@ func mill_gold() -> int:
 	return mini(MILL_CAP, int((clock - mill_from) / 5.0 * (1.0 + main.combat.level / 10.0)))
 
 
-## for main's door check: a plot or a building near the hero (the hint, and walking up to use it)
+## for main's door check: something you built with a use, near the hero (the hint, and walking up to use it)
 func check() -> bool:
-	if not claimed or main.indoors():
+	if not claimed or main.indoors() or builder.active:
 		return false
 	var hp: Vector2 = main.hero.global_position
-	if hp.distance_to(centre) > 34.0 * main.T:
+	if hp.distance_to(centre) > (builder.LAND_R + 8.0) * main.T:
 		return false
-	for i in plots.size():
-		var at: Vector2 = plots[i]["at"]
+	for it in builder.items:
+		var k: String = builder.fn_of(it)
+		if k == "":
+			continue
+		var at: Vector2 = builder.feet_of(it)
 		var rel: Vector2 = hp - at
-		var k: String = plots[i]["b"]
-		var half := 60.0 if k == "" else 52.0
-		if absf(rel.x) < half and rel.y > (-40.0 if k == "" else -6.0) and rel.y < 60.0:
+		if absf(rel.x) < builder.half_width(it) + 16.0 and rel.y > -6.0 and rel.y < 56.0:
 			if main.play.menu_open():
 				return true
-			if k == "":
-				main._hint.text = "Your land: walk up to build here"
-			else:
-				main._hint.text = "Walk up to use the %s   (%s)" % [BUILDS[k][0], _status(k)]
+			main._hint.text = "Walk up to use the %s   (%s)" % [builder.name_of(it), _status(k)]
 			if not main._film and main._door_cool <= 0.0 and rel.y < 40.0 and (main._push_up or main.hero.velocity.y < -30.0):
 				main._door_cool = 1.5
-				if k == "":
-					build_menu(i)
-				else:
-					use(k)
+				use(k)
 			return true
+	if builder.can_build_here() and main._hint.text == "":
+		main._hint.text = "Your land: %s to build" % ("tap Build" if main.touch != null and main.touch.active else "press B")
 	return false
 
 
@@ -322,9 +171,20 @@ func use(k: String) -> void:
 	var c = main.combat
 	var at: Vector2 = main.hero.global_position
 	match k:
-		"cabin":
+		"cabin", "rest":
 			main._sleep(false)
 			play.save_game()
+		"warm":
+			main.hero.chill_t = 0.0
+			c.heal(c.hp_max * 0.2)
+			main._say("The fire's warmth soaks into your bones.")
+		"lookout":
+			main.minimap.reveal(at, 45.0)
+			main._say("From up high you see the land for 45 tiles around. Your map is filled in.")
+		"brew":
+			c.heal(c.hp_max * 0.3)
+			main.hero.chill_t = 0.0
+			main._say("The bitter brew burns going down, and the cold leaves you.")
 		"well":
 			if clock - well_t >= WELL_EVERY:
 				well_t = clock
@@ -452,71 +312,38 @@ func _respec() -> void:
 	main.play.save_game()
 
 
-## where to rise after a fall: the Cabin, if it is nearer than the town or beacon found
+## where to rise after a fall: the Cabin or a bed you built, if it is nearer than the town or beacon found
 func rise_point(from: Vector2, best: Vector2) -> Vector2:
-	if not _built("cabin"):
-		return best
-	for p in plots:
-		if p["b"] == "cabin":
-			var at: Vector2 = p["at"] + Vector2(0, 40)
+	for it in builder.items:
+		if builder.fn_of(it) in ["cabin", "rest"]:
+			var at: Vector2 = builder.feet_of(it) + Vector2(0, 40)
 			if best.x < 0.0 or from.distance_squared_to(at) < from.distance_squared_to(best):
 				return at
 	return best
 
 
 func built_count() -> int:
-	var n := 0
-	for p in plots:
-		if p["b"] != "":
-			n += 1
-	return n
-
-
-# ------------------------------------------------------------------------------------------------ drawing the plots
-func _draw() -> void:
-	if not claimed or main == null or main.indoors():
-		return
-	for i in plots.size():
-		if plots[i]["b"] != "":
-			continue
-		var r := _ground_box(plots[i]["at"])
-		draw_rect(r, Color(0.32, 0.22, 0.14, 0.45))
-		for k in 5:                                  # furrows
-			var y := r.position.y + 6.0 + k * (r.size.y - 12.0) / 4.0
-			draw_line(Vector2(r.position.x + 6, y), Vector2(r.end.x - 6, y), Color(0.2, 0.13, 0.08, 0.5), 2.0)
-		draw_rect(r, Color(0.85, 0.75, 0.55, 0.6), false, 1.0)   # the rope between the stakes
-		for cpt in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
-			draw_rect(Rect2(cpt + Vector2(-2, -12), Vector2(4, 14)), Color(0.36, 0.24, 0.13))
-			draw_rect(Rect2(cpt + Vector2(-2, -12), Vector2(4, 3)), Color(0.85, 0.7, 0.45))
-		var mid := r.get_center()
-		draw_rect(Rect2(mid + Vector2(-16, -10), Vector2(32, 16)), Color(0.5, 0.36, 0.2))
-		draw_rect(Rect2(mid + Vector2(-2, 6), Vector2(4, 10)), Color(0.36, 0.24, 0.13))
-		draw_string(_font, mid + Vector2(-16, 3), "BUILD", HORIZONTAL_ALIGNMENT_CENTER, 32, 9, Color(1.0, 0.92, 0.75))
+	return builder.items.size()
 
 
 # ------------------------------------------------------------------------------------------------ the film
-## for the film: claim now, open a plot's menu, or build everything at once (free)
+## for the film: claim now, open build mode, or build a house and the land's buildings at once (free)
 func film(what: String) -> void:
+	if not claimed:
+		claim()
+	main.play.gold = 99999
 	match what:
 		"claim":
-			claimed = false
-			claim()
+			pass
 		"menu":
-			if not claimed:
-				claim()
-			main.play.gold = 99999
-			if not plots.is_empty():
-				build_menu(0)
-		"built", "forge", "stash", "mill", "chapel":
-			if not claimed:
-				claim()
-			for k in ORDER:
-				if not _built(k):
-					for i in plots.size():
-						if plots[i]["b"] == "":
-							_build(i, k, true)
-							break
-			main.play.gold = 99999
+			builder.film_build()
+			builder.toggle(true)
+			builder.gi = 0
+			builder.ii["Rooms"] = 4
+			builder._refresh()
+		"built", "forge", "stash", "mill", "chapel", "inside", "night", "chop":
+			builder.film_build()
+			builder.toggle(false)
 			match what:
 				"forge":
 					forge_menu()
@@ -531,12 +358,19 @@ func film(what: String) -> void:
 					chapel_menu()
 
 
+## for the film: where the building with this use stands
+func film_at(k: String) -> Vector2:
+	for it in builder.items:
+		if builder.fn_of(it) == k:
+			return builder.feet_of(it)
+	return centre
+
+
 # ------------------------------------------------------------------------------------------------ saving
 func save_state() -> Dictionary:
-	var ps: Array = []
-	for p in plots:
-		ps.append([p["at"].x, p["at"].y, p["b"]])
-	return {"claimed": claimed, "plots": ps, "stash": stash, "clock": clock, "well": well_t, "mill": mill_from}
+	var d: Dictionary = builder.save_state()
+	d.merge({"claimed": claimed, "stash": stash, "clock": clock, "well": well_t, "mill": mill_from})
+	return d
 
 
 func load_state(d: Dictionary) -> void:
@@ -548,15 +382,10 @@ func load_state(d: Dictionary) -> void:
 	for it in d.get("stash", []):
 		if it is Dictionary:
 			stash.append(main.play.loot._fix(it))
-	for pi in _nodes:
-		if is_instance_valid(_nodes[pi]):
-			_nodes[pi].queue_free()
-	_nodes.clear()
-	plots.clear()
-	for p in d.get("plots", []):
-		plots.append({"at": Vector2(float(p[0]), float(p[1])), "b": str(p[2])})
-	for i in plots.size():
-		_make(i)
-	if _built("well"):
-		main.play.potion_max += 1
-	queue_redraw()
+	builder.load_state(d)
+	if not d.has("items"):                           # a save from before free building
+		builder.from_plots(d.get("plots", []))
+		if claimed:
+			builder.wood += builder.START_WOOD
+			builder.stone += builder.START_STONE
+	apply()
