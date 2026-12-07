@@ -199,7 +199,7 @@ func _input(e: InputEvent) -> void:
 			return
 		next = e.keycode in [KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_J]
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		next = true
+		next = e.device != InputEvent.DEVICE_ID_EMULATION   # a phone's tap comes as a touch too: count it once
 	elif e is InputEventScreenTouch and e.pressed:
 		var vp: Vector2 = get_viewport().get_visible_rect().size
 		if e.position.x > vp.x - 220.0 and e.position.y < vp.y * 0.12:     # the skip corner
@@ -281,8 +281,9 @@ func _draw_ui() -> void:
 			y0 += 22.0
 		_ui.draw_multiline_string(f, Vector2((vp.x - w) * 0.5, y0 + 26.0), tx, HORIZONTAL_ALIGNMENT_CENTER, w, 23, 2,
 			Color(1.0, 0.95, 0.88) if who != "" else Color(0.92, 0.88, 0.82))
-	_ui.draw_string(f, Vector2(vp.x - 330.0, bar * 0.62), "E / tap  next      Esc  skip", HORIZONTAL_ALIGNMENT_RIGHT, 310, 14,
-		Color(0.6, 0.56, 0.52))
+	var phone: bool = main.touch != null and main.touch.active
+	_ui.draw_string(f, Vector2(vp.x - 330.0, bar * 0.62), "tap  next      SKIP" if phone else "E / tap  next      Esc  skip",
+		HORIZONTAL_ALIGNMENT_RIGHT, 310, 16 if phone else 14, Color(0.6, 0.56, 0.52))
 	var k: Array = SCENES[id]
 	var ta := clampf(_t / 0.7, 0.0, 1.0) * clampf((3.6 - _t) / 0.8, 0.0, 1.0)
 	if ta > 0.0:

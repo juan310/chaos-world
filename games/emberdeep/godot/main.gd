@@ -1558,6 +1558,12 @@ func _film_setup() -> void:
 		for id in Scenes3D.ORDER:
 			for k in int(shots.get(id, 3)):
 				_film_list.append(["Wick's End", 2.0, 0.5, Vector2.ZERO, "%s, shot %d" % [id, k + 1], {"story": id, "shot": k, "wait": 45}])
+		_film_list.append_array([                    # and the story in play: its goal, the journal, the scenes again, a duel
+			["Wick's End", 2.0, 0.45, Vector2.ZERO, "the story's goal on screen (Act II) and its arrow", {"storyplay": "hud", "ch": 3, "wait": 120}],
+			["Wick's End", 2.0, 0.45, Vector2.ZERO, "the journal: the story's page", {"storyplay": "journal", "ch": 3, "wait": 120}],
+			["Wick's End", 2.0, 0.45, Vector2.ZERO, "the journal's V: the scenes seen, to watch again", {"storyplay": "scenes", "ch": 3, "wait": 120}],
+			["Kingsgate Castle", 1.4, 0.55, Vector2.ZERO, "Act III: Morrow comes out at Kingsgate Castle", {"storyplay": "duel", "ch": 7, "wait": 200}],
+		])
 	if a.size() > 2 and a[2] == "towns":
 		# Claude, 2026-12-07: the settlements laid out along streets: squares, walls and gates, a castle's bailey, fields
 		_film_list = [
@@ -1692,6 +1698,12 @@ func _film_step(_delta: float) -> void:
 	events.film_reset()
 	if cut != null:                                 # Claude, 2026-12-07
 		cut.stop()
+	if story != null:
+		story.active = false
+		if story.foe != null and is_instance_valid(story.foe):
+			story.foe.queue_free()
+		story.foe = null
+		story._foe_out = false
 	if people != null:                              # Claude, 2026-12-07
 		people.film_reset()
 	_film_t = 0
@@ -1770,6 +1782,24 @@ func _film_step(_delta: float) -> void:
 		_film_wait = int(s[5].get("wait", 45))
 		cut.play(str(s[5]["story"]), false)
 		cut.seek(cut.shot_time(int(s[5].get("shot", 0))))
+	elif s.size() > 5 and s[5].has("storyplay"):     # Claude, 2026-12-07: the main story at work
+		_film_wait = int(s[5].get("wait", 150))
+		combat.level = 30
+		combat.hp_max = 3000.0
+		combat.hp = 3000.0
+		story.active = true
+		story.ch = int(s[5].get("ch", 3))
+		story._queue.clear()
+		story._after.clear()
+		story._ask = ""
+		story._t = 0.0
+		match str(s[5]["storyplay"]):
+			"journal":
+				play._journal = true
+			"scenes":
+				for k in ["sunfall", "lamp", "guttering", "warden", "relit", "bell"]:
+					story.seen[k] = true
+				play.scenes_menu()
 	elif s.size() > 5 and s[5].has("people"):        # Claude, 2026-12-07: the towns' people
 		_film_wait = int(s[5].get("wait", 220))
 		combat.level = 14
@@ -1866,6 +1896,9 @@ func _film_dragon(f: Dictionary) -> bool:
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
 	if f.has("story"):                              # Claude, 2026-12-07: the scene holds still; nothing to wait for
+		return false
+	if f.has("storyplay"):                          # the story runs itself (story.update); the hero stands still
+		hero.set_move_input(Vector2.ZERO)
 		return false
 	if f.has("dragon"):
 		return _film_dragon(f)
@@ -2014,6 +2047,9 @@ func _film_snap() -> void:
 		"room": {} if _room == null else {"kind": _room.kind, "w": _room.W, "d": _room.D, "uses": _room.uses.size(),
 			"things": _room.actors.get_child_count(), "lights": _room.lights.size(), "mirrored": _room.flip, "piece": _room_door[1]},
 		"cut": {} if cut == null or not cut.playing else cut.film_info(),
+		"story": {} if story == null or not story.active else {"ch": story.ch, "hud": story.hud_lines(), "foe": story._foe_out,
+			"foe_name": story.foe.display_name if story.foe != null and is_instance_valid(story.foe) else "",
+			"foe_hp": int(story.foe.hp_max) if story.foe != null and is_instance_valid(story.foe) else 0},
 		"hint": _hint.text, "play": play.film_info(), "piers": _piers.size(), "menu": play._menu_title if play.menu_open() else "",
 		"dungeon": {} if _dun == null else {"name": _dun.place_name, "kind": _dun.kind, "level": _dun.level, "rooms": _dun.rooms.size(),
 			"size": [_dun.W, _dun.H], "foes": _dun.foes_left(), "lights": _dun.lights.size(), "chests": _dun.chests.size(),
