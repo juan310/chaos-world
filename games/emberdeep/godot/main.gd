@@ -31,6 +31,7 @@ const INSIDE_AT := Vector2(-90000.0, -90000.0)    # Claude, 2026-12-06: rooms ar
 const Dungeon = preload("res://dungeon.gd")    # Claude, 2026-12-07: the halls under cave mouths and crypt doors
 const DUNGEON_AT := Vector2(-90000.0, -60000.0)
 const Events = preload("res://events.gd")      # Claude, 2026-12-07: world events (Gloam rifts at night)
+const Touch = preload("res://touch.gd")        # Claude, 2026-12-07: phone controls
 const DIR := "res://world/ashen_world/"
 const DAY_LEN := 600.0
 const ZOOMS := [0.25, 0.5, 1.0, 2.0, 3.0]
@@ -188,6 +189,7 @@ var _hint: Label
 var play                          # Claude, 2026-12-07: the things to do (play.gd)
 var _dun = null                   # Claude, 2026-12-07: the dungeon the party is down in (dungeon.gd)
 var events                        # Claude, 2026-12-07: world events (events.gd)
+var touch                         # Claude, 2026-12-07: phone controls (touch.gd)
 var _dun_door: Array = []         # the cave mouth or crypt door they went down by
 var _dun_zoom := 1.0
 ## the light a building gives at night: [radius px, colour, strength, flicker, height share]
@@ -244,9 +246,14 @@ func _ready() -> void:
 	events = Events.new()
 	add_child(events)
 	events.setup(self)
+	touch = Touch.new()
+	add_child(touch)
+	touch.setup(self)
 	_ready_done = true
 	if _film:
 		_film_setup()
+	elif touch.active:
+		_say("Left thumb: walk (push far to run)   Right thumb: Attack (hold for heavy), Dash, skills")
 	else:
 		_say("WASD walk   Shift run   Space dash   J / click attack   H potion   Tab journal   M map   L lantern")
 
@@ -459,6 +466,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if play != null and play.handle_input(e):     # Claude, 2026-12-07: shop menus, the journal, H for a potion
 		return
+	if (e is InputEventMouseButton or e is InputEventMouseMotion) and e.device == InputEvent.DEVICE_ID_EMULATION:
+		return                                     # Claude, 2026-12-07: a tap, not a click: touch.gd has it
 	if e is InputEventMouseMotion:
 		_mouse_t = _now()
 	elif e is InputEventMouseButton:
@@ -585,6 +594,9 @@ func _physics_process(_delta: float) -> void:
 	if stick.length() > 0.18:                       # a round dead zone, then the push rescaled from there
 		v += stick.normalized() * inverse_lerp(0.18, 1.0, minf(stick.length(), 1.0))
 	var run := Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER)
+	if touch != null:                               # Claude, 2026-12-07: the phone's stick
+		v += touch.move_vec
+		run = run or touch.run
 	if _fallen > 0.0 or (play != null and play.menu_open()):
 		v = Vector2.ZERO
 	_push_up = v.y < -0.5
@@ -1399,6 +1411,13 @@ func _film_setup() -> void:
 			["Old Watchfire", 1.0, 0.95, Vector2.ZERO, "the last wave and its Gloamspawn chief", {"rift": "chief", "wait": 400}],
 			["Old Watchfire", 1.0, 0.96, Vector2.ZERO, "sealed: the hoard spills out", {"rift": "sealed", "wait": 200}],
 		]
+	if a.size() > 2 and a[2] == "touch":
+		# Claude, 2026-12-07: the phone controls over the game
+		_film_list = [
+			["Wick's End", 2.0, 0.45, Vector2.ZERO, "phone controls on a town road", {"touch": "idle", "wait": 90}],
+			["Briarhome", 2.0, 0.55, Vector2.ZERO, "a thumb on the stick, walking", {"touch": "stick", "wait": 120}],
+			["Lanternmoss", 2.0, 0.86, Vector2.ZERO, "at night in the Mirewood", {"touch": "stick", "wait": 120}],
+		]
 	if a.size() > 2 and a[2] == "dragon":
 		# Hoarwing at Rimecrown Keep: each shot sets her up, forces a move, and snaps it at its moment
 		_film_list = [
@@ -1467,6 +1486,9 @@ func _film_step(_delta: float) -> void:
 		_film_dragon_setup(s[5], pos)
 	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun")):
 		_film_wait = int(s[5].get("wait", 400))
+	elif s.size() > 5 and s[5].has("touch"):
+		_film_wait = int(s[5].get("wait", 100))
+		touch.film_show(Vector2(0.75, -0.45) if s[5]["touch"] == "stick" else Vector2.ZERO)
 	elif s.size() > 5 and s[5].has("rift"):
 		_film_wait = int(s[5].get("wait", 300))
 		events.film_setup(s[5])
@@ -1566,6 +1588,9 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_dungeon(f)
 	if f.has("rift"):
 		return events.film_frame(f)
+	if f.has("touch"):
+		hero.set_move_input(Vector2(0.75, -0.45) * 0.8 if f["touch"] == "stick" else Vector2.ZERO)
+		return false
 	if f.has("play"):
 		return play.film_frame(f)
 	var foe = null

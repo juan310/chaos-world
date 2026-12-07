@@ -1,0 +1,237 @@
+extends CanvasLayer
+## Claude, 2026-12-07: playing on a phone. Shows by itself on phones (and on any screen the first time it is touched):
+##   * left half of the screen: a stick that appears where the thumb lands; pushed all the way, the hero runs
+##   * right thumb: a big Attack button (hold it for the charged heavy blow; indoors it is Use), Dash beside it,
+##     and the five skills in an arc above, each with its cooldown, greyed when the Ember is short
+##   * Potion by the thumb; Map, Journal, Travel and Lantern along the top left
+## Shop menus and the journal are tapped directly (Godot turns a tap into a click for them). Attacks aim where the
+## stick points, or at the nearest foe when the stick is let go.
+
+const Combat = preload("res://combat.gd")
+const HOLD := 0.32                     # seconds on Attack before it becomes the heavy blow
+
+var main
+var hero
+var combat
+var play
+var active := false                    # shown (a phone, or the screen was touched)
+var move_vec := Vector2.ZERO
+var run := false
+var _c: Control
+var _stick_i := -1                     # the finger on the stick
+var _stick_base := Vector2.ZERO
+var _stick_at := Vector2.ZERO
+var _held := {}                        # finger index -> button id
+var _atk_t := -1.0                     # how long Attack has been held (-1: not held)
+var _heavy := false
+var _buttons: Array = []               # [id, centre, radius, label]
+
+
+func setup(m) -> void:
+	main = m
+	hero = m.hero
+	combat = m.combat
+	play = m.play
+	layer = 7
+	active = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	_c = Control.new()
+	_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_c.draw.connect(_draw_ui)
+	add_child(_c)
+
+
+func _k() -> float:
+	var vp := _c.get_viewport_rect().size
+	return clampf(minf(vp.x, vp.y) / 900.0, 0.7, 1.6)
+
+
+func _layout() -> void:
+	var vp := _c.get_viewport_rect().size
+	var k := _k()
+	var a := Vector2(vp.x - 150.0 * k, vp.y - 160.0 * k)
+	_buttons = [["attack", a, 64.0 * k, "Attack"]]
+	var angs := [186.0, 218.0, 250.0, 282.0, 314.0]
+	for i in Combat.SKILL_ORDER.size():
+		var id: String = Combat.SKILL_ORDER[i]
+		var r := deg_to_rad(angs[i])
+		_buttons.append([id, a + Vector2(cos(r), sin(r)) * 138.0 * k, 36.0 * k, str(Combat.SKILLS[id][2])])
+	_buttons.append(["dash", a + Vector2(cos(deg_to_rad(150.0)), sin(deg_to_rad(150.0))) * 136.0 * k, 40.0 * k, "Dash"])
+	_buttons.append(["potion", a + Vector2(-290.0 * k, 96.0 * k), 34.0 * k, "Potion"])
+	var top := ["map", "journal", "travel", "lantern"]
+	var names := ["Map", "Journal", "Travel", "Light"]
+	for i in top.size():
+		_buttons.append([top[i], Vector2(48.0 * k + i * 82.0 * k, 84.0 * k), 30.0 * k, names[i]])
+
+
+func _hit(p: Vector2) -> String:
+	for b in _buttons:
+		if p.distance_to(b[1]) <= float(b[2]) * 1.15:
+			return str(b[0])
+	return ""
+
+
+func _aim() -> Vector2:
+	var v := _stick_at - _stick_base
+	return v.normalized() if _stick_i >= 0 and v.length() > 18.0 else Vector2.ZERO
+
+
+func _input(e: InputEvent) -> void:
+	if main == null or not main._ready_done or main._film:
+		return
+	if not (e is InputEventScreenTouch or e is InputEventScreenDrag):
+		return
+	if not active:
+		active = true
+	if play.menu_open() or play._journal:
+		return                                       # menus and the journal take the tap as a click
+	_layout()
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			var id := _hit(e.position)
+			if id != "":
+				_held[e.index] = id
+				_press(id)
+			elif e.position.x < _c.get_viewport_rect().size.x * 0.5 and _stick_i < 0:
+				_stick_i = e.index
+				_stick_base = e.position
+				_stick_at = e.position
+			get_viewport().set_input_as_handled()
+		else:
+			if e.index == _stick_i:
+				_stick_i = -1
+				move_vec = Vector2.ZERO
+				run = false
+			if _held.has(e.index):
+				_release(str(_held[e.index]))
+				_held.erase(e.index)
+			get_viewport().set_input_as_handled()
+	elif e is InputEventScreenDrag and e.index == _stick_i:
+		_stick_at = e.position
+		var v := _stick_at - _stick_base
+		var r := 70.0 * _k()
+		if v.length() > r * 1.4:                         # the stick follows a thumb that slides too far
+			_stick_base = _stick_at - v.normalized() * r * 1.4
+			v = _stick_at - _stick_base
+		move_vec = (v / r).limit_length(1.0)
+		if move_vec.length() < 0.12:
+			move_vec = Vector2.ZERO
+		run = v.length() >= r * 0.98
+		get_viewport().set_input_as_handled()
+
+
+func _press(id: String) -> void:
+	match id:
+		"attack":
+			if main._room != null:
+				main._use()
+			else:
+				hero.want_attack(_aim())
+				_atk_t = 0.0
+				_heavy = false
+		"dash":
+			hero.want_dash()
+		"potion":
+			play.drink()
+		"map":
+			main._big_map = not main._big_map
+		"journal":
+			play._journal = true
+		"travel":
+			play.travel_menu()
+		"lantern":
+			hero.lantern = not hero.lantern
+		_:
+			if main._room == null:
+				hero.want_skill(id, _aim())
+
+
+func _release(id: String) -> void:
+	if id == "attack":
+		if _heavy:
+			hero.heavy_up(_aim())
+		_atk_t = -1.0
+		_heavy = false
+
+
+func _process(delta: float) -> void:
+	if main == null:
+		return
+	_c.visible = active
+	if _atk_t >= 0.0:
+		_atk_t += delta
+		if _atk_t >= HOLD and not _heavy and main._room == null:
+			_heavy = true
+			hero.heavy_down(_aim())
+	if active:
+		_c.queue_redraw()
+
+
+func _draw_ui() -> void:
+	if not active or main == null:
+		return
+	if play.menu_open() or play._journal:
+		return
+	_layout()
+	var c := _c
+	var f := ThemeDB.fallback_font
+	var k := _k()
+	var pressed := {}
+	for i in _held:
+		pressed[_held[i]] = true
+	# the stick, where the thumb is (a faint hint of it when no thumb is on it)
+	var vp := c.get_viewport_rect().size
+	if _stick_i >= 0:
+		c.draw_circle(_stick_base, 70.0 * k, Color(0.05, 0.03, 0.05, 0.35))
+		c.draw_arc(_stick_base, 70.0 * k, 0.0, TAU, 40, Color(1.0, 0.9, 0.75, 0.5), 2.0 * k)
+		var knob := _stick_base + (_stick_at - _stick_base).limit_length(70.0 * k)
+		c.draw_circle(knob, 30.0 * k, Color(1.0, 0.88, 0.7, 0.55 if not run else 0.8))
+	else:
+		var hint := Vector2(170.0 * k, vp.y - 170.0 * k)
+		c.draw_arc(hint, 70.0 * k, 0.0, TAU, 40, Color(1.0, 0.9, 0.75, 0.18), 2.0 * k)
+		c.draw_circle(hint, 26.0 * k, Color(1.0, 0.88, 0.7, 0.12))
+	for b in _buttons:
+		var id: String = b[0]
+		var at: Vector2 = b[1]
+		var r: float = b[2]
+		var on: bool = pressed.has(id)
+		var lit := true
+		var cd := 0.0
+		if Combat.SKILLS.has(id):
+			lit = combat.can_use(id)
+			cd = float(combat.cooldowns[id]) / float(Combat.SKILLS[id][1])
+		c.draw_circle(at, r, Color(0.06, 0.04, 0.06, 0.62 if on else 0.42))
+		var edge := Color(1.0, 0.82, 0.45) if id in ["attack", "sunflare"] else Color(0.9, 0.78, 0.7)
+		if id == "potion":
+			edge = Color(1.0, 0.45, 0.45)
+		c.draw_arc(at, r, 0.0, TAU, 36, Color(edge.r, edge.g, edge.b, 0.95 if on else 0.7), 2.5 * k)
+		if Combat.SKILLS.has(id):
+			main._skill_icon(c, id, at, lit)
+			if cd > 0.0:
+				c.draw_arc(at, r - 4.0 * k, -PI * 0.5, -PI * 0.5 + TAU * cd, 30, Color(0, 0, 0, 0.7), 6.0 * k)
+		var text: String = b[3]
+		if id == "attack" and main._room != null:
+			text = "Use"
+		elif id == "potion":
+			text = "Potion %d" % play.potions
+		var fs := int((15.0 if r > 50.0 else 12.0) * k)
+		var ty := at.y + (5.0 * k if not Combat.SKILLS.has(id) else r + 14.0 * k)
+		c.draw_string(f, Vector2(at.x - r - 20.0 * k, ty), text, HORIZONTAL_ALIGNMENT_CENTER, (r + 20.0 * k) * 2.0, fs,
+			Color(1.0, 0.95, 0.85, 0.95 if lit else 0.5))
+	if _heavy:
+		var a: Vector2 = _buttons[0][1]
+		c.draw_arc(a, 72.0 * k, -PI * 0.5, -PI * 0.5 + TAU * clampf((_atk_t - HOLD) / 0.9, 0.0, 1.0), 40,
+			Color(1.0, 0.7, 0.3, 0.9), 5.0 * k)
+
+
+## for the film: show the controls with a thumb on the stick
+func film_show(stick: Vector2) -> void:
+	active = true
+	_layout()
+	if stick != Vector2.ZERO:
+		var vp := _c.get_viewport_rect().size
+		_stick_i = 99
+		_stick_base = Vector2(190.0 * _k(), vp.y - 200.0 * _k())
+		_stick_at = _stick_base + stick * 70.0 * _k()
+	else:
+		_stick_i = -1
