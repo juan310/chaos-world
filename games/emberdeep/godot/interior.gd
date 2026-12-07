@@ -36,7 +36,7 @@ const RECIPE := {
 		["i_grindstone", "side", "", ""], ["i_barrel", "corner", "", ""], ["i_crates", "corner", "", ""], ["i_armor", "side", "", ""]],
 	"chapel": [["i_altar", "altar", "bless", "altar"], ["i_banner", "back", "", ""], ["i_banner", "back", "", ""],
 		["i_pew", "pews", "", ""], ["i_candles", "side", "", "candle"], ["i_candles", "side", "", "candle"], ["i_plant", "corner", "", ""]],
-	"keep": [["i_throne", "throne", "", ""], ["i_banner", "back", "", ""], ["i_banner", "back", "", ""], ["i_hearth", "back", "warm", "hearth"],
+	"keep": [["i_throne", "throne", "lord", ""], ["i_banner", "back", "", ""], ["i_banner", "back", "", ""], ["i_hearth", "back", "warm", "hearth"],
 		["i_rug", "rug", "", ""], ["i_longtable", "center", "", "candle"], ["i_maptable", "center", "lookout", "candle"],
 		["i_armor", "side", "", ""], ["i_armor", "side", "", ""], ["i_chest", "corner", "chest", ""], ["i_candles", "side", "", "candle"],
 		["i_candles", "side", "", "candle"], ["i_bookcase", "back", "", ""]],
@@ -62,7 +62,7 @@ const LIGHTS := {"hearth": [190.0, Color(1.0, 0.6, 0.28), 1.0, 0.16], "candle": 
 # Claude, 2026-12-07: the keepers open their shops (play.gd)
 const LABEL := {"rest": "Rest", "warm": "Warm yourself", "chest": "Open the chest", "inn": "Talk to the innkeeper",
 	"sharpen": "Talk to the smith", "bless": "Talk to the priest", "lookout": "Look out over the land", "bread": "Share the miller's bread", "brew": "Drink the brew",
-	"talk": "Talk", "trade": "Trade with the shopkeeper"}
+	"talk": "Talk", "trade": "Trade with the shopkeeper", "lord": "Speak with the lord"}
 
 var info: Dictionary
 var flip := false
@@ -374,7 +374,7 @@ func _place_keeper(name: String, use: String) -> void:
 	# the keeper stands by their work: behind the bar, at the anvil, beside the altar or the throne, else anywhere free
 	var spot := Vector2i(-1, -1)
 	for u in uses:
-		if u[1] in ["inn", "sharpen", "bless", "trade"] or (kind == "keep" and u[1] == "lookout"):
+		if u[1] in ["inn", "sharpen", "bless", "trade", "lord"]:
 			var n: Node2D = u[3]
 			var t := Vector2i(int(n.position.x / T), int(n.position.y / T))   # the tile the station stands on
 			for d in [Vector2i(0, -1), Vector2i(-2, 0), Vector2i(2, 0), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-2, 1),
@@ -408,6 +408,38 @@ func _place_keeper(name: String, use: String) -> void:
 	_box(Rect2(spr.position.x - 8.0, spr.position.y - 10.0, 16.0, 10.0))
 	if use != "":
 		uses.append([spr.position + Vector2(0, 22.0), use, LABEL.get(use, use), spr])
+
+
+## Claude, 2026-12-07: someone else in the room (society.gd): a local at the inn, a guild's agent, a companion waiting
+## on their terms. Either a picture from the room's own sheet (name) or any texture and region (a companion).
+func add_guest(name: String, tex: Texture2D, region: Rect2, use: String, label: String, tint: Color) -> void:
+	var s := Vector2i(-1, -1)
+	for where in ["around", "center", "side", "corner"]:
+		s = _find(where, 1, 1)
+		if s.x >= 0:
+			break
+	if s.x < 0:
+		return
+	_take(s.x, s.y, 1, 1)
+	var at := AtlasTexture.new()
+	if name != "":
+		var r: Array = rects.get(name, [0, 0, 0, 0])
+		at.atlas = atlas
+		at.region = Rect2(r[0], r[1], r[2], r[3])
+	else:
+		at.atlas = tex
+		at.region = region
+	var spr := Sprite2D.new()
+	spr.texture = at
+	spr.centered = false
+	spr.offset = Vector2(-at.region.size.x * 0.5, -at.region.size.y)
+	spr.position = Vector2((s.x + 0.5) * T, (s.y + 1) * T - 4.0)
+	spr.flip_h = (s.x * 7 + s.y) % 2 == 0
+	spr.self_modulate = tint
+	spr.set_meta("keeper", true)
+	actors.add_child(spr)
+	_box(Rect2(spr.position.x - 8.0, spr.position.y - 10.0, 16.0, 10.0))
+	uses.append([spr.position + Vector2(0, 22.0), use, label, spr])
 
 
 # ------------------------------------------------------------------------------------------------ drawing

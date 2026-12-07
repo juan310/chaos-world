@@ -20,6 +20,9 @@ var _foe = null
 var _atk_cd := 0.0
 var _heal_cd := 0.0
 var _swing_t := 0.0
+var role := ""                        # Claude, 2026-12-07: how they fight (society.gd): melee, healer, archer, tank, fast, hex
+var away := false                     # resting at home: not in the party
+var _meta: Dictionary = {}
 
 
 func _init() -> void:
@@ -33,8 +36,10 @@ func _init() -> void:
 
 func _ready() -> void:
 	super._ready()
-	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites.json"))
-	var r: Array = meta[sprite_name]
+	_meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites.json"))
+	if role == "":
+		role = "healer" if sprite_name == "ione" else "melee"
+	var r: Array = _meta[sprite_name]
 	var at := AtlasTexture.new()
 	at.atlas = load("res://assets/sprites.png")
 	at.region = Rect2(r[0], r[1], r[2], r[3])
@@ -52,8 +57,30 @@ func _ready() -> void:
 	visual.add_child(_spr)
 
 
+## Claude, 2026-12-07: a companion from society.gd takes this slot: their face and their way of fighting
+func set_companion(id: String, how: String) -> void:
+	role = how
+	if id == sprite_name and _spr != null:
+		return
+	sprite_name = id
+	if _spr == null or _meta.is_empty() or not _meta.has(id):
+		return
+	var r: Array = _meta[id]
+	(_spr.texture as AtlasTexture).region = Rect2(r[0], r[1], r[2], r[3])
+	_foe = null
+
+
+## Claude, 2026-12-07: out of the party: gone from the world, nothing to bump into
+func set_away(v: bool) -> void:
+	away = v
+	visible = not v
+	set_physics_process(not v)
+	collision_layer = 0 if v else 4
+	_foe = null
+
+
 func _physics_process(delta: float) -> void:
-	if hero == null:
+	if hero == null or away:
 		return
 	var back := Vector2.RIGHT.rotated(hero.facing * PI / 4.0)
 	var spot: Vector2 = hero.global_position - back * 46.0 + back.orthogonal() * side * 30.0
@@ -104,35 +131,54 @@ func _fight(delta: float) -> Vector2:
 	if _foe == null or not is_instance_valid(_foe) or _foe.dead or _foe.state in ["wander", "return", "sleep", "curl"] \
 			or _foe.global_position.distance_to(hero.global_position) > 280.0:
 		_foe = _nearest(230.0)
-	if sprite_name == "ione":
+	if role == "healer":
 		if combat.hp < combat.hp_max * 0.75 and _heal_cd <= 0.0 and combat.in_fight():
 			_heal_cd = 3.0
 			_swing_t = 0.25
 			combat.heal(6.0 + 1.0 * (combat.level - 1))
 		if _foe != null and _atk_cd <= 0.0:
-			_atk_cd = 1.6
-			_swing_t = 0.2
-			var from := global_position + Vector2(0, -34)
-			var to: Vector2 = _foe.global_position + Vector2(0, -_foe.body_h * 0.4) - from
-			combat.bloom(from, 20.0, Color(0.85, 0.95, 1.0), 0.2)
-			combat.bolt(from + to.normalized() * 8.0, to, 430.0, 0.0, true, Color(0.8, 0.92, 1.0),
-				{"mult": 0.4, "kb": 40.0, "stop": 2, "ally": true})
+			_shoot(1.6, 430.0, Color(0.8, 0.92, 1.0), {"mult": 0.4, "kb": 40.0, "stop": 2, "ally": true})
 		return Vector2.INF
-	# Pip: in close with the blade
+	# Claude, 2026-12-07: the archer and the witch keep by the hero and shoot from there
+	if role == "archer":
+		if _foe != null and _atk_cd <= 0.0:
+			_shoot(1.05, 620.0, Color(1.0, 0.86, 0.55), {"mult": 0.55, "kb": 45.0, "stop": 2, "ally": true})
+		return Vector2.INF
+	if role == "hex":
+		if _foe != null and _atk_cd <= 0.0:
+			_shoot(2.0, 360.0, Color(0.72, 0.4, 1.0), {"mult": 0.3, "kb": 20.0, "stop": 2, "ally": true, "burn": 0.35})
+		return Vector2.INF
+	# in close: Pip and Briar with blades, Ashka's quick spear, Tova's and Morrow's heavy blows
 	if _foe == null:
 		return Vector2.INF
+	var st: Array = {"melee": [0.9, 0.45, 50.0, 26.0, Color(0.8, 0.9, 1.0, 0.8)],
+		"fast": [0.55, 0.32, 30.0, 34.0, Color(1.0, 0.9, 0.6, 0.8)],
+		"tank": [1.3, 0.75, 120.0, 28.0, Color(1.0, 0.7, 0.45, 0.85)]}.get(role, [0.9, 0.45, 50.0, 26.0, Color(0.8, 0.9, 1.0, 0.8)])
 	var tv: Vector2 = _foe.global_position - global_position
-	var reach: float = 26.0 + _foe.radius
+	var reach: float = float(st[3]) + _foe.radius
 	if tv.length() < reach + 6.0:
 		if _atk_cd <= 0.0:
-			_atk_cd = 0.9
+			_atk_cd = float(st[0])
 			_swing_t = 0.18
 			var c := global_position + Vector2(0, -22)
-			combat.slash(c, tv.normalized(), 14.0, 40.0, 110.0, Color(0.8, 0.9, 1.0, 0.8), 0.15)
-			combat.hit_arc(c, tv.normalized(), 42.0, 120.0, {"mult": 0.45, "kb": 50.0, "stop": 2, "ally": true, "once": {}})
+			var big: bool = role == "tank"
+			combat.slash(c, tv.normalized(), 16.0 if big else 14.0, float(st[3]) + 14.0, 130.0 if big else 110.0, st[4], 0.15)
+			combat.hit_arc(c, tv.normalized(), float(st[3]) + 16.0, 130.0 if big else 120.0, {"mult": float(st[1]),
+				"kb": float(st[2]), "stop": 3 if big else 2, "ally": true, "once": {}})
 		facing = posmod(int(roundf(tv.angle() / (PI / 4.0))), 8)
 		return global_position
 	return _foe.global_position - tv.normalized() * reach
+
+
+## a bolt of light, an arrow, a curse: from the companion at the foe
+func _shoot(cd: float, speed: float, col: Color, opts: Dictionary) -> void:
+	_atk_cd = cd
+	_swing_t = 0.2
+	var from := global_position + Vector2(0, -34)
+	var to: Vector2 = _foe.global_position + Vector2(0, -_foe.body_h * 0.4) - from
+	facing = posmod(int(roundf(to.angle() / (PI / 4.0))), 8)
+	combat.bloom(from, 20.0, col, 0.2)
+	combat.bolt(from + to.normalized() * 8.0, to, speed, 0.0, true, col, opts)
 
 
 func _nearest(r: float):

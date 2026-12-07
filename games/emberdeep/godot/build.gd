@@ -20,7 +20,7 @@ extends Node2D
 ## trees, rocks and bushes clears them (and gives what they hold). You start with some of each when you claim the land.
 
 const Interior = preload("res://interior.gd")
-const LAND_R := 18.0                 # tiles from the Homestead's middle
+const LAND_R := 18.0                 # tiles from the Homestead's middle (more as you rise in rank: land_r())
 const WALL_H := 80.0                 # how tall a wall's face stands (px; the hero is 58)
 const START_WOOD := 40
 const START_STONE := 25
@@ -312,7 +312,7 @@ func _home_cell() -> Vector2i:
 
 func on_land(c: Vector2i) -> bool:
 	var h := _home_cell()
-	return Vector2(c - h).length() <= LAND_R
+	return Vector2(c - h).length() <= land_r()
 
 
 func can_build_here() -> bool:
@@ -812,7 +812,7 @@ func _draw_ghost(ci: CanvasItem) -> void:
 		if i % 2 == 0:
 			var a0 := TAU * i / n
 			var a1 := TAU * (i + 1) / n
-			ci.draw_line(h + Vector2(cos(a0), sin(a0)) * LAND_R * T, h + Vector2(cos(a1), sin(a1)) * LAND_R * T, Color(1.0, 0.85, 0.5, 0.55), 2.0)
+			ci.draw_line(h + Vector2(cos(a0), sin(a0)) * land_r() * T, h + Vector2(cos(a1), sin(a1)) * land_r() * T, Color(1.0, 0.85, 0.5, 0.55), 2.0)
 	var k := key_now()
 	if k == "":
 		return
@@ -1331,7 +1331,7 @@ func _process(delta: float) -> void:
 		if absf((n as Node2D).modulate.a - a) > 0.01:
 			(n as Node2D).modulate.a = move_toward((n as Node2D).modulate.a, a, delta * 4.0)
 	if active:
-		if main.indoors() or Vector2(cell_at(main.hero.global_position) - _home_cell()).length() > LAND_R + 6.0:
+		if main.indoors() or Vector2(cell_at(main.hero.global_position) - _home_cell()).length() > land_r() + 6.0:
 			toggle(false)
 			return
 		var pad := Input.get_connected_joypads().size() > 0 and Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)).length() > 0.3
@@ -1496,3 +1496,16 @@ func film_build() -> void:
 				place("b_" + k, c, true, true)
 				break
 	_save_t = -1.0
+
+
+## Claude, 2026-12-07: your land grows as you are raised (a Knight gets 2 tiles more all round ... a Monarch 12)
+func land_r() -> float:
+	if main != null and main.society != null:
+		return LAND_R + main.society.land_bonus()
+	return LAND_R
+
+
+## Claude, 2026-12-07: the land's edge moved: draw it again
+func land_changed() -> void:
+	if _ghost_layer != null:
+		_ghost_layer.queue_redraw()

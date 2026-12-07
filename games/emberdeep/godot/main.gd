@@ -34,8 +34,9 @@ const Events = preload("res://events.gd")      # Claude, 2026-12-07: world event
 const Touch = preload("res://touch.gd")        # Claude, 2026-12-07: phone controls
 const Base = preload("res://base.gd")          # Claude, 2026-12-07: your land at the Homestead, and what you build
 const Walls = preload("res://walls.gd")        # Claude, 2026-12-07: castle and city walls, drawn whole
+const Society = preload("res://society.gd")    # Claude, 2026-12-07: ranks, lords, guilds, companions, inns
 const DIR := "res://world/ashen_world/"
-const DAY_LEN := 600.0
+const DAY_LEN := 900.0              # Claude, 2026-12-07: a day and a night in 15 minutes (was 10)
 const ZOOMS := [0.25, 0.5, 1.0, 2.0, 3.0]
 const MAX_CRITTERS := 40
 const MAX_LIGHTS := 64
@@ -197,6 +198,8 @@ var _dun = null                   # Claude, 2026-12-07: the dungeon the party is
 var base                          # Claude, 2026-12-07: your land (base.gd)
 var events                        # Claude, 2026-12-07: world events (events.gd)
 var walls                         # Claude, 2026-12-07: the castle and city walls (walls.gd)
+var society                       # Claude, 2026-12-07: ranks, lords, guilds, companions, inns (society.gd)
+var day_n := 1                    # Claude, 2026-12-07: the days, counted
 var touch                         # Claude, 2026-12-07: phone controls (touch.gd)
 var _dun_door: Array = []         # the cave mouth or crypt door they went down by
 var _dun_zoom := 1.0
@@ -259,6 +262,10 @@ func _ready() -> void:
 	play = Play.new()
 	add_child(play)
 	play.setup(self)
+	society = Society.new()                          # Claude, 2026-12-07: after the save is read
+	add_child(society)
+	society.setup(self)
+	society.ready_up(play.soc_data)
 	events = Events.new()
 	add_child(events)
 	events.setup(self)
@@ -544,7 +551,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_L:
 				hero.lantern = not hero.lantern
 			KEY_F4:                                # Claude, 2026-12-07: T is travel now (play.gd)
-				day_t = fposmod(day_t + 0.125, 1.0)
+				pass_time_to(fposmod(day_t + 0.125, 1.0))
 			KEY_F3:
 				_show_info = not _show_info
 			KEY_ESCAPE:
@@ -630,7 +637,10 @@ func _process(delta: float) -> void:
 		return
 	if _film:
 		_film_step(delta)
+	var t0 := day_t
 	day_t = fposmod(day_t + delta / DAY_LEN, 1.0)
+	if day_t < t0:                                  # Claude, 2026-12-07: midnight, a new day
+		day_n += 1
 	if _room != null:                               # Claude, 2026-12-06: inside a building, the world waits
 		_inside_step(delta)
 		_update_hud()
@@ -1098,7 +1108,7 @@ func _update_hud() -> void:
 	for r in ed.get("regions", []):
 		if int(r["id"]) == _region:
 			reg = str(r["name"])
-	var txt := "%s   ·   %02d:%02d   ·   danger %d" % [reg, hours, mins, int(zone.get("level", 0))]
+	var txt := "%s   ·   Day %d   %02d:%02d  %s   ·   danger %d" % [reg, day_n, hours, mins, day_part(), int(zone.get("level", 0))]
 	if _show_info:
 		var st: Dictionary = world.stats()
 		txt += "\nFPS %d   zoom %.2f   land %s   %s\n%s" % [Engine.get_frames_per_second(), cam.zoom.x, hero.land, str(hero.global_position.round() / T), JSON.stringify(st)]
@@ -1423,6 +1433,20 @@ func _film_setup() -> void:
 			["Wick's End", 2.0, 0.60, Vector2.ZERO, "the journal", {"play": "journal", "wait": 100}],
 			["Wick's End", 1.0, 0.50, Vector2.ZERO, "fast travel to lit beacons and towns (T)", {"play": "travel", "wait": 100}],
 			["Wick's End", 2.0, 0.50, Vector2.ZERO, "the game saves and loads", {"play": "savetest", "wait": 100}],
+		]
+	if a.size() > 2 and a[2] == "soc":
+		# Claude, 2026-12-07: the people: the inn's rooms and meals, its locals and guild agents, a lord's throne and the
+		# ranks, a guild, a companion's terms, the party, the journal's realm lines; the clock at the top throughout
+		_film_list = [
+			["Wick's End", 2.0, 0.88, Vector2.ZERO, "the inn at night: locals drinking, the lamplighter by the fire", {"inside": "tavern", "wait": 400}],
+			["Wick's End", 2.0, 0.78, Vector2.ZERO, "the innkeeper: rooms, food, bounties", {"inside": "tavern", "use": "inn", "soc": "inn", "wait": 400}],
+			["Wick's End", 2.0, 0.79, Vector2.ZERO, "rent a room: sleep till morning, midday, evening or midnight", {"inside": "tavern", "use": "inn", "soc": "rooms", "wait": 400}],
+			["Wick's End", 2.0, 0.55, Vector2.ZERO, "the kitchen: meals that help for a while", {"inside": "tavern", "use": "inn", "soc": "food", "wait": 400}],
+			["Thornwall Keep", 2.0, 0.55, Vector2.ZERO, "the lord on the throne: the ranks of the realm", {"inside": "keep", "use": "lord", "soc": "lord", "wait": 400}],
+			["Wick's End", 2.0, 0.50, Vector2.ZERO, "the priest speaks for the Bell Order", {"inside": "chapel", "use": "bless", "soc": "guild", "wait": 400}],
+			["Gallowsport", 2.0, 0.84, Vector2.ZERO, "Kestrel at the port inn, and her terms", {"inside": "tavern", "use": "comp:kestrel", "soc": "companion", "wait": 400}],
+			["Wick's End", 2.0, 0.60, Vector2.ZERO, "the party: who walks with you", {"inside": "tavern", "soc": "party", "wait": 400}],
+			["Wick's End", 2.0, 0.60, Vector2.ZERO, "the journal: your rank, guilds and party", {"inside": "tavern", "soc": "journal", "wait": 400}],
 		]
 	if a.size() > 2 and a[2] == "towns":
 		# Claude, 2026-12-07: the settlements laid out along streets: squares, walls and gates, a castle's bailey, fields
@@ -2067,6 +2091,18 @@ func _enter(d: Array) -> void:
 	r.position = INSIDE_AT
 	add_child(r)
 	r.setup()
+	if society != null:                              # Claude, 2026-12-07: locals, guild agents, companions waiting
+		for g in society.guests(str(info["room"]), d[0]):
+			if g[0] == "comp":
+				var mr: Array = _meta[g[1]]
+				r.add_guest("", _sheet, Rect2(mr[0], mr[1], mr[2], mr[3]), g[2], g[3], Color.WHITE)
+			else:
+				var tint := Color(1, 1, 1)
+				if g[0] == "agent":
+					tint = {"lamp": Color(1.15, 1.0, 0.7), "tide": Color(0.8, 0.95, 1.2), "thorn": Color(0.85, 1.15, 0.8)}.get(g[1], Color.WHITE)
+				else:
+					tint = Color(randf_range(0.8, 1.1), randf_range(0.8, 1.05), randf_range(0.8, 1.1))
+				r.add_guest(g[1] if g[0] == "local" else "k_villager", null, Rect2(), g[2], g[3], tint)
 	_room = r
 	_region_t = 0.0  # Claude, 2026-12-07: no region title inside a room
 	_banner.modulate.a = 0.0
@@ -2358,6 +2394,8 @@ func _use() -> void:
 			_say("The bitter brew burns going down, and the cold leaves you.")
 		"talk":
 			_say(_talk())
+		_:                                           # Claude, 2026-12-07: locals, guild agents, companions, lords
+			society.use(str(u[1]), _room_door[0])
 
 
 ## sleep in a bed (free) or a rented room (the inn): mended, the Ember full, and the next morning
@@ -2366,11 +2404,42 @@ func _sleep(inn: bool) -> void:
 	combat.hp = combat.hp_max
 	combat.ember = 100.0
 	hero.chill_t = 0.0
-	day_t = 0.29 if (day_t > 0.62 or day_t < 0.25) else fposmod(day_t + 0.25, 1.0)
+	pass_time_to(0.29 if (day_t > 0.62 or day_t < 0.25) else fposmod(day_t + 0.25, 1.0))
 	if inn:
 		_say("You rent a room and sleep. Over breakfast: " + _rumour())
 	else:
 		_say("You sleep a while. Mended, and the Ember full.")
+
+
+## Claude, 2026-12-07: time passes to the given time of day (0 midnight, 0.25 six in the morning ...), into the next
+## day when that is earlier than now
+func pass_time_to(t: float) -> void:
+	if t <= day_t + 0.001:
+		day_n += 1
+	day_t = fposmod(t, 1.0)
+
+
+func day_part() -> String:
+	var h := day_t * 24.0
+	if h < 5.0:
+		return "night"
+	if h < 7.0:
+		return "dawn"
+	if h < 11.0:
+		return "morning"
+	if h < 14.0:
+		return "midday"
+	if h < 17.0:
+		return "afternoon"
+	if h < 20.0:
+		return "dusk"
+	if h < 22.0:
+		return "evening"
+	return "night"
+
+
+func clock_text() -> String:
+	return "%02d:%02d on day %d (%s)" % [int(day_t * 24.0), int(fmod(day_t * 24.0 * 60.0, 60.0)), day_n, day_part()]
 
 
 ## the innkeeper's rumour: the nearest place worth the walk that the map does not show yet, marked on it
@@ -2457,6 +2526,8 @@ func _film_inside(f: Dictionary) -> bool:
 				break
 	if f.has("play") and _room != null and _film_t == 30:
 		play.film(str(f["play"]))
+	if f.has("soc") and _room != null and _film_t == 30 and society != null:   # Claude, 2026-12-07
+		society.film(str(f["soc"]))
 	return _film_t >= int(f.get("settle", 60))
 
 

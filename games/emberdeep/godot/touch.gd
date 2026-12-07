@@ -69,8 +69,8 @@ func _layout() -> void:
 		_buttons.append([id, a + Vector2(cos(r), sin(r)) * 150.0 * k, 36.0 * k, ""])
 	_buttons.append(["dash", a + Vector2(cos(deg_to_rad(146.0)), sin(deg_to_rad(146.0))) * 150.0 * k, 40.0 * k, "Dash"])
 	_buttons.append(["potion", a + Vector2(-290.0 * k, 96.0 * k), 34.0 * k, "Potion"])
-	var top := ["map", "journal", "travel", "lantern", "stats", "bag"]
-	var names := ["Map", "Journal", "Travel", "Light", "Stats", "Bag"]
+	var top := ["map", "journal", "travel", "lantern", "stats", "bag", "party"]   # Claude, 2026-12-07: + party
+	var names := ["Map", "Journal", "Travel", "Light", "Stats", "Bag", "Party"]
 	if bd != null and bd.can_build_here():
 		top.append("build")
 		names.append("Build")
@@ -166,6 +166,9 @@ func _press(id: String) -> void:
 			play.stats_menu()
 		"bag":
 			play.loot.bag_menu()
+		"party":
+			if main.society != null:
+				main.society.party_menu()
 		"build":
 			_builder().toggle(true)
 		"b_place", "b_remove", "b_flip", "b_prev", "b_next", "b_group", "b_done":

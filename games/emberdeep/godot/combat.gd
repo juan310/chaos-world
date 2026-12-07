@@ -61,6 +61,10 @@ var honed_t := 0.0                    # Claude, 2026-12-06: a smith's honing (+2
 var ward_t := 0.0                     # a chapel's blessing (a fifth less harm), seconds left
 var blade_mult := 1.0                 # Claude, 2026-12-07: the smith's better blades
 var harm_mult := 1.0                  # and better armour
+var soc_xp := 1.0                     # Claude, 2026-12-07: guilds, meals, a night's rest (society.gd)
+var soc_dmg := 0.0
+var soc_harm := 1.0
+var soc_crit := 0.0
 var stats := {"might": 0, "vigor": 0, "agility": 0, "spirit": 0}
 var points := 0                       # stat points not spent yet
 var xp_mult := 1.0                    # Claude, 2026-12-07: the Watchtower on your land (base.gd)
@@ -195,11 +199,11 @@ func release_token(e) -> void:
 
 func hero_damage() -> float:
 	return (10.0 + 2.2 * (level - 1)) * (1.25 if honed_t > 0.0 else 1.0) * blade_mult \
-		* (1.0 + 0.03 * stats["might"] + float(gear["dmg"]) + home_dmg)
+		* (1.0 + 0.03 * stats["might"] + float(gear["dmg"]) + home_dmg + soc_dmg)
 
 
 func crit_chance() -> float:
-	return CRIT_BASE + 0.006 * stats["agility"] + float(gear["crit"])
+	return CRIT_BASE + 0.006 * stats["agility"] + float(gear["crit"]) + soc_crit
 
 
 func crit_mult() -> float:
@@ -322,7 +326,7 @@ func _killed(e) -> void:
 
 ## experience from anything (a kill, a found chest): levels come as it fills
 func give_xp(gain: int) -> void:
-	gain = int(round(gain * xp_mult))
+	gain = int(round(gain * xp_mult * soc_xp))
 	xp += gain
 	while xp >= xp_need():
 		xp -= xp_need()
@@ -343,7 +347,7 @@ func xp_need() -> int:
 func hurt_hero(dmg: float, from: Vector2) -> void:
 	if hero == null or hero.invulnerable or _iframes > 0.0 or hp <= 0.0:
 		return
-	dmg = roundf(dmg * randf_range(0.92, 1.08) * (0.8 if ward_t > 0.0 else 1.0) * harm_mult * (1.0 - float(gear["harm"])))
+	dmg = roundf(dmg * randf_range(0.92, 1.08) * (0.8 if ward_t > 0.0 else 1.0) * harm_mult * soc_harm * (1.0 - float(gear["harm"])))
 	hp -= dmg
 	hurt_taken += dmg
 	last_fight = _clock

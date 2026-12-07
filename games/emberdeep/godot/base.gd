@@ -132,7 +132,7 @@ func check() -> bool:
 	if not claimed or main.indoors() or builder.active:
 		return false
 	var hp: Vector2 = main.hero.global_position
-	if hp.distance_to(centre) > (builder.LAND_R + 8.0) * main.T:
+	if hp.distance_to(centre) > (builder.land_r() + 8.0) * main.T:
 		return false
 	for it in builder.items:
 		var k: String = builder.fn_of(it)

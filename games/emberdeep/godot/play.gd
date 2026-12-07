@@ -53,6 +53,7 @@ var cleared := {}                  # Claude, 2026-12-07: dungeon or crypt name -
 var dun_open := {}                 # "place#chest" -> true: chests found down in the dungeons
 var rifts := 0                     # Claude, 2026-12-07: Gloam rifts sealed (events.gd)
 var loot                           # Claude, 2026-12-07: the bag, worn gear, the markets (loot.gd)
+var soc_data = null                # Claude, 2026-12-07: ranks, guilds, companions from the save (society.gd reads it)
 var _places: Array = []            # [name, kind, pos px, radius px, region]
 var _coins: Array = []
 var _gold_pop := 0
@@ -291,7 +292,7 @@ func drink() -> void:
 		return
 	potions -= 1
 	_drink_cd = 1.0
-	combat.heal(combat.hp_max * 0.45)
+	combat.heal(combat.hp_max * (main.society.potion_heal() if main.society != null else 0.45))
 
 
 func _on_killed(e) -> void:
@@ -299,7 +300,8 @@ func _on_killed(e) -> void:
 	var boss: bool = e.boss
 	var elite: bool = e.elite
 	var mult := 40.0 if boss else 8.0 if elite else 1.0
-	var value := int(round((2.0 + lvl) * mult * randf_range(0.8, 1.25) * (1.0 + float(combat.gear["gold"]))))
+	var value := int(round((2.0 + lvl) * mult * randf_range(0.8, 1.25) * (1.0 + float(combat.gear["gold"]))
+		* (main.society.gold_mult() if main.society != null else 1.0)))
 	var pot := randi() % 100 < (100 if boss else 35 if elite else 7)
 	spill(e.global_position, value, pot)
 	loot.drop_from(e)
@@ -554,6 +556,15 @@ func _update_bounties() -> void:
 			"dragon":
 				if main._dragon_done != "":
 					done.append(b)
+			"rift":                                  # Claude, 2026-12-07: guild and noble work (society.gd)
+				if rifts > int(b.get("base", 0)):
+					done.append(b)
+			"reach":
+				if not main.indoors() and hp.distance_to(b["target"]) < float(b.get("radius", 5.0 * T)):
+					done.append(b)
+			"clear":
+				if cleared.has(str(b.get("place", ""))):
+					done.append(b)
 	if main._dragon_done != "" and not _dragon_paid:
 		_dragon_paid = true
 		dragons += 1
@@ -597,6 +608,8 @@ func _complete(b: Dictionary) -> void:
 	combat.ring(hero.global_position + Vector2(0, -20), 120.0, GOLD, 0.7, 5.0)
 	combat.bloom(hero.global_position + Vector2(0, -24), 70.0, GOLD, 0.7)
 	_banner("BOUNTY COMPLETE", "%s   +%d gold   +%d xp" % [b["title"], b["gold"], b["xp"]])
+	if main.society != null:                         # Claude, 2026-12-07: guild work and renown
+		main.society.on_bounty(b)
 	if bounties.is_empty():
 		_say("No bounties left - ask at any tavern for more.")
 	save_game()
@@ -612,6 +625,10 @@ func _banner(a: String, b: String) -> void:
 ## the keepers: the innkeeper (rooms, bounties, potions, rumours), the smith (honing, blade, armour), the priest
 func shop(who: String, at: Vector2) -> void:
 	_menu_at = at
+	var pm: float = main.society.price_mult() if main.society != null else 1.0   # Claude, 2026-12-07: your rank's discount
+	if who == "inn" and main.society != null:        # Claude, 2026-12-07: rooms by the hour, meals, the inn's people
+		main.society.inn_menu(at)
+		return
 	match who:
 		"inn":
 			_open("The innkeeper", [["Rent a room and sleep", ROOM_COST, true, "sleep", null],
@@ -619,14 +636,22 @@ func shop(who: String, at: Vector2) -> void:
 				["Buy a healing potion", POTION_COST, potions < potion_max, "potion", null],
 				["Hear a rumour", RUMOUR_COST, true, "rumour", null], ["Leave", 0, true, "leave", null]])
 		"smith":
-			var bc := blade_cost()
-			var ac := armour_cost()
-			_open("The smith", [["Better blade:  +%d  ->  +%d   (+15%% damage)" % [blade, blade + 1], bc, true, "blade", null],
+			var bc := int(round(blade_cost() * pm))
+			var ac := int(round(armour_cost() * pm))
+			var so: Array = [["Better blade:  +%d  ->  +%d   (+15%% damage)" % [blade, blade + 1], bc, true, "blade", null],
 				["Better armour:  +%d  ->  +%d   (+12 health)" % [armour, armour + 1], ac, true, "armour", null],
-				["Hone your blade  (+25% damage, 5 minutes)", HONE_COST, true, "hone", null], ["Leave", 0, true, "leave", null]])
+				["Hone your blade  (+25% damage, 5 minutes)", int(round(HONE_COST * pm)), true, "hone", null]]
+			if main.society != null:                 # Claude, 2026-12-07: every smith speaks for the Ashen Blades
+				so.append(["The Ashen Blades ...", 0, true, "call", func(): main.society.guild_menu("blades", at)])
+			so.append(["Leave", 0, true, "leave", null])
+			_open("The smith", so)
 		"priest":
-			_open("The priest", [["Ask a blessing  (full health, less harm)", BLESS_COST, true, "bless", null],
-				["Buy a healing potion", POTION_COST, potions < potion_max, "potion", null], ["Leave", 0, true, "leave", null]])
+			var po: Array = [["Ask a blessing  (full health, less harm)", int(round(BLESS_COST * pm)), true, "bless", null],
+				["Buy a healing potion", int(round(POTION_COST * pm)), potions < potion_max, "potion", null]]
+			if main.society != null:                 # Claude, 2026-12-07: every priest speaks for the Bell Order
+				po.append(["The Bell Order ...", 0, true, "call", func(): main.society.guild_menu("bell", at)])
+			po.append(["Leave", 0, true, "leave", null])
+			_open("The priest", po)
 
 
 func blade_cost() -> int:
@@ -723,7 +748,7 @@ func sail_menu(from: String) -> void:
 		if p[1] != "port" or p[0] == from:
 			continue
 		var tiles: float = here.distance_to(p[2]) / T
-		var fare := 15 + int(round(tiles / 20.0))
+		var fare := int(round((15 + int(round(tiles / 20.0))) * (main.society.sail_mult() if main.society != null else 1.0)))
 		var r: Dictionary = regions.get(int(p[4]), {})
 		var lv: Array = r.get("levels", [1, 1])
 		var label := "%s  -  %s, Lv %d-%d%s" % [p[0], str(r.get("name", "")).trim_prefix("The "), int(lv[0]), int(lv[1]),
@@ -753,7 +778,8 @@ func save_game(force := false) -> void:
 		"at": [at.x, at.y], "day": main.day_t, "dragon": main._dragon_done, "used": main._used_at.keys(),
 		"map": main.minimap.save_state(), "cleared": cleared.keys(), "dun": dun_open.keys(), "rifts": rifts,
 		"stats": combat.stats, "points": combat.points, "crits": combat.crits, "loot": loot.save_state(),
-		"base": main.base.save_state(), "world": main.world.save_state()}
+		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
+		"society": main.society.save_state() if main.society != null else {}}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -789,7 +815,7 @@ func load_game(force := false) -> bool:
 	for b in d.get("bounties", []):
 		if b.has("target"):
 			b["target"] = Vector2(float(b["target"][0]), float(b["target"][1]))
-		for k in ["need", "have", "gold", "xp", "level"]:
+		for k in ["need", "have", "gold", "xp", "level", "base", "renown"]:
 			if b.has(k):
 				b[k] = int(b[k])
 		bounties.append(b)
@@ -815,6 +841,8 @@ func load_game(force := false) -> bool:
 	combat.blade_mult = 1.0 + 0.15 * blade
 	combat.harm_mult = maxf(0.6, 1.0 - 0.05 * armour)
 	main.day_t = float(d.get("day", 0.3))
+	main.day_n = maxi(1, int(d.get("dayn", 1)))      # Claude, 2026-12-07: the days are counted
+	soc_data = d.get("society")
 	main._dragon_done = str(d.get("dragon", ""))
 	_dragon_paid = main._dragon_done != ""
 	for k in d.get("used", []):
@@ -900,9 +928,9 @@ func _choose(i: int) -> void:
 			combat.hp = combat.hp_max
 			combat.ember = 100.0
 			hero.chill_t = 0.0
-			combat.ward_t = 300.0
+			combat.ward_t = main.society.bless_time() if main.society != null else 300.0
 			combat.bloom(hero.global_position + Vector2(0, -24), 70.0, Color(1.0, 0.92, 0.6), 0.8)
-			_say("A blessing of the old sun: mended, and a fifth less harm for five minutes.")
+			_say("A blessing of the old sun: mended, and a fifth less harm for %d minutes." % int(combat.ward_t / 60.0))
 
 
 ## keys and buttons: menus and the journal take them first; H drinks, Tab opens the journal. True when used here.
@@ -967,6 +995,9 @@ func handle_input(e: InputEvent) -> bool:
 		if e.keycode == KEY_I:
 			loot.bag_menu()
 			return true
+		if e.keycode == KEY_O and main.society != null:   # Claude, 2026-12-07: who walks with you
+			main.society.party_menu()
+			return true
 	if e is InputEventJoypadButton and e.pressed:
 		if e.button_index == JOY_BUTTON_DPAD_UP:
 			drink()
@@ -1023,7 +1054,7 @@ func _draw_hud() -> void:
 		ty += 20.0
 		c.draw_string(f, Vector2(tx, ty), _progress(b), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(0.8, 0.85, 0.95))
 		ty += 26.0
-	c.draw_string(f, Vector2(tx, ty), "Tab journal    T travel", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
+	c.draw_string(f, Vector2(tx, ty), "Tab journal    T travel    O party", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
 	if not main.indoors():
 		_draw_arrow(c, f, vp)
 	if _banner_t > 0.0:
@@ -1040,6 +1071,8 @@ func _progress(b: Dictionary) -> String:
 	match str(b["type"]):
 		"hunt":
 			return "%d / %d slain   ·   %d gold" % [b["have"], b["need"], b["gold"]]
+		"rift":                                      # Claude, 2026-12-07
+			return "they open on dark nights   ·   %d gold" % b["gold"]
 		_:
 			var d: Vector2 = b["target"] - hero.global_position
 			var where: String = "here" if not main.indoors() and d.length() < 6.0 * T else main._dir_words(d)
@@ -1170,13 +1203,17 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	lines.append(["   gear found %d   ·   bag %d / %d   (I)" % [loot.found, loot.bag.size(), loot.BAG_MAX], Color(1.0, 0.95, 0.85)])
 	lines.append(["   damage %d   critical %.1f%% x%.2f   (%d critical hits)" % [int(combat.hero_damage()),
 		combat.crit_chance() * 100.0, combat.crit_mult(), combat.crits], Color(1.0, 0.95, 0.85)])
-	var lh := 26.0
+	if main.society != null:                         # Claude, 2026-12-07: your rank, guilds, party
+		lines.append(["", Color.WHITE])
+		lines.append_array(main.society.journal_lines())
+	var lh := minf(26.0, (vp.y - 100.0) / float(lines.size()))
 	var h := 64.0 + lh * lines.size() + 20.0
 	var r := Rect2((vp.x - w) * 0.5, vp.y * 0.5 - h * 0.5, w, h)
 	_panel(c, r)
 	c.draw_string(f, r.position + Vector2(0, 36), "JOURNAL", HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color(1.0, 0.85, 0.5))
 	for i in lines.size():
-		c.draw_string(f, r.position + Vector2(24, 70 + i * lh), str(lines[i][0]), HORIZONTAL_ALIGNMENT_LEFT, w - 40, 16, lines[i][1])
+		c.draw_string(f, r.position + Vector2(24, 70 + i * lh), str(lines[i][0]), HORIZONTAL_ALIGNMENT_LEFT, w - 40,
+			int(clampf(lh * 0.62, 12.0, 16.0)), lines[i][1])
 
 
 # ------------------------------------------------------------------------------------------------ dungeons (dungeon.gd)
