@@ -107,8 +107,7 @@ func talk_near() -> bool:
 		return false
 	for e in combat.enemies:
 		if is_instance_valid(e) and not e.dead and e.state in ["chase", "tell", "attack"] and e.global_position.distance_to(hero.global_position) < 300.0:
-			play._say("Not now - there are foes about!")
-			return true
+			return false                          # a fight: E is the charge again
 	_talk(_near_p)
 	return true
 
@@ -179,7 +178,7 @@ func _spawn_folk(nm: String) -> void:
 
 
 ## does this person come out now?
-func _shows(role: String, nm: String) -> bool:
+func _shows(role: String, _nm: String) -> bool:
 	var when: String = ROLES[role][2]
 	var night: bool = main.is_night()
 	if when == "day" and night:
@@ -517,7 +516,7 @@ func _talk(p) -> void:
 	var opts: Array = []
 	opts.append_array(society._lines("\"%s\"" % R[3], Color(1.0, 0.92, 0.75)))
 	var key := "%s|%s" % [nm, role]
-	var open := _open_work(key)
+	var open = _open_work(key)
 	match role:
 		"bard":
 			opts.append(["Tip the bard: a song of your deeds", 10, play.gold >= 10, "call", func(): _song(key)])
@@ -562,7 +561,7 @@ func _work(p, key: String, tw: Dictionary, at: Vector2) -> void:
 	var words := ""
 	match role:
 		"farmer":
-			var kind := "wolf" if reg in [1, 4, 6] else main._kind_for(reg, 0)
+			var kind: String = "wolf" if reg in [1, 4, 6] else main._kind_for(reg, 0)
 			b = play._hunt(kind, 5, lv)
 			b["title"] = "Farmer: hunt 5 %s near the fields" % str(play.PLURAL.get(kind, kind + "s"))
 			words = "Five of them and my flock can sleep again. I'll pay what I can."
