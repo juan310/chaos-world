@@ -62,7 +62,7 @@ def key(a):
 def cutout(name, seed, kind, k=1.0):
     if name == "h_curtain" and seed in CURTAIN:
         src, sd, how = CURTAIN[seed]
-        o = cutout(src, sd, kind, 1.0)
+        o = _cutout(src, sd, kind, 1.0)
         w = o.shape[1]
         side = o[:, :int(0.3 * w)]
         o = np.concatenate([side, side[:, ::-1]] if how == "mirror" else [side, o[:, int(0.7 * w):]], 1)
