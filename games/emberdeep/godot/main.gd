@@ -1978,7 +1978,7 @@ func _check_doors(delta: float) -> void:
 	_hint.text = "Walk up to enter %s" % room
 	if down:                                         # Claude, 2026-12-07: its level, and how it compares with yours
 		var dlv := _dungeon_level(best)
-		var gap := dlv - combat.level
+		var gap: int = dlv - combat.level
 		var how := "deadly - come back stronger" if gap >= 6 else ("hard" if gap >= 3 else ("easy" if gap <= -5 else "fair"))
 		_hint.text = "Walk up to go down into %s   ·   %slevel %d (you %d: %s)%s" % [room,
 			"DREAD " if Dungeon.DREAD.has(room) else "", dlv, combat.level, how, "   (cleared)" if play.cleared.has(room) else ""]
