@@ -46,17 +46,23 @@ const RECIPE := {
 		["i_barrel", "corner", "", ""], ["i_crates", "corner", "", ""], ["i_candles", "side", "", "candle"]],
 	"windmill": [["i_millstone", "center", "bread", ""], ["i_sacks", "side", "", ""], ["i_sacks", "side", "", ""],
 		["i_barrel", "corner", "", ""], ["i_crates", "corner", "", ""], ["i_candles", "side", "", "candle"]],
+	## Claude, 2026-12-07: a shop on the street (its counter opens the town's market) and a barn
+	"shop": [["i_bar", "bar", "trade", "candle"], ["i_shelf", "back", "", ""], ["i_shelf", "back", "", ""], ["i_rug", "rug", "", ""],
+		["i_crates", "corner", "", ""], ["i_barrel", "corner", "", ""], ["i_sacks", "side", "", ""], ["i_chest", "corner", "chest", ""],
+		["i_candles", "side", "", "candle"], ["i_plant", "corner", "", ""]],
+	"barn": [["i_sacks", "side", "", ""], ["i_sacks", "side", "", ""], ["i_crates", "corner", "", ""], ["i_barrel", "corner", "", ""],
+		["i_barrel", "corner", "", ""], ["i_chest", "corner", "chest", ""], ["i_candles", "side", "", "candle"], ["k_villager", "free", "talk", ""]],
 	"stilt": [["i_cauldron", "center", "brew", "fire"], ["i_herbs", "back", "", ""], ["i_bed", "corner", "rest", ""],
 		["i_shelf", "back", "", ""], ["i_nets", "side", "", ""], ["i_barrel", "corner", "", ""], ["i_candles", "side", "", "candle"]],
 }
-const KEEPER := {"tavern": "k_innkeeper", "smithy": "k_smith", "chapel": "k_priest", "keep": "k_steward"}
+const KEEPER := {"tavern": "k_innkeeper", "smithy": "k_smith", "chapel": "k_priest", "keep": "k_steward", "shop": "k_villager"}
 const LIGHTS := {"hearth": [190.0, Color(1.0, 0.6, 0.28), 1.0, 0.16], "candle": [110.0, Color(1.0, 0.78, 0.45), 0.75, 0.1],
 	"forge": [230.0, Color(1.0, 0.45, 0.16), 1.1, 0.22], "altar": [150.0, Color(1.0, 0.88, 0.6), 0.9, 0.05],
 	"fire": [130.0, Color(0.7, 1.0, 0.45), 0.8, 0.18]}
 # Claude, 2026-12-07: the keepers open their shops (play.gd)
 const LABEL := {"rest": "Rest", "warm": "Warm yourself", "chest": "Open the chest", "inn": "Talk to the innkeeper",
 	"sharpen": "Talk to the smith", "bless": "Talk to the priest", "lookout": "Look out over the land", "bread": "Share the miller's bread", "brew": "Drink the brew",
-	"talk": "Talk"}
+	"talk": "Talk", "trade": "Trade with the shopkeeper"}
 
 var info: Dictionary
 var flip := false
@@ -368,7 +374,7 @@ func _place_keeper(name: String, use: String) -> void:
 	# the keeper stands by their work: behind the bar, at the anvil, beside the altar or the throne, else anywhere free
 	var spot := Vector2i(-1, -1)
 	for u in uses:
-		if u[1] in ["inn", "sharpen", "bless"] or (kind == "keep" and u[1] == "lookout"):
+		if u[1] in ["inn", "sharpen", "bless", "trade"] or (kind == "keep" and u[1] == "lookout"):
 			var n: Node2D = u[3]
 			var t := Vector2i(int(n.position.x / T), int(n.position.y / T))   # the tile the station stands on
 			for d in [Vector2i(0, -1), Vector2i(-2, 0), Vector2i(2, 0), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-2, 1),

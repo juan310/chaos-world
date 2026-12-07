@@ -410,7 +410,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         wall_line(y1 + 0.3, x0 + 0.5 * tw + 0.3, x1 - 0.5 * tw - 0.3, lvl)
         wall_line(y0, x0 + 0.5 * tw + 0.3, x1 - 0.5 * tw - 0.3, lvl)
         th = max([bh(v) for v in var.get("h_tower", [])] or [6.0])
-        step = max(4.5, 0.62 * th)
+        step = max(7.0, 0.95 * th)          # a tower every so often, not a stack of them
         for x in (x0, x1):
             tower_line(x, y0 + step, y1 + 0.3 - step * 0.6, lvl, step)
 
@@ -693,7 +693,9 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
             if ey >= y1 + 1.5:
                 pts = [(ex, ey), (ex, gy), (kx, gy)]
             else:
-                sx_ = (x0 - 3.0) if ex < kx else (x1 + 3.0)
+                tw = max([bw(v) for v in var.get("h_tower", [])] or [3.0])
+                off = 0.5 * tw + 0.5 * wd + 2.0              # clear of the corner and side towers
+                sx_ = (x0 - off) if ex < kx else (x1 + off)
                 pts = [(ex, ey), (sx_, ey), (sx_, gy), (kx, gy)]
             pts = [p for i, p in enumerate(pts) if i == 0 or (abs(p[0] - pts[i - 1][0]) + abs(p[1] - pts[i - 1][1])) > 0.3]
             if len(pts) >= 2:

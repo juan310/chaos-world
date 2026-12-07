@@ -37,6 +37,10 @@ ENTER = {              # building -> (room kind, shape, floor, wall)
     "h_tower": ("tower", "round", "f_flagstone", "w_stone"),
     "h_lighthouse": ("lighthouse", "round", "f_flagstone", "w_stone"),
     "h_windmill": ("windmill", "round", "f_earth", "w_logs"),
+    # Claude, 2026-12-07: the town houses, shops and barns the new street layouts use
+    "h_townhouse": ("house", "profile", "f_planks", "w_timber"),
+    "h_shop": ("shop", "profile", "f_flagstone", "w_stone"),
+    "h_barn": ("barn", "profile", "f_earth", "w_logs"),
 }
 # Claude, 2026-12-07: cave mouths and crypt doors lead down into dungeon.gd's halls; only their doors are measured
 MOUTHS = {"h_cave": "dungeon", "h_crypt": "crypt"}

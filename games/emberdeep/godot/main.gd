@@ -206,7 +206,9 @@ const WINDOW := {"h_house": [112.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4], "h_
 	"h_tower": [112.0, Color(1.0, 0.7, 0.45), 0.8, 0.08, 0.6], "h_stall": [88.0, Color(1.0, 0.8, 0.5), 0.7, 0.1, 0.3],
 	"h_ship": [128.0, Color(1.0, 0.8, 0.5), 0.8, 0.12, 0.5], "h_dock": [88.0, Color(1.0, 0.78, 0.48), 0.7, 0.12, 0.6],
 	"h_beacon": [240.0, Color(1.0, 0.55, 0.22), 1.0, 0.15, 0.6], "h_crypt": [136.0, Color(0.55, 1.0, 0.7), 0.8, 0.08, 0.3],
-	"h_cave": [128.0, Color(0.72, 0.4, 1.0), 0.8, 0.08, 0.3], "h_lighthouse": [144.0, Color(1.0, 0.92, 0.7), 1.0, 0.05, 0.85]}
+	"h_cave": [128.0, Color(0.72, 0.4, 1.0), 0.8, 0.08, 0.3], "h_lighthouse": [144.0, Color(1.0, 0.92, 0.7), 1.0, 0.05, 0.85],
+	"h_townhouse": [120.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.45], "h_shop": [128.0, Color(1.0, 0.78, 0.46), 0.85, 0.06, 0.35],
+	"h_barn": [96.0, Color(1.0, 0.7, 0.4), 0.6, 0.12, 0.35], "p_lamp": [120.0, Color(1.0, 0.8, 0.5), 0.9, 0.08, 0.85]}
 ## what glows at the screen's edge, and in what colour
 const EDGE := {"beacon": Color(1.0, 0.55, 0.2), "city": Color(1.0, 0.84, 0.5), "town": Color(1.0, 0.84, 0.5),
 	"port": Color(0.75, 0.9, 1.0), "castle": Color(0.95, 0.9, 1.0), "dungeon": Color(0.72, 0.45, 1.0),
@@ -1839,7 +1841,7 @@ func _film_snap() -> void:
 ## of the doorway comes out.
 const ROOM_NAME := {"house": "a cottage", "stonehouse": "a stone house", "tavern": "the tavern", "smithy": "the smithy",
 	"chapel": "the chapel", "keep": "the great hall", "tower": "the tower", "lighthouse": "the lighthouse",
-	"windmill": "the mill", "stilt": "a stilt hut"}
+	"windmill": "the mill", "stilt": "a stilt hut", "shop": "the shop", "barn": "the barn"}
 
 
 func _load_interiors() -> void:
@@ -2300,6 +2302,8 @@ func _use() -> void:
 			play.shop("smith", _room_door[0])
 		"bless":
 			play.shop("priest", _room_door[0])
+		"trade":                                     # Claude, 2026-12-07: a shop's counter is the town's market
+			play.market_at(_room_door[0])
 		"warm":
 			hero.chill_t = 0.0
 			combat.heal(combat.hp_max * 0.2)
