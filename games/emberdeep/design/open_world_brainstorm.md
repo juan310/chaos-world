@@ -601,6 +601,41 @@ Rising high in one guild can close another: the Bell Order and the Hush never bo
 
 ---
 
+## 7c. The night's kin, the towns' people, the watch and the underworld
+
+*Claude, 2026-12-07. Built in the Godot game (critter.gd, people.gd, society.gd); sprites drawn by SightForge on the owner's PC.*
+
+**New monsters, each with one clear trick you can learn to beat:**
+
+| Monster | Where | Trick | How to beat it |
+|---|---|---|---|
+| Vampire | Hollow Capital, Skyrift Isles, by night | vanishes in red mist and steps out beside you, then slashes; drinks the blood it draws | step aside the moment the mist bursts |
+| Werewolf (elite, rare) | Hollowpeak, Thornreach, by night | three bites in a row, each faster | dash out after the first |
+| Wolf | Cinderfall Vale, Hollowpeak, Thornreach | run in threes; one howl wakes the pack | fight with your back to something |
+| Ghoul | Mirewood, Saltgrave, Ashen Waste, crypts | a long leap whose landing is painted on the ground | leave the circle |
+| Zombie | the vale, Mirewood, crypts, by night | slow and hits hard; falls once and gets up again | strike it while it lies |
+| Banshee | Mirewood, the isles, by night | floats over walls; a scream that rings out around her and chills | stay outside the ring |
+| Gargoyle | Saltgrave cliffs, Hollowpeak, castles | dives from the air onto a painted spot; stone skin turns part of every blow | break its guard with heavy blows |
+| Spider | Mirewood, Ashen Waste, Thornreach | spits webs that slow you | close in fast |
+| Bone Lich (elite, rare) | the Maw, by night | a fan of green bolts, and the dead rise to its call | kill the summons or rush it |
+| Cutthroat / Silent Knife | dark streets at night | a cutthroat lifts gold with each blow (dropped when it dies); a Knife blinks in | keep a Gloam Hand's protection |
+
+**Townsfolk with a purpose (E to talk):** farmer (wolves at the fold), merchant (goods to carry, potions, the market), scholar
+(a lost place for the charts), herbalist (cheap draughts, moonpetal from a shrine), bard (a song of your deeds for a tip: renown),
+town crier (WANTED posters), beggar (a coin for a whisper - the way into the underworld), hunter (the werewolf of the woods),
+lords and ladies of the court (petitions, two royal guards beside each), the Captain of the Watch (the watch's work). Up to five
+bounties at once now.
+
+**The watch:** guards walk routes along each town's streets (taken from the world builder) and stop at the crossings; two stand at
+every gate of a castle or city; a captain keeps the square. A guard meets any monster within eight tiles; a fallen guard gets up
+after half a minute. By night two or three of the night's kin walk in from a gate toward the square now and then. Royal guards
+flank every throne; in Last Bell old King Corvin stands by it and gives royal decrees to Squires and above.
+
+**The underworld (secret guilds, by night):** the Gloam Hands (thieves: more gold, cheaper shops, crits; purses and ledgers after
+dark), the Silent Knives (assassins: for the Hands' best, never the Bell Order; crits and night damage; contracts on named
+monsters), the Black Lantern (smugglers by the docks: cheap or free sailing, potions, cheaper shops; contraband runs). The Fence
+runs a night market for them. A fat purse and no Hand to vouch for you draws cutthroats; Barons who are not Knives draw a Knife.
+
 ## 8. Buildable bases
 
 ### The Homestead is your camp
