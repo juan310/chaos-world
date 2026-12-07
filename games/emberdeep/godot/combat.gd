@@ -63,6 +63,8 @@ var blade_mult := 1.0                 # Claude, 2026-12-07: the smith's better b
 var harm_mult := 1.0                  # and better armour
 var stats := {"might": 0, "vigor": 0, "agility": 0, "spirit": 0}
 var points := 0                       # stat points not spent yet
+var xp_mult := 1.0                    # Claude, 2026-12-07: the Watchtower on your land (base.gd)
+var home_dmg := 0.0                   # Claude, 2026-12-07: the Hall of Trophies (base.gd)
 var gear := {"dmg": 0.0, "crit": 0.0, "critx": 0.0, "ember": 0.0, "harm": 0.0, "gold": 0.0}   # what the hero wears (loot.gd)
 var crits := 0
 
@@ -192,7 +194,7 @@ func release_token(e) -> void:
 
 func hero_damage() -> float:
 	return (10.0 + 2.2 * (level - 1)) * (1.25 if honed_t > 0.0 else 1.0) * blade_mult \
-		* (1.0 + 0.03 * stats["might"] + float(gear["dmg"]))
+		* (1.0 + 0.03 * stats["might"] + float(gear["dmg"]) + home_dmg)
 
 
 func crit_chance() -> float:
@@ -317,6 +319,7 @@ func _killed(e) -> void:
 
 ## experience from anything (a kill, a found chest): levels come as it fills
 func give_xp(gain: int) -> void:
+	gain = int(round(gain * xp_mult))
 	xp += gain
 	while xp >= xp_need():
 		xp -= xp_need()

@@ -752,7 +752,8 @@ func save_game(force := false) -> void:
 		"bounties": bl, "level": combat.level, "xp": combat.xp, "hp_max": combat.hp_max - loot._hp_given, "kills": combat.kills,
 		"at": [at.x, at.y], "day": main.day_t, "dragon": main._dragon_done, "used": main._used_at.keys(),
 		"map": main.minimap.save_state(), "cleared": cleared.keys(), "dun": dun_open.keys(), "rifts": rifts,
-		"stats": combat.stats, "points": combat.points, "crits": combat.crits, "loot": loot.save_state()}
+		"stats": combat.stats, "points": combat.points, "crits": combat.crits, "loot": loot.save_state(),
+		"base": main.base.save_state(), "world": main.world.save_state()}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -807,6 +808,10 @@ func load_game(force := false) -> bool:
 	loot._hp_given = 0.0
 	if d.get("loot") is Dictionary:
 		loot.load_state(d["loot"])
+	if d.get("world") is Dictionary:                 # Claude, 2026-12-07: trees cleared for your buildings
+		main.world.load_state(d["world"])
+	if d.get("base") is Dictionary:                  # Claude, 2026-12-07: your land
+		main.base.load_state(d["base"])
 	combat.blade_mult = 1.0 + 0.15 * blade
 	combat.harm_mult = maxf(0.6, 1.0 - 0.05 * armour)
 	main.day_t = float(d.get("day", 0.3))
@@ -1154,6 +1159,8 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 		if cleared.has(k):
 			dread_done += 1
 	lines.append(["   dread dungeons     %d / %d   (far above their lands)" % [dread_done, DungeonS.DREAD.size()], Color(1.0, 0.55, 0.45)])
+	lines.append(["   your land          %s" % ("%d / %d built" % [main.base.built_count(), main.base.ORDER.size()] if main.base.claimed
+		else "unclaimed - walk into the Homestead"), Color(0.75, 0.95, 0.6)])
 	lines.append(["", Color.WHITE])
 	lines.append(["YOU", Color(1.0, 0.8, 0.45)])
 	lines.append(["   level %d    gold %d    potions %d / %d" % [combat.level, gold, potions, potion_max], Color(1.0, 0.95, 0.85)])

@@ -32,6 +32,7 @@ const Dungeon = preload("res://dungeon.gd")    # Claude, 2026-12-07: the halls u
 const DUNGEON_AT := Vector2(-90000.0, -60000.0)
 const Events = preload("res://events.gd")      # Claude, 2026-12-07: world events (Gloam rifts at night)
 const Touch = preload("res://touch.gd")        # Claude, 2026-12-07: phone controls
+const Base = preload("res://base.gd")          # Claude, 2026-12-07: your land at the Homestead, and what you build
 const DIR := "res://world/ashen_world/"
 const DAY_LEN := 600.0
 const ZOOMS := [0.25, 0.5, 1.0, 2.0, 3.0]
@@ -192,6 +193,7 @@ var _used_at := {}                # once-only uses (chests) and how recently oth
 var _hint: Label
 var play                          # Claude, 2026-12-07: the things to do (play.gd)
 var _dun = null                   # Claude, 2026-12-07: the dungeon the party is down in (dungeon.gd)
+var base                          # Claude, 2026-12-07: your land (base.gd)
 var events                        # Claude, 2026-12-07: world events (events.gd)
 var touch                         # Claude, 2026-12-07: phone controls (touch.gd)
 var _dun_door: Array = []         # the cave mouth or crypt door they went down by
@@ -244,6 +246,9 @@ func _ready() -> void:
 	_make_lights()
 	_spawn_party()
 	_make_hud()
+	base = Base.new()                                # (before the game loads: the save holds your land)
+	add_child(base)
+	base.setup(self)
 	play = Play.new()
 	add_child(play)
 	play.setup(self)
@@ -903,6 +908,7 @@ func _rise() -> void:
 			bd = d
 			best = wp
 	best = play.closer_rise(hp, best)               # Claude, 2026-12-07: or the nearest lit beacon
+	best = base.rise_point(hp, best)                # Claude, 2026-12-07: or your Cabin
 	if best.x >= 0.0:
 		var ft: Vector2i = world._free_tile(Vector2i(int(best.x / T), int(best.y / T)) + Vector2i(0, 3))
 		if ft.x >= 0:
@@ -1146,10 +1152,13 @@ func _draw_edge() -> void:
 ## trees and buildings standing in front of the hero or a companion turn see-through, so the party is never lost
 ## behind a forest or a house
 func _on_piece(node: Node2D, _id: int, p: Dictionary) -> void:
-	_door_of(node, p)
-	var base := str(p.get("name", "")).rsplit("_", true, 1)[0]
-	if WINDOW.has(base):
-		var w: Array = WINDOW[base]
+	if base != null:
+		base.note(node, _id, p)
+	if not node.has_meta("base"):                    # Claude, 2026-12-07: what you build is used from outside
+		_door_of(node, p)
+	var bname := str(p.get("name", "")).rsplit("_", true, 1)[0]
+	if WINDOW.has(bname):
+		var w: Array = WINDOW[bname]
 		var wp0 := node.position
 		var par0 := node.get_parent()
 		if par0 is Node2D:
@@ -1405,6 +1414,18 @@ func _film_setup() -> void:
 			["Wick's End", 1.0, 0.50, Vector2.ZERO, "fast travel to lit beacons and towns (T)", {"play": "travel", "wait": 100}],
 			["Wick's End", 2.0, 0.50, Vector2.ZERO, "the game saves and loads", {"play": "savetest", "wait": 100}],
 		]
+	if a.size() > 2 and a[2] == "base":
+		# Claude, 2026-12-07: your land at the Homestead: claimed, a plot's menu, built up, and its buildings in use
+		_film_list = [
+			["Homestead", 0.8, 0.40, Vector2.ZERO, "the Homestead claimed: staked plots", {"base": "claim", "wait": 260}],
+			["Homestead", 1.0, 0.40, Vector2.ZERO, "a plot's build menu", {"base": "menu", "wait": 200}],
+			["Homestead", 0.7, 0.42, Vector2.ZERO, "the land built up: cabin, well, stall, stash, forge, windmill, tower, chapel, trophies", {"base": "built", "wait": 260}],
+			["Homestead", 0.7, 0.80, Vector2.ZERO, "your land at dusk", {"base": "built", "wait": 200}],
+			["Homestead", 1.0, 0.42, Vector2.ZERO, "the Forge: reforge gear", {"base": "forge", "wait": 200}],
+			["Homestead", 1.0, 0.42, Vector2.ZERO, "the Stash Tent", {"base": "stash", "wait": 200}],
+			["Homestead", 1.0, 0.42, Vector2.ZERO, "the Windmill's gold", {"base": "mill", "wait": 200}],
+			["Homestead", 1.0, 0.42, Vector2.ZERO, "the Chapel: take back stat points", {"base": "chapel", "wait": 200}],
+		]
 	if a.size() > 2 and a[2] == "deep":
 		# Claude, 2026-12-07: the harder dungeons: a dread door, traps, the ambush, the sealed hall and its key, an
 		# elite's affixes, the shrine, the boss calling help and going enraged
@@ -1549,6 +1570,9 @@ func _film_step(_delta: float) -> void:
 		_film_wait = int(s[5].get("wait", 70))
 	elif s.size() > 5 and s[5].has("sail"):
 		_film_wait = int(s[5].get("wait", 200))
+	elif s.size() > 5 and s[5].has("base"):
+		_film_wait = int(s[5].get("wait", 200))
+		combat.level = 14
 	elif s.size() > 5 and s[5].has("loot"):
 		_film_wait = int(s[5].get("wait", 120))
 		combat.level = 14
@@ -1679,6 +1703,20 @@ func _film_fight(f: Dictionary) -> bool:
 		return events.film_frame(f)
 	if f.has("look") or f.has("statmenu"):
 		hero.set_move_input(Vector2.ZERO)
+		return false
+	if f.has("base"):                               # Claude, 2026-12-07: the land, once the houses around have streamed in
+		hero.set_move_input(Vector2.ZERO)
+		if _film_wait == int(f.get("wait", 200)) - 90:
+			hero.global_position = base.centre + Vector2(0, 2.0 * T)
+			if f["base"] in ["forge", "stash", "mill", "chapel"]:
+				base.film(f["base"])
+				for p in base.plots:
+					if p["b"] == {"forge": "forge", "stash": "stash", "mill": "windmill", "chapel": "chapel"}[f["base"]]:
+						hero.global_position = p["at"] + Vector2(0, 36)
+			else:
+				base.film(f["base"])
+			cam.position = hero.global_position
+			cam.reset_smoothing()
 		return false
 	if f.has("loot"):
 		hero.set_move_input(Vector2.ZERO)
@@ -1921,7 +1959,8 @@ func _check_pier(delta: float) -> void:
 	if near.is_empty():
 		_pier_t = 0.0
 		_pier_used = false
-		_check_stall()
+		if not _check_stall() and base != null:
+			base.check()
 		return
 	if play.menu_open():
 		return
