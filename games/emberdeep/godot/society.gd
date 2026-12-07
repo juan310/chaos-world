@@ -368,6 +368,21 @@ func _req_rows(reqs: Array) -> Array:
 	return out
 
 
+## a long line said as menu rows that fit (the menu cuts a row off at its edge)
+func _lines(t: String, col: Color, n := 58) -> Array:
+	var out: Array = []
+	var cur := ""
+	for w in t.split(" "):
+		if cur != "" and cur.length() + 1 + w.length() > n:
+			out.append([cur, 0, false, "none", null, null, col])
+			cur = "   " + w
+		else:
+			cur = w if cur == "" else cur + " " + w
+	if cur != "":
+		out.append([cur, 0, false, "none", null, null, col])
+	return out
+
+
 func _all_met(reqs: Array) -> bool:
 	for r in reqs:
 		if not req_state(r)[0]:
@@ -500,7 +515,7 @@ func _rooms(cost: int) -> void:
 		var to: float = t[1]
 		opts.append([t[0], cost, true, "call", func(): _sleep_to(to)])
 	opts.append(["Back", 0, true, "call", func(): inn_menu(_menu_at)])
-	play._open("A room for the night - mended, well rested", opts)
+	play._open("A room for the night", opts)
 
 
 func _sleep_to(t: float) -> void:
@@ -632,7 +647,7 @@ func guild_menu(g: String, at: Vector2) -> void:
 	var opts: Array = []
 	var r: int = guilds.get(g, -1)
 	if r < 0:
-		opts.append(["The %s: %s" % [G["name"], G["work"]], 0, false, "none", null, null, Color(1.0, 0.85, 0.5)])
+		opts.append_array(_lines("The %s: %s" % [G["name"], G["work"]], Color(1.0, 0.85, 0.5)))
 		opts.append(["First rank: %s   (%s)" % [G["ranks"][0], G["perks"][0]], 0, false, "none", null, null, Color(0.9, 0.9, 1.0)])
 		opts.append_array(_req_rows(G["join"]))
 		opts.append(["Join the %s" % G["name"], 0, _all_met(G["join"]), "call", func(): _join(g)])
@@ -809,7 +824,7 @@ func companion_menu(k: String) -> void:
 	var c: Dictionary = COMPANIONS[k]
 	met[k] = true
 	var opts: Array = []
-	opts.append([str(c["hello"]), 0, false, "none", null, null, Color(1.0, 0.92, 0.75)])
+	opts.append_array(_lines(str(c["hello"]), Color(1.0, 0.92, 0.75)))
 	opts.append(["%s  -  %s" % [c["name"], _role_words(str(c["role"]))], 0, false, "none", null, null, Color(0.9, 0.9, 1.0)])
 	opts.append_array(_req_rows(c["req"]))
 	opts.append(["Ask %s to join you" % str(c["name"]).get_slice(" ", 0), 0, _all_met(c["req"]), "call", func(): _recruit(k)])
