@@ -787,7 +787,7 @@ func _progress(b: Dictionary) -> String:
 			return "%d / %d slain   ·   %d gold" % [b["have"], b["need"], b["gold"]]
 		_:
 			var d: Vector2 = b["target"] - hero.global_position
-			var where := "here" if main._room == null and d.length() < 6.0 * T else main._dir_words(d)
+			var where: String = "here" if main._room == null and d.length() < 6.0 * T else main._dir_words(d)
 			return "%s   ·   %d gold" % [where, b["gold"]]
 
 
