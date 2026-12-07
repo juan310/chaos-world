@@ -10,7 +10,7 @@
 #          streets and shops, and walls round it all: a tower at each corner, a line of towers down each side, plain
 #          curtain wall along the north and south with a gatehouse wherever a road comes through.
 #   port   a small square and streets on the land side, docks at the water's edge and a ship beside them.
-#   village one dirt street with the houses along it, a well on the green, gardens with fences, a barn, fields of
+#   village one dirt street with the inn and the houses along it, a well on the green, gardens with fences, a barn, fields of
 #          wheat with a scarecrow and hay, a windmill by the fields, woodpiles and carts.
 #   castle a bailey: the keep with the smithy and the stables beside it, their doors on a paved courtyard (well,
 #          statue, banners, carts, hay), a paved way south through the gatehouse, curtain wall all round with towers
@@ -19,6 +19,12 @@
 # The streets and squares go into the map as roads (paved in cities and towns, dirt elsewhere) before the ground is
 # drawn, so the ground under them is street; each street stops where the ground does (water, a cliff, another level).
 # Used by build_world.py; --plan-only there draws the layouts to review\plan_<place>.png without building the world.
+# Claude, 2026-12-07 (Sir: "the castle needs to be like the brick emoji, closed, put together"): the walls of castles
+# and cities are no longer a row of separate curtain pictures with bare gaps down the sides. Each wall is one closed
+# ring of stone-brick (WALL_FACE tiles high) that the game draws whole along all four sides (walls.gd, from the
+# "walls" this returns): towers at the corners and every so often along it, a gatehouse wherever a road crosses the
+# north or south wall, and an opening between two towers wherever one crosses the east or west wall. The wall only
+# breaks where the ground does (water, a cliff, another level).
 import math
 import numpy as np
 from scipy import ndimage
@@ -35,6 +41,7 @@ HOUSES = {   # what the streets are lined with, by share
     "village": [("h_house", 0.8), ("h_stonehouse", 0.2)],
 }
 QUOTA = {"city": 70, "town": 32, "port": 14, "village": 6}
+WALL_FACE = 3.3      # Claude, 2026-12-07: how high the drawn walls stand, in tiles (walls.gd draws them 104 px high)
 
 
 FLAT = {"city": (7, 8), "town": (3, 3), "port": (3, 3), "village": (4, 6), "castle": (7, 7), "homestead": (3, 3)}
@@ -151,6 +158,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         var.setdefault(n.rsplit("_", 1)[0], []).append(i)
     cols = {"x": [], "y": [], "piece": [], "flip": []}
     streets, done, boxes, counts = [], [], {}, {}
+    wallsegs = []                           # Claude, 2026-12-07: the walls themselves, drawn whole by the game
 
     def bw(vi):
         return sizes[vi][0] / T
@@ -370,57 +378,98 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         return int(math.ceil(0.88 * hh + sw + 1.8))
 
     # ---------------------------------------------------------------- walls (cities and castles)
-    def wall_line(y, xa, xb, lvl, gate_ok=True, hidden=()):
-        """curtain wall along y from xa to xb, a gatehouse over each road or street that crosses it (h_wall does not
-        block: its arch is the way through). The gates go first, then the curtain fills between them."""
+    def wall_runs(fixed, a, b, horiz, lvl, gaps):
+        """Claude, 2026-12-07: the stretches of a wall line from a to b that stand on its own level, clear of water
+        and cliffs and outside the gaps (gates, openings, a keep standing in the wall) -> [(start, end)]"""
+        out, cur, t, step = [], None, a, 0.25
+        while t <= b + 1e-6:
+            if horiz:
+                xi, yi = int(t), int(fixed - 0.5)
+            else:
+                xi, yi = int(fixed), int(t)
+            ok = 0 <= xi < W and 0 <= yi < H and not hard[yi, xi] and level[yi, xi] == lvl \
+                and not any(g0 <= t <= g1 for g0, g1 in gaps)
+            if ok and cur is None:
+                cur = t
+            elif not ok and cur is not None:
+                out.append((cur, t - step))
+                cur = None
+            t += step
+        if cur is not None:
+            out.append((cur, b))
+        return [(u, v) for u, v in out if v - u >= 0.75]
+
+    def crossings(cells):
+        """runs of consecutive indices where a road or street crosses a wall line -> [[i, ...], ...]"""
+        runs, cur = [], []
+        for i in cells:
+            if cur and i != cur[-1] + 1:
+                runs.append(cur)
+                cur = []
+            cur.append(i)
+        if cur:
+            runs.append(cur)
+        return runs
+
+    def wall_line(y, xa, xb, lvl, gate_ok=True, hidden=(), every=12.0):
+        """a wall along y (its foot) from xa to xb: a gatehouse over each road or street that crosses it (h_wall does
+        not block: its arch is the way through; where none fits the way is left open), a tower every so often, and
+        the wall drawn whole between them"""
         yy = int(y - 0.3)
         if not 0 <= yy < H:
             return
+        gaps = []                           # the wall runs on behind a keep (its picture covers it): no way out there
         if gate_ok:
-            xs = np.arange(math.floor(xa), math.ceil(xb))
-            cross = [int(x) for x in xs if 0 <= x < W and (road0[yy, int(x)] or street[yy, int(x)])]
-            runs, cur = [], []
-            for x in cross:
-                if cur and x != cur[-1] + 1:
-                    runs.append(cur)
-                    cur = []
-                cur.append(x)
-            if cur:
-                runs.append(cur)
-            for run in runs:
+            xs = [int(x) for x in np.arange(math.floor(xa), math.ceil(xb)) if 0 <= x < W]
+            for run in crossings([x for x in xs if road0[yy, x] or street[yy, x]]):
                 mid = (run[0] + run[-1] + 1) / 2.0
-                place("h_wall", [(mid, y), (mid + 0.5, y), (mid - 0.5, y), (mid + 1.0, y), (mid - 1.0, y)], lvl,
-                      roads_ok=True, on_street=True, box=False, free=True)
-        x = xa
-        while x < xb - 1:
-            if any(h0 <= x + 1.0 <= h1 for h0, h1 in hidden):
-                x += 1.0
+                res = place("h_wall", [(mid, y), (mid + 0.5, y), (mid - 0.5, y), (mid + 1.0, y), (mid - 1.0, y)], lvl,
+                            roads_ok=True, on_street=True, box=False, free=True)
+                if res:
+                    gaps.append((res[1] - 0.42 * bw(res[0]), res[1] + 0.42 * bw(res[0])))
+                else:
+                    gaps.append((run[0] - 0.5, run[-1] + 1.5))
+        n = int((xb - xa) // every)
+        for k in range(1, n + 1):           # towers along it, clear of the gates and the keep
+            x = xa + k * (xb - xa) / (n + 1)
+            if any(g0 - 2.5 <= x <= g1 + 2.5 for g0, g1 in gaps + [tuple(h) for h in hidden]):
                 continue
-            res = place("h_curtain", lambda vi: [(x + 0.46 * bw(vi), y), (x + 0.46 * bw(vi) + 0.5, y)], lvl, box=False, free=True)
-            if res:
-                x = res[1] + 0.46 * bw(res[0]) - 0.15
-            else:
-                x += 1.0
+            place("h_tower", [(x, y), (x + 0.5, y), (x - 0.5, y), (x + 1.0, y), (x - 1.0, y)], lvl, box=False, free=True, lane=True)
+        for u, v in wall_runs(y, xa, xb, True, lvl, gaps):
+            wallsegs.append({"h": True, "a": [round(u, 2), round(y, 2)], "b": [round(v, 2), round(y, 2)], "lvl": int(lvl)})
 
-    def tower_line(x, ya, yb, lvl, every=5.5):
-        y = ya
-        while y <= yb + 0.01:
-            place("h_tower", [(x, y), (x, y + 0.5), (x, y - 0.5), (x + 0.5, y), (x - 0.5, y)], lvl, box=False, free=True, lane=True)
+    def side_line(x, ya, yb, lvl, every=7.0):
+        """a wall down x from ya to yb: an opening between two towers wherever a road or street crosses it, towers
+        every so often, and the wall drawn whole between them"""
+        gaps = []
+        ys = [int(y) for y in np.arange(math.floor(ya), math.ceil(yb)) if 0 <= y < H]
+        cross = [y for y in ys if any(0 <= x + d < W and (road0[y, int(x + d)] or street[y, int(x + d)]) for d in (-1, 0, 1))]
+        for run in crossings(cross):
+            g0, g1 = run[0] - 0.6, run[-1] + 1.6
+            gaps.append((g0, g1))
+            place("h_tower", [(x, g0 + 0.2 - k * 0.5) for k in range(4)], lvl, box=False, free=True, roads_ok=True)
+            place("h_tower", [(x, g1 + 0.9 + k * 0.5) for k in range(4)], lvl, box=False, free=True, roads_ok=True)
+        y = ya + every
+        while y <= yb - 0.6 * every:
+            if not any(g0 - 3.0 <= y <= g1 + 3.0 for g0, g1 in gaps):
+                place("h_tower", [(x, y), (x, y + 0.5), (x, y - 0.5), (x + 0.5, y), (x - 0.5, y)], lvl, box=False, free=True, lane=True)
             y += every
+        for u, v in wall_runs(x, ya, yb, False, lvl, gaps):
+            wallsegs.append({"h": False, "a": [round(x, 2), round(u, 2)], "b": [round(x, 2), round(v, 2)], "lvl": int(lvl)})
 
     def walls(x0, y0, x1, y1, lvl, hidden=()):
-        """a wall round the box: towers at the corners and down the sides, curtain and gates along north and south.
-        Each piece only needs its footing clear: the pictures stand over the streets and roofs behind them."""
+        """one closed wall round the box (Claude, 2026-12-07): towers at the corners first, then the north and south
+        walls with their gates and the east and west walls with their openings. Each piece only needs its footing
+        clear: the pictures stand over the streets and roofs behind them."""
         for x in (x0, x1):
             place("h_tower", [(x, y1 + 0.3), (x, y1 + 0.8), (x, y1 - 0.3)], lvl, box=False, free=True, lane=True)
             place("h_tower", [(x, y0), (x, y0 - 0.5), (x, y0 + 0.5)], lvl, box=False, free=True, lane=True)
-        tw = max([bw(v) for v in var.get("h_tower", [])] or [3.0])
-        wall_line(y1 + 0.3, x0 + 0.5 * tw + 0.3, x1 - 0.5 * tw - 0.3, lvl)
-        wall_line(y0, x0 + 0.5 * tw + 0.3, x1 - 0.5 * tw - 0.3, lvl, hidden=hidden)
+        wall_line(y1 + 0.3, x0, x1, lvl)
+        wall_line(y0, x0, x1, lvl, hidden=hidden)
         th = max([bh(v) for v in var.get("h_tower", [])] or [6.0])
         step = max(7.0, 0.95 * th)          # a tower every so often, not a stack of them
         for x in (x0, x1):
-            tower_line(x, y0 + step, y1 + 0.3 - step * 0.6, lvl, step)
+            side_line(x, y0, y1 + 0.3, lvl, step)
 
     def extent(n0, skip=()):
         xs, ys = [], []
@@ -587,6 +636,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         prop("p_board", cx - 2.6, ym + hr + 1.6, lvl, 0.8)
         hb = "h_stilt" if land == "swamp" else ("h_stonehouse" if land in ("snow", "stone") else None)
         q = [hb or b for b in queue("village", QUOTA["village"])]
+        q = ["h_tavern"] + q                # Claude, 2026-12-07: every village has its inn (food, a room, rumours)
         if rng.random() < 0.6:
             back = hstreet(ym - S, cx - 0.6 * R, cx + 0.6 * R, sw - 0.3, sk, lvl, minlen=7)
             if back:
@@ -597,9 +647,17 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         order = sorted(front, key=lambda p: abs(p[0] - cx) + abs(p[1] - ym) * 0.6 + rng.uniform(0, 3))
         for base in q:
             res = place(base, order, lvl)
+            if not res and base == "h_tavern":
+                res = place(base, order, lvl, roads_ok=True)
+                if not res:
+                    log("    no room for the inn in", NAME[0], flush=True)
             if not res:
                 continue
             vi, x, y = res
+            if base == "h_tavern":
+                by_door(res, lvl, ["p_barrels", "p_crates", "p_bench"], 0.9)
+                prop("p_lamp", x + 0.46 * bw(vi) + 0.6, y + 0.6, lvl)
+                continue
             by_door(res, lvl, ["p_woodpile", "p_barrels", "p_planter"], 0.5)
             # a garden beside the house, fenced along the street
             side = 1 if rng.random() < 0.5 else -1
@@ -678,7 +736,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         cs = (slice(int(cy0), int(cy0 + cd) + 1), slice(int(cx0), int(cx1) + 1))
         if not hard[cs].any():
             paint([(cx0 + cd / 2, cy0 + cd / 2), (cx1 - cd / 2, cy0 + cd / 2)], cd, "paved")
-        wh = max([bh(v) for v in var.get("h_curtain", [])] or [5.0])
+        wh = WALL_FACE + 0.6                 # the drawn wall, not the old curtain pictures
         x0, y0, x1, y1 = cx0 - 2.5, ky - 2.2, cx1 + 2.5, cy0 + cd + 1.2 + 0.88 * wh
         gy = y1 + 4.0
         vstreet(kx, cy0 + cd - 0.5, gy + 1.0, 3.0, "paved", lvl, minlen=3)
@@ -752,7 +810,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
             if kind == "city":
                 e = extent(n0, ("h_windmill",))
                 if e:
-                    th = max([bh(v) for v in var.get("h_curtain", [])] or [5.0])
+                    th = WALL_FACE + 0.6
                     walls(e[0] - 2.0, e[1] - 0.8, e[2] + 2.0, e[3] + 2.8 + 0.88 * th, lvl)
                     taken[max(0, int(e[1] - 1)):int(e[3] + 3.8 + 0.88 * th), max(0, int(e[0] - 4)):int(e[2] + 4)] = True
         done.append(name)
@@ -761,4 +819,5 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
             boxes[name] = e
         log("  %-9s %-24s %3d pieces %2d streets" % (kind, name, len(cols["x"]) - n0, len(streets) - s0), flush=True)
     log("settlements", len(done), "pieces", len(cols["x"]), "streets", len(streets), dict(sorted(counts.items())), flush=True)
-    return {"streets": streets, "cols": cols, "taken": taken, "done": done, "boxes": boxes}
+    log("walls", len(wallsegs), "stretches", round(sum(abs(w["b"][0] - w["a"][0]) + abs(w["b"][1] - w["a"][1]) for w in wallsegs)), "tiles", flush=True)
+    return {"streets": streets, "cols": cols, "taken": taken, "done": done, "boxes": boxes, "walls": wallsegs}

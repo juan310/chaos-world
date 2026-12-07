@@ -1317,9 +1317,7 @@ func _process(delta: float) -> void:
 	var hc := cell_at(main.hero.global_position + Vector2(0, -4))
 	var g = -1
 	if not main.indoors():
-		g = _roof_group.get(hc, -1)
-		if g == -1:
-			g = _roof_group.get(hc + Vector2i.UP, -1)
+		g = _roof_group.get(hc, -1)        # Claude, 2026-12-07: only under it, not standing at the door outside
 	if g != _faded:
 		_faded = g
 		_roof_layer.queue_redraw()

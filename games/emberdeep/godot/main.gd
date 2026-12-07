@@ -33,6 +33,7 @@ const DUNGEON_AT := Vector2(-90000.0, -60000.0)
 const Events = preload("res://events.gd")      # Claude, 2026-12-07: world events (Gloam rifts at night)
 const Touch = preload("res://touch.gd")        # Claude, 2026-12-07: phone controls
 const Base = preload("res://base.gd")          # Claude, 2026-12-07: your land at the Homestead, and what you build
+const Walls = preload("res://walls.gd")        # Claude, 2026-12-07: castle and city walls, drawn whole
 const DIR := "res://world/ashen_world/"
 const DAY_LEN := 600.0
 const ZOOMS := [0.25, 0.5, 1.0, 2.0, 3.0]
@@ -195,6 +196,7 @@ var play                          # Claude, 2026-12-07: the things to do (play.g
 var _dun = null                   # Claude, 2026-12-07: the dungeon the party is down in (dungeon.gd)
 var base                          # Claude, 2026-12-07: your land (base.gd)
 var events                        # Claude, 2026-12-07: world events (events.gd)
+var walls                         # Claude, 2026-12-07: the castle and city walls (walls.gd)
 var touch                         # Claude, 2026-12-07: phone controls (touch.gd)
 var _dun_door: Array = []         # the cave mouth or crypt door they went down by
 var _dun_zoom := 1.0
@@ -247,6 +249,9 @@ func _ready() -> void:
 	_darkness()
 	_make_lights()
 	_spawn_party()
+	walls = Walls.new()                              # Claude, 2026-12-07: one closed ring of brick round each castle
+	add_child(walls)
+	walls.setup(self, ed.get("walls", []))
 	_make_hud()
 	base = Base.new()                                # (before the game loads: the save holds your land)
 	add_child(base)
@@ -1733,6 +1738,8 @@ func _film_fight(f: Dictionary) -> bool:
 				hero.global_position = base.film_at({"forge": "forge", "stash": "stash", "mill": "windmill", "chapel": "chapel"}[f["base"]]) + Vector2(0, 36)
 			elif f["base"] in ["inside", "night"]:
 				hero.global_position = base.film_at("rest") + Vector2(0, 40)
+			elif f["base"] in ["built", "menu"]:            # Claude, 2026-12-07: outside, before the door
+				hero.global_position = base.film_at("rest") + Vector2(2.0 * T, 6.6 * T)
 			elif f["base"] == "chop":
 				hero.global_position = base.builder.film_chop()
 			cam.position = hero.global_position

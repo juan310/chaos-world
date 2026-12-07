@@ -162,7 +162,15 @@ func _status(k: String) -> String:
 			return "%d gold waiting" % mill_gold()
 		"stash":
 			return "%d / %d kept" % [stash.size(), STASH_MAX]
-	return str(BUILDS[k][3])
+		"cabin", "rest":                   # Claude, 2026-12-07: the furniture's uses have no BUILDS row
+			return "sleep till morning, save"
+		"warm":
+			return "warm yourself"
+		"lookout":
+			return "see the land around"
+		"brew":
+			return "a hot brew"
+	return str(BUILDS[k][5]) if BUILDS.has(k) else ""
 
 
 # ------------------------------------------------------------------------------------------------ using them
