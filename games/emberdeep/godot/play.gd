@@ -1,0 +1,1004 @@
+extends Node2D
+## Claude, 2026-12-07: the things to do in Emberdeep's open world, kept easy to read at a glance.
+##   * every foe drops gold; coins hop out and fly to the hero. Elites and bosses drop more, and sometimes a potion
+##   * healing potions: H (pad: D-pad up) heals 45%. Carry five; buy them at inns and chapels, find them in chests
+##   * the smith makes your blade (+15% damage a step) and armour (+12 health, less harm a step) better for gold
+##   * the innkeeper offers bounties: hunt so many of a foe, find a place, slay a named elite, face the dragon.
+##     A bounty pays the moment it is done - no walking back. The tracker sits under the map; an arrow points the way
+##   * treasure chests wait at lairs, landmarks, castles, dungeons and crypts: walk into one to open it
+##   * shrines bless you (+5 health for good), beacons light as you pass (you rise at the nearest lit one),
+##     and every place you explore gives experience
+##   * the journal (Tab, pad Back) counts it all: bounties, shrines, chests, beacons, places, dragons
+
+const POTION_COST := 20
+const ROOM_COST := 10
+const HONE_COST := 15
+const BLESS_COST := 10
+const RUMOUR_COST := 5
+const MAX_BOUNTIES := 3
+const GOLD := Color(1.0, 0.82, 0.3)
+const FIND_KINDS := ["dungeon", "crypt", "castle", "landmark", "lighthouse", "village", "town", "port", "city"]
+const CHEST_KINDS := ["lair", "landmark", "castle", "dungeon", "crypt"]
+const PLURAL := {"rat": "rats", "bat": "bats", "skel": "skeletons", "shade": "shades", "cultist": "cultists",
+	"knight": "hollow knights", "ratking": "rat kings"}
+const ELITE_NAMES := ["Grimtooth", "Old Gnaw", "Ser Hollowmere", "the Ashen Squire", "Mother Mange", "Rustjaw",
+	"Ser Wick the Drowned", "Bonelord Kael", "the Lantern-Eater", "Ser Gallow", "Fleabane", "the Mire Baron"]
+
+var main
+var combat
+var hero
+var world
+var T := 32.0
+var gold := 30
+var potions := 3
+var potion_max := 5
+var blade := 0
+var armour := 0
+var bounties: Array = []           # Dictionaries: type, title, gold, xp, and per type: kind/need/have, target/radius, name/node
+var bounties_done := 0
+var shrines := 0
+var visited := {}                  # place name -> true (explored, blessed or lit)
+var lit := {}                      # beacon name -> position
+var chests_open := {}              # place name -> true
+var dragons := 0
+var totals := {"shrine": 0, "beacon": 0, "chest": 0, "place": 0}
+var _places: Array = []            # [name, kind, pos px, radius px, region]
+var _coins: Array = []
+var _gold_pop := 0
+var _gold_pop_t := 0.0
+var _chests := {}                  # place name -> Chest node
+var _chest_at := {}                # place name -> where its chest stands
+var _given := {}                   # places already used for a bounty
+var _menu_open := false
+var _menu_title := ""
+var _menu: Array = []              # [label, cost, enabled, action, arg]
+var _menu_i := 0
+var _menu_rects: Array = []
+var _menu_at := Vector2.ZERO
+var _journal := false
+var _hud: Control
+var _drink_cd := 0.0
+var _tick := 0.0
+var _banner_t := 0.0
+var _banner_a := ""
+var _banner_b := ""
+var _glow: Texture2D
+var _add: CanvasItemMaterial
+var _dragon_paid := false
+
+
+func setup(m) -> void:
+	main = m
+	combat = m.combat
+	hero = m.hero
+	world = m.world
+	T = m.T
+	_add = CanvasItemMaterial.new()
+	_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glow = _soft_dot(12)
+	for p in m.ed.get("places", []):
+		var kind := str(p["kind"])
+		var reg := int(p.get("region", 1))
+		_places.append([str(p["name"]), kind, Vector2(float(p["x"]), float(p["y"])) * T, float(p.get("radius", 3)) * T, reg])
+		if kind == "shrine":
+			totals["shrine"] += 1
+		elif kind == "beacon":
+			totals["beacon"] += 1
+		elif not (kind in ["start", "homestead"]):
+			totals["place"] += 1
+		if kind in CHEST_KINDS:
+			totals["chest"] += 1
+	var layer := CanvasLayer.new()
+	layer.layer = 6
+	add_child(layer)
+	_hud = Control.new()
+	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hud.draw.connect(_draw_hud)
+	layer.add_child(_hud)
+	combat.killed.connect(_on_killed)
+	# the first thing to do, given at once: a small hunt near home
+	var reg0: int = m._region_at(hero.global_position)
+	_add_bounty(_hunt(m._kind_for(reg0, 0), 5, _region_level(reg0)))
+
+
+func _soft_dot(r: int) -> Texture2D:
+	var n := r * 2 + 1
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x - r, y - r).length() / (float(r) + 0.5)
+			var a := clampf(1.0 - d, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a * a))
+	return ImageTexture.create_from_image(img)
+
+
+func _region_level(reg: int) -> int:
+	for r in main.ed.get("regions", []):
+		if int(r["id"]) == reg:
+			return maxi(1, int(r["levels"][0]))
+	return 1
+
+
+func _say(t: String) -> void:
+	main._say(t)
+
+
+func menu_open() -> bool:
+	return _menu_open or _journal
+
+
+# ------------------------------------------------------------------------------------------------ every frame
+func _process(delta: float) -> void:
+	if main == null:
+		return
+	_drink_cd = maxf(0.0, _drink_cd - delta)
+	_banner_t = maxf(0.0, _banner_t - delta)
+	if _gold_pop_t > 0.0:
+		_gold_pop_t -= delta
+		if _gold_pop_t <= 0.0 and _gold_pop > 0:
+			combat.number(hero.global_position + Vector2(0, -60), "+%d gold" % _gold_pop, GOLD, false)
+			_gold_pop = 0
+	_update_coins(delta)
+	_tick -= delta
+	if _tick <= 0.0:
+		_tick = 0.25
+		if main._room == null:
+			_check_places()
+			_update_chests()
+			_update_bounties()
+	_hud.queue_redraw()
+
+
+# ------------------------------------------------------------------------------------------------ gold and potions
+class Coin extends Node2D:
+	var vel := Vector2.ZERO
+	var h := 0.0
+	var vh := 0.0
+	var value := 1
+	var t := 0.0
+	var potion := false
+
+	func _draw() -> void:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.4))
+		draw_circle(Vector2.ZERO, 5.0 if potion else 4.0, Color(0, 0, 0, 0.35))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var y := -h
+		if potion:
+			draw_circle(Vector2(0, y - 6), 5.5, Color(0.12, 0.02, 0.03))
+			draw_circle(Vector2(0, y - 6), 4.5, Color(0.9, 0.16, 0.2))
+			draw_rect(Rect2(-1.5, y - 14, 3, 4), Color(0.75, 0.62, 0.5))
+			draw_circle(Vector2(-1.5, y - 7.5), 1.4, Color(1.0, 0.7, 0.7))
+		else:
+			draw_circle(Vector2(0, y - 4), 4.5, Color(0.35, 0.2, 0.02))
+			draw_circle(Vector2(0, y - 4), 3.6, Color(1.0, 0.78, 0.22))
+			draw_circle(Vector2(-1, y - 5), 1.4, Color(1.0, 0.97, 0.7))
+
+
+## coins (and maybe a potion) burst out of a fallen foe or an opened chest
+func spill(at: Vector2, value: int, potion: bool) -> void:
+	var n := clampi(int(value / 3.0), 1, 14)
+	var left := value
+	for i in n:
+		var v := int(left / float(n - i))
+		left -= v
+		_coin(at, maxi(1, v), false)
+	if potion:
+		_coin(at, 0, true)
+
+
+func _coin(at: Vector2, v: int, potion: bool) -> void:
+	var c := Coin.new()
+	c.value = v
+	c.potion = potion
+	c.position = at + Vector2(randf_range(-6, 6), randf_range(-3, 3))
+	var a := randf() * TAU
+	c.vel = Vector2(cos(a), sin(a) * 0.6) * randf_range(40.0, 120.0)
+	c.h = 10.0
+	c.vh = randf_range(150.0, 230.0)
+	var g := Sprite2D.new()                     # a glint above the dark, so loot reads at night
+	g.texture = _glow
+	g.material = _add
+	g.modulate = Color(1.0, 0.35, 0.3, 0.55) if potion else Color(1.0, 0.8, 0.35, 0.5)
+	g.z_as_relative = false
+	g.z_index = 44
+	g.position = Vector2(0, -5)
+	c.add_child(g)
+	world._entities.add_child(c)
+	_coins.append(c)
+
+
+func _update_coins(delta: float) -> void:
+	var hp: Vector2 = hero.global_position
+	for i in range(_coins.size() - 1, -1, -1):
+		var c = _coins[i]
+		if not is_instance_valid(c):
+			_coins.remove_at(i)
+			continue
+		if main._room != null:
+			continue
+		c.t += delta
+		c.vh -= 560.0 * delta
+		c.h += c.vh * delta
+		if c.h < 0.0:
+			c.h = 0.0
+			c.vh = -c.vh * 0.35 if absf(c.vh) > 40.0 else 0.0
+		c.vel = c.vel.move_toward(Vector2.ZERO, 240.0 * delta)
+		var to: Vector2 = hp + Vector2(0, -8) - c.position
+		var d := to.length()
+		var want: bool = not c.potion or potions < potion_max
+		if want and c.t > 0.45 and d < 130.0:
+			c.vel = to.normalized() * clampf(700.0 - d * 3.0, 280.0, 700.0)
+			c.h = maxf(0.0, c.h - delta * 60.0)
+		c.position += c.vel * delta
+		c.get_child(0).position = Vector2(0, -5.0 - c.h)
+		if want and c.t > 0.45 and d < 16.0:
+			if c.potion:
+				potions += 1
+				combat.number(hp + Vector2(0, -60), "+1 potion", Color(1.0, 0.5, 0.5), false)
+			else:
+				gold += c.value
+				_gold_pop += c.value
+				_gold_pop_t = 0.3
+			c.queue_free()
+			_coins.remove_at(i)
+			continue
+		if c.t > 120.0:
+			c.queue_free()
+			_coins.remove_at(i)
+			continue
+		c.queue_redraw()
+
+
+func add_gold(n: int) -> void:
+	gold += n
+	combat.number(hero.global_position + Vector2(0, -60), "+%d gold" % n, GOLD, false)
+
+
+func drink() -> void:
+	if _drink_cd > 0.0 or combat.hp <= 0.0:
+		return
+	if potions <= 0:
+		_say("No potions left. Buy them at an inn or a chapel, or find them on foes and in chests.")
+		return
+	if combat.hp >= combat.hp_max:
+		_say("You are already at full health.")
+		return
+	potions -= 1
+	_drink_cd = 1.0
+	combat.heal(combat.hp_max * 0.45)
+
+
+func _on_killed(e) -> void:
+	var lvl := int(e.level)
+	var boss: bool = e.boss
+	var elite: bool = e.elite
+	var mult := 40.0 if boss else 8.0 if elite else 1.0
+	var value := int(round((2.0 + lvl) * mult * randf_range(0.8, 1.25)))
+	var pot := randi() % 100 < (100 if boss else 35 if elite else 7)
+	spill(e.global_position, value, pot)
+	var kind = e.get("kind")
+	var done: Array = []
+	for b in bounties:
+		if b["type"] == "hunt" and kind != null and str(kind) == b["kind"]:
+			b["have"] += 1
+			if b["have"] >= b["need"]:
+				done.append(b)
+		elif b["type"] == "slay" and b.get("node") == e:
+			done.append(b)
+	for b in done:
+		_complete(b)
+
+
+# ------------------------------------------------------------------------------------------------ places: explore, shrines, beacons
+func _check_places() -> void:
+	var hp: Vector2 = hero.global_position
+	for p in _places:
+		var name: String = p[0]
+		if visited.has(name):
+			continue
+		var kind: String = p[1]
+		var d: float = hp.distance_to(p[2])
+		if kind == "beacon":
+			if d < 5.0 * T:
+				visited[name] = true
+				lit[name] = p[2]
+				combat.bloom(p[2] + Vector2(0, -20), 90.0, Color(1.0, 0.6, 0.25), 0.9)
+				combat.ring(p[2], 80.0, Color(1.0, 0.7, 0.3), 0.6, 4.0)
+				_say("Beacon lit (%d / %d). If you fall, you rise at the nearest lit beacon." % [lit.size(), totals["beacon"]])
+		elif kind in ["start", "homestead"]:
+			if d < p[3] + 2.0 * T:
+				visited[name] = true
+		elif d < p[3] + 2.0 * T:
+			visited[name] = true
+			var lv := _region_level(p[4])
+			if kind == "shrine":
+				shrines += 1
+				combat.hp_max += 5.0
+				combat.hp = minf(combat.hp_max, combat.hp + 5.0)
+				combat.heal(combat.hp_max * 0.25)
+				combat.bloom(hp + Vector2(0, -24), 80.0, Color(1.0, 0.92, 0.6), 0.9)
+				_banner("SHRINE BLESSING", "%s:  +5 health for good   (shrines %d / %d)" % [name, shrines, totals["shrine"]])
+			else:
+				var xp := 12 + 5 * lv
+				var g := 5 + 2 * lv
+				combat.give_xp(xp)
+				gold += g
+				_say("Explored %s   +%d xp   +%d gold" % [name, xp, g])
+			var done: Array = []
+			for b in bounties:
+				if b["type"] == "find" and b["place"] == name:
+					done.append(b)
+			for b in done:
+				_complete(b)
+
+
+## where the fallen hero rises: the nearest town (from the game) or lit beacon, whichever is closer
+func closer_rise(from: Vector2, best: Vector2) -> Vector2:
+	var bd := from.distance_squared_to(best) if best.x >= 0.0 else 1e18
+	for k in lit:
+		var p: Vector2 = lit[k]
+		var d := from.distance_squared_to(p)
+		if d < bd:
+			bd = d
+			best = p
+	return best
+
+
+# ------------------------------------------------------------------------------------------------ treasure chests
+class Chest extends Node2D:
+	var opened := false
+	var glow: Sprite2D
+	var spr: Sprite2D
+
+	func _draw() -> void:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.4))
+		draw_circle(Vector2.ZERO, 16.0, Color(0, 0, 0, 0.35))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if spr == null:                          # no picture: a plain drawn chest
+			var c := Color(0.45, 0.27, 0.12) if not opened else Color(0.28, 0.2, 0.15)
+			draw_rect(Rect2(-14, -20, 28, 18), c)
+			draw_rect(Rect2(-14, -20, 28, 18), Color(0.12, 0.07, 0.04), false, 2.0)
+			draw_rect(Rect2(-14, -14, 28, 3), Color(0.85, 0.7, 0.3))
+			draw_rect(Rect2(-2, -16, 4, 6), Color(0.95, 0.85, 0.4))
+
+
+func _update_chests() -> void:
+	var hp: Vector2 = hero.global_position
+	for p in _places:
+		if not (p[1] in CHEST_KINDS):
+			continue
+		var name: String = p[0]
+		var d: float = hp.distance_to(p[2])
+		if d < 30.0 * T and not _chests.has(name):
+			_make_chest(p)
+		elif d > 40.0 * T and _chests.has(name):
+			if is_instance_valid(_chests[name]):
+				_chests[name].queue_free()
+			_chests.erase(name)
+	for name in _chests:
+		var c = _chests[name]
+		if not is_instance_valid(c) or c.opened:
+			continue
+		c.glow.modulate.a = 0.45 + 0.25 * sin(Time.get_ticks_msec() / 300.0)
+		if hp.distance_to(c.position) < 30.0:
+			_open_chest(name, c)
+
+
+func _make_chest(p: Array) -> void:
+	var name: String = p[0]
+	if not _chest_at.has(name):
+		var t := Vector2i(int(p[2].x / T), int(p[2].y / T + p[3] / T * 0.5 + 2.0))
+		var ft: Vector2i = world._free_tile(t)
+		_chest_at[name] = (Vector2(ft) + Vector2(0.5, 0.8)) * T if ft.x >= 0 else p[2]
+	var c := Chest.new()
+	c.position = _chest_at[name]
+	c.opened = chests_open.has(name)
+	if main._int_atlas != null and main._int_rects.has("i_chest"):
+		var r: Array = main._int_rects["i_chest"]
+		var at := AtlasTexture.new()
+		at.atlas = main._int_atlas
+		at.region = Rect2(r[0], r[1], r[2], r[3])
+		var s := Sprite2D.new()
+		s.texture = at
+		s.centered = false
+		s.scale = Vector2(1.3, 1.3)
+		s.position = Vector2(-r[2] * 0.65, -r[3] * 1.3 + 2.0).round()
+		c.add_child(s)
+		c.spr = s
+	var g := Sprite2D.new()
+	g.texture = _glow
+	g.material = _add
+	g.scale = Vector2(2.4, 2.4)
+	g.modulate = Color(1.0, 0.8, 0.35, 0.6)
+	g.z_as_relative = false
+	g.z_index = 44
+	g.position = Vector2(0, -14)
+	g.visible = not c.opened
+	c.add_child(g)
+	c.glow = g
+	if c.opened:
+		c.modulate = Color(0.55, 0.5, 0.5)
+	world._entities.add_child(c)
+	_chests[name] = c
+
+
+func _open_chest(name: String, c) -> void:
+	c.opened = true
+	chests_open[name] = true
+	c.glow.visible = false
+	c.modulate = Color(0.55, 0.5, 0.5)
+	c.queue_redraw()
+	var lv := 1
+	for p in _places:
+		if p[0] == name:
+			lv = _region_level(p[4])
+	var value := int((15.0 + 7.0 * lv) * randf_range(0.9, 1.4))
+	spill(c.position + Vector2(0, -8), value, randf() < 0.5)
+	var xp := 8 + 4 * lv
+	combat.give_xp(xp)
+	combat.bloom(c.position + Vector2(0, -14), 60.0, GOLD, 0.6)
+	combat.burst(c.position + Vector2(0, -10), GOLD, 18, 20.0, true)
+	_say("Treasure!  +%d xp   (chests %d / %d)" % [xp, chests_open.size(), totals["chest"]])
+
+
+# ------------------------------------------------------------------------------------------------ bounties
+func _hunt(kind: String, need: int, lv: int) -> Dictionary:
+	return {"type": "hunt", "kind": kind, "need": need, "have": 0, "title": "Hunt %d %s" % [need, PLURAL.get(kind, kind + "s")],
+		"gold": int(need * (3 + lv) * 1.5) + 20, "xp": need * (8 + 3 * lv)}
+
+
+func _add_bounty(b: Dictionary) -> void:
+	bounties.append(b)
+	if b.has("place"):
+		_given[b["place"]] = true
+	if b.has("target"):
+		main.minimap.reveal(b["target"], 6.0)
+	_say("New bounty: %s   (reward %d gold)" % [b["title"], b["gold"]])
+
+
+func offers(at: Vector2) -> Array:
+	var out: Array = []
+	var reg: int = main._region_at(at)
+	var lv := _region_level(reg)
+	var kind: String = main._kind_for(reg, randi() % 3)
+	if kind == "warden":
+		kind = "skel"
+	out.append(_hunt(kind, 5 + randi() % 5, lv))
+	var best: Array = []
+	var bd := 1e18
+	for p in _places:
+		if not (p[1] in FIND_KINDS) or visited.has(p[0]) or _given.has(p[0]):
+			continue
+		var d: float = at.distance_to(p[2])
+		if d > 25.0 * T and d < bd:
+			bd = d
+			best = p
+	if not best.is_empty():
+		var plv := _region_level(best[4])
+		out.append({"type": "find", "title": "Find %s" % best[0], "place": best[0], "target": best[2],
+			"gold": 30 + int(bd / T * 0.4) + 10 * plv, "xp": 30 + 10 * plv})
+	best = []
+	bd = 1e18
+	for p in _places:
+		if p[1] != "lair" or _given.has(p[0]):
+			continue
+		var d: float = at.distance_to(p[2])
+		if d > 30.0 * T and d < bd:
+			bd = d
+			best = p
+	if not best.is_empty():
+		var elv := _region_level(best[4]) + 3
+		var ek := "ratking" if best[4] in [1, 2, 6] else "knight"
+		var nm: String = ELITE_NAMES[(bounties_done + best[0].length()) % ELITE_NAMES.size()]
+		var ft: Vector2i = world._free_tile(Vector2i(int(best[2].x / T), int(best[2].y / T)))
+		var tp: Vector2 = (Vector2(ft) + Vector2(0.5, 0.5)) * T if ft.x >= 0 else best[2]
+		out.append({"type": "slay", "title": "Slay %s" % nm, "name": nm, "kind": ek, "level": elv, "place": best[0],
+			"target": tp, "gold": 80 + 25 * elv, "xp": 60 + 20 * elv})
+	if combat.level >= 10 and main._dragon_done == "" and not _has("dragon"):
+		var rk: Dictionary = world.place("Rimecrown Keep")
+		if not rk.is_empty():
+			out.append({"type": "dragon", "title": "Face Hoarwing at Rimecrown Keep", "target": Vector2(rk["x"], rk["y"]),
+				"gold": 500, "xp": 400})
+	return out
+
+
+func _has(t: String) -> bool:
+	for b in bounties:
+		if b["type"] == t:
+			return true
+	return false
+
+
+func _update_bounties() -> void:
+	var hp: Vector2 = hero.global_position
+	var done: Array = []
+	for b in bounties:
+		match str(b["type"]):
+			"slay":
+				var n = b.get("node")
+				var d: float = hp.distance_to(b["target"])
+				if (n == null or not is_instance_valid(n)) and d < 32.0 * T:
+					b["node"] = _spawn_elite(b)
+				elif n != null and is_instance_valid(n) and not n.dead and d > 60.0 * T and n.state in ["wander", "return"]:
+					n.queue_free()
+					b["node"] = null
+			"dragon":
+				if main._dragon_done != "":
+					done.append(b)
+	if main._dragon_done != "" and not _dragon_paid:
+		_dragon_paid = true
+		dragons += 1
+	for b in done:
+		_complete(b)
+
+
+func _spawn_elite(b: Dictionary):
+	var e = main._spawn_enemy(str(b["kind"]), b["target"], int(b["level"]))
+	e.display_name = str(b["name"])
+	e.hp_max *= 2.0
+	e.hp = e.hp_max
+	e.dmg *= 1.25
+	e.modulate = Color(1.15, 1.0, 0.85)
+	var holder := Node2D.new()
+	holder.position = Vector2(0, -e.body_h - 22.0)
+	holder.scale = Vector2(0.5, 0.5)
+	holder.z_as_relative = false
+	holder.z_index = 45
+	var l := Label.new()
+	l.text = str(b["name"])
+	l.add_theme_font_size_override("font_size", 26)
+	l.add_theme_color_override("font_color", Color(1.0, 0.75, 0.35))
+	l.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.02))
+	l.add_theme_constant_override("outline_size", 8)
+	l.size = Vector2(400, 36)
+	l.position = Vector2(-200, -18)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	holder.add_child(l)
+	e.add_child(holder)
+	return e
+
+
+func _complete(b: Dictionary) -> void:
+	if not bounties.has(b):
+		return
+	bounties.erase(b)
+	bounties_done += 1
+	gold += int(b["gold"])
+	combat.give_xp(int(b["xp"]))
+	combat.ring(hero.global_position + Vector2(0, -20), 120.0, GOLD, 0.7, 5.0)
+	combat.bloom(hero.global_position + Vector2(0, -24), 70.0, GOLD, 0.7)
+	_banner("BOUNTY COMPLETE", "%s   +%d gold   +%d xp" % [b["title"], b["gold"], b["xp"]])
+	if bounties.is_empty():
+		_say("No bounties left - ask at any tavern for more.")
+
+
+func _banner(a: String, b: String) -> void:
+	_banner_a = a
+	_banner_b = b
+	_banner_t = 4.0
+
+
+# ------------------------------------------------------------------------------------------------ shops (menus)
+## the keepers: the innkeeper (rooms, bounties, potions, rumours), the smith (honing, blade, armour), the priest
+func shop(who: String, at: Vector2) -> void:
+	_menu_at = at
+	match who:
+		"inn":
+			_open("The innkeeper", [["Rent a room and sleep", ROOM_COST, true, "sleep", null],
+				["Take a bounty", 0, bounties.size() < MAX_BOUNTIES, "bounties", null],
+				["Buy a healing potion", POTION_COST, potions < potion_max, "potion", null],
+				["Hear a rumour", RUMOUR_COST, true, "rumour", null], ["Leave", 0, true, "leave", null]])
+		"smith":
+			var bc := blade_cost()
+			var ac := armour_cost()
+			_open("The smith", [["Better blade:  +%d  ->  +%d   (+15%% damage)" % [blade, blade + 1], bc, true, "blade", null],
+				["Better armour:  +%d  ->  +%d   (+12 health)" % [armour, armour + 1], ac, true, "armour", null],
+				["Hone your blade  (+25%% damage, 5 minutes)", HONE_COST, true, "hone", null], ["Leave", 0, true, "leave", null]])
+		"priest":
+			_open("The priest", [["Ask a blessing  (full health, less harm)", BLESS_COST, true, "bless", null],
+				["Buy a healing potion", POTION_COST, potions < potion_max, "potion", null], ["Leave", 0, true, "leave", null]])
+
+
+func blade_cost() -> int:
+	return 40 * (blade + 1) * (blade + 2)
+
+
+func armour_cost() -> int:
+	return 30 * (armour + 1) * (armour + 2)
+
+
+func _open(title: String, opts: Array) -> void:
+	_menu_title = title
+	_menu = opts
+	_menu_i = 0
+	_menu_open = true
+
+
+func _choose(i: int) -> void:
+	if i < 0 or i >= _menu.size():
+		return
+	var o: Array = _menu[i]
+	var cost: int = o[1]
+	if not o[2]:
+		if o[3] == "potion":
+			_say("Your potion belt is full (%d)." % potion_max)
+		elif o[3] == "bounties":
+			_say("You carry %d bounties already - finish one first." % MAX_BOUNTIES)
+		return
+	if cost > gold:
+		_say("Not enough gold - that costs %d, you have %d." % [cost, gold])
+		return
+	gold -= cost
+	_menu_open = false
+	match str(o[3]):
+		"sleep":
+			main._sleep(true)
+		"bounties":
+			var offs := offers(_menu_at)
+			var opts: Array = []
+			for b in offs:
+				opts.append([b["title"] + "   (%d gold)" % b["gold"], 0, true, "take", b])
+			opts.append(["Leave", 0, true, "leave", null])
+			_open("Bounties", opts)
+		"take":
+			_add_bounty(o[4])
+		"potion":
+			potions += 1
+			_say("A healing potion (%d / %d). Drink it with H." % [potions, potion_max])
+		"rumour":
+			_say("The innkeeper leans in: " + main._rumour())
+		"blade":
+			blade += 1
+			combat.blade_mult = 1.0 + 0.15 * blade
+			combat.sparks(hero.global_position + Vector2(0, -30), Vector2.UP, Color(1.0, 0.7, 0.3), 16, 0.9)
+			_banner("BLADE +%d" % blade, "+%d%% damage" % (15 * blade))
+		"armour":
+			armour += 1
+			combat.hp_max += 12.0
+			combat.hp = combat.hp_max
+			combat.harm_mult = maxf(0.6, 1.0 - 0.05 * armour)
+			_banner("ARMOUR +%d" % armour, "+%d health, %d%% less harm" % [12 * armour, int(round((1.0 - combat.harm_mult) * 100.0))])
+		"hone":
+			combat.honed_t = 300.0
+			combat.sparks(hero.global_position + Vector2(0, -30), Vector2.UP, Color(1.0, 0.7, 0.3), 14, 0.8)
+			_say("The smith hones your blade: +25% damage for five minutes.")
+		"bless":
+			combat.hp = combat.hp_max
+			combat.ember = 100.0
+			hero.chill_t = 0.0
+			combat.ward_t = 300.0
+			combat.bloom(hero.global_position + Vector2(0, -24), 70.0, Color(1.0, 0.92, 0.6), 0.8)
+			_say("A blessing of the old sun: mended, and a fifth less harm for five minutes.")
+
+
+## keys and buttons: menus and the journal take them first; H drinks, Tab opens the journal. True when used here.
+func handle_input(e: InputEvent) -> bool:
+	if _menu_open:
+		var n := _menu.size()
+		if e is InputEventKey and e.pressed:
+			match e.keycode:
+				KEY_W, KEY_UP:
+					_menu_i = (_menu_i - 1 + n) % n
+				KEY_S, KEY_DOWN:
+					_menu_i = (_menu_i + 1) % n
+				KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J:
+					if not e.echo:
+						_choose(_menu_i)
+				KEY_ESCAPE, KEY_Q, KEY_BACKSPACE, KEY_TAB:
+					_menu_open = false
+				_:
+					var k: int = e.keycode - KEY_1
+					if k >= 0 and k < n and not e.echo:
+						_choose(k)
+			return true
+		if e is InputEventJoypadButton and e.pressed:
+			match e.button_index:
+				JOY_BUTTON_DPAD_UP:
+					_menu_i = (_menu_i - 1 + n) % n
+				JOY_BUTTON_DPAD_DOWN:
+					_menu_i = (_menu_i + 1) % n
+				JOY_BUTTON_A, JOY_BUTTON_X:
+					_choose(_menu_i)
+				JOY_BUTTON_B, JOY_BUTTON_BACK:
+					_menu_open = false
+			return true
+		if e is InputEventMouseMotion or e is InputEventMouseButton:
+			var mp: Vector2 = e.position
+			for i in _menu_rects.size():
+				if (_menu_rects[i] as Rect2).has_point(mp):
+					_menu_i = i
+					if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+						_choose(i)
+			return e is InputEventMouseButton
+		return false
+	if _journal:
+		if (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventJoypadButton and e.pressed) \
+				or (e is InputEventMouseButton and e.pressed):
+			_journal = false
+			return true
+		return false
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode == KEY_H:
+			drink()
+			return true
+		if e.keycode == KEY_TAB:
+			_journal = true
+			return true
+	if e is InputEventJoypadButton and e.pressed:
+		if e.button_index == JOY_BUTTON_DPAD_UP:
+			drink()
+			return true
+		if e.button_index == JOY_BUTTON_BACK:
+			_journal = true
+			return true
+	return false
+
+
+# ------------------------------------------------------------------------------------------------ the HUD
+func _draw_hud() -> void:
+	var c := _hud
+	var f := ThemeDB.fallback_font
+	var vp := c.get_viewport_rect().size
+	# gold and potions, beside the health bar
+	var x := 322.0
+	var y := vp.y - 112.0
+	c.draw_circle(Vector2(x + 9, y + 8), 8.0, Color(0.35, 0.2, 0.02))
+	c.draw_circle(Vector2(x + 9, y + 8), 6.5, GOLD)
+	c.draw_circle(Vector2(x + 7, y + 6), 2.2, Color(1.0, 0.97, 0.7))
+	c.draw_string(f, Vector2(x + 24, y + 15), str(gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.9, 0.6))
+	y += 26.0
+	c.draw_circle(Vector2(x + 9, y + 10), 7.5, Color(0.12, 0.02, 0.03))
+	c.draw_circle(Vector2(x + 9, y + 10), 6.2, Color(0.9, 0.16, 0.2) if potions > 0 else Color(0.35, 0.2, 0.2))
+	c.draw_rect(Rect2(x + 7, y - 1, 4, 5), Color(0.75, 0.62, 0.5))
+	c.draw_string(f, Vector2(x + 24, y + 16), "%d / %d   H" % [potions, potion_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
+		Color(1.0, 0.8, 0.8) if potions > 0 else Color(0.6, 0.5, 0.5))
+	if blade > 0 or armour > 0:
+		c.draw_string(f, Vector2(x, y + 40), "blade +%d   armour +%d" % [blade, armour], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.82, 0.8))
+	# the bounty tracker, under the map
+	var tx := vp.x - 330.0
+	var ty := 268.0
+	c.draw_string(f, Vector2(tx, ty), "BOUNTIES", HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(1.0, 0.8, 0.45))
+	ty += 22.0
+	if bounties.is_empty():
+		c.draw_string(f, Vector2(tx, ty), "none - ask at a tavern", HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(0.75, 0.72, 0.72))
+		ty += 20.0
+	for b in bounties:
+		c.draw_string(f, Vector2(tx, ty), str(b["title"]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 16, Color(1.0, 0.95, 0.85))
+		ty += 18.0
+		c.draw_string(f, Vector2(tx, ty), _progress(b), HORIZONTAL_ALIGNMENT_RIGHT, 316, 13, Color(0.8, 0.85, 0.95))
+		ty += 22.0
+	c.draw_string(f, Vector2(tx, ty), "Tab  journal", HORIZONTAL_ALIGNMENT_RIGHT, 316, 12, Color(0.65, 0.62, 0.62))
+	if main._room == null:
+		_draw_arrow(c, f, vp)
+	if _banner_t > 0.0:
+		var a := clampf(_banner_t / 0.6, 0.0, 1.0) * clampf((4.0 - _banner_t) / 0.25, 0.0, 1.0)
+		c.draw_string(f, Vector2(0, vp.y * 0.30), _banner_a, HORIZONTAL_ALIGNMENT_CENTER, vp.x, 40, Color(1.0, 0.85, 0.4, a))
+		c.draw_string(f, Vector2(0, vp.y * 0.30 + 34), _banner_b, HORIZONTAL_ALIGNMENT_CENTER, vp.x, 20, Color(1.0, 0.95, 0.85, a))
+	if _menu_open:
+		_draw_menu(c, f, vp)
+	elif _journal:
+		_draw_journal(c, f, vp)
+
+
+func _progress(b: Dictionary) -> String:
+	match str(b["type"]):
+		"hunt":
+			return "%d / %d slain   ·   %d gold" % [b["have"], b["need"], b["gold"]]
+		_:
+			var d: Vector2 = b["target"] - hero.global_position
+			var where := "here" if main._room == null and d.length() < 6.0 * T else main._dir_words(d)
+			return "%s   ·   %d gold" % [where, b["gold"]]
+
+
+## the way to the first bounty that has a place: an arrow at the screen's edge, or a marker over it when in sight
+func _draw_arrow(c: Control, f: Font, vp: Vector2) -> void:
+	var tgt := Vector2.INF
+	for b in bounties:
+		if b.has("target"):
+			tgt = b["target"]
+			var n = b.get("node")
+			if n != null and is_instance_valid(n) and not n.dead:
+				tgt = n.global_position
+			break
+	if tgt == Vector2.INF:
+		return
+	var xf: Transform2D = c.get_viewport().get_canvas_transform()
+	var sp: Vector2 = xf * tgt
+	var r := Rect2(Vector2(70, 70), vp - Vector2(140, 200))
+	var pulse := 0.8 + 0.2 * sin(Time.get_ticks_msec() / 200.0)
+	if r.has_point(sp):
+		var m := sp + Vector2(0, -60.0 - 6.0 * sin(Time.get_ticks_msec() / 250.0))
+		c.draw_colored_polygon(PackedVector2Array([m + Vector2(-12, -16), m + Vector2(12, -16), m]), GOLD * pulse)
+		return
+	var mid := vp * 0.5
+	var dir := (sp - mid).normalized()
+	var k := 1e9
+	if absf(dir.x) > 0.001:
+		k = minf(k, (r.size.x * 0.5) / absf(dir.x))
+	if absf(dir.y) > 0.001:
+		k = minf(k, (r.size.y * 0.5) / absf(dir.y))
+	var at := r.get_center() + dir * k
+	var side := dir.orthogonal()
+	c.draw_colored_polygon(PackedVector2Array([at + dir * 18.0, at - dir * 10.0 + side * 13.0, at - dir * 10.0 - side * 13.0]),
+		Color(GOLD.r, GOLD.g, GOLD.b, pulse))
+	var dist := int(tgt.distance_to(hero.global_position) / T)
+	c.draw_string(f, at - dir * 34.0 + Vector2(-40, 6), "%d" % dist, HORIZONTAL_ALIGNMENT_CENTER, 80, 15, Color(1.0, 0.9, 0.7))
+
+
+func _panel(c: Control, r: Rect2) -> void:
+	c.draw_rect(r.grow(3.0), Color(0.02, 0.01, 0.02, 0.9))
+	c.draw_rect(r, Color(0.09, 0.06, 0.07, 0.94))
+	c.draw_rect(r, Color(0.75, 0.55, 0.3), false, 2.0)
+
+
+func _draw_menu(c: Control, f: Font, vp: Vector2) -> void:
+	var w := minf(640.0, vp.x - 40.0)
+	var lh := 36.0
+	var h := 70.0 + lh * _menu.size() + 30.0
+	var r := Rect2((vp.x - w) * 0.5, vp.y * 0.5 - h * 0.5, w, h)
+	_panel(c, r)
+	c.draw_string(f, r.position + Vector2(0, 36), _menu_title, HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color(1.0, 0.85, 0.5))
+	c.draw_string(f, r.position + Vector2(w - 150, 36), "gold %d" % gold, HORIZONTAL_ALIGNMENT_RIGHT, 132, 16, GOLD)
+	_menu_rects.clear()
+	for i in _menu.size():
+		var o: Array = _menu[i]
+		var row := Rect2(r.position.x + 14, r.position.y + 56 + i * lh, w - 28, lh - 4)
+		_menu_rects.append(row)
+		if i == _menu_i:
+			c.draw_rect(row, Color(0.75, 0.5, 0.2, 0.28))
+			c.draw_rect(row, Color(1.0, 0.75, 0.4, 0.8), false, 1.5)
+		var cost: int = o[1]
+		var ok: bool = o[2] and cost <= gold
+		var col := Color(1.0, 0.95, 0.85) if ok else Color(0.55, 0.52, 0.52)
+		c.draw_string(f, row.position + Vector2(10, 23), "%d   %s" % [i + 1, str(o[0])], HORIZONTAL_ALIGNMENT_LEFT, w - 150, 18, col)
+		if cost > 0:
+			c.draw_string(f, row.position + Vector2(row.size.x - 130, 23), "%d gold" % cost, HORIZONTAL_ALIGNMENT_RIGHT, 120, 17,
+				GOLD if cost <= gold else Color(0.9, 0.35, 0.3))
+	c.draw_string(f, Vector2(r.position.x, r.end.y - 12), "W/S choose    E take    Esc leave", HORIZONTAL_ALIGNMENT_CENTER, w, 13,
+		Color(0.7, 0.66, 0.62))
+
+
+func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
+	var w := minf(620.0, vp.x - 40.0)
+	var lines: Array = []
+	lines.append(["BOUNTIES", Color(1.0, 0.8, 0.45)])
+	if bounties.is_empty():
+		lines.append(["   none - ask at a tavern", Color(0.75, 0.72, 0.72)])
+	for b in bounties:
+		lines.append(["   %s  -  %s" % [b["title"], _progress(b)], Color(1.0, 0.95, 0.85)])
+	lines.append(["   finished: %d" % bounties_done, Color(0.8, 0.8, 0.85)])
+	lines.append(["", Color.WHITE])
+	lines.append(["THE WORLD", Color(1.0, 0.8, 0.45)])
+	var explored := 0
+	for p in _places:
+		if visited.has(p[0]) and not (p[1] in ["shrine", "beacon", "start", "homestead"]):
+			explored += 1
+	lines.append(["   places explored    %d / %d" % [explored, totals["place"]], Color(1.0, 0.95, 0.85)])
+	lines.append(["   shrines blessed    %d / %d   (+5 health each)" % [shrines, totals["shrine"]], Color(1.0, 0.95, 0.85)])
+	lines.append(["   beacons lit        %d / %d   (you rise at them)" % [lit.size(), totals["beacon"]], Color(1.0, 0.95, 0.85)])
+	lines.append(["   chests opened      %d / %d" % [chests_open.size(), totals["chest"]], Color(1.0, 0.95, 0.85)])
+	lines.append(["   dragons            %d / 8" % dragons, Color(1.0, 0.95, 0.85)])
+	lines.append(["", Color.WHITE])
+	lines.append(["YOU", Color(1.0, 0.8, 0.45)])
+	lines.append(["   level %d    gold %d    potions %d / %d" % [combat.level, gold, potions, potion_max], Color(1.0, 0.95, 0.85)])
+	lines.append(["   blade +%d    armour +%d    kills %d" % [blade, armour, combat.kills], Color(1.0, 0.95, 0.85)])
+	var lh := 26.0
+	var h := 64.0 + lh * lines.size() + 20.0
+	var r := Rect2((vp.x - w) * 0.5, vp.y * 0.5 - h * 0.5, w, h)
+	_panel(c, r)
+	c.draw_string(f, r.position + Vector2(0, 36), "JOURNAL", HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color(1.0, 0.85, 0.5))
+	for i in lines.size():
+		c.draw_string(f, r.position + Vector2(24, 70 + i * lh), str(lines[i][0]), HORIZONTAL_ALIGNMENT_LEFT, w - 40, 16, lines[i][1])
+
+
+# ------------------------------------------------------------------------------------------------ the film
+## for the film: open a keeper's menu, the journal, or drop loot, so the picture shows it
+func film(what: String) -> void:
+	match what:
+		"inn":
+			shop("inn", hero.global_position)
+		"bounties":
+			_menu_at = hero.global_position
+			_open("Bounties", [])
+			var opts: Array = []
+			for b in offers(hero.global_position):
+				opts.append([b["title"] + "   (%d gold)" % b["gold"], 0, true, "take", b])
+			opts.append(["Leave", 0, true, "leave", null])
+			_menu = opts
+		"take":
+			for b in offers(hero.global_position):
+				if b["type"] in ["find", "slay"]:
+					_add_bounty(b)
+		"smith":
+			gold = 140
+			shop("smith", hero.global_position)
+		"journal":
+			_journal = true
+		"close":
+			_menu_open = false
+			_journal = false
+
+
+var _film_k := 0
+
+
+func _teleport(p: Vector2) -> void:
+	var ft: Vector2i = world._free_tile(Vector2i(int(p.x / T), int(p.y / T)))
+	if ft.x >= 0:
+		p = (Vector2(ft) + Vector2(0.5, 0.5)) * T
+	hero.global_position = p
+	main.pip.global_position = p + Vector2(-30, 30)
+	main.ione.global_position = p + Vector2(30, 30)
+	main.cam.position = p
+	main.cam.reset_smoothing()
+
+
+## the film's set-up for a shot of the things to do
+func film_setup(f: Dictionary) -> void:
+	_film_k = 0
+	var hp: Vector2 = hero.global_position
+	match str(f["play"]):
+		"coins":
+			for i in 3:
+				var a := TAU * i / 3.0 + 0.5
+				main._film_pack.append(main._spawn_enemy("rat", hp + Vector2(cos(a), sin(a) * 0.7) * 70.0, 2))
+		"chest":
+			var best: Array = []
+			var bd := 1e18
+			for p in _places:
+				if p[1] in CHEST_KINDS and not chests_open.has(p[0]):
+					var d: float = hp.distance_to(p[2])
+					if d < bd:
+						bd = d
+						best = p
+			if not best.is_empty():
+				if not _chests.has(best[0]):
+					_make_chest(best)
+				_teleport(_chests[best[0]].position + Vector2(0, 80))
+		"shrine":
+			var best: Array = []
+			var bd := 1e18
+			for p in _places:
+				if p[1] == "shrine" and not visited.has(p[0]):
+					var d: float = hp.distance_to(p[2])
+					if d < bd:
+						bd = d
+						best = p
+			if not best.is_empty():
+				_teleport(best[2] + Vector2(0, best[3] + T))
+		"take":
+			film("take")
+		"elite":
+			if not _has("slay"):
+				film("take")
+			for b in bounties:
+				if b["type"] == "slay":
+					_teleport(b["target"] + Vector2(0, 7.0 * T))
+		"journal":
+			_journal = true
+
+
+## the film's autopilot for those shots: true when the picture should be taken now
+func film_frame(f: Dictionary) -> bool:
+	_film_k += 1
+	hero.set_move_input(Vector2.ZERO)
+	match str(f["play"]):
+		"coins":
+			if _film_k == 40:
+				for e in combat.enemies.duplicate():
+					if is_instance_valid(e) and not e.dead and e.global_position.distance_to(hero.global_position) < 220.0:
+						combat._strike(e, (e.global_position - hero.global_position).normalized(), {"mult": 50.0, "stop": 2})
+			return _film_k == 58
+		"shrine":
+			return _banner_t > 0.0 and _banner_t < 3.5
+	return false
+
+
+func film_info() -> Dictionary:
+	var titles: Array = []
+	for b in bounties:
+		titles.append(str(b["title"]))
+	return {"gold": gold, "potions": potions, "bounties": titles, "menu": _menu_title if _menu_open else "",
+		"options": _menu.size() if _menu_open else 0, "coins": _coins.size(), "chests": _chests.size(), "shrines": shrines,
+		"journal": _journal, "banner": _banner_a if _banner_t > 0.0 else ""}

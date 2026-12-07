@@ -53,8 +53,9 @@ const KEEPER := {"tavern": "k_innkeeper", "smithy": "k_smith", "chapel": "k_prie
 const LIGHTS := {"hearth": [190.0, Color(1.0, 0.6, 0.28), 1.0, 0.16], "candle": [110.0, Color(1.0, 0.78, 0.45), 0.75, 0.1],
 	"forge": [230.0, Color(1.0, 0.45, 0.16), 1.1, 0.22], "altar": [150.0, Color(1.0, 0.88, 0.6), 0.9, 0.05],
 	"fire": [130.0, Color(0.7, 1.0, 0.45), 0.8, 0.18]}
-const LABEL := {"rest": "Rest", "warm": "Warm yourself", "chest": "Open the chest", "inn": "Rent a room", "sharpen": "Hone your blade",
-	"bless": "Ask a blessing", "lookout": "Look out over the land", "bread": "Share the miller's bread", "brew": "Drink the brew",
+# Claude, 2026-12-07: the keepers open their shops (play.gd)
+const LABEL := {"rest": "Rest", "warm": "Warm yourself", "chest": "Open the chest", "inn": "Talk to the innkeeper",
+	"sharpen": "Talk to the smith", "bless": "Talk to the priest", "lookout": "Look out over the land", "bread": "Share the miller's bread", "brew": "Drink the brew",
 	"talk": "Talk"}
 
 var info: Dictionary

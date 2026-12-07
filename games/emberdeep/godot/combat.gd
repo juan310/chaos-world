@@ -12,6 +12,7 @@ extends Node2D
 
 signal hero_fell
 signal leveled(level)
+signal killed(e)                      # Claude, 2026-12-07: for loot and bounties
 
 const FX_Z := 44
 const TOKENS := {"melee": 2, "ranged": 2}
@@ -47,6 +48,8 @@ var ice: Array = []                   # frost on the ground (a dragon's breath):
 var _ice_layer: Node2D
 var honed_t := 0.0                    # Claude, 2026-12-06: a smith's honing (+25% damage), seconds left
 var ward_t := 0.0                     # a chapel's blessing (a fifth less harm), seconds left
+var blade_mult := 1.0                 # Claude, 2026-12-07: the smith's better blades
+var harm_mult := 1.0                  # and better armour
 
 
 func _ready() -> void:
@@ -173,7 +176,7 @@ func release_token(e) -> void:
 
 
 func hero_damage() -> float:
-	return (10.0 + 2.2 * (level - 1)) * (1.25 if honed_t > 0.0 else 1.0)
+	return (10.0 + 2.2 * (level - 1)) * (1.25 if honed_t > 0.0 else 1.0) * blade_mult
 
 
 ## the hero's blow lands on every enemy in an arc (arc 360 = all round). opts: mult, kb, stop (frames), stagger,
@@ -258,6 +261,7 @@ func _killed(e) -> void:
 	var gain: int = (6 + 3 * e.level) * (15 if e.boss else 3 if e.elite else 1)
 	number(e.global_position + Vector2(0, -e.body_h - 18), "+%d xp" % gain, Color(0.75, 0.9, 1.0), false)
 	give_xp(gain)
+	killed.emit(e)
 
 
 ## experience from anything (a kill, a found chest): levels come as it fills
@@ -281,7 +285,7 @@ func xp_need() -> int:
 func hurt_hero(dmg: float, from: Vector2) -> void:
 	if hero == null or hero.invulnerable or _iframes > 0.0 or hp <= 0.0:
 		return
-	dmg = roundf(dmg * randf_range(0.92, 1.08) * (0.8 if ward_t > 0.0 else 1.0))
+	dmg = roundf(dmg * randf_range(0.92, 1.08) * (0.8 if ward_t > 0.0 else 1.0) * harm_mult)
 	hp -= dmg
 	hurt_taken += dmg
 	last_fight = _clock

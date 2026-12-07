@@ -26,6 +26,7 @@ const Critter = preload("res://critter.gd")
 const Combat = preload("res://combat.gd")
 const Dragon = preload("res://dragon.gd")
 const Interior = preload("res://interior.gd")
+const Play = preload("res://play.gd")          # Claude, 2026-12-07: gold, potions, shops, bounties, chests, journal
 const INSIDE_AT := Vector2(-90000.0, -90000.0)    # Claude, 2026-12-06: rooms are built out here, far off the map
 const DIR := "res://world/ashen_world/"
 const DAY_LEN := 600.0
@@ -181,6 +182,7 @@ var _push_up := false             # the player pushes up (into a door)
 var _use_here: Array = []         # the use at hand inside: [stand pos, use, label, node]
 var _used_at := {}                # once-only uses (chests) and how recently others were used
 var _hint: Label
+var play                          # Claude, 2026-12-07: the things to do (play.gd)
 ## the light a building gives at night: [radius px, colour, strength, flicker, height share]
 const WINDOW := {"h_house": [112.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4], "h_stonehouse": [112.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4],
 	"h_stilt": [104.0, Color(1.0, 0.76, 0.45), 0.75, 0.1, 0.45], "h_tent": [88.0, Color(1.0, 0.62, 0.3), 0.75, 0.15, 0.3],
@@ -229,11 +231,14 @@ func _ready() -> void:
 	_make_lights()
 	_spawn_party()
 	_make_hud()
+	play = Play.new()
+	add_child(play)
+	play.setup(self)
 	_ready_done = true
 	if _film:
 		_film_setup()
 	else:
-		_say("WASD walk   Shift run   Space dash   Wheel zoom   M map   L lantern   T time   F3 info")
+		_say("WASD walk   Shift run   Space dash   J / click attack   H potion   Tab journal   M map   L lantern")
 
 
 func _img(name: String) -> Image:
@@ -436,6 +441,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if _fallen > 0.0:
 		return
+	if play != null and play.handle_input(e):     # Claude, 2026-12-07: shop menus, the journal, H for a potion
+		return
 	if e is InputEventMouseMotion:
 		_mouse_t = _now()
 	elif e is InputEventMouseButton:
@@ -561,7 +568,7 @@ func _physics_process(_delta: float) -> void:
 	if stick.length() > 0.18:                       # a round dead zone, then the push rescaled from there
 		v += stick.normalized() * inverse_lerp(0.18, 1.0, minf(stick.length(), 1.0))
 	var run := Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER)
-	if _fallen > 0.0:
+	if _fallen > 0.0 or (play != null and play.menu_open()):
 		v = Vector2.ZERO
 	_push_up = v.y < -0.5
 	hero.set_move_input(v.limit_length(1.0), run)
@@ -852,6 +859,7 @@ func _rise() -> void:
 		if d < bd:
 			bd = d
 			best = wp
+	best = play.closer_rise(hp, best)               # Claude, 2026-12-07: or the nearest lit beacon
 	if best.x >= 0.0:
 		var ft: Vector2i = world._free_tile(Vector2i(int(best.x / T), int(best.y / T)) + Vector2i(0, 3))
 		if ft.x >= 0:
@@ -1330,6 +1338,20 @@ func _film_setup() -> void:
 			["Thornwall Keep", 2.0, 0.50, Vector2.ZERO, "a round tower", {"inside": "tower", "use": "lookout", "wait": 400}],
 			["Calder's Lighthouse", 2.0, 0.74, Vector2.ZERO, "the lighthouse", {"inside": "lighthouse", "wait": 400}],
 		]
+	if a.size() > 2 and a[2] == "play":
+		# Claude, 2026-12-07: the things to do: gold, shops, bounties, chests, elites, shrines, the journal
+		_film_list = [
+			["Wick's End", 2.0, 0.40, Vector2.ZERO, "the first bounty, gold and potions on the HUD", {"play": "hud", "wait": 120}],
+			["Wick's End", 2.0, 0.45, Vector2.ZERO, "a foe's gold bursts out and flies to the hero", {"play": "coins", "wait": 300}],
+			["Wick's End", 2.0, 0.78, Vector2.ZERO, "the innkeeper's menu", {"inside": "tavern", "use": "inn", "play": "inn", "wait": 400}],
+			["Wick's End", 2.0, 0.80, Vector2.ZERO, "bounties on offer", {"inside": "tavern", "use": "inn", "play": "bounties", "wait": 400}],
+			["Wick's End", 2.0, 0.50, Vector2.ZERO, "the smith: blade and armour for gold", {"inside": "smithy", "use": "sharpen", "play": "smith", "wait": 400}],
+			["Wick's End", 1.0, 0.50, Vector2.ZERO, "two bounties taken: the tracker and the arrow", {"play": "take", "wait": 150}],
+			["Wick's End", 2.0, 0.86, Vector2.ZERO, "a treasure chest by a lair at night", {"play": "chest", "wait": 200}],
+			["Wick's End", 2.0, 0.55, Vector2.ZERO, "a named elite for a bounty", {"play": "elite", "wait": 260}],
+			["Wick's End", 2.0, 0.60, Vector2.ZERO, "a shrine's blessing", {"play": "shrine", "wait": 400}],
+			["Wick's End", 2.0, 0.60, Vector2.ZERO, "the journal", {"play": "journal", "wait": 100}],
+		]
 	if a.size() > 2 and a[2] == "dragon":
 		# Hoarwing at Rimecrown Keep: each shot sets her up, forces a move, and snaps it at its moment
 		_film_list = [
@@ -1361,6 +1383,7 @@ func _film_step(_delta: float) -> void:
 	_film_i += 1
 	if _room != null:
 		_leave()
+	play.film("close")
 	_film_t = 0
 	_film_phase = 0
 	if _film_i >= _film_list.size():
@@ -1394,6 +1417,9 @@ func _film_step(_delta: float) -> void:
 		_film_dragon_setup(s[5], pos)
 	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door")):
 		_film_wait = int(s[5].get("wait", 400))
+	elif s.size() > 5 and s[5].has("play"):
+		_film_wait = int(s[5].get("wait", 200))
+		play.film_setup(s[5])
 	elif s.size() > 5:
 		var f: Dictionary = s[5]
 		_film_wait = int(f.get("wait", 150))
@@ -1483,6 +1509,8 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_dragon(f)
 	if f.has("inside") or f.has("door"):
 		return _film_inside(f)
+	if f.has("play"):
+		return play.film_frame(f)
 	var foe = null
 	var bd := 1e9
 	for e in combat.enemies:
@@ -1538,7 +1566,7 @@ func _film_snap() -> void:
 				"hp": int(_dragon.hp), "hp_max": int(_dragon.hp_max), "ice": combat.ice.size(), "spared": _dragon.spared}},
 		"room": {} if _room == null else {"kind": _room.kind, "w": _room.W, "d": _room.D, "uses": _room.uses.size(),
 			"things": _room.actors.get_child_count(), "lights": _room.lights.size(), "mirrored": _room.flip, "piece": _room_door[1]},
-		"hint": _hint.text})
+		"hint": _hint.text, "play": play.film_info()})
 
 
 # ------------------------------------------------------------------------------------------------ inside buildings
@@ -1744,16 +1772,14 @@ func _use() -> void:
 	var key := "%d,%d,%s" % [int(_room_door[0].x), int(_room_door[0].y), str(u[1])]
 	var now := _now()
 	match str(u[1]):
-		"rest", "inn":
-			combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 1.4)
-			combat.hp = combat.hp_max
-			combat.ember = 100.0
-			hero.chill_t = 0.0
-			day_t = 0.29 if (day_t > 0.62 or day_t < 0.25) else fposmod(day_t + 0.25, 1.0)
-			if str(u[1]) == "inn":
-				_say("You rent a room and sleep. Over breakfast: " + _rumour())
-			else:
-				_say("You sleep a while. Mended, and the Ember full.")
+		"rest":
+			_sleep(false)
+		"inn":                                       # Claude, 2026-12-07: the keepers open their shops
+			play.shop("inn", _room_door[0])
+		"sharpen":
+			play.shop("smith", _room_door[0])
+		"bless":
+			play.shop("priest", _room_door[0])
 		"warm":
 			hero.chill_t = 0.0
 			combat.heal(combat.hp_max * 0.2)
@@ -1764,21 +1790,12 @@ func _use() -> void:
 				return
 			_used_at[key] = now
 			var gain: int = 20 + 10 * combat.level
+			var coins: int = 10 + 5 * combat.level
 			combat.give_xp(gain)
 			combat.ember = minf(100.0, combat.ember + 30.0)
 			combat.number(hero.global_position + Vector2(0, -70), "+%d xp" % gain, Color(0.75, 0.9, 1.0), false)
-			_say("In the chest: a flask of ember-oil and an old keepsake (+%d xp)." % gain)
-		"sharpen":
-			combat.honed_t = 300.0
-			combat.sparks(hero.global_position + Vector2(0, -30), Vector2.UP, Color(1.0, 0.7, 0.3), 14, 0.8)
-			_say("The smith hones your blade: +25% damage for five minutes.")
-		"bless":
-			combat.hp = combat.hp_max
-			combat.ember = 100.0
-			hero.chill_t = 0.0
-			combat.ward_t = 300.0
-			combat.bloom(hero.global_position + Vector2(0, -24), 70.0, Color(1.0, 0.92, 0.6), 0.8)
-			_say("A blessing of the old sun: mended, and a fifth less harm for five minutes.")
+			play.add_gold(coins)
+			_say("In the chest: %d gold and an old keepsake (+%d xp)." % [coins, gain])
 		"lookout":
 			var reach := 60.0 if str(_bld[_room_door[1]]["room"]) == "lighthouse" else 45.0
 			minimap.reveal(_room_door[0], reach)
@@ -1792,6 +1809,19 @@ func _use() -> void:
 			_say("The bitter brew burns going down, and the cold leaves you.")
 		"talk":
 			_say(_talk())
+
+
+## sleep in a bed (free) or a rented room (the inn): mended, the Ember full, and the next morning
+func _sleep(inn: bool) -> void:
+	combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 1.4)
+	combat.hp = combat.hp_max
+	combat.ember = 100.0
+	hero.chill_t = 0.0
+	day_t = 0.29 if (day_t > 0.62 or day_t < 0.25) else fposmod(day_t + 0.25, 1.0)
+	if inn:
+		_say("You rent a room and sleep. Over breakfast: " + _rumour())
+	else:
+		_say("You sleep a while. Mended, and the Ember full.")
 
 
 ## the innkeeper's rumour: the nearest place worth the walk that the map does not show yet, marked on it
@@ -1876,4 +1906,6 @@ func _film_inside(f: Dictionary) -> bool:
 			if str(u[1]) == str(f["use"]):
 				hero.global_position = _room.global_position + u[0]
 				break
+	if f.has("play") and _room != null and _film_t == 30:
+		play.film(str(f["play"]))
 	return _film_t >= int(f.get("settle", 60))
