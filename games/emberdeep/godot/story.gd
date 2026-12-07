@@ -254,6 +254,8 @@ func _duel(c: Dictionary) -> void:
 		return
 	if main.indoors() or main.hero.global_position.distance_to(at) > 26.0 * T:
 		return
+	if main._region_t > 1.0:                         # Claude, 2026-12-07: let the land's name fade before the foe's
+		return
 	if c.has("meet") and not seen.has(str(c["meet"])):
 		_queue.append(str(c["meet"]))
 		return

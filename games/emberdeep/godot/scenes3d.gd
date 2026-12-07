@@ -318,6 +318,8 @@ func _make_env() -> void:
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_env.fog_enabled = true
 	_env.fog_sky_affect = 0.25
+	## Claude, 2026-12-07: no sky reflections; at a grazing angle they washed the daylight ground pale
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_env.tonemap_exposure = 1.25
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.9
@@ -421,7 +423,7 @@ func _col(c: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = rough
-	m.metallic = metal
+	m.metallic = minf(metal, 0.35)  ## Claude, 2026-12-07: with no sky to reflect, full metal goes dark; keep its colour
 	_mats[k] = m
 	return m
 
@@ -736,7 +738,7 @@ func _air(kind: String, at: Vector3, ext: Vector3, n: int) -> CPUParticles3D:
 		"mist":
 			return _parts(at, ext, n, Color(0.55, 0.6, 0.6, 0.16), 6.0, Vector3(0.25, 0.02, 0.0), 14.0, false)
 		"gloam":
-			return _parts(at, ext, n, Color(GLOAM, 0.6), 0.35, Vector3(0.0, 0.7, 0.0), 4.0, true)
+			return _parts(at, ext, n, Color(GLOAM, 0.6), 0.2, Vector3(0.0, 0.7, 0.0), 4.0, true)
 	return _parts(at, ext, n, Color.WHITE, 0.1, Vector3.UP, 4.0)
 
 
@@ -992,7 +994,7 @@ func _ship(at: Vector3, rot: float, p: Node3D = null) -> Node3D:
 	_box(Vector3(2.2, 0.08, 7.0), _col(Color(0.3, 0.2, 0.12)), Vector3(0, 0.92, 0), n)
 	for z in [-1.0, 1.6]:
 		_cyl(0.09, 0.12, 7.0, _col(Color(0.22, 0.15, 0.09)), Vector3(0, 4.3, z), n, 6)
-		_box(Vector3(3.0, 2.6, 0.06), _col(Color(0.6, 0.56, 0.48)), Vector3(0, 4.7, z + 0.16), n)
+		_box(Vector3(3.0, 2.6, 0.06), _col(Color(0.4, 0.36, 0.3)), Vector3(0, 4.7, z + 0.16), n)
 	return n
 
 
@@ -1451,7 +1453,7 @@ func _s_warden() -> void:
 	_rise(sh, Vector3(0, 0.4, 0), 10.5, 14.0, 1.8)
 	var cin := _cinder(Vector3(-1.2, 1.2, 4.2))
 	_fx.append(func(t: float):
-		var gone := _ease(6.5, 11.0, t)
+		var gone := _ease(7.5, 11.5, t)
 		wd.position = Vector3(sin(t * 30.0) * 0.04 * (1.0 - gone), -2.4 * gone, 0)
 		wd.modulate = Color(0.8, 0.95, 0.85, 1.0 - gone)
 		gl.set_meta("base", 3.5 * (1.0 - gone) * (0.7 + 0.3 * sin(t * 17.0)))
@@ -1461,7 +1463,7 @@ func _s_warden() -> void:
 		cin.position = Vector3(-1.2, 1.2, 4.2).lerp(o, fly))
 	_shot(5.5, Vector3(5.0, 1.3, 7.5), Vector3(0, 2.0, 0), Vector3(3.0, 1.5, 8.0), Vector3(0, 2.0, 0), "",
 		"The Gloam Warden falls.")
-	_shot(5.0, Vector3(1.4, 2.4, 3.2), Vector3(0, 2.6, 0), Vector3(0.9, 2.1, 2.6), Vector3(0, 2.0, 0), "",
+	_shot(5.0, Vector3(1.6, 2.2, 3.4), Vector3(0, 1.9, 0), Vector3(1.1, 1.9, 2.9), Vector3(0, 1.4, 0), "",
 		"Its green lantern cracks, and the light that ate the torches goes out.", 45.0)
 	_shot(5.5, Vector3(3.6, 1.0, 2.5), Vector3(0, 1.2, 0), Vector3(3.0, 2.6, 3.0), Vector3(0, 2.2, 0), "",
 		"Out of the dark rises the Hearthshard, a piece of the fallen sun.")
@@ -1515,8 +1517,8 @@ func _s_bell() -> void:
 	_water(Vector2(120, 120), Vector3(0, 0.0, 0), Color(0.02, 0.04, 0.03), Color(0.08, 0.14, 0.1))
 	var tw := _tower(Vector3(-1.5, -2.0, -9.0), 2.2, 13.0, true, "w_stone")
 	tw.rotation.z = 0.22
-	var bell := _bell(Vector3(2.2, 0.5, -3.2), 1.1)
-	bell.rotation = Vector3(0.3, 0, 0.9)
+	var bell := _bell(Vector3(2.2, 0.35, -3.2), 1.1)
+	bell.rotation = Vector3(0.12, 0, 0.22)
 	for i in 14:
 		var a := _rng.randf() * TAU
 		var at := Vector3(cos(a), 0, sin(a)) * _rng.randf_range(6.0, 30.0)
@@ -1891,7 +1893,7 @@ func _s_fog() -> void:
 			(b[0] as Node3D).position = Vector3(float(b[1]) * lerpf(7.0, 20.0, part), 4.0, float(b[2]) - t * 0.8))
 	_shot(6.5, Vector3(0, 7, -14), Vector3(0, 1, 10), Vector3(0, 6, -11), Vector3(0, 1, 14), "",
 		"No ship has crossed the black fog since the Sunfall.")
-	_shot(6.0, Vector3(5, 4.5, -4), Vector3(0, 2.2, 8), Vector3(4, 5.0, -2), Vector3(0, 2.2, 18), "",
+	_shot(6.0, Vector3(10, 6, -1), Vector3(0, 2.5, 12), Vector3(9, 6.5, 2), Vector3(0, 2.5, 22), "",
 		"But the light of the Ember Crown parts it like a curtain.")
 	_shot(6.5, Vector3(-3.0, 2.6, 2.4), Vector3(-0.6, 2.3, 0.5), Vector3(-2.8, 2.7, 2.1), Vector3(-0.6, 2.4, 0.5), "Kestrel",
 		"Isles ahead. Drowned Harbor to the south-west, Stormwatch where the storms are.", 40.0)
@@ -1928,8 +1930,8 @@ func _s_rim() -> void:
 		cin.position = Vector3(-1.5 + 0.5 * cos(t * 1.4), hy + 1.9 + 0.1 * sin(t * 2.1), -11.0 + 0.5 * sin(t * 1.4)))
 	_shot(7.0, Vector3(1.5, 6, 0), Vector3(0, -18, -50), Vector3(1.0, 4.5, -4), Vector3(0, -22, -50), "",
 		"Sun's Core Rim. Below lies the Maw, and the sun's corpse, beating slowly like a heart.", 55.0)
-	_shot(6.0, Vector3(-1.0, _rh(-1.2, -7.5) + 1.3, -7.0), Vector3(-2.2, _rh(-2.2, -8.8), -8.8),
-		Vector3(-1.5, _rh(-1.6, -7.8) + 1.1, -7.6), Vector3(-2.4, _rh(-2.4, -9.0), -9.0), "",
+	_shot(6.0, Vector3(-5.3, _rh(-5.3, -8.1) + 1.7, -8.1), Vector3(-3.0, _rh(-3.0, -9.7) + 0.1, -9.7),
+		Vector3(-5.0, _rh(-5.0, -7.9) + 1.5, -7.9), Vector3(-2.6, _rh(-2.6, -9.2) + 0.1, -9.2), "",
 		"Beside Magister Orvane's bones lie his star charts. The sun did not die, they say. It split in two.", 45.0)
 	_shot(6.5, Vector3(-0.3, _rh(-0.3, -14.0) + 1.8, -14.0), Vector3(-1.5, hy + 1.5, -11.0),
 		Vector3(-0.5, _rh(-0.5, -13.8) + 1.9, -13.8), Vector3(-1.5, hy + 1.7, -11.0), "Cinder",
@@ -2013,9 +2015,10 @@ func _s_dawn() -> void:
 		sun.scale = Vector3.ONE * maxf(0.01, born)
 		var up := _ease(12.0, 24.0, t)
 		sun.position = meet + Vector3(0, 30.0 * up, -20.0 * up)
-		var day := _ease(11.0, 22.0, t)
+		var day := _ease(10.0, 20.0, t)
+		var glow := _ease(8.0, 11.0, t)
 		_skym.sky_top_color = Color(0.015, 0.01, 0.03).lerp(top1, day)
-		_skym.sky_horizon_color = Color(0.14, 0.05, 0.14).lerp(hor1, day)
+		_skym.sky_horizon_color = Color(0.14, 0.05, 0.14).lerp(Color(0.85, 0.42, 0.3), glow).lerp(hor1, day)
 		_skym.ground_horizon_color = _skym.sky_horizon_color
 		_env.ambient_light_color = Color(0.35, 0.25, 0.45).lerp(Color(0.8, 0.8, 0.82), day)
 		_env.ambient_light_energy = lerpf(0.35, 0.6, day)
@@ -2024,7 +2027,7 @@ func _s_dawn() -> void:
 		cg.visible = day < 0.6
 		sl.light_energy = 1.3 * day
 		sl.rotation_degrees = Vector3(lerpf(-3.0, -28.0, up), 180.0, 0)
-		dome.scale = Vector3.ONE * maxf(0.01, 70.0 * (1.0 - _ease(10.0, 20.0, t))))
+		dome.scale = Vector3.ONE * maxf(0.01, 70.0 * (1.0 - _ease(5.5, 10.0, t))))
 	_shot(7.0, Vector3(30, 20, 0), Vector3(0, 10, -60), Vector3(25, 22, -10), Vector3(0, 20, -72), "",
 		"You give the shards back to the sky, and Cinder with them.")
 	_shot(7.0, Vector3(18, 14, 54), Vector3(0, 28, -95), Vector3(15, 15, 48), Vector3(0, 40, -105), "",
