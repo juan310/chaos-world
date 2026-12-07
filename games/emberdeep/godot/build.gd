@@ -323,7 +323,7 @@ func _ground_ok(c: Vector2i, lvl: int) -> String:
 	var w = main.world
 	if c.x < 0 or c.y < 0 or c.x >= w._tw or c.y >= w._th:
 		return "the edge of the world"
-	var p := (Vector2(c) + Vector2(0.5, 0.5)) * main.T
+	var p: Vector2 = (Vector2(c) + Vector2(0.5, 0.5)) * main.T
 	if not w._walls.is_empty() and (int(w._walls[c.y * w._tw + c.x]) & (15 | 16 | 32 | 64)) != 0:
 		return "a cliff"
 	if w.water_at(p) > 0:
@@ -1328,7 +1328,7 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(n):
 			continue
 		var rel: Vector2 = hp2 - (n as Node2D).position
-		var behind := absf(rel.x) < main.T * 0.9 and rel.y < -2.0 and rel.y > -WALL_H - main.T * 0.8
+		var behind: bool = absf(rel.x) < main.T * 0.9 and rel.y < -2.0 and rel.y > -WALL_H - main.T * 0.8
 		var a := 0.35 if behind else 1.0
 		if absf((n as Node2D).modulate.a - a) > 0.01:
 			(n as Node2D).modulate.a = move_toward((n as Node2D).modulate.a, a, delta * 4.0)

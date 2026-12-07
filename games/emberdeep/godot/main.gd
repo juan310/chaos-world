@@ -1419,6 +1419,19 @@ func _film_setup() -> void:
 			["Wick's End", 1.0, 0.50, Vector2.ZERO, "fast travel to lit beacons and towns (T)", {"play": "travel", "wait": 100}],
 			["Wick's End", 2.0, 0.50, Vector2.ZERO, "the game saves and loads", {"play": "savetest", "wait": 100}],
 		]
+	if a.size() > 2 and a[2] == "towns":
+		# Claude, 2026-12-07: the settlements laid out along streets: squares, walls and gates, a castle's bailey, fields
+		_film_list = [
+			["Wick's End", 1.0, 0.45, Vector2.ZERO, "Wick's End: the square, chapel, tavern and smithy, houses along the streets"],
+			["Last Bell", 0.6, 0.48, Vector2.ZERO, "Last Bell: the walled capital, its gates and towers"],
+			["Last Bell", 1.0, 0.86, Vector2.ZERO, "Last Bell at night: the fountain square and its lamps"],
+			["Emberhold", 0.7, 0.45, Vector2.ZERO, "Emberhold, the mountain city"],
+			["Thornwall Keep", 0.8, 0.52, Vector2.ZERO, "Thornwall Keep: the bailey, courtyard, gatehouse and walls"],
+			["Kingsgate Castle", 0.8, 0.62, Vector2.ZERO, "Kingsgate Castle: the road round the walls to the gate"],
+			["Ashford Mill", 0.8, 0.44, Vector2.ZERO, "Ashford Mill: a village, its green, gardens, fields and windmill"],
+			["Gallowsport", 0.8, 0.55, Vector2.ZERO, "Gallowsport: the port's square, streets and docks"],
+			["Briarhome", 0.8, 0.40, Vector2.ZERO, "Briarhome in the Thornreach"],
+		]
 	if a.size() > 2 and a[2] == "base":
 		# Claude, 2026-12-07: your land at the Homestead: claimed, a plot's menu, built up, and its buildings in use
 		_film_list = [
