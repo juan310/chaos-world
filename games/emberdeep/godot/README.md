@@ -13,8 +13,11 @@ The open world for Emberdeep, built with SightForge Studio on the studio PC. The
 | `follower.gd` | Pip and Sister Ione, who follow the hero, find a way round when stuck, and catch up when left behind. In a fight Pip goes in with his blade; Ione shoots light and heals |
 | `critter.gd` | Monsters at the world's spawn spots. They wander, then fight: each kind has one clear attack with a warning on the ground, they take turns, and they give up past their leash. The Gloam Warden is a boss with a leap, a sweep, a ring of bolts and a second phase |
 | `dragon.gd` | Hoarwing, the Frost Drake: the first of the eight dragons. She sleeps on her nest at Rimecrown Keep and wakes when you come close. Her moves are a frost-breath lane that leaves ice, a snap and a tail sweep up close, falling icicles, a wing gust that shoves and chills, and Rimefall, where only the spot under her wing is safe. She topples after Rimefall. At low health she curls up; if you stand by and hold your blade, she yields and leaves you an egg |
+| `interior.gd` | The insides of houses, taverns, smithies, chapels, keeps, towers, lighthouses, mills and swamp huts. Each room has its building's own outline and door, furniture laid out by what the building is for, and something to do inside |
+| `play.gd` | The things to do: gold from every foe, healing potions, the smith's blade and armour upgrades, the innkeeper's bounties (hunt, find, slay a named elite, face the dragon) with a tracker and an arrow, treasure chests at lairs and ruins, shrine blessings, beacons, fast travel, the journal, and saving |
 | `assets/sprites.png` | The HD hero, companions and monsters from the browser game |
 | `assets/dragon_hoarwing.png` | Hoarwing, drawn by SightForge (about 3.8 times the hero's height) |
+| `assets/interior.png`, `interior.json`, `buildings.json` | Furniture, keepers, floors and walls drawn by SightForge, and each building's floor plan and door (made by `../world/interiors.py`) |
 
 Files not in this folder:
 
@@ -32,7 +35,20 @@ godot --path godot                                             # play
 godot --path godot -- film <folder>                            # pictures of 13 places, prints ED_FILM {json}
 godot --path godot -- film <folder> fight                      # pictures of 7 fights
 godot --path godot -- film <folder> dragon                     # pictures of the Hoarwing fight, move by move
+godot --path godot -- film <folder> inside                     # pictures inside the buildings
+godot --path godot -- film <folder> play                       # gold, shops, bounties, chests, elites, shrines, travel, saving
 ```
+
+## Things to do
+
+- **Gold.** Every foe drops coins; they fly to you. Elites and bosses drop more.
+- **Potions.** Press H to heal 45%. You carry up to five. Buy them at inns and chapels, or find them on foes and in chests.
+- **The smith** makes your blade better (+15% damage a step) and your armour better (+12 health and less harm a step).
+- **Bounties** from the innkeeper: hunt so many of a foe, find a place, slay a named elite, or face the dragon. A bounty pays the moment it is done. The tracker sits under the map, and an arrow points to the nearest one.
+- **Treasure chests** at lairs, landmarks, castles, dungeons and crypts. Walk into one to open it.
+- **Shrines** give +5 health for good. **Beacons** light as you pass; you rise at the nearest lit one, and you can travel to it.
+- **The journal** (Tab) counts bounties, places, shrines, beacons, chests and dragons.
+- **Saving** is automatic: every minute, at every door, after bounties and level-ups, and when you quit.
 
 ## Controls
 
@@ -52,5 +68,10 @@ godot --path godot -- film <folder> dragon                     # pictures of the
 | Zoom | Mouse wheel or +/- | |
 | Map | M | |
 | Lantern | L | |
-| Skip time | T | |
+| Use / talk (inside) | E or left click | X |
+| Healing potion | H | D-pad up |
+| Journal | Tab | Back |
+| Travel | T | D-pad down |
+| Menus | W/S or arrows, E to take, Esc to leave, or click | D-pad, A, B |
+| Skip time | F4 | |
 | Info | F3 | |

@@ -636,9 +636,11 @@ func travel_menu() -> void:
 	if main._room != null:
 		_say("Step outside to travel.")
 		return
-	if combat.in_fight():
-		_say("Foes are on you - you can't travel now.")
-		return
+	for e in combat.enemies:
+		if is_instance_valid(e) and not e.dead and not (e.state in ["wander", "return", "sleep"]) \
+				and e.global_position.distance_to(hero.global_position) < 500.0:
+			_say("Foes are on you - you can't travel now.")
+			return
 	var hp: Vector2 = hero.global_position
 	var spots: Array = []
 	for p in _places:
