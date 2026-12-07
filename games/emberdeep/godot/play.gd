@@ -9,6 +9,8 @@ extends Node2D
 ##   * shrines bless you (+5 health for good), beacons light as you pass (you rise at the nearest lit one),
 ##     and every place you explore gives experience
 ##   * the journal (Tab, pad Back) counts it all: bounties, shrines, chests, beacons, places, dragons
+##   * T (pad D-pad down) travels to any lit beacon or explored town, when no foe is on you
+##   * the game saves itself (every minute, at doors, on bounties and levels) and picks up where you left off
 
 const POTION_COST := 20
 const ROOM_COST := 10
@@ -16,6 +18,9 @@ const HONE_COST := 15
 const BLESS_COST := 10
 const RUMOUR_COST := 5
 const MAX_BOUNTIES := 3
+const SAVE := "user://emberdeep_save.json"
+const TOWNS := ["town", "city", "port", "village", "start", "homestead"]
+const ROWS := 9                        # menu rows shown at once (long lists scroll)
 const GOLD := Color(1.0, 0.82, 0.3)
 const FIND_KINDS := ["dungeon", "crypt", "castle", "landmark", "lighthouse", "village", "town", "port", "city"]
 const CHEST_KINDS := ["lair", "landmark", "castle", "dungeon", "crypt"]
@@ -65,6 +70,9 @@ var _banner_b := ""
 var _glow: Texture2D
 var _add: CanvasItemMaterial
 var _dragon_paid := false
+var _save_t := 60.0
+var _save_path := SAVE
+var _menu_top := 0
 
 
 func setup(m) -> void:
@@ -97,6 +105,9 @@ func setup(m) -> void:
 	_hud.draw.connect(_draw_hud)
 	layer.add_child(_hud)
 	combat.killed.connect(_on_killed)
+	combat.leveled.connect(func(_l): save_game())
+	if load_game():
+		return
 	# the first thing to do, given at once: a small hunt near home
 	var reg0: int = m._region_at(hero.global_position)
 	_add_bounty(_hunt(m._kind_for(reg0, 0), 5, _region_level(reg0)))
@@ -140,6 +151,9 @@ func _process(delta: float) -> void:
 			combat.number(hero.global_position + Vector2(0, -60), "+%d gold" % _gold_pop, GOLD, false)
 			_gold_pop = 0
 	_update_coins(delta)
+	_save_t -= delta
+	if _save_t <= 0.0:
+		save_game()
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = 0.25
@@ -571,6 +585,7 @@ func _complete(b: Dictionary) -> void:
 	_banner("BOUNTY COMPLETE", "%s   +%d gold   +%d xp" % [b["title"], b["gold"], b["xp"]])
 	if bounties.is_empty():
 		_say("No bounties left - ask at any tavern for more.")
+	save_game()
 
 
 func _banner(a: String, b: String) -> void:
@@ -594,7 +609,7 @@ func shop(who: String, at: Vector2) -> void:
 			var ac := armour_cost()
 			_open("The smith", [["Better blade:  +%d  ->  +%d   (+15%% damage)" % [blade, blade + 1], bc, true, "blade", null],
 				["Better armour:  +%d  ->  +%d   (+12 health)" % [armour, armour + 1], ac, true, "armour", null],
-				["Hone your blade  (+25%% damage, 5 minutes)", HONE_COST, true, "hone", null], ["Leave", 0, true, "leave", null]])
+				["Hone your blade  (+25% damage, 5 minutes)", HONE_COST, true, "hone", null], ["Leave", 0, true, "leave", null]])
 		"priest":
 			_open("The priest", [["Ask a blessing  (full health, less harm)", BLESS_COST, true, "bless", null],
 				["Buy a healing potion", POTION_COST, potions < potion_max, "potion", null], ["Leave", 0, true, "leave", null]])
@@ -612,7 +627,111 @@ func _open(title: String, opts: Array) -> void:
 	_menu_title = title
 	_menu = opts
 	_menu_i = 0
+	_menu_top = 0
 	_menu_open = true
+
+
+## fast travel: every lit beacon and explored town, nearest first; not while a foe is on you
+func travel_menu() -> void:
+	if main._room != null:
+		_say("Step outside to travel.")
+		return
+	if combat.in_fight():
+		_say("Foes are on you - you can't travel now.")
+		return
+	var hp: Vector2 = hero.global_position
+	var spots: Array = []
+	for p in _places:
+		if not visited.has(p[0]) or not (p[1] == "beacon" or p[1] in TOWNS):
+			continue
+		var d: float = hp.distance_to(p[2])
+		if d < 12.0 * T:
+			continue
+		spots.append([d, p])
+	if spots.is_empty():
+		_say("Light beacons and explore towns to travel between them (T).")
+		return
+	spots.sort_custom(func(a, b): return a[0] < b[0])
+	var opts: Array = []
+	for sp in spots:
+		var p: Array = sp[1]
+		var label := ("Beacon: " if p[1] == "beacon" else "") + str(p[0])
+		opts.append([label + "   " + main._dir_words(p[2] - hp), 0, true, "travel", p[2]])
+	opts.append(["Leave", 0, true, "leave", null])
+	_open("Travel", opts)
+
+
+# ------------------------------------------------------------------------------------------------ saving
+func save_game(force := false) -> void:
+	_save_t = 60.0
+	if main == null or (main._film and not force) or combat.hp <= 0.0:
+		return
+	var bl: Array = []
+	for b in bounties:
+		var c: Dictionary = b.duplicate()
+		c.erase("node")
+		if c.has("target"):
+			c["target"] = [c["target"].x, c["target"].y]
+		bl.append(c)
+	var at: Vector2 = hero.global_position if main._room == null else main._room_door[0] + Vector2(0, 30)
+	var d := {"v": 1, "gold": gold, "potions": potions, "blade": blade, "armour": armour, "done": bounties_done,
+		"shrines": shrines, "dragons": dragons, "visited": visited.keys(), "chests": chests_open.keys(), "given": _given.keys(),
+		"bounties": bl, "level": combat.level, "xp": combat.xp, "hp_max": combat.hp_max, "kills": combat.kills,
+		"at": [at.x, at.y], "day": main.day_t, "dragon": main._dragon_done, "used": main._used_at.keys(),
+		"map": main.minimap.save_state()}
+	var f := FileAccess.open(_save_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(d))
+
+
+func load_game(force := false) -> bool:
+	if (main._film and not force) or not FileAccess.file_exists(_save_path):
+		return false
+	var d = JSON.parse_string(FileAccess.get_file_as_string(_save_path))
+	if not (d is Dictionary) or int(d.get("v", 0)) != 1:
+		return false
+	gold = int(d.get("gold", 30))
+	potions = int(d.get("potions", 3))
+	blade = int(d.get("blade", 0))
+	armour = int(d.get("armour", 0))
+	bounties_done = int(d.get("done", 0))
+	shrines = int(d.get("shrines", 0))
+	dragons = int(d.get("dragons", 0))
+	for k in d.get("visited", []):
+		visited[str(k)] = true
+	for k in d.get("chests", []):
+		chests_open[str(k)] = true
+	for k in d.get("given", []):
+		_given[str(k)] = true
+	for p in _places:
+		if p[1] == "beacon" and visited.has(p[0]):
+			lit[p[0]] = p[2]
+	for b in d.get("bounties", []):
+		if b.has("target"):
+			b["target"] = Vector2(float(b["target"][0]), float(b["target"][1]))
+		for k in ["need", "have", "gold", "xp", "level"]:
+			if b.has(k):
+				b[k] = int(b[k])
+		bounties.append(b)
+	combat.level = int(d.get("level", 1))
+	combat.xp = int(d.get("xp", 0))
+	combat.hp_max = float(d.get("hp_max", 100.0))
+	combat.hp = combat.hp_max
+	combat.kills = int(d.get("kills", 0))
+	combat.blade_mult = 1.0 + 0.15 * blade
+	combat.harm_mult = maxf(0.6, 1.0 - 0.05 * armour)
+	main.day_t = float(d.get("day", 0.3))
+	main._dragon_done = str(d.get("dragon", ""))
+	_dragon_paid = main._dragon_done != ""
+	for k in d.get("used", []):
+		main._used_at[str(k)] = 0.0
+	if d.has("map"):
+		main.minimap.load_state(d["map"])
+	var at: Array = d.get("at", [])
+	if at.size() == 2:
+		_teleport(Vector2(float(at[0]), float(at[1])))
+	_say("Welcome back. Level %d, %d gold, %d bounties under way.   (T travel   Tab journal)" % [combat.level, gold, bounties.size()])
+	return true
 
 
 func _choose(i: int) -> void:
@@ -643,6 +762,11 @@ func _choose(i: int) -> void:
 			_open("Bounties", opts)
 		"take":
 			_add_bounty(o[4])
+		"travel":
+			main.combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.9)
+			_teleport(o[4] + Vector2(0, 2.0 * T))
+			_say("You travel to %s." % str(o[0]).get_slice("   ", 0))
+			save_game()
 		"potion":
 			potions += 1
 			_say("A healing potion (%d / %d). Drink it with H." % [potions, potion_max])
@@ -689,8 +813,8 @@ func handle_input(e: InputEvent) -> bool:
 					_menu_open = false
 				_:
 					var k: int = e.keycode - KEY_1
-					if k >= 0 and k < n and not e.echo:
-						_choose(k)
+					if k >= 0 and k < mini(n, ROWS) and not e.echo:
+						_choose(_menu_top + k)
 			return true
 		if e is InputEventJoypadButton and e.pressed:
 			match e.button_index:
@@ -725,9 +849,15 @@ func handle_input(e: InputEvent) -> bool:
 		if e.keycode == KEY_TAB:
 			_journal = true
 			return true
+		if e.keycode == KEY_T:
+			travel_menu()
+			return true
 	if e is InputEventJoypadButton and e.pressed:
 		if e.button_index == JOY_BUTTON_DPAD_UP:
 			drink()
+			return true
+		if e.button_index == JOY_BUTTON_DPAD_DOWN:
+			travel_menu()
 			return true
 		if e.button_index == JOY_BUTTON_BACK:
 			_journal = true
@@ -758,17 +888,17 @@ func _draw_hud() -> void:
 	# the bounty tracker, under the map
 	var tx := vp.x - 330.0
 	var ty := 268.0
-	c.draw_string(f, Vector2(tx, ty), "BOUNTIES", HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(1.0, 0.8, 0.45))
-	ty += 22.0
+	c.draw_string(f, Vector2(tx, ty), "BOUNTIES", HORIZONTAL_ALIGNMENT_RIGHT, 316, 17, Color(1.0, 0.8, 0.45))
+	ty += 24.0
 	if bounties.is_empty():
 		c.draw_string(f, Vector2(tx, ty), "none - ask at a tavern", HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(0.75, 0.72, 0.72))
 		ty += 20.0
 	for b in bounties:
-		c.draw_string(f, Vector2(tx, ty), str(b["title"]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 16, Color(1.0, 0.95, 0.85))
-		ty += 18.0
-		c.draw_string(f, Vector2(tx, ty), _progress(b), HORIZONTAL_ALIGNMENT_RIGHT, 316, 13, Color(0.8, 0.85, 0.95))
-		ty += 22.0
-	c.draw_string(f, Vector2(tx, ty), "Tab  journal", HORIZONTAL_ALIGNMENT_RIGHT, 316, 12, Color(0.65, 0.62, 0.62))
+		c.draw_string(f, Vector2(tx, ty), str(b["title"]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 18, Color(1.0, 0.95, 0.85))
+		ty += 20.0
+		c.draw_string(f, Vector2(tx, ty), _progress(b), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(0.8, 0.85, 0.95))
+		ty += 26.0
+	c.draw_string(f, Vector2(tx, ty), "Tab journal    T travel", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
 	if main._room == null:
 		_draw_arrow(c, f, vp)
 	if _banner_t > 0.0:
@@ -794,13 +924,17 @@ func _progress(b: Dictionary) -> String:
 ## the way to the first bounty that has a place: an arrow at the screen's edge, or a marker over it when in sight
 func _draw_arrow(c: Control, f: Font, vp: Vector2) -> void:
 	var tgt := Vector2.INF
+	var bd := 1e18
 	for b in bounties:
 		if b.has("target"):
-			tgt = b["target"]
+			var t: Vector2 = b["target"]
 			var n = b.get("node")
 			if n != null and is_instance_valid(n) and not n.dead:
-				tgt = n.global_position
-			break
+				t = n.global_position
+			var d := t.distance_squared_to(hero.global_position)
+			if d < bd:
+				bd = d
+				tgt = t
 	if tgt == Vector2.INF:
 		return
 	var xf: Transform2D = c.get_viewport().get_canvas_transform()
@@ -835,15 +969,25 @@ func _panel(c: Control, r: Rect2) -> void:
 func _draw_menu(c: Control, f: Font, vp: Vector2) -> void:
 	var w := minf(640.0, vp.x - 40.0)
 	var lh := 36.0
-	var h := 70.0 + lh * _menu.size() + 30.0
+	var shown := mini(_menu.size(), ROWS)
+	if _menu_i < _menu_top:
+		_menu_top = _menu_i
+	elif _menu_i >= _menu_top + shown:
+		_menu_top = _menu_i - shown + 1
+	var h := 70.0 + lh * shown + 30.0
 	var r := Rect2((vp.x - w) * 0.5, vp.y * 0.5 - h * 0.5, w, h)
 	_panel(c, r)
 	c.draw_string(f, r.position + Vector2(0, 36), _menu_title, HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color(1.0, 0.85, 0.5))
 	c.draw_string(f, r.position + Vector2(w - 150, 36), "gold %d" % gold, HORIZONTAL_ALIGNMENT_RIGHT, 132, 16, GOLD)
+	if _menu.size() > shown:
+		c.draw_string(f, r.position + Vector2(18, 36), "%d / %d" % [_menu_i + 1, _menu.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.7, 0.66, 0.62))
 	_menu_rects.clear()
-	for i in _menu.size():
+	for i in range(_menu.size()):
+		if i < _menu_top or i >= _menu_top + shown:
+			_menu_rects.append(Rect2())
+			continue
 		var o: Array = _menu[i]
-		var row := Rect2(r.position.x + 14, r.position.y + 56 + i * lh, w - 28, lh - 4)
+		var row := Rect2(r.position.x + 14, r.position.y + 56 + (i - _menu_top) * lh, w - 28, lh - 4)
 		_menu_rects.append(row)
 		if i == _menu_i:
 			c.draw_rect(row, Color(0.75, 0.5, 0.2, 0.28))
@@ -851,7 +995,7 @@ func _draw_menu(c: Control, f: Font, vp: Vector2) -> void:
 		var cost: int = o[1]
 		var ok: bool = o[2] and cost <= gold
 		var col := Color(1.0, 0.95, 0.85) if ok else Color(0.55, 0.52, 0.52)
-		c.draw_string(f, row.position + Vector2(10, 23), "%d   %s" % [i + 1, str(o[0])], HORIZONTAL_ALIGNMENT_LEFT, w - 150, 18, col)
+		c.draw_string(f, row.position + Vector2(10, 23), "%d   %s" % [i - _menu_top + 1, str(o[0])], HORIZONTAL_ALIGNMENT_LEFT, w - 150, 18, col)
 		if cost > 0:
 			c.draw_string(f, row.position + Vector2(row.size.x - 130, 23), "%d gold" % cost, HORIZONTAL_ALIGNMENT_RIGHT, 120, 17,
 				GOLD if cost <= gold else Color(0.9, 0.35, 0.3))
@@ -899,10 +1043,10 @@ func film(what: String) -> void:
 		"inn":
 			shop("inn", hero.global_position)
 		"bounties":
-			_menu_at = hero.global_position
+			_menu_at = main._room_door[0] if main._room != null else hero.global_position
 			_open("Bounties", [])
 			var opts: Array = []
-			for b in offers(hero.global_position):
+			for b in offers(_menu_at):
 				opts.append([b["title"] + "   (%d gold)" % b["gold"], 0, true, "take", b])
 			opts.append(["Leave", 0, true, "leave", null])
 			_menu = opts
@@ -977,6 +1121,29 @@ func film_setup(f: Dictionary) -> void:
 					_teleport(b["target"] + Vector2(0, 7.0 * T))
 		"journal":
 			_journal = true
+		"travel":
+			var n := 0
+			for p in _places:
+				if (p[1] == "beacon" or p[1] in TOWNS) and n < 7:
+					visited[p[0]] = true
+					if p[1] == "beacon":
+						lit[p[0]] = p[2]
+					n += 1
+			travel_menu()
+		"savetest":
+			_save_path = "user://emberdeep_save_test.json"
+			gold = 123
+			potions = 2
+			blade = 2
+			save_game(true)
+			gold = 0
+			potions = 0
+			blade = 0
+			bounties.clear()
+			var ok := load_game(true) and gold == 123 and potions == 2 and blade == 2 and bounties.size() > 0
+			_banner("SAVE " + ("OK" if ok else "FAILED"), "gold %d  potions %d  blade +%d  bounties %d" % [gold, potions, blade, bounties.size()])
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(_save_path))
+			_save_path = SAVE
 
 
 ## the film's autopilot for those shots: true when the picture should be taken now

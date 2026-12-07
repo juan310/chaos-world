@@ -241,6 +241,12 @@ func _ready() -> void:
 		_say("WASD walk   Shift run   Space dash   J / click attack   H potion   Tab journal   M map   L lantern")
 
 
+## Claude, 2026-12-07: closing the window keeps the game too
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and play != null:
+		play.save_game()
+
+
 func _img(name: String) -> Image:
 	var img := Image.new()
 	if img.load(ProjectSettings.globalize_path(DIR + name)) != OK:
@@ -496,11 +502,12 @@ func _unhandled_input(e: InputEvent) -> void:
 				_big_map = not _big_map
 			KEY_L:
 				hero.lantern = not hero.lantern
-			KEY_T:
+			KEY_F4:                                # Claude, 2026-12-07: T is travel now (play.gd)
 				day_t = fposmod(day_t + 0.125, 1.0)
 			KEY_F3:
 				_show_info = not _show_info
 			KEY_ESCAPE:
+				play.save_game()
 				get_tree().quit()
 	elif e is InputEventJoypadButton:
 		if e.button_index == JOY_BUTTON_Y:
@@ -1351,6 +1358,8 @@ func _film_setup() -> void:
 			["Wick's End", 2.0, 0.55, Vector2.ZERO, "a named elite for a bounty", {"play": "elite", "wait": 260}],
 			["Wick's End", 2.0, 0.60, Vector2.ZERO, "a shrine's blessing", {"play": "shrine", "wait": 400}],
 			["Wick's End", 2.0, 0.60, Vector2.ZERO, "the journal", {"play": "journal", "wait": 100}],
+			["Wick's End", 1.0, 0.50, Vector2.ZERO, "fast travel to lit beacons and towns (T)", {"play": "travel", "wait": 100}],
+			["Wick's End", 2.0, 0.50, Vector2.ZERO, "the game saves and loads", {"play": "savetest", "wait": 100}],
 		]
 	if a.size() > 2 and a[2] == "dragon":
 		# Hoarwing at Rimecrown Keep: each shot sets her up, forces a move, and snaps it at its moment
@@ -1676,6 +1685,7 @@ func _enter(d: Array) -> void:
 	_banner_sub.modulate.a = 0.0
 	_room_door = d
 	_room_zoom = cam.zoom.x
+	play.save_game()                                 # Claude, 2026-12-07: the game keeps itself at every door
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	world.visible = false
 	for a in [hero, pip, ione]:
@@ -1724,6 +1734,7 @@ func _leave() -> void:
 	_door_cool = 1.0
 	combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.4)
 	_air_visible(true)
+	play.save_game()
 
 
 func _air_visible(on: bool) -> void:
