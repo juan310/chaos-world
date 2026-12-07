@@ -226,6 +226,7 @@ func _close(won: bool) -> void:
 		var xp := 80 + 25 * lv
 		play.spill(p + Vector2(0, -6), int((30 + 12 * lv) * 3 * _rng.randf_range(0.9, 1.2)), true)
 		combat.give_xp(xp)
+		play.loot.give(play.loot.make(lv + 1, "rift"), p)       # Claude, 2026-12-07: a piece of gear from the rift
 		play.rifts += 1
 		play._banner("RIFT SEALED", "+%d xp   ·   its hoard spills out   ·   rifts sealed: %d" % [xp, play.rifts])
 		combat.ring(p, 220.0, Color(1.0, 0.85, 1.0), 0.9, 14.0)

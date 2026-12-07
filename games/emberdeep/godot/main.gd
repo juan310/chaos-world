@@ -185,6 +185,7 @@ var _door_cool := 0.0
 var _piers: Array = []             # Claude, 2026-12-07: [pier pos, node, port name] - boats to the other ports
 var _pier_t := 0.0
 var _pier_used := false
+var _stalls: Array = []            # Claude, 2026-12-07: [stall pos, node] - every town's market
 var _push_up := false             # the player pushes up (into a door)
 var _use_here: Array = []         # the use at hand inside: [stand pos, use, label, node]
 var _used_at := {}                # once-only uses (chests) and how recently others were used
@@ -1442,6 +1443,14 @@ func _film_setup() -> void:
 			["Ashford Mill", 1.6, 0.45, Vector2.ZERO, "critical hits (Agility 60 for the film)", {"pack": ["skel", "skel", "rat"], "crit": true, "wait": 260}],
 			["Coldbrook", 1.6, 0.50, Vector2.ZERO, "a charged heavy blow breaks a Hollow Knight's guard", {"pack": ["knight"], "heavy": true, "guard": true, "wait": 300}],
 		]
+	if a.size() > 2 and a[2] == "loot":
+		# Claude, 2026-12-07: gear: a drop's beam, the bag, a piece compared, a town's market at its stall
+		_film_list = [
+			["Ashford Mill", 1.6, 0.50, Vector2.ZERO, "an Epic piece drops: a beam of its colour, its name", {"loot": "drop", "wait": 110}],
+			["Wick's End", 1.4, 0.45, Vector2.ZERO, "the bag: worn gear first, rarity colours", {"loot": "bag", "wait": 110}],
+			["Wick's End", 1.4, 0.45, Vector2.ZERO, "a piece compared with what is worn", {"loot": "item", "wait": 110}],
+			["Last Bell", 1.4, 0.45, Vector2.ZERO, "Last Bell's market at a stall: sell, buy gear", {"loot": "market", "wait": 200}],
+		]
 	if a.size() > 2 and a[2] == "touch":
 		# Claude, 2026-12-07: the phone controls over the game
 		_film_list = [
@@ -1523,6 +1532,21 @@ func _film_step(_delta: float) -> void:
 		_film_wait = int(s[5].get("wait", 70))
 	elif s.size() > 5 and s[5].has("sail"):
 		_film_wait = int(s[5].get("wait", 200))
+	elif s.size() > 5 and s[5].has("loot"):
+		_film_wait = int(s[5].get("wait", 120))
+		combat.level = 14
+		if s[5]["loot"] in ["bag", "item"]:
+			play.loot.bag.clear()
+			for r in [4, 3, 2, 2, 1, 1, 0, 3]:
+				play.loot.bag.append(play.loot.make(12 + randi() % 4, "foe", "", r))
+			for sl in ["weapon", "armour", "charm"]:
+				play.loot.worn[sl] = play.loot.make(12, "foe", sl, 2)
+			play.loot.apply()
+			if s[5]["loot"] == "bag":
+				play.loot.bag_menu()
+			else:
+				var it: Dictionary = play.loot.bag[0]
+				play.loot.item_menu(it, "", false)
 	elif s.size() > 5 and s[5].has("statmenu"):
 		_film_wait = int(s[5].get("wait", 120))
 		combat.level = 12
@@ -1638,6 +1662,26 @@ func _film_fight(f: Dictionary) -> bool:
 		return events.film_frame(f)
 	if f.has("look") or f.has("statmenu"):
 		hero.set_move_input(Vector2.ZERO)
+		return false
+	if f.has("loot"):
+		hero.set_move_input(Vector2.ZERO)
+		if f["loot"] == "drop" and _film_wait == 32:
+			play.loot.give(play.loot.make(14, "boss", "weapon", 3), hero.global_position + Vector2(70, 10))
+		if f["loot"] == "market" and _film_wait == int(f.get("wait", 200)) - 80:
+			var best: Array = []
+			var bd := 1e12
+			for st in _stalls:
+				if is_instance_valid(st[1]) and hero.global_position.distance_squared_to(st[0]) < bd:
+					bd = hero.global_position.distance_squared_to(st[0])
+					best = st
+			if not best.is_empty():
+				hero.global_position = best[0] + Vector2(0, 30)
+				cam.position = hero.global_position
+				cam.reset_smoothing()
+				play.loot.bag.clear()
+				for r in [1, 0, 1, 2]:
+					play.loot.bag.append(play.loot.make(30, "foe", "", r))
+				play.market_at(best[0])
 		return false
 	if f.has("sail"):
 		hero.set_move_input(Vector2.ZERO)
@@ -1770,6 +1814,8 @@ func _door_of(node: Node2D, p: Dictionary) -> void:
 	var name := str(p.get("name", ""))
 	if name.begins_with("h_dock"):
 		_pier_of(node)
+	elif name.begins_with("h_stall"):
+		_stall_of(node)
 	if not _bld.has(name):
 		return
 	var info: Dictionary = _bld[name]
@@ -1817,6 +1863,37 @@ func _pier_of(node: Node2D) -> void:
 	_piers.append([wp, node, str(port["name"])])
 
 
+## Claude, 2026-12-07: a market stall
+func _stall_of(node: Node2D) -> void:
+	var wp := node.position
+	var par := node.get_parent()
+	if par is Node2D:
+		wp += (par as Node2D).position
+	for st in _stalls:
+		if st[0].distance_squared_to(wp) < 4.0:
+			st[1] = node
+			return
+	_stalls.append([wp, node])
+
+
+## walk up to a stall's counter: the town's market
+func _check_stall() -> bool:
+	var hp: Vector2 = hero.global_position
+	for st in _stalls:
+		if not is_instance_valid(st[1]):
+			continue
+		var rel: Vector2 = hp - st[0]
+		if absf(rel.x) < 44.0 and rel.y > -6.0 and rel.y < 60.0:
+			if play.menu_open():
+				return true
+			_hint.text = "Walk up to the stall to trade at the market"
+			if not _film and _door_cool <= 0.0 and rel.y < 34.0 and (_push_up or hero.velocity.y < -30.0):
+				_door_cool = 1.5
+				play.market_at(st[0])
+			return true
+	return false
+
+
 func _check_pier(delta: float) -> void:
 	var hp: Vector2 = hero.global_position
 	var near: Array = []
@@ -1827,6 +1904,7 @@ func _check_pier(delta: float) -> void:
 	if near.is_empty():
 		_pier_t = 0.0
 		_pier_used = false
+		_check_stall()
 		return
 	if play.menu_open():
 		return

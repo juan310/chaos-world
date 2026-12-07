@@ -58,8 +58,8 @@ func _layout() -> void:
 		_buttons.append([id, a + Vector2(cos(r), sin(r)) * 150.0 * k, 36.0 * k, ""])
 	_buttons.append(["dash", a + Vector2(cos(deg_to_rad(146.0)), sin(deg_to_rad(146.0))) * 150.0 * k, 40.0 * k, "Dash"])
 	_buttons.append(["potion", a + Vector2(-290.0 * k, 96.0 * k), 34.0 * k, "Potion"])
-	var top := ["map", "journal", "travel", "lantern", "stats"]
-	var names := ["Map", "Journal", "Travel", "Light", "Stats"]
+	var top := ["map", "journal", "travel", "lantern", "stats", "bag"]
+	var names := ["Map", "Journal", "Travel", "Light", "Stats", "Bag"]
 	for i in top.size():
 		_buttons.append([top[i], Vector2(48.0 * k + i * 82.0 * k, 84.0 * k), 30.0 * k, names[i]])
 
@@ -143,6 +143,8 @@ func _press(id: String) -> void:
 			hero.lantern = not hero.lantern
 		"stats":
 			play.stats_menu()
+		"bag":
+			play.loot.bag_menu()
 		_:
 			if main._room == null:
 				hero.want_skill(id, _aim())

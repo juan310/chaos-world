@@ -1,0 +1,348 @@
+extends RefCounted
+## Claude, 2026-12-07: loot to carry and wear, and the market that buys and sells it.
+##   * foes drop gear now and then (elites often, chiefs and bosses always): a weapon, an armour or a charm, in five
+##     rarities - Common, Magic, Rare, Epic and Legendary (the named uniques). It goes straight into the bag (24 places)
+##     with a beam of its colour where it fell
+##   * each piece has its main power (a weapon: damage, an armour: health, a charm: critical chance) and one more
+##     power for each step of rarity (critical damage, less harm, Ember, gold found...)
+##   * the bag (I, or Bag on a phone): wear a piece, or drop it. The market (walk up to a stall in any town) buys what
+##     you carry and sells gear of its region's level, new stock every ten minutes
+## Owned by play.gd (play.loot); its menus go through play's menu (the "call" action runs a Callable).
+
+const RARITY := ["Common", "Magic", "Rare", "Epic", "Legendary"]
+const RCOL := [Color(0.9, 0.88, 0.84), Color(0.45, 0.68, 1.0), Color(1.0, 0.85, 0.3), Color(0.82, 0.45, 1.0), Color(1.0, 0.55, 0.15)]
+const RMULT := [1.0, 1.3, 1.65, 2.1, 2.7]
+const BAG_MAX := 24
+const SLOTS := ["weapon", "armour", "charm"]
+const MAIN := {"weapon": "dmg", "armour": "hp", "charm": "crit"}
+const EXTRA := ["critx", "harm", "ember", "gold", "dmg", "crit", "hp"]
+const WORD := {"dmg": "Cruel", "crit": "Keen", "critx": "Brutal", "hp": "Stout", "harm": "Warded", "ember": "Kindled", "gold": "Lucky"}
+const OF := ["of the Deep", "of Ash", "of the Gloam", "of Embers", "of the Hollow King", "of the Last Bell", "of Cinders"]
+const BASES := {"weapon": ["Sword", "Axe", "Mace", "Glaive", "Falchion", "Warpick"],
+	"armour": ["Hauberk", "Brigandine", "Cuirass", "Mail", "Plate"], "charm": ["Amulet", "Ring", "Talisman", "Locket", "Sigil"]}
+## the named ones: their powers at level 10, grown with the level they drop at
+const UNIQUES := [
+	{"slot": "weapon", "name": "Ashbringer", "aff": {"dmg": 0.30, "critx": 0.40, "ember": 0.10}},
+	{"slot": "weapon", "name": "Gloamcleaver", "aff": {"dmg": 0.26, "crit": 0.06, "hp": 30.0}},
+	{"slot": "armour", "name": "The Warden's Shroud", "aff": {"hp": 80.0, "harm": 0.12, "ember": 0.08}},
+	{"slot": "armour", "name": "Cinderplate", "aff": {"hp": 95.0, "harm": 0.08, "dmg": 0.08}},
+	{"slot": "charm", "name": "Sunshard", "aff": {"crit": 0.08, "critx": 0.35, "dmg": 0.10}},
+	{"slot": "charm", "name": "Rat King's Signet", "aff": {"gold": 0.40, "crit": 0.04, "hp": 25.0}},
+]
+## chances of each rarity by where the piece comes from (Common .. Legendary)
+const ODDS := {"foe": [70, 24, 5, 1, 0], "elite": [25, 42, 24, 8, 1], "boss": [0, 15, 45, 30, 10], "chest": [40, 35, 18, 6, 1],
+	"big": [0, 10, 45, 35, 10], "market": [0, 55, 35, 10, 0], "rift": [10, 40, 35, 13, 2]}
+
+var play
+var combat
+var bag: Array = []
+var worn := {"weapon": {}, "armour": {}, "charm": {}}
+var found := 0
+var _hp_given := 0.0                  # health the worn gear has added to combat.hp_max
+var _stock := {}                      # market name -> [ticket, items]
+var _pick := {}                       # the item a menu is about
+
+
+func setup(p) -> void:
+	play = p
+	combat = p.combat
+
+
+# ------------------------------------------------------------------------------------------------ making pieces
+func _amount(key: String, lv: int, r: int) -> float:
+	var m: float = RMULT[r]
+	match key:
+		"dmg": return (0.03 + 0.004 * lv) * m
+		"crit": return (0.01 + 0.0008 * lv) * m
+		"critx": return (0.06 + 0.006 * lv) * m
+		"hp": return roundf((8.0 + 2.5 * lv) * m)
+		"harm": return (0.015 + 0.001 * lv) * m
+		"ember": return (0.03 + 0.002 * lv) * m
+		"gold": return (0.05 + 0.004 * lv) * m
+	return 0.0
+
+
+func _rarity(src: String) -> int:
+	var odds: Array = ODDS.get(src, ODDS["foe"])
+	var total := 0
+	for o in odds:
+		total += int(o)
+	var roll := randi() % maxi(1, total)
+	for i in odds.size():
+		roll -= int(odds[i])
+		if roll < 0:
+			return i
+	return 0
+
+
+func make(lv: int, src: String, slot := "", force_r := -1) -> Dictionary:
+	lv = maxi(1, lv)
+	var r := _rarity(src) if force_r < 0 else clampi(force_r, 0, 4)
+	if slot == "":
+		slot = SLOTS[randi() % SLOTS.size()]
+	var it := {"slot": slot, "lv": lv, "r": r, "aff": {}}
+	if r == 4:
+		var pool: Array = []
+		for u in UNIQUES:
+			if u["slot"] == slot:
+				pool.append(u)
+		var u: Dictionary = pool[randi() % pool.size()]
+		it["name"] = u["name"]
+		var grow := 1.0 + 0.06 * (lv - 10)
+		for k in u["aff"]:
+			var v := float(u["aff"][k]) * maxf(0.5, grow)
+			it["aff"][k] = roundf(v) if k == "hp" else v
+	else:
+		var main_key: String = MAIN[slot]
+		it["aff"][main_key] = _amount(main_key, lv, r)
+		var keys := EXTRA.duplicate()
+		keys.erase(main_key)
+		keys.shuffle()
+		for i in mini(r, 3):
+			it["aff"][keys[i]] = _amount(keys[i], lv, r) * 0.8
+		var bases: Array = BASES[slot]
+		var nm: String = bases[randi() % bases.size()]
+		if r >= 1:
+			nm = "%s %s" % [WORD[keys[0]], nm]
+		if r >= 3:
+			nm += " " + OF[randi() % OF.size()]
+		it["name"] = nm
+	it["value"] = int((8 + 4 * lv) * pow(RMULT[r], 2.0))
+	return it
+
+
+func describe(it: Dictionary) -> String:
+	var bits: Array = []
+	var aff: Dictionary = it["aff"]
+	for k in ["dmg", "hp", "crit", "critx", "harm", "ember", "gold"]:
+		if not aff.has(k):
+			continue
+		var v := float(aff[k])
+		match k:
+			"dmg": bits.append("+%d%% damage" % int(round(v * 100.0)))
+			"hp": bits.append("+%d health" % int(v))
+			"crit": bits.append("+%.1f%% crit" % (v * 100.0))
+			"critx": bits.append("+%d%% crit dmg" % int(round(v * 100.0)))
+			"harm": bits.append("-%d%% harm" % int(round(v * 100.0)))
+			"ember": bits.append("+%d%% Ember" % int(round(v * 100.0)))
+			"gold": bits.append("+%d%% gold" % int(round(v * 100.0)))
+	return ", ".join(bits)
+
+
+func label(it: Dictionary) -> String:
+	return "%s  Lv %d  -  %s" % [it["name"], int(it["lv"]), describe(it)]
+
+
+func colour(it: Dictionary) -> Color:
+	return RCOL[clampi(int(it.get("r", 0)), 0, 4)]
+
+
+# ------------------------------------------------------------------------------------------------ finding them
+## a fallen foe may leave a piece: a beam of its colour where it fell, and it goes into the bag
+func drop_from(e) -> void:
+	var src := "boss" if e.boss else ("elite" if (e.elite or e.has_meta("chief")) else "foe")
+	var chance := 1.0 if src == "boss" or e.has_meta("chief") else (0.4 if src == "elite" else 0.045)
+	if e.has_meta("dread"):
+		src = "big"
+	if randf() >= chance:
+		return
+	var it := make(int(e.level), src)
+	give(it, e.global_position)
+
+
+func give(it: Dictionary, at: Vector2) -> void:
+	var col := colour(it)
+	combat.ring(at + Vector2(0, -6), 34.0, col, 0.6, 4.0, 0.2)
+	combat.bloom(at + Vector2(0, -40), 46.0 + 10.0 * int(it["r"]), col, 0.9)
+	combat.burst(at, col, 10 + 4 * int(it["r"]), 12.0, true)
+	if int(it["r"]) >= 3:
+		combat.trauma = minf(1.0, combat.trauma + 0.2)
+	found += 1
+	if bag.size() >= BAG_MAX:                       # a full bag sells its plainest piece on the spot
+		var low := 0
+		for i in bag.size():
+			if int(bag[i]["value"]) < int(bag[low]["value"]):
+				low = i
+		if int(bag[low]["value"]) < int(it["value"]):
+			var sold: Dictionary = bag[low]
+			bag.remove_at(low)
+			play.gold += int(sold["value"])
+			play._say("Bag full - left %s behind for %d gold." % [sold["name"], int(sold["value"])])
+		else:
+			play.gold += int(it["value"])
+			combat.number(at + Vector2(0, -70), "%s (+%d gold)" % [it["name"], int(it["value"])], col, false)
+			return
+	bag.append(it)
+	combat.number(at + Vector2(0, -74), str(it["name"]), col, int(it["r"]) >= 2)
+	if int(it["r"]) >= 2:
+		play._say("Found %s (%s): %s.   I to look in your bag." % [it["name"], RARITY[int(it["r"])], describe(it)])
+
+
+# ------------------------------------------------------------------------------------------------ wearing them
+func wear(it: Dictionary) -> void:
+	var slot: String = it["slot"]
+	var old: Dictionary = worn[slot]
+	bag.erase(it)
+	if not old.is_empty():
+		bag.append(old)
+	worn[slot] = it
+	apply()
+	play._say("You wear %s." % it["name"])
+
+
+func total(key: String) -> float:
+	var v := 0.0
+	for s in SLOTS:
+		var it: Dictionary = worn[s]
+		if not it.is_empty():
+			v += float(it["aff"].get(key, 0.0))
+	return v
+
+
+## the worn pieces' powers into the fight
+func apply() -> void:
+	combat.gear["dmg"] = total("dmg")
+	combat.gear["crit"] = total("crit")
+	combat.gear["critx"] = total("critx")
+	combat.gear["ember"] = total("ember")
+	combat.gear["harm"] = minf(0.35, total("harm"))
+	combat.gear["gold"] = total("gold")
+	var hp := total("hp")
+	combat.hp_max += hp - _hp_given
+	combat.hp = minf(combat.hp, combat.hp_max)
+	_hp_given = hp
+
+
+# ------------------------------------------------------------------------------------------------ the bag
+func bag_menu(at_market := "") -> void:
+	var opts: Array = []
+	for s in SLOTS:
+		var it: Dictionary = worn[s]
+		if not it.is_empty():
+			opts.append(["worn  " + label(it), 0, true, "call", item_menu.bind(it, at_market, true), null, colour(it)])
+	var sorted := bag.duplicate()
+	sorted.sort_custom(func(a, b): return int(a["r"]) * 1000 + int(a["lv"]) > int(b["r"]) * 1000 + int(b["lv"]))
+	for it in sorted:
+		opts.append([label(it), 0, true, "call", item_menu.bind(it, at_market, false), null, colour(it)])
+	if opts.is_empty():
+		opts.append(["empty - foes drop gear, and markets sell it", 0, false, "none", null])
+	opts.append(["Close", 0, true, "leave", null])
+	play._open("Bag  %d / %d%s" % [bag.size(), BAG_MAX, ("   ·   " + at_market) if at_market != "" else ""], opts)
+
+
+func _compare(it: Dictionary) -> String:
+	var old: Dictionary = worn[it["slot"]]
+	if old.is_empty():
+		return "nothing worn there"
+	var k: String = MAIN[it["slot"]]
+	var a := float(it["aff"].get(k, 0.0))
+	var b := float(old["aff"].get(k, 0.0))
+	if k == "hp":
+		return "%+d health against what you wear" % int(a - b)
+	return "%+.1f%% %s against what you wear" % [(a - b) * 100.0, "damage" if k == "dmg" else "crit"]
+
+
+func item_menu(it: Dictionary, at_market: String, is_worn: bool) -> void:
+	var opts: Array = []
+	opts.append([label(it), 0, false, "none", null, null, colour(it)])
+	if not is_worn:
+		opts.append(["Wear it   (%s)" % _compare(it), 0, true, "call", _do.bind("wear", it, at_market)])
+	if at_market != "":
+		opts.append(["Sell it for %d gold" % int(it["value"]), 0, true, "call", _do.bind("sell", it, at_market)])
+	elif not is_worn:
+		opts.append(["Drop it", 0, true, "call", _do.bind("drop", it, at_market)])
+	opts.append(["Back", 0, true, "call", bag_menu.bind(at_market)])
+	play._open("%s  (%s %s)" % [it["name"], RARITY[int(it["r"])], it["slot"]], opts)
+
+
+func _do(what: String, it: Dictionary, at_market: String) -> void:
+	match what:
+		"wear":
+			wear(it)
+		"sell":
+			sell(it)
+		"drop":
+			bag.erase(it)
+	bag_menu(at_market)
+
+
+func sell(it: Dictionary) -> void:
+	for s in SLOTS:
+		if worn[s] == it:
+			worn[s] = {}
+			apply()
+	bag.erase(it)
+	play.gold += int(it["value"])
+	combat.number(play.hero.global_position + Vector2(0, -60), "+%d gold" % int(it["value"]), play.GOLD, false)
+
+
+# ------------------------------------------------------------------------------------------------ the market
+func _stock_for(market: String, lv: int) -> Array:
+	var ticket := int(Time.get_ticks_msec() / 600000)       # new stock every ten minutes of play
+	var s: Array = _stock.get(market, [])
+	if s.is_empty() or int(s[0]) != ticket:
+		var items: Array = []
+		for slot in SLOTS:
+			items.append(make(lv, "market", slot))
+		items.append(make(lv + 1, "market"))
+		items.append(make(lv + 2, "market"))
+		s = [ticket, items]
+		_stock[market] = s
+	return s[1]
+
+
+func market_menu(market: String, lv: int) -> void:
+	var opts: Array = []
+	var junk := 0
+	for it in bag:
+		if int(it["r"]) <= 1:
+			junk += int(it["value"])
+	opts.append(["Sell every Common and Magic piece   (+%d gold)" % junk, 0, junk > 0, "call", _sell_junk.bind(market, lv)])
+	opts.append(["Sell or look at what you carry...", 0, true, "call", bag_menu.bind(market)])
+	for it in _stock_for(market, lv):
+		var price := int(it["value"]) * 3
+		opts.append(["Buy  " + label(it), price, bag.size() < BAG_MAX, "call", _buy.bind(market, lv, it), null, colour(it)])
+	opts.append(["Buy a healing potion", play.POTION_COST, play.potions < play.potion_max, "potion", null])
+	opts.append(["Leave", 0, true, "leave", null])
+	play._open("%s market   (gear of level %d)" % [market, lv], opts)
+
+
+func _sell_junk(market: String, lv: int) -> void:
+	var n := 0
+	for it in bag.duplicate():
+		if int(it["r"]) <= 1:
+			sell(it)
+			n += 1
+	play._say("Sold %d pieces." % n)
+	market_menu(market, lv)
+
+
+func _buy(market: String, lv: int, it: Dictionary) -> void:
+	(_stock[market][1] as Array).erase(it)
+	bag.append(it)
+	play._say("You buy %s: %s." % [it["name"], describe(it)])
+	market_menu(market, lv)
+
+
+# ------------------------------------------------------------------------------------------------ saving
+func save_state() -> Dictionary:
+	return {"bag": bag, "worn": worn, "found": found}
+
+
+func load_state(d: Dictionary) -> void:
+	bag.clear()
+	for it in d.get("bag", []):
+		if it is Dictionary:
+			bag.append(_fix(it))
+	var w: Dictionary = d.get("worn", {})
+	for s in SLOTS:
+		worn[s] = _fix(w[s]) if w.get(s) is Dictionary and not (w[s] as Dictionary).is_empty() else {}
+	found = int(d.get("found", 0))
+	apply()
+
+
+func _fix(it: Dictionary) -> Dictionary:                  # JSON gives floats back: whole numbers where they belong
+	it["lv"] = int(it.get("lv", 1))
+	it["r"] = int(it.get("r", 0))
+	it["value"] = int(it.get("value", 1))
+	return it

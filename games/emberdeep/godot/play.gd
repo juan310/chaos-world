@@ -12,6 +12,7 @@ extends Node2D
 ##   * T (pad D-pad down) travels to any lit beacon or explored town, when no foe is on you
 ##   * the game saves itself (every minute, at doors, on bounties and levels) and picks up where you left off
 
+const Loot = preload("res://loot.gd")   # Claude, 2026-12-07: gear to find, wear and trade
 const POTION_COST := 20
 const ROOM_COST := 10
 const HONE_COST := 15
@@ -50,6 +51,7 @@ var totals := {"shrine": 0, "beacon": 0, "chest": 0, "place": 0, "dungeon": 0}
 var cleared := {}                  # Claude, 2026-12-07: dungeon or crypt name -> true (its boss slain)
 var dun_open := {}                 # "place#chest" -> true: chests found down in the dungeons
 var rifts := 0                     # Claude, 2026-12-07: Gloam rifts sealed (events.gd)
+var loot                           # Claude, 2026-12-07: the bag, worn gear, the markets (loot.gd)
 var _places: Array = []            # [name, kind, pos px, radius px, region]
 var _coins: Array = []
 var _gold_pop := 0
@@ -87,6 +89,8 @@ func setup(m) -> void:
 	_add = CanvasItemMaterial.new()
 	_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_glow = _soft_dot(12)
+	loot = Loot.new()
+	loot.setup(self)
 	for p in m.ed.get("places", []):
 		var kind := str(p["kind"])
 		var reg := int(p.get("region", 1))
@@ -294,9 +298,10 @@ func _on_killed(e) -> void:
 	var boss: bool = e.boss
 	var elite: bool = e.elite
 	var mult := 40.0 if boss else 8.0 if elite else 1.0
-	var value := int(round((2.0 + lvl) * mult * randf_range(0.8, 1.25)))
+	var value := int(round((2.0 + lvl) * mult * randf_range(0.8, 1.25) * (1.0 + float(combat.gear["gold"]))))
 	var pot := randi() % 100 < (100 if boss else 35 if elite else 7)
 	spill(e.global_position, value, pot)
+	loot.drop_from(e)
 	var kind = e.get("kind")
 	var done: Array = []
 	for b in bounties:
@@ -457,6 +462,8 @@ func _open_chest(name: String, c) -> void:
 	spill(c.position + Vector2(0, -8), value, randf() < 0.5)
 	var xp := 8 + 4 * lv
 	combat.give_xp(xp)
+	if randf() < 0.4:                                # Claude, 2026-12-07: sometimes a piece of gear
+		loot.give(loot.make(lv, "chest"), c.global_position)
 	combat.bloom(c.position + Vector2(0, -14), 60.0, GOLD, 0.6)
 	combat.burst(c.position + Vector2(0, -10), GOLD, 18, 20.0, true)
 	_say("Treasure!  +%d xp   (chests %d / %d)" % [xp, chests_open.size(), totals["chest"]])
@@ -684,6 +691,20 @@ func stats_menu() -> void:
 	_open(t, opts)
 
 
+## Claude, 2026-12-07: a stall in a town: its market (gear of the region's level)
+func market_at(at: Vector2) -> void:
+	var town := ""
+	var lv := combat.level
+	var bd := 1e18
+	for p in _places:
+		if p[1] in TOWNS and p[2].distance_squared_to(at) < bd:
+			bd = p[2].distance_squared_to(at)
+			town = p[0]
+			lv = maxi(_region_level(p[4]), mini(combat.level, _region_level(p[4]) + 8))
+	_menu_at = at
+	loot.market_menu(town if town != "" else "The", lv)
+
+
 ## Claude, 2026-12-07: boats. A pier in a port town takes you to any other port for a fare - the only way to the far
 ## isles (the Skyrift and the Sunken Isles), and a quick way round the coast
 func sail_menu(from: String) -> void:
@@ -727,10 +748,10 @@ func save_game(force := false) -> void:
 	var at: Vector2 = main.outside_at()
 	var d := {"v": 1, "gold": gold, "potions": potions, "blade": blade, "armour": armour, "done": bounties_done,
 		"shrines": shrines, "dragons": dragons, "visited": visited.keys(), "chests": chests_open.keys(), "given": _given.keys(),
-		"bounties": bl, "level": combat.level, "xp": combat.xp, "hp_max": combat.hp_max, "kills": combat.kills,
+		"bounties": bl, "level": combat.level, "xp": combat.xp, "hp_max": combat.hp_max - loot._hp_given, "kills": combat.kills,
 		"at": [at.x, at.y], "day": main.day_t, "dragon": main._dragon_done, "used": main._used_at.keys(),
 		"map": main.minimap.save_state(), "cleared": cleared.keys(), "dun": dun_open.keys(), "rifts": rifts,
-		"stats": combat.stats, "points": combat.points, "crits": combat.crits}
+		"stats": combat.stats, "points": combat.points, "crits": combat.crits, "loot": loot.save_state()}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -782,6 +803,9 @@ func load_game(force := false) -> bool:
 	else:                                            # a save from before stat points: the levels' points to spend
 		combat.points = combat.POINTS_PER_LEVEL * (combat.level - 1)
 	combat.crits = int(d.get("crits", 0))
+	loot._hp_given = 0.0
+	if d.get("loot") is Dictionary:
+		loot.load_state(d["loot"])
 	combat.blade_mult = 1.0 + 0.15 * blade
 	combat.harm_mult = maxf(0.6, 1.0 - 0.05 * armour)
 	main.day_t = float(d.get("day", 0.3))
@@ -831,6 +855,8 @@ func _choose(i: int) -> void:
 			_teleport(o[4] + Vector2(0, 2.0 * T))
 			_say("You travel to %s." % str(o[0]).get_slice("   ", 0))
 			save_game()
+		"call":                                      # Claude, 2026-12-07: loot.gd's menus
+			(o[4] as Callable).call()
 		"stat":
 			if combat.spend_point(str(o[4])):
 				combat.ring(hero.global_position + Vector2(0, -20), 60.0, Color(1.0, 0.85, 0.4), 0.4, 3.0)
@@ -932,6 +958,9 @@ func handle_input(e: InputEvent) -> bool:
 		if e.keycode == KEY_P:
 			stats_menu()
 			return true
+		if e.keycode == KEY_I:
+			loot.bag_menu()
+			return true
 	if e is InputEventJoypadButton and e.pressed:
 		if e.button_index == JOY_BUTTON_DPAD_UP:
 			drink()
@@ -944,6 +973,9 @@ func handle_input(e: InputEvent) -> bool:
 			return true
 		if e.button_index == JOY_BUTTON_DPAD_LEFT:
 			stats_menu()
+			return true
+		if e.button_index == JOY_BUTTON_DPAD_RIGHT:
+			loot.bag_menu()
 			return true
 	return false
 
@@ -1082,6 +1114,8 @@ func _draw_menu(c: Control, f: Font, vp: Vector2) -> void:
 		var cost: int = o[1]
 		var ok: bool = o[2] and cost <= gold
 		var col := Color(1.0, 0.95, 0.85) if ok else Color(0.55, 0.52, 0.52)
+		if o.size() > 6 and o[6] is Color:          # Claude, 2026-12-07: gear in its rarity's colour
+			col = (o[6] as Color) if ok or not o[2] else (o[6] as Color).darkened(0.45)
 		c.draw_string(f, row.position + Vector2(10, 23), "%d   %s" % [i - _menu_top + 1, str(o[0])], HORIZONTAL_ALIGNMENT_LEFT,
 			w - 150 if cost > 0 else w - 50, 18, col)
 		if cost > 0:
@@ -1120,6 +1154,7 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	lines.append(["   blade +%d    armour +%d    kills %d" % [blade, armour, combat.kills], Color(1.0, 0.95, 0.85)])
 	lines.append(["   might %d   vigor %d   agility %d   spirit %d   (P: %d points to spend)" % [combat.stats["might"],
 		combat.stats["vigor"], combat.stats["agility"], combat.stats["spirit"], combat.points], Color(1.0, 0.95, 0.85)])
+	lines.append(["   gear found %d   ·   bag %d / %d   (I)" % [loot.found, loot.bag.size(), loot.BAG_MAX], Color(1.0, 0.95, 0.85)])
 	lines.append(["   damage %d   critical %.1f%% x%.2f   (%d critical hits)" % [int(combat.hero_damage()),
 		combat.crit_chance() * 100.0, combat.crit_mult(), combat.crits], Color(1.0, 0.95, 0.85)])
 	var lh := 26.0
@@ -1150,6 +1185,8 @@ func dungeon_chest(place: String, idx: int, big: bool, at: Vector2, lv: int) -> 
 	if big:
 		spill(at + Vector2(10, -4), value / 2, true)
 	combat.give_xp(int((10 + 5 * lv) * (5 if big else 1)))
+	if big or randf() < 0.5:                         # Claude, 2026-12-07: the hoard always holds gear
+		loot.give(loot.make(lv, "big" if big else "chest"), at)
 	combat.bloom(at + Vector2(0, -14), 60.0 if big else 34.0, Color(1.0, 0.8, 0.35), 0.4)
 	_say("A great chest - the dungeon's hoard!" if big else "A chest, hidden down here.")
 	save_game()

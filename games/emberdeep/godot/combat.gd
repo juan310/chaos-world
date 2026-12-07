@@ -63,7 +63,7 @@ var blade_mult := 1.0                 # Claude, 2026-12-07: the smith's better b
 var harm_mult := 1.0                  # and better armour
 var stats := {"might": 0, "vigor": 0, "agility": 0, "spirit": 0}
 var points := 0                       # stat points not spent yet
-var gear := {"dmg": 0.0, "crit": 0.0, "critx": 0.0, "ember": 0.0}   # from what the hero wears (the market's gear)
+var gear := {"dmg": 0.0, "crit": 0.0, "critx": 0.0, "ember": 0.0, "harm": 0.0, "gold": 0.0}   # what the hero wears (loot.gd)
 var crits := 0
 
 
@@ -337,7 +337,7 @@ func xp_need() -> int:
 func hurt_hero(dmg: float, from: Vector2) -> void:
 	if hero == null or hero.invulnerable or _iframes > 0.0 or hp <= 0.0:
 		return
-	dmg = roundf(dmg * randf_range(0.92, 1.08) * (0.8 if ward_t > 0.0 else 1.0) * harm_mult)
+	dmg = roundf(dmg * randf_range(0.92, 1.08) * (0.8 if ward_t > 0.0 else 1.0) * harm_mult * (1.0 - float(gear["harm"])))
 	hp -= dmg
 	hurt_taken += dmg
 	last_fight = _clock
