@@ -476,7 +476,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         wall_line(y1 + 0.3, x0, x1, lvl)
         wall_line(y0, x0, x1, lvl, hidden=hidden)
         th = max([bh(v) for v in var.get("h_tower", [])] or [6.0])
-        step = max(7.0, 0.95 * th)          # a tower every so often, not a stack of them
+        step = max(11.0, 2.2 * th)          # a tower every so often, and long runs of brick between (Sir's 🧱)
         for x in (x0, x1):
             side_line(x, y0, y1 + 0.3, lvl, step)
 
