@@ -472,7 +472,7 @@ func _companion_hint() -> String:
 			continue
 		var c: Dictionary = COMPANIONS[k]
 		met[k] = true
-		var where := {"tavern": "the inn", "chapel": "the chapel", "smithy": "the smithy", "keep": "the castle's hall"}[str(c["at"])]
+		var where: String = {"tavern": "the inn", "chapel": "the chapel", "smithy": "the smithy", "keep": "the castle's hall"}[str(c["at"])]
 		return "\"Looking for company on the road? %s waits at %s in %s.\"   (Party menu: O)" % [c["name"], where, c["home"]]
 	return ""
 
@@ -844,7 +844,7 @@ func party_menu() -> void:
 			opts.append(["%s %s  -  %s" % ["[with you]" if on else "[resting]", c["name"], _role_words(str(c["role"]))], 0, true,
 				"call", func(): _toggle(k), null, Color(0.6, 1.0, 0.6) if on else Color(0.9, 0.88, 0.85)])
 		elif met.has(k) or k in ["ione"]:
-			var where := {"tavern": "the inn", "chapel": "the chapel", "smithy": "the smithy", "keep": "the castle's hall"}[str(c["at"])]
+			var where: String = {"tavern": "the inn", "chapel": "the chapel", "smithy": "the smithy", "keep": "the castle's hall"}[str(c["at"])]
 			opts.append(["[waiting] %s  -  at %s in %s" % [c["name"], where, c["home"]], 0, false, "none", null, null, Color(0.7, 0.68, 0.66)])
 	var unknown := 0
 	for k in COMP_ORDER:

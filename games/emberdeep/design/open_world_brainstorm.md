@@ -480,6 +480,127 @@ Lighting every harbour light opens the **Ring Run**, a full lap of the continent
 
 ---
 
+## 7b. The people: inns, the clock, ranks, guilds, quests and companions
+
+<!-- Claude, 2026-12-07: Sir asked for inns in every town with NPCs, food and rooms to pass the time; a day and night
+clock; factions with kings, nobles and a hierarchy to climb; more guilds, quests and companions with different terms
+to join. The first part is what the game has now (godot/society.gd); the rest is the brainstorm for what comes next. -->
+
+### In the game now
+- **The clock.** A day lasts 15 minutes. The top of the screen shows the day number, the time and the part of the day (dawn, morning, midday, afternoon, dusk, evening, night). Sleeping moves the clock on, and the days are counted.
+- **An inn in every settlement.** Every village, town, port and city has one. The innkeeper:
+  - rents rooms by the hour: sleep till morning, midday, evening or midnight. You wake mended and **well rested** (+10% experience for a day);
+  - serves meals that help for a while (one at a time): bread and broth, hearty stew (mends you as you walk), roast boar and ale (+12% damage), honey cakes (+15% experience), spiced cider (no cold, the Ember fills);
+  - sells potions, gives bounties and rumours.
+
+  Locals drink by the fire, and more of them come at night. They gossip, and some of what they say tells you where a companion is waiting. Each inn also has a guild's agent: a lamplighter in town inns, a sea captain in port inns, a Thornwarden in village inns.
+- **Renown.** Everything you do for the land counts: bounties, guild work, dungeons cleared, rifts sealed, dragons, places found, elites and bosses slain.
+- **The ranks of the realm.** Ask a lord on a castle or city throne to raise you. Every rank shows all three of its terms, each ticked as you meet it: renown, a level and a deed.
+
+| Rank | Renown | Level | Deed | Gifts |
+|---|---|---|---|---|
+| Wanderer | 0 | 1 | none | none |
+| Freeholder | 0 | 1 | claim your land at the Homestead | your land, your name |
+| Yeoman | 40 | 5 | none | prices -5% |
+| Squire | 120 | 10 | finish 5 bounties | prices -8% |
+| Knight | 300 | 18 | clear a dungeon, pay 1000 gold for your arms | prices -10%, 40 gold each dawn, +2 tiles of land |
+| Baron | 600 | 25 | build 30 pieces on your land, pay 3000 gold | -12%, 120 a dawn, +4 tiles |
+| Count | 1000 | 32 | slay a dragon or clear 6 dungeons | -15%, 250 a dawn, +6 tiles |
+| Duke | 1600 | 40 | third rank in two guilds | -18%, 400 a dawn, +8 tiles |
+| Hand of the Crown | 2500 | 45 | light 25 beacons (only the Regent in Last Bell) | -20%, 700 a dawn, +10 tiles |
+| Ember Monarch | 4000 | 50 | join every guild, pay 20000 gold for the crown (only the Regent) | -25%, 1000 a dawn, +12 tiles |
+
+- **The lords.**
+  - Reeve Halden Thorne (Thornwall Keep)
+  - Commander Vessa Graywater (Saltgrave Fort)
+  - Warden Ulric Frostmere (Rimecrown Keep)
+  - Marshal Oren Kade (Kingsgate Castle)
+  - Lady Seraphine Ashwall (Ashwall Castle)
+  - Mael, the Drowned Steward (The Sunken Palace)
+  - Thane Brakka Ironsong (Emberhold)
+  - Regent Maelis Ashgrave (Last Bell)
+
+  Each lord gives **noble tasks**: clear a dungeon, slay a named foe, seal a rift or hunt a pack. They pay 60% more gold and 30 renown.
+- **Five guilds**, each with four ranks and a gift at every rank. You rise by doing guild work and reaching a level.
+  - **Lamplighters' Guild:** night experience and night damage, and a potion slot.
+  - **Bell Order** (every priest): longer blessings, a potion slot, stronger potions, less harm.
+  - **Ashen Blades** (every smith): +5% to +20% damage, and critical chance at the top rank.
+  - **Free Tide** (port captains): cheaper and then free sailing, more gold from foes.
+  - **Thornwardens** (village wardens): +5% to +20% experience.
+
+  Guild work comes as bounties with the guild's name on them. The new bounty types are "seal a rift", "carry cargo or herbs to a place", "light a beacon" and "clear a dungeon".
+- **Eight companions, each with their own terms.** Two walk with you at a time. Choose who in the Party menu (O, or the Party button on a phone).
+
+| Companion | Where they wait | Their terms | How they fight |
+|---|---|---|---|
+| Pip Ashwick | with you from the start | none | blade, up close |
+| Sister Ione | Wick's End chapel | sworn to the Bell Order | heals you, bolts of light |
+| Kestrel | Gallowsport inn | level 10, and 400 gold for her debt | arrows from afar |
+| Tova Ironsong | Emberhold smithy | level 16, Blade-sworn of the Ashen Blades | heavy blows that throw foes back |
+| Ashka Dunewind | Glasshaven inn | 20 places explored | a quick spear |
+| Briar | Briarhome inn | a Warden of the Thornwardens | up close |
+| Old Nan Greel | Lanternmoss inn | only after dark, 3 potions and 200 gold | curses that eat at foes |
+| Morrow | Ashwall Castle hall | a Knight of the realm, level 24 | heavy blows |
+
+### More guilds to add
+| Guild | Where | Join | Work | Gifts | Clashes with |
+|---|---|---|---|---|---|
+| Ember Circle (mages) | Glasshaven and Last Bell | learn 3 skills, bring a Gloam shard | study rifts, carry shards, guard a ritual at midnight | shorter cooldowns, more Ember, a fifth skill slot | the Hush |
+| Gloam Hands (thieves) | cellars under Gallowsport, only at night | pick a guard's pocket unseen | lift a ledger, swap a lord's seal, rob a caravan | better sell prices, chests give more gold, a lockpick | the Bell Order, the lords |
+| Merchants' League | Glasshaven, a factor in every market | sell 1000 gold of loot | escort caravans, carry goods before they spoil, open a trade road | better prices both ways, rarer stock, a stall at your base | the Gloam Hands |
+| Diving Guild | Drowned Harbor | swim out to a wreck and back | pearl dives, raise sunken chests, chart drowned streets | breath under water, pearls to sell, sunken maps | the Hush |
+| Cartographers' Society | Last Bell | explore 30 places | map a region, find a lost place, survey for a road | the big map shows chests and lairs, travel costs less | none |
+| Huntsman's Lodge | Huntsman's Lodge village | bring 5 beast trophies | hunt great beasts, trap rare pets, cull a pack before dawn | trophies on your walls, better pet eggs, tracking marks | the Thornwardens, if you over-hunt |
+| The Hush (secret) | hidden cells in Last Bell and Drowned Harbor | snuff 3 town lamps without being seen | put out beacons, free a cultist, carry a sealed box | Gloam-touched gear, a dark ending | everyone |
+
+Rising high in one guild can close another: the Bell Order and the Hush never both; the Thornwardens frown if you burn too much; the Merchants' League and the Gloam Hands fight over every caravan.
+
+### More kinds of quests
+- **Escort:** walk a caravan or a pilgrim to the next town. There are ambushes on the road, and the slower they walk, the more ambushes come.
+- **Deliver before ...:** fresh bread before it goes cold, medicine before nightfall, a letter before the ship sails. The clock matters.
+- **Defend at night:** at 22:00 the Gloam comes for a village. Hold the square till dawn, with the villagers behind you.
+- **Duels:** named champions in castle yards, with no potions allowed. One duel is part of the Knight deed, and Morrow's secret path runs through three duels.
+- **Investigate:** talk to three locals (each knows one clue), follow tracks or blood on the road, find the thief or the cultist, then choose: hand them in, let them go, or take a bribe.
+- **Rescue:** a villager in a lair's cage. Bring them home, and they open a stall in the nearest town.
+- **Gather at the right hour:** herbs that bloom only at dawn, moonmoss only at night, fish that bite at dusk.
+- **Lord's petitions:** two villages want the same well. Choose, and the one you favour grows while the other remembers.
+- **Tithes:** collect a lord's taxes. You can forgive a poor farm (they trust you, and the lord trusts you less) or squeeze it.
+- **Messenger chains:** a letter that changes hands in four towns. Each stop adds a small job and a little gold.
+- **Festivals and world events:** market day (cheap goods), an eclipse (the Gloam all day), the harvest feast (free food at every inn, a tavern brawl).
+
+### More companion terms (to mix and match)
+- **Pay a debt** (Kestrel), **bring something** (Nan's potions), **come at an hour** (Nan, after dark) or **be of a rank** (Morrow): already in the game.
+- **Beat them in a duel:** a fair fight in the yard. If you win, they follow you; if you lose, they laugh and you try again tomorrow.
+- **Rescue them:** they are in a cage at a lair, and join you out of thanks.
+- **Earn their trust:** do three things they care about (spare foes for Ione, free caged beasts for Briar).
+- **Build them a room** at your base: a bed, a chest and the one thing they love (Tova wants an anvil, Pip a workbench, Nan a cauldron).
+- **Find their lost heirloom** in a dungeon chest (Ashka's mother's spear, Morrow's broken oathblade).
+- **Pick a side:** in a town's quarrel, they only join if you side with their people.
+- **Rivals:** some won't walk with each other (Kestrel and a Free Tide captain, Nan and Ione) until a talk at the campfire.
+- **The weather or the season:** a fisher who only joins in the rain, a storm-watcher only when the storm bell rings.
+- **Hearthright:** a high one for the Bell Order's people, a low one for the Gloam Hands' people.
+
+**Approval** (next): every companion has likes and dislikes. A small pixel emote shows each time you do one. Approval runs from -100 to 100:
+- **Below -50:** they leave and go home.
+- **Above 75:** their loyalty gift (Pip's turret lights hidden things, Tova blocks a killing blow once a fight).
+
+### More to the hierarchy
+- **Knight:** a banner over your base, your title on the HUD, and guards salute you in castle towns.
+- **Baron:** a village to look after: a reeve, taxes paid at dawn, and petitions to answer (which you can ignore).
+- **Count:** a seat in a castle hall and a guard escort on the roads near your castles.
+- **Duke:** call two vassal knights to a fight once a day.
+- **Hand of the Crown:** decrees, one at a time: lamp lines on every road, cheaper bread, or a bounty on the Hush.
+- **Ember Monarch:** the throne, and with it the ending choice: keep the crown, or give the Regent's empty throne to the sun.
+
+### More for the inns
+- **Tavern games:** dice for gold, arm-wrestling (strength), darts (agility).
+- **A bard** who sings your deeds; the songs grow with your renown, and the locals start to recognise you.
+- **The best room:** a suite with a bath, for a longer well-rested gift.
+- **The stable and the notice board:** the stable for mounts and pets; the notice board has the town's own small jobs, refreshed every dawn.
+- **Night events:** a brawl, a stranger with a map to sell, a guild agent's secret meeting.
+
+---
+
 ## 8. Buildable bases
 
 ### The Homestead is your camp
