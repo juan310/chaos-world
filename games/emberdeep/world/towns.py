@@ -168,7 +168,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         hw = 0.46 * bw(vi)
         return int(math.floor(x - hw)), int(math.ceil(x + hw)), int(math.floor(y - 0.88 * bh(vi))), int(math.ceil(y + 0.6))
 
-    def site_ok(vi, x, y, lvl, door=False, roads_ok=False, on_street=False, box=True, over=0.05, free=False):
+    def site_ok(vi, x, y, lvl, door=False, roads_ok=False, on_street=False, box=True, over=0.05, free=False, lane=False):
         w, h = bw(vi), bh(vi)
         fx0, fx1 = int(math.floor(x - 0.4 * w)), int(math.ceil(x + 0.4 * w))
         fy0, fy1 = int(math.floor(y - (min(1.6, 0.3 * h) if box else 0.5))), int(math.ceil(y + 0.2))
@@ -195,6 +195,11 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         if door:
             d = (slice(int(y + 0.3), int(y + 2.6)), slice(int(math.floor(x - 1)), int(math.ceil(x + 1))))
             if (hard[d] | taken[d]).any():
+                return False
+        if door or lane:
+            # the door may be off the middle (a tavern's, a shop's): no cliff or water anywhere along the front
+            d = (slice(int(y + 0.3), int(y + 2.2)), slice(int(math.floor(x - 0.38 * w)), int(math.ceil(x + 0.38 * w))))
+            if hard[d].any():
                 return False
         return True
 
@@ -365,7 +370,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         return int(math.ceil(0.88 * hh + sw + 1.8))
 
     # ---------------------------------------------------------------- walls (cities and castles)
-    def wall_line(y, xa, xb, lvl, gate_ok=True):
+    def wall_line(y, xa, xb, lvl, gate_ok=True, hidden=()):
         """curtain wall along y from xa to xb, a gatehouse over each road or street that crosses it (h_wall does not
         block: its arch is the way through). The gates go first, then the curtain fills between them."""
         yy = int(y - 0.3)
@@ -388,6 +393,9 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
                       roads_ok=True, on_street=True, box=False, free=True)
         x = xa
         while x < xb - 1:
+            if any(h0 <= x + 1.0 <= h1 for h0, h1 in hidden):
+                x += 1.0
+                continue
             res = place("h_curtain", lambda vi: [(x + 0.46 * bw(vi), y), (x + 0.46 * bw(vi) + 0.5, y)], lvl, box=False, free=True)
             if res:
                 x = res[1] + 0.46 * bw(res[0]) - 0.15
@@ -397,18 +405,18 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
     def tower_line(x, ya, yb, lvl, every=5.5):
         y = ya
         while y <= yb + 0.01:
-            place("h_tower", [(x, y), (x, y + 0.5), (x, y - 0.5), (x + 0.5, y), (x - 0.5, y)], lvl, box=False, free=True)
+            place("h_tower", [(x, y), (x, y + 0.5), (x, y - 0.5), (x + 0.5, y), (x - 0.5, y)], lvl, box=False, free=True, lane=True)
             y += every
 
-    def walls(x0, y0, x1, y1, lvl):
+    def walls(x0, y0, x1, y1, lvl, hidden=()):
         """a wall round the box: towers at the corners and down the sides, curtain and gates along north and south.
         Each piece only needs its footing clear: the pictures stand over the streets and roofs behind them."""
         for x in (x0, x1):
-            place("h_tower", [(x, y1 + 0.3), (x, y1 + 0.8), (x, y1 - 0.3)], lvl, box=False, free=True)
-            place("h_tower", [(x, y0), (x, y0 - 0.5), (x, y0 + 0.5)], lvl, box=False, free=True)
+            place("h_tower", [(x, y1 + 0.3), (x, y1 + 0.8), (x, y1 - 0.3)], lvl, box=False, free=True, lane=True)
+            place("h_tower", [(x, y0), (x, y0 - 0.5), (x, y0 + 0.5)], lvl, box=False, free=True, lane=True)
         tw = max([bw(v) for v in var.get("h_tower", [])] or [3.0])
         wall_line(y1 + 0.3, x0 + 0.5 * tw + 0.3, x1 - 0.5 * tw - 0.3, lvl)
-        wall_line(y0, x0 + 0.5 * tw + 0.3, x1 - 0.5 * tw - 0.3, lvl)
+        wall_line(y0, x0 + 0.5 * tw + 0.3, x1 - 0.5 * tw - 0.3, lvl, hidden=hidden)
         th = max([bh(v) for v in var.get("h_tower", [])] or [6.0])
         step = max(7.0, 0.95 * th)          # a tower every so often, not a stack of them
         for x in (x0, x1):
@@ -700,7 +708,7 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
             pts = [p for i, p in enumerate(pts) if i == 0 or (abs(p[0] - pts[i - 1][0]) + abs(p[1] - pts[i - 1][1])) > 0.3]
             if len(pts) >= 2:
                 paint(pts, wd, kd)
-        walls(x0, y0, x1, y1, lvl)
+        walls(x0, y0, x1, y1, lvl, hidden=[(kx - kw + 0.6, kx + kw - 0.6)])
         taken[max(0, int(y0 - 0.88 * wh)):int(y1 + 1), max(0, int(x0 - 2)):int(x1 + 2)] = True
         return True
 
