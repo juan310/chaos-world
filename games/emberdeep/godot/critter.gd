@@ -58,6 +58,7 @@ var world: Node
 var hero: Node2D
 var combat
 var kind := "rat"
+var skin := ""                       # Claude, 2026-12-07: another picture for a named foe (story.gd: Morrow, the Regent)
 var level := 1
 var home := Vector2.ZERO
 var dead := false
@@ -121,7 +122,7 @@ var stolen := 0
 
 func setup(sheet: Texture2D, meta: Dictionary) -> void:
 	K = KINDS.get(kind, KINDS["rat"])
-	var r: Array = meta[kind]
+	var r: Array = meta[skin if skin != "" and meta.has(skin) else kind]
 	var at := AtlasTexture.new()
 	at.atlas = sheet
 	at.region = Rect2(r[0], r[1], r[2], r[3])

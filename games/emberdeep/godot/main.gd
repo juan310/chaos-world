@@ -36,6 +36,8 @@ const Base = preload("res://base.gd")          # Claude, 2026-12-07: your land a
 const Walls = preload("res://walls.gd")        # Claude, 2026-12-07: castle and city walls, drawn whole
 const Society = preload("res://society.gd")    # Claude, 2026-12-07: ranks, lords, guilds, companions, inns
 const People = preload("res://people.gd")      # Claude, 2026-12-07: townsfolk, soldiers, the underworld
+const Story = preload("res://story.gd")        # Claude, 2026-12-07: the main story, "The Eight Rays"
+const Scenes3D = preload("res://scenes3d.gd")  # Claude, 2026-12-07: the story's scenes in 3D
 const DIR := "res://world/ashen_world/"
 const DAY_LEN := 900.0              # Claude, 2026-12-07: a day and a night in 15 minutes (was 10)
 const ZOOMS := [0.25, 0.5, 1.0, 2.0, 3.0]
@@ -201,6 +203,8 @@ var events                        # Claude, 2026-12-07: world events (events.gd)
 var walls                         # Claude, 2026-12-07: the castle and city walls (walls.gd)
 var society                       # Claude, 2026-12-07: ranks, lords, guilds, companions, inns (society.gd)
 var people                        # Claude, 2026-12-07: the towns' people and soldiers (people.gd)
+var story                         # Claude, 2026-12-07: the main story (story.gd)
+var cut                           # Claude, 2026-12-07: the 3D story scenes (scenes3d.gd)
 var day_n := 1                    # Claude, 2026-12-07: the days, counted
 var touch                         # Claude, 2026-12-07: phone controls (touch.gd)
 var _dun_door: Array = []         # the cave mouth or crypt door they went down by
@@ -271,6 +275,13 @@ func _ready() -> void:
 	people = People.new()                            # Claude, 2026-12-07: townsfolk, guards, the underworld
 	add_child(people)
 	people.setup(self)
+	cut = Scenes3D.new()                             # Claude, 2026-12-07: the story and its 3D scenes
+	add_child(cut)
+	cut.setup(self)
+	story = Story.new()
+	add_child(story)
+	story.setup(self)
+	story.ready_up(play.story_data)
 	events = Events.new()
 	add_child(events)
 	events.setup(self)
@@ -643,6 +654,10 @@ func _process(delta: float) -> void:
 		return
 	if _film:
 		_film_step(delta)
+	if cut != null and cut.playing:                 # Claude, 2026-12-07: a story scene is on: the world waits
+		return
+	if story != null:
+		story.update(delta)
 	var t0 := day_t
 	day_t = fposmod(day_t + delta / DAY_LEN, 1.0)
 	if day_t < t0:                                  # Claude, 2026-12-07: midnight, a new day
@@ -949,12 +964,13 @@ func _boss_camera(delta: float) -> void:
 			_zoom_hold = false
 
 
-func _spawn_enemy(kind: String, pos: Vector2, lv: int) -> Node2D:
+func _spawn_enemy(kind: String, pos: Vector2, lv: int, skin := "") -> Node2D:
 	var cr = Critter.new()
 	cr.world = world
 	cr.hero = hero
 	cr.combat = combat
 	cr.kind = kind
+	cr.skin = skin                                  # Claude, 2026-12-07: a named foe's own picture
 	cr.level = maxi(1, lv)
 	cr.home = pos
 	cr.position = pos
@@ -1533,6 +1549,15 @@ func _film_setup() -> void:
 			["Gallowsport", 2.0, 0.92, Vector2.ZERO, "a Black Lantern smuggler by the docks", {"people": "talk", "role": "smuggler", "wait": 240}],
 			["Last Bell", 2.0, 0.55, Vector2.ZERO, "the throne room: royal guards and King Corvin", {"inside": "keep", "use": "king", "soc": "king", "wait": 400}],
 		]
+	if a.size() > 2 and a[2] == "story":
+		# Claude, 2026-12-07: every shot of every 3D story scene (scenes3d.gd), stopped where its words are typed out
+		_film_list = []
+		var shots := {"sunfall": 5, "lamp": 4, "guttering": 4, "warden": 4, "relit": 4, "bell": 3, "ledger": 3, "forge": 3,
+			"furnace": 3, "root": 3, "gates": 4, "king": 4, "regent": 3, "morrow": 3, "fog": 4, "rim": 3, "heart": 4, "dawn": 4,
+			"crowned": 3, "hearths": 4}
+		for id in Scenes3D.ORDER:
+			for k in int(shots.get(id, 3)):
+				_film_list.append(["Wick's End", 2.0, 0.5, Vector2.ZERO, "%s, shot %d" % [id, k + 1], {"story": id, "shot": k, "wait": 45}])
 	if a.size() > 2 and a[2] == "towns":
 		# Claude, 2026-12-07: the settlements laid out along streets: squares, walls and gates, a castle's bailey, fields
 		_film_list = [
@@ -1665,6 +1690,8 @@ func _film_step(_delta: float) -> void:
 		_leave_dungeon()
 	play.film("close")
 	events.film_reset()
+	if cut != null:                                 # Claude, 2026-12-07
+		cut.stop()
 	if people != null:                              # Claude, 2026-12-07
 		people.film_reset()
 	_film_t = 0
@@ -1739,6 +1766,10 @@ func _film_step(_delta: float) -> void:
 	elif s.size() > 5 and s[5].has("play"):
 		_film_wait = int(s[5].get("wait", 200))
 		play.film_setup(s[5])
+	elif s.size() > 5 and s[5].has("story"):         # Claude, 2026-12-07: a 3D story scene, held at one moment
+		_film_wait = int(s[5].get("wait", 45))
+		cut.play(str(s[5]["story"]), false)
+		cut.seek(cut.shot_time(int(s[5].get("shot", 0))))
 	elif s.size() > 5 and s[5].has("people"):        # Claude, 2026-12-07: the towns' people
 		_film_wait = int(s[5].get("wait", 220))
 		combat.level = 14
@@ -1834,6 +1865,8 @@ func _film_dragon(f: Dictionary) -> bool:
 
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
+	if f.has("story"):                              # Claude, 2026-12-07: the scene holds still; nothing to wait for
+		return false
 	if f.has("dragon"):
 		return _film_dragon(f)
 	if f.has("inside") or f.has("door"):
@@ -1980,6 +2013,7 @@ func _film_snap() -> void:
 				"hp": int(_dragon.hp), "hp_max": int(_dragon.hp_max), "ice": combat.ice.size(), "spared": _dragon.spared}},
 		"room": {} if _room == null else {"kind": _room.kind, "w": _room.W, "d": _room.D, "uses": _room.uses.size(),
 			"things": _room.actors.get_child_count(), "lights": _room.lights.size(), "mirrored": _room.flip, "piece": _room_door[1]},
+		"cut": {} if cut == null or not cut.playing else cut.film_info(),
 		"hint": _hint.text, "play": play.film_info(), "piers": _piers.size(), "menu": play._menu_title if play.menu_open() else "",
 		"dungeon": {} if _dun == null else {"name": _dun.place_name, "kind": _dun.kind, "level": _dun.level, "rooms": _dun.rooms.size(),
 			"size": [_dun.W, _dun.H], "foes": _dun.foes_left(), "lights": _dun.lights.size(), "chests": _dun.chests.size(),

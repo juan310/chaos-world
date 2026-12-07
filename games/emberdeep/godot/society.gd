@@ -703,6 +703,8 @@ func _raise(i: int, lname: String) -> void:
 ## his to give, to those the realm already knows
 func king_menu(at: Vector2) -> void:
 	_menu_at = at
+	if main.story != null and main.story.event("king"):   # Claude, 2026-12-07: the story's audience comes first
+		return
 	var opts: Array = []
 	opts.append_array(_lines("\"The sun fell, and my kingdom fell with it. The Regent keeps my realm; I keep my memories. " +
 		"But I still remember how to reward a true blade.\"", Color(1.0, 0.92, 0.75)))

@@ -56,6 +56,7 @@ var dun_open := {}                 # "place#chest" -> true: chests found down in
 var rifts := 0                     # Claude, 2026-12-07: Gloam rifts sealed (events.gd)
 var loot                           # Claude, 2026-12-07: the bag, worn gear, the markets (loot.gd)
 var soc_data = null                # Claude, 2026-12-07: ranks, guilds, companions from the save (society.gd reads it)
+var story_data = null              # Claude, 2026-12-07: the main story from the save (story.gd reads it)
 var _places: Array = []            # [name, kind, pos px, radius px, region]
 var _coins: Array = []
 var _gold_pop := 0
@@ -811,7 +812,8 @@ func save_game(force := false) -> void:
 		"map": main.minimap.save_state(), "cleared": cleared.keys(), "dun": dun_open.keys(), "rifts": rifts,
 		"stats": combat.stats, "points": combat.points, "crits": combat.crits, "loot": loot.save_state(),
 		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
-		"society": main.society.save_state() if main.society != null else {}}
+		"society": main.society.save_state() if main.society != null else {},
+		"story": main.story.save_state() if main.story != null else {}}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -875,6 +877,7 @@ func load_game(force := false) -> bool:
 	main.day_t = float(d.get("day", 0.3))
 	main.day_n = maxi(1, int(d.get("dayn", 1)))      # Claude, 2026-12-07: the days are counted
 	soc_data = d.get("society")
+	story_data = d.get("story")                     # Claude, 2026-12-07
 	main._dragon_done = str(d.get("dragon", ""))
 	_dragon_paid = main._dragon_done != ""
 	for k in d.get("used", []):
@@ -1006,6 +1009,11 @@ func handle_input(e: InputEvent) -> bool:
 			return e is InputEventMouseButton
 		return false
 	if _journal:
+		if main.story != null and ((e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_V) \
+				or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_Y)):
+			_journal = false                         # Claude, 2026-12-07: the story's scenes, again
+			scenes_menu()
+			return true
 		if (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventJoypadButton and e.pressed) \
 				or (e is InputEventMouseButton and e.pressed):
 			_journal = false
@@ -1076,6 +1084,13 @@ func _draw_hud() -> void:
 	# the bounty tracker, under the map
 	var tx := vp.x - 330.0
 	var ty := 268.0
+	if main.story != null:                           # Claude, 2026-12-07: the main story's goal comes first
+		var sl: Array = main.story.hud_lines()
+		if sl.size() == 2:
+			c.draw_string(f, Vector2(tx, ty), str(sl[0]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(1.0, 0.72, 0.35))
+			ty += 19.0
+			c.draw_multiline_string(f, Vector2(tx, ty), str(sl[1]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, 2, Color(1.0, 0.92, 0.75))
+			ty += 19.0 * mini(2, int(f.get_string_size(str(sl[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 316.0) + 1) + 12.0
 	c.draw_string(f, Vector2(tx, ty), "BOUNTIES", HORIZONTAL_ALIGNMENT_RIGHT, 316, 17, Color(1.0, 0.8, 0.45))
 	ty += 24.0
 	if bounties.is_empty():
@@ -1128,6 +1143,8 @@ func _draw_arrow(c: Control, f: Font, vp: Vector2) -> void:
 			if d < bd:
 				bd = d
 				tgt = t
+	if tgt == Vector2.INF and main.story != null:   # Claude, 2026-12-07: no bounty with a place: the story's
+		tgt = main.story.target()
 	if tgt == Vector2.INF:
 		return
 	var xf: Transform2D = c.get_viewport().get_canvas_transform()
@@ -1151,6 +1168,21 @@ func _draw_arrow(c: Control, f: Font, vp: Vector2) -> void:
 		Color(GOLD.r, GOLD.g, GOLD.b, pulse))
 	var dist := int(tgt.distance_to(hero.global_position) / T)
 	c.draw_string(f, at - dir * 34.0 + Vector2(-40, 6), "%d" % dist, HORIZONTAL_ALIGNMENT_CENTER, 80, 15, Color(1.0, 0.9, 0.7))
+
+
+## Claude, 2026-12-07: the story scenes you have seen, to watch again (3D, scenes3d.gd)
+func scenes_menu() -> void:
+	var opts: Array = []
+	var cut = main.cut
+	for id in cut.ORDER:
+		if main.story.seen.has(id):
+			var k: Array = cut.SCENES[id]
+			var sid: String = id
+			opts.append(["%s  -  %s" % [k[0], k[1]], 0, true, "call", func(): main.story.replay(sid)])
+	if opts.is_empty():
+		opts.append(["none yet - the story's scenes play as it goes on", 0, false, "none", null])
+	opts.append(["Leave", 0, true, "leave", null])
+	_open("The story so far", opts)
 
 
 func _panel(c: Control, r: Rect2) -> void:
@@ -1210,6 +1242,12 @@ func _draw_menu(c: Control, f: Font, vp: Vector2) -> void:
 func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	var w := minf(620.0, vp.x - 40.0)
 	var lines: Array = []
+	if main.story != null:                           # Claude, 2026-12-07: the main story
+		var sj: Array = main.story.journal_lines()
+		if not sj.is_empty():
+			lines.append_array(sj)
+			lines.append(["   scenes seen %d   (V: watch them again)" % main.story.seen.size(), Color(0.8, 0.8, 0.85)])
+			lines.append(["", Color.WHITE])
 	lines.append(["BOUNTIES", Color(1.0, 0.8, 0.45)])
 	if bounties.is_empty():
 		lines.append(["   none - ask at a tavern", Color(0.75, 0.72, 0.72)])
