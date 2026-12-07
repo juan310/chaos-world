@@ -694,7 +694,7 @@ func stats_menu() -> void:
 ## Claude, 2026-12-07: a stall in a town: its market (gear of the region's level)
 func market_at(at: Vector2) -> void:
 	var town := ""
-	var lv := combat.level
+	var lv: int = combat.level
 	var bd := 1e18
 	for p in _places:
 		if p[1] in TOWNS and p[2].distance_squared_to(at) < bd:
