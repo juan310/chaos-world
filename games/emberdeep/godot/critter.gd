@@ -83,6 +83,16 @@ var broken_t := 0.0                    # seconds left stunned after the guard br
 var _poise_idle := 0.0
 var _poise_set := false
 var _hop := 0.0                        # the boss's leap height
+# Claude, 2026-12-07: an elite's affixes (dungeon.gd gives them) and a boss's phases
+var affixes: Array = []
+var spd_mul := 1.0
+var cd_mul := 1.0
+var poise_mul := 1.0
+var size_mul := 1.0
+var vamp := 0.0
+var _summon_t := 5.0
+var _summons: Array = []
+var _phase_n := 0
 
 
 func setup(sheet: Texture2D, meta: Dictionary) -> void:
@@ -224,6 +234,17 @@ func _process(delta: float) -> void:
 				calm()
 			else:
 				_chase(delta, to_h, dist)
+				if "Summoner" in affixes:              # Claude, 2026-12-07: calls its kin while it fights
+					_summon_t -= delta
+					if _summon_t <= 0.0:
+						_summon_t = 9.0
+						var alive := 0
+						for m in _summons:
+							if is_instance_valid(m) and not m.dead:
+								alive += 1
+						if alive < 4 and world != null and world.has_method("summon"):
+							_summons.append_array(world.summon(global_position, 2, maxi(1, level - 1)))
+							combat.number(global_position + Vector2(0, -body_h - 24), "SUMMONS", Color(0.8, 0.45, 1.0), false)
 		"tell":
 			if _st >= _tell_time():
 				_to_state("attack")
@@ -233,10 +254,10 @@ func _process(delta: float) -> void:
 			if _st >= float(K["act"]):
 				_to_state("recover")
 		"recover":
-			if _st >= float(K["rec"]) * (0.75 if _phase2 else 1.0):
+			if _st >= float(K["rec"]) * (0.75 if _phase2 else 1.0) * (0.7 if cd_mul < 0.9 else 1.0):
 				if combat != null:
 					combat.release_token(self)
-				_cd = float(K["cd"]) * randf_range(0.8, 1.25)
+				_cd = float(K["cd"]) * randf_range(0.8, 1.25) * cd_mul
 				_to_state("chase")
 		"hurt":
 			if _st >= 0.26:
@@ -255,7 +276,7 @@ func _tell_time() -> float:
 	var t: float = K["tell"]
 	if _move == "bolts":
 		t *= 0.8
-	return t * (0.75 if _phase2 else 1.0)
+	return t * (0.75 if _phase2 else 1.0) * (0.85 if cd_mul < 0.9 else 1.0)
 
 
 func _wander(delta: float) -> void:
@@ -275,7 +296,7 @@ func _wander(delta: float) -> void:
 
 
 func _chase(delta: float, to_h: Vector2, dist: float) -> void:
-	var spd: float = K["speed"]
+	var spd: float = float(K["speed"]) * spd_mul
 	var dir := to_h / maxf(dist, 0.01)
 	var tangent := dir.orthogonal() * _orbit
 	var want := Vector2.ZERO
@@ -417,18 +438,18 @@ func _attack_step(delta: float) -> void:
 		"bite", "swoop":
 			if position.distance_to(hp_at) < radius + 16.0:
 				_did_hit = true
-				combat.hurt_hero(dmg, position)
+				_hurt(dmg, position)
 		"slash", "cleave":
 			if _in_arc(position, hp_at, float(K["reach"]) + 10.0, float(K["arc"])):
 				_did_hit = true
-				combat.hurt_hero(dmg, position)
+				_hurt(dmg, position)
 		"slam":
 			if _st >= act * 0.8:
 				_did_hit = true
 				var c := position + _dir * float(K["reach"]) * 0.2
 				_shock(c, float(K["aoe"]), Color(0.9, 0.7, 0.5))
 				if combat.in_ellipse(c, hp_at, float(K["aoe"]) + 6.0):
-					combat.hurt_hero(dmg, c)
+					_hurt(dmg, c)
 
 
 func _boss_step(_delta: float) -> void:
@@ -443,7 +464,7 @@ func _boss_step(_delta: float) -> void:
 				_did_hit = true
 				_shock(_leap_to, float(K["aoe"]), Color(0.8, 0.5, 1.0))
 				if combat.in_ellipse(_leap_to, hp_at, float(K["aoe"]) + 6.0):
-					combat.hurt_hero(dmg, _leap_to)
+					_hurt(dmg, _leap_to)
 				if _phase2:                       # in its second phase the landing throws bolts too
 					for i in 8:
 						var a := TAU * i / 8.0
@@ -451,7 +472,7 @@ func _boss_step(_delta: float) -> void:
 		"sweep":
 			if not _did_hit and _in_arc(position, hp_at, float(K["reach"]) + 12.0, float(K["arc"])):
 				_did_hit = true
-				combat.hurt_hero(dmg, position)
+				_hurt(dmg, position)
 
 
 func _shock(at: Vector2, r: float, col: Color) -> void:
@@ -486,6 +507,10 @@ func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float
 		_phase2 = true
 		combat.number(global_position + Vector2(0, -body_h - 30), "ENRAGED", Color(0.85, 0.5, 1.0), true)
 		combat.ring(global_position, 140.0, Color(0.75, 0.4, 1.0), 0.5, 10.0)
+	if hp > 0.0 and (boss or has_meta("chief")) and world != null and world.has_method("boss_phase"):
+		while _phase_n < 2 and hp <= hp_max * (0.66 if _phase_n == 0 else 0.33):   # Claude, 2026-12-07
+			_phase_n += 1
+			world.call_deferred("boss_phase", self, _phase_n)
 	if hp <= 0.0:
 		_die(dir)
 		return true
@@ -499,12 +524,44 @@ func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float
 	return false
 
 
+## Claude, 2026-12-07: an elite's affix: Swift, Hulking, Vampiric, Frenzied, Summoner, Ironclad, Splitting
+func add_affix(a: String) -> void:
+	affixes.append(a)
+	match a:
+		"Swift":
+			spd_mul *= 1.45
+		"Hulking":
+			hp_max *= 1.7
+			hp = hp_max
+			dmg *= 1.15
+			size_mul *= 1.18
+			body_h *= 1.18
+		"Vampiric":
+			vamp = 1.2
+			modulate = modulate * Color(1.15, 0.85, 0.85)
+		"Frenzied":
+			cd_mul *= 0.55
+		"Ironclad":
+			poise_mul *= 1.8
+			modulate = modulate * Color(0.9, 0.95, 1.1)
+
+
+## a blow that lands on the hero (a Vampiric foe drinks from it)
+func _hurt(amount: float, from: Vector2) -> void:
+	var before: float = combat.hp
+	combat.hurt_hero(amount, from)
+	if vamp > 0.0 and combat.hp < before:
+		var gain := (before - float(combat.hp)) * vamp
+		hp = minf(hp_max, hp + gain)
+		combat.number(global_position + Vector2(0, -body_h - 14), "+%d" % int(gain), Color(0.5, 1.0, 0.5), false)
+
+
 ## Claude, 2026-12-07: how much guard this foe has (0: none - small foes are staggered by any blow anyway)
 func poise_cap() -> float:
 	if boss:
-		return 200.0
+		return 200.0 * poise_mul
 	if elite or has_meta("chief"):
-		return 110.0 if not has_meta("dread") else 160.0
+		return (110.0 if not has_meta("dread") else 160.0) * poise_mul
 	return 0.0
 
 
@@ -545,6 +602,8 @@ func burn(total: float, sec: float) -> void:
 func _die(dir: Vector2) -> void:
 	dead = true
 	_drop_tel()
+	if "Splitting" in affixes and world != null and world.has_method("summon"):   # Claude, 2026-12-07
+		world.call_deferred("summon", global_position, 3, maxi(1, level - 1))
 	if combat != null:
 		combat.unregister(self)
 		combat.sparks(global_position + Vector2(0, -body_h * 0.5), dir, Color(1.0, 0.95, 0.85), 14 if (elite or boss) else 8, 1.3)
@@ -566,7 +625,8 @@ func _die(dir: Vector2) -> void:
 
 func _pose() -> void:
 	var walking := state in ["chase", "return"] or (state == "wander" and _wait <= 0.0)
-	var oy := -_spr.texture.get_size().y + 2.0
+	var m := size_mul
+	var oy := (-_spr.texture.get_size().y + 2.0) * m
 	if state != "attack":
 		_hop = 0.0
 	oy -= _hop
@@ -587,8 +647,8 @@ func _pose() -> void:
 		sx = 1.06
 		ox = _dir.x * 4.0
 	var w := _spr.texture.get_size().x
-	_spr.scale = Vector2(sx, sy)
-	_spr.position = Vector2(-w * 0.5 * sx + ox, oy * sy - (sy - 1.0) * 2.0).round()
+	_spr.scale = Vector2(sx, sy) * m
+	_spr.position = Vector2(-w * 0.5 * sx * m + ox, oy * sy - (sy - 1.0) * 2.0).round()
 
 
 class Bar extends Node2D:
@@ -609,6 +669,9 @@ class Bar extends Node2D:
 		var u: float = clampf(e.hp / e.hp_max, 0.0, 1.0)
 		draw_rect(Rect2(-w * 0.5 - 1.0, y - 1.0, w + 2.0, 5.0), Color(0.05, 0.03, 0.05, 0.85))
 		draw_rect(Rect2(-w * 0.5, y, w * u, 3.0), Color(0.95, 0.3, 0.25) if not e.elite else Color(1.0, 0.6, 0.2))
+		if not e.affixes.is_empty() or e.has_meta("chief"):       # Claude, 2026-12-07: its name and affixes
+			draw_string(ThemeDB.fallback_font, Vector2(-100, y - 5), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 200, 11,
+				Color(1.0, 0.72, 0.4))
 		var cap: float = e.poise_cap()
 		if cap > 0.0:                            # Claude, 2026-12-07: the guard, under the health
 			var g: float = 1.0 if e.broken_t > 0.0 else clampf(e.poise / cap, 0.0, 1.0)

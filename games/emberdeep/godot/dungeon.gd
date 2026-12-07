@@ -7,6 +7,15 @@ extends Node2D
 ##     racks, barrels, crates and a throne in a dungeon; bookcases, candles, banners and an altar in a crypt
 ##   * monsters of the land above in each room, an elite somewhere, and a boss in the top hall with a name and a bar
 ##   * chests to find (walk into them); slaying the boss clears the dungeon and leaves a great chest
+## Claude, 2026-12-07 (harder, more to do): every dungeon now also has
+##   * traps: spike plates that rise in a rhythm and flame vents in the walls (dash through them, or time them)
+##   * an ambush room: it looks empty, then its gates slam shut and two waves come; a chest when the last one falls
+##   * a sealed gate on the boss's hall: the keybearer (an elite with an affix or two) carries the key
+##   * elites with affixes: Swift, Hulking, Vampiric, Frenzied, Summoner, Ironclad, Splitting
+##   * a boss that calls help at two thirds and a third of its health, and goes enraged at the last third
+##   * an Ember shrine somewhere: health and Ember back, and the blade burns hotter for a while
+##   * six DREAD dungeons, far above their lands' level (the grind gate): bigger, darker, two elites, a harder boss,
+##     a richer hoard. The door tells their level before you go down.
 ## The party walks on the room's own walls (physics); monsters ask is_blocked(), so they stay inside too.
 ## The things that move (party, monsters, chests, loot) live in `actors`, which sits back at the world's origin: their
 ## positions are world positions, as everywhere else the game's fighting code (critter.gd, combat.gd) is used.
@@ -14,6 +23,11 @@ extends Node2D
 const Critter = preload("res://critter.gd")
 const BOSSES := {"dungeon": ["the Pit Lord", "the Hollow Chieftain", "the Rust King", "the Deep Warden", "the Mire Tyrant"],
 	"crypt": ["the Bone Abbot", "the Grave Warden", "the Shroud Queen", "the Last Bellringer", "the Pale Prior"]}
+
+## Claude, 2026-12-07: the dread dungeons and their levels (their lands are far lower: come back strong)
+const DREAD := {"The Rat Warrens": 18, "Rotfen Hollow": 38, "The Ice Caves": 40, "Solace, the Buried City": 44,
+	"Sorrowmere Crypts": 50, "The Spiral Stair": 58}
+const AFFIXES := ["Swift", "Hulking", "Vampiric", "Frenzied", "Summoner", "Ironclad", "Splitting"]
 
 var T := 32.0
 var seed_n := 1
@@ -50,14 +64,36 @@ var _glow: Texture2D
 var _add: CanvasItemMaterial
 var _used := {}                       # cells taken by furniture
 var _rng := RandomNumberGenerator.new()
+# Claude, 2026-12-07: traps, gates, the ambush, the key, the shrine
+var dread := false
+var traps: Array = []                 # {kind "spikes"/"flame", rect (local px), phase, period, hit, light}
+var keybearer = null
+var has_key := false
+var key_node: Node2D
+var ambush_room := -1
+var ambush_state := 0                 # 0 waiting, 1 fighting, 2 done
+var ambush_wave := 0
+var ambush_foes: Array = []
+var shrine_node: Node2D
+var shrine_used := false
+var _gate_sets := {}                  # "boss"/"ambush" -> {cells, shut, body}
+var _gate_cells := {}                 # cells under a shut gate
+var _before_gate := {}                # cells reached from the entrance without passing the boss's gate
+var _trap_n: Node2D
+var _fire_n: Node2D
+var _gate_n: Node2D
+var _clock := 0.0
+var _flame_t := 0.0
 
 
 func setup() -> void:
 	_rng.seed = seed_n
+	has_key = opened.has(-1)
 	_add = CanvasItemMaterial.new()
 	_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_glow = _soft_dot(12)
 	_gen()
+	_plan_gates()
 	_floor = Node2D.new()
 	_floor.z_index = -2
 	_floor.draw.connect(_draw_floor)
@@ -73,8 +109,27 @@ func setup() -> void:
 	_walls()
 	_torches()
 	_furnish()
+	_trap_n = Node2D.new()
+	_trap_n.z_index = -1
+	_trap_n.draw.connect(_draw_traps)
+	add_child(_trap_n)
+	_fire_n = Node2D.new()
+	_fire_n.z_index = 41
+	_fire_n.material = _add
+	_fire_n.draw.connect(_draw_fire)
+	add_child(_fire_n)
+	_gate_n = Node2D.new()
+	_gate_n.z_index = 1
+	_gate_n.draw.connect(_draw_gates)
+	add_child(_gate_n)
+	_shrine()
 	_chests()
+	_place_traps()
 	_monsters()
+	for nm in _gate_sets:
+		if _gate_sets[nm]["shut"]:
+			_gate_sets[nm]["shut"] = false
+			_shut(nm)
 	_make_dark()
 	main.combat.killed.connect(_on_killed)
 
@@ -103,12 +158,13 @@ func _dig(x: int, y: int) -> void:
 ## for the monsters: a point (a world position) they may not step on
 func is_blocked(p: Vector2) -> bool:
 	var q := p - position
-	return not is_floor(floori(q.x / T), floori(q.y / T))
+	var c := Vector2i(floori(q.x / T), floori(q.y / T))
+	return not is_floor(c.x, c.y) or _gate_cells.has(c)
 
 
 func _gen() -> void:
-	W = 70 if kind == "dungeon" else 58
-	H = 54 if kind == "dungeon" else 44
+	W = (70 if kind == "dungeon" else 58) + (10 if dread else 0)
+	H = (54 if kind == "dungeon" else 44) + (8 if dread else 0)
 	grid.resize(W * H)
 	grid.fill(0)
 	rooms.clear()
@@ -118,7 +174,7 @@ func _gen() -> void:
 	var bw := 15
 	var bh := 11
 	rooms.append(Rect2i(clampi(W / 2 - bw / 2 + _rng.randi_range(-14, 14), 3, W - bw - 3), 3, bw, bh))
-	var want := 9 if kind == "dungeon" else 7
+	var want := (9 if kind == "dungeon" else 7) + (2 if dread else 0)
 	var tries := 0
 	while rooms.size() < want and tries < 600:
 		tries += 1
@@ -234,11 +290,11 @@ func _torches() -> void:
 		for x in range(r.position.x + 1, r.end.x - 1, gap):
 			if not is_floor(x, r.position.y - 1) and not is_floor(x, r.position.y - 2):
 				var at := Vector2((x + 0.5) * T, (r.position.y - 1) * T + 10.0)
-				lights.append([at + Vector2(0, 26), 175.0, Color(1.0, 0.6, 0.28), 0.95, 0.2])
+				lights.append([at + Vector2(0, 26), 175.0, Color(1.0, 0.6, 0.28) if not dread else Color(1.0, 0.36, 0.22), 0.95, 0.2])
 				var g := Sprite2D.new()
 				g.texture = _glow
 				g.material = _add
-				g.modulate = Color(1.0, 0.6, 0.25, 0.8)
+				g.modulate = Color(1.0, 0.6, 0.25, 0.8) if not dread else Color(1.0, 0.32, 0.2, 0.8)
 				g.scale = Vector2(0.9, 1.2)
 				g.position = at
 				g.z_as_relative = false
@@ -249,7 +305,11 @@ func _torches() -> void:
 	lights.append([Vector2((door_col + 0.5) * T, (r0.end.y + 2) * T), 150.0, Color(0.55, 0.6, 0.85), 0.6, 0.0])
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_clock += delta
+	if _trap_n != null and not traps.is_empty():
+		_trap_n.queue_redraw()
+		_fire_n.queue_redraw()
 	var now := Time.get_ticks_msec() / 1000.0
 	for i in _flames.size():
 		var g: Sprite2D = _flames[i]
@@ -288,7 +348,7 @@ func _make_dark() -> void:
 ## each frame from the game: the hero's lantern and the torches nearest to it (the shader takes 64 lights)
 func shade(lantern_at: Vector2, lantern: bool) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	_dmat.set_shader_parameter("ambient", Vector3(0.27, 0.24, 0.27))
+	_dmat.set_shader_parameter("ambient", Vector3(0.27, 0.24, 0.27) if not dread else Vector3(0.21, 0.15, 0.16))
 	_dmat.set_shader_parameter("night", 1.0)
 	var pos := PackedColorArray()
 	var cols := PackedColorArray()
@@ -326,6 +386,8 @@ func _draw_floor() -> void:
 	var fl := _tex_region("f_flagstone" if kind == "crypt" else "f_earth")
 	var wl := _tex_region("w_stone")
 	var tint := Color(0.78, 0.76, 0.82) if kind == "crypt" else Color(0.7, 0.62, 0.58)
+	if dread:                                         # Claude, 2026-12-07: a dread place's stone runs rust-red
+		tint = tint * Color(1.0, 0.78, 0.74)
 	var wtint := Color(0.62, 0.6, 0.68) if kind == "crypt" else Color(0.58, 0.5, 0.48)
 	for y in range(H):
 		for x in range(W):
@@ -516,7 +578,9 @@ func _chest(at: Vector2, idx: int, big: bool) -> void:
 func _monsters() -> void:
 	for i in range(2, rooms.size()):
 		var r: Rect2i = rooms[i]
-		var n := 2 + _rng.randi() % 3
+		if i == ambush_room:
+			continue                                 # Claude, 2026-12-07: it looks empty...
+		var n := 2 + _rng.randi() % 3 + (1 if dread else 0)
 		for k in n:
 			var kind_s: String = main._kind_for(region, _rng.randi() % 3)
 			if kind_s == "warden" or kind_s == "ratking" or kind_s == "knight":
@@ -524,9 +588,23 @@ func _monsters() -> void:
 			if kind == "crypt" and _rng.randf() < 0.5:
 				kind_s = ["skel", "shade"][_rng.randi() % 2]
 			_foe(kind_s, _cell_in(r), level, false)
-	var ri := 2 + _rng.randi() % maxi(1, rooms.size() - 2)
-	if ri < rooms.size():
-		_foe("knight" if region in [3, 4, 5, 7, 8, 9, 10] or kind == "crypt" else "ratking", _cell_in(rooms[ri]), level + 1, false)
+	# Claude, 2026-12-07: the keybearer (and in a dread place a second elite): rooms this side of the boss's gate
+	var open_rooms: Array = []
+	for i in range(2, rooms.size()):
+		if i != ambush_room and _before_gate.has(_mid(i)):
+			open_rooms.append(i)
+	if open_rooms.is_empty():
+		open_rooms = [0]
+	var ek := "knight" if region in [3, 4, 5, 7, 8, 9, 10] or kind == "crypt" else "ratking"
+	var ri: int = open_rooms[_rng.randi() % open_rooms.size()]
+	var el = _foe(ek, _cell_in(rooms[ri]), level + 1, false)
+	_affix(el, 2 if dread else 1)
+	if _gate_sets.has("boss") and _gate_sets["boss"]["shut"]:
+		keybearer = el
+		el.display_name = "Keybearer " + el.display_name
+	if dread:
+		var ri2: int = open_rooms[(open_rooms.find(ri) + 1 + _rng.randi() % maxi(1, open_rooms.size() - 1)) % open_rooms.size()]
+		_affix(_foe("ratking" if ek == "knight" else "knight", _cell_in(rooms[ri2]), level + 1, false), 2)
 	if not cleared:
 		var rb: Rect2i = rooms[1]
 		var bk := "knight"
@@ -535,7 +613,11 @@ func _monsters() -> void:
 		elif kind == "dungeon" and region in [1, 2, 6]:
 			bk = "ratking"
 		boss = _foe(bk, Vector2((rb.position.x + rb.size.x * 0.5) * T, (rb.position.y + 4) * T), level + 2, true)
-		for k in 2:
+		if dread:                                    # Claude, 2026-12-07: a dread boss is a wall to climb
+			boss.hp_max *= 1.6
+			boss.hp = boss.hp_max
+			boss.dmg *= 1.2
+		for k in (3 if dread else 2):
 			_foe("skel" if kind == "crypt" else main._kind_for(region, k), _cell_in(rb), level, false)
 
 
@@ -558,6 +640,8 @@ func _foe(k: String, at: Vector2, lv: int, chief: bool):
 	cr.position = at + position
 	actors.add_child(cr)
 	cr.setup(sheet, meta)
+	if dread:
+		cr.set_meta("dread", true)
 	if chief:
 		var names: Array = BOSSES[kind]
 		var nm := str(names[seed_n % names.size()])
@@ -573,6 +657,8 @@ func _foe(k: String, at: Vector2, lv: int, chief: bool):
 
 
 func _on_killed(e) -> void:
+	if e == keybearer and keybearer != null and not has_key:     # Claude, 2026-12-07: the key falls where it fell
+		_drop_key(e.global_position - position)
 	if e == boss and not cleared:
 		cleared = true
 		var rb: Rect2i = rooms[1]
@@ -580,8 +666,10 @@ func _on_killed(e) -> void:
 		main.play.dungeon_cleared(place_name, kind_label)
 
 
-## each frame from the game: open the chests the hero walks into
-func step(hero_local: Vector2) -> void:
+## each frame from the game: open the chests the hero walks into; spring the ambush, take the key, touch the shrine,
+## feel the traps. Returns a hint for the screen ("" when nothing is near).
+func step(hero_local: Vector2) -> String:
+	var hint := _step_more(hero_local)
 	for c in chests:
 		if c[3] or not is_instance_valid(c[0]):
 			continue
@@ -591,6 +679,474 @@ func step(hero_local: Vector2) -> void:
 			c[0].modulate = Color(0.55, 0.5, 0.5)
 			c[0].get_child(c[0].get_child_count() - 1).visible = false
 			main.play.dungeon_chest(place_name, int(c[1]), bool(c[2]), c[0].global_position, level)
+	return hint
+
+
+# ------------------------------------------------------------------------------------------------ gates, traps, ambush
+## Claude, 2026-12-07: the floor cells just outside a room's walls: where the passages come in
+func _mouths(ri: int) -> Array:
+	var r: Rect2i = rooms[ri]
+	var out: Array = []
+	for y in range(r.position.y - 1, r.end.y + 1):
+		for x in range(r.position.x - 1, r.end.x + 1):
+			if not r.has_point(Vector2i(x, y)) and is_floor(x, y):
+				out.append(Vector2i(x, y))
+	return out
+
+
+## the cells reached from the entrance, not stepping on `blocked`
+func _reach(blocked: Dictionary) -> Dictionary:
+	var r0: Rect2i = rooms[0]
+	var start := Vector2i(door_col, r0.end.y - 1)
+	var seen := {start: true}
+	var q: Array = [start]
+	var steps := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back()
+		for d in steps:
+			var nb: Vector2i = c + d
+			if not seen.has(nb) and is_floor(nb.x, nb.y) and not blocked.has(nb):
+				seen[nb] = true
+				q.append(nb)
+	return seen
+
+
+## the boss's hall is sealed until the key is found; one roomy room this side of it waits as an ambush
+func _plan_gates() -> void:
+	if not cleared and not has_key:
+		var cells := _mouths(1)
+		var bl := {}
+		for c in cells:
+			bl[c] = true
+		_before_gate = _reach(bl)
+		_gate_sets["boss"] = {"cells": cells, "shut": true, "body": null}
+	else:
+		_before_gate = _reach({})
+	if opened.has(-2):
+		return                                       # its ambush was beaten on an earlier visit
+	var cands: Array = []
+	for i in range(2, rooms.size()):
+		var r: Rect2i = rooms[i]
+		if r.size.x >= 8 and r.size.y >= 6 and _before_gate.has(_mid(i)):
+			cands.append(i)
+	if cands.size() >= 2:                            # (never the only room on the way)
+		ambush_room = cands[_rng.randi() % cands.size()]
+		_gate_sets["ambush"] = {"cells": _mouths(ambush_room), "shut": false, "body": null}
+
+
+func _shut(nm: String) -> void:
+	var g: Dictionary = _gate_sets[nm]
+	if g["shut"]:
+		return
+	g["shut"] = true
+	var b := StaticBody2D.new()
+	b.collision_layer = 1
+	b.collision_mask = 0
+	for c in g["cells"]:
+		var cs := CollisionShape2D.new()
+		var rs := RectangleShape2D.new()
+		rs.size = Vector2(T, T)
+		cs.shape = rs
+		cs.position = (Vector2(c) + Vector2(0.5, 0.5)) * T
+		b.add_child(cs)
+		_gate_cells[c] = true
+	add_child(b)
+	g["body"] = b
+	_gate_n.queue_redraw()
+
+
+func _open_gate(nm: String) -> void:
+	if not _gate_sets.has(nm):
+		return
+	var g: Dictionary = _gate_sets[nm]
+	if not g["shut"]:
+		return
+	g["shut"] = false
+	if g["body"] != null and is_instance_valid(g["body"]):
+		g["body"].queue_free()
+	g["body"] = null
+	for c in g["cells"]:
+		_gate_cells.erase(c)
+		main.combat.burst(Vector2(c) * T + Vector2(T * 0.5, T * 0.5) + position, Color(0.6, 0.55, 0.5), 4, 14.0, true)
+	main.combat.trauma = minf(1.0, main.combat.trauma + 0.3)
+	_gate_n.queue_redraw()
+
+
+func _draw_gates() -> void:
+	var n := _gate_n
+	for nm in _gate_sets:
+		var g: Dictionary = _gate_sets[nm]
+		if not g["shut"]:
+			continue
+		var cells: Array = g["cells"]
+		for cell in cells:
+			var o := Vector2(cell) * T
+			n.draw_rect(Rect2(o + Vector2(0, -14), Vector2(T, 5)), Color(0.16, 0.14, 0.15))
+			for k in 4:
+				var x := o.x + 4.0 + k * 8.0
+				n.draw_rect(Rect2(Vector2(x, o.y - 10.0), Vector2(3, T + 6.0)), Color(0.28, 0.26, 0.28))
+				n.draw_line(Vector2(x + 0.5, o.y - 10.0), Vector2(x + 0.5, o.y + T - 5.0), Color(0.62, 0.58, 0.54), 1.0)
+			n.draw_rect(Rect2(o + Vector2(0, T * 0.42), Vector2(T, 3)), Color(0.2, 0.18, 0.19))
+		if nm == "boss" and not cells.is_empty():            # the lock the key opens
+			var mid: Vector2 = (Vector2(cells[cells.size() / 2]) + Vector2(0.5, 0.45)) * T
+			n.draw_arc(mid + Vector2(0, -6), 5.0, PI, TAU, 10, Color(0.95, 0.78, 0.3), 2.0)
+			n.draw_rect(Rect2(mid + Vector2(-7, -6), Vector2(14, 11)), Color(0.95, 0.75, 0.25))
+			n.draw_circle(mid + Vector2(0, -1), 1.8, Color(0.2, 0.12, 0.05))
+
+
+## the Ember shrine, against a back wall of a room this side of the gate
+func _shrine() -> void:
+	var cands: Array = []
+	for i in range(2, rooms.size()):
+		if i != ambush_room and _before_gate.has(_mid(i)):
+			cands.append(i)
+	if cands.is_empty():
+		return
+	var ri: int = cands[_rng.randi() % cands.size()]
+	var c := _spot(ri, "back")
+	if c.x < 0:
+		return
+	_take(c)
+	var at := Vector2((c.x + 0.5) * T, (c.y + 1) * T - 4.0)
+	var sn := Shrine.new()
+	sn.glow = _glow
+	sn.position = at + position
+	actors.add_child(sn)
+	shrine_node = sn
+	var cs := CollisionShape2D.new()
+	var rs := RectangleShape2D.new()
+	rs.size = Vector2(20, 12)
+	cs.shape = rs
+	cs.position = at + Vector2(0, -6)
+	_bodies.add_child(cs)
+	lights.append([at + Vector2(0, -12), 160.0, Color(0.5, 0.85, 1.0), 0.9, 0.08])
+
+
+## spike bands across rooms (they rise in a wave: time the crossing, or dash) and flame vents in the top walls
+func _place_traps() -> void:
+	for i in range(1, rooms.size()):
+		if i == 1 and not dread:
+			continue
+		var r: Rect2i = rooms[i]
+		if i != 1 and _rng.randf() < (0.5 if not dread else 0.65):
+			var horiz := r.size.x >= r.size.y
+			var mid := (r.position.y + r.size.y / 2) if horiz else (r.position.x + r.size.x / 2)
+			var a0 := r.position.x if horiz else r.position.y
+			var a1 := r.end.x if horiz else r.end.y
+			for a in range(a0, a1):
+				var cc := Vector2i(a, mid) if horiz else Vector2i(mid, a)
+				if _used.has(cc):
+					continue
+				traps.append({"k": "spikes", "c": cc, "ph": float(a1 - a) * 0.2, "per": 3.0, "hit": -1})
+				_used[cc] = true
+		if _rng.randf() < (0.45 if not dread else 0.7) or (i == 1 and dread):
+			var xs: Array = []
+			for x in range(r.position.x + 1, r.end.x - 1):
+				if not is_floor(x, r.position.y - 1) and not _used.has(Vector2i(x, r.position.y)):
+					xs.append(x)
+			var n := 1 + _rng.randi() % (3 if dread else 2)
+			for k in n:
+				if xs.is_empty():
+					break
+				var x: int = xs[_rng.randi() % xs.size()]
+				xs.erase(x)
+				xs.erase(x - 1)
+				xs.erase(x + 1)
+				var ln := 0
+				while ln < 4 and is_floor(x, r.position.y + ln):
+					ln += 1
+				if ln < 3:
+					continue
+				var L := [Vector2((x + 0.5) * T, (r.position.y + 2) * T), 150.0, Color(1.0, 0.5, 0.2), 0.0, 0.1]
+				lights.append(L)
+				traps.append({"k": "flame", "c": Vector2i(x, r.position.y), "len": ln, "ph": _rng.randf() * 3.6, "per": 3.6,
+					"hit": -9.0, "L": L})
+
+
+func _trap_dmg() -> float:
+	return 9.0 * (1.0 + 0.07 * (level - 1)) * (1.25 if dread else 1.0)
+
+
+func _draw_traps() -> void:
+	var n := _trap_n
+	for t in traps:
+		var cell: Vector2i = t["c"]
+		var u := fmod(_clock + float(t["ph"]), float(t["per"]))
+		var o := Vector2(cell) * T
+		if t["k"] == "spikes":
+			n.draw_rect(Rect2(o + Vector2(2, 2), Vector2(T - 4, T - 4)), Color(0.13, 0.11, 0.12))
+			n.draw_rect(Rect2(o + Vector2(2, 2), Vector2(T - 4, T - 4)), Color(0.32, 0.28, 0.28), false, 1.0)
+			var h := 0.0
+			if u >= 2.1:
+				h = 13.0
+			elif u >= 1.6:
+				h = 3.5
+			for gy in 3:
+				for gx in 3:
+					var b := o + Vector2(7 + gx * 9, 11 + gy * 8)
+					n.draw_circle(b, 2.0, Color(0.04, 0.03, 0.04))
+					if h > 0.0:
+						var pts := PackedVector2Array([b + Vector2(-2.6, 0), b + Vector2(0, -h), b + Vector2(2.6, 0)])
+						n.draw_colored_polygon(pts, Color(0.8, 0.8, 0.84) if h > 5.0 else Color(0.55, 0.53, 0.52))
+						if h > 5.0:
+							n.draw_line(b + Vector2(0, -h), b + Vector2(-2.6, 0), Color(1.0, 1.0, 1.0, 0.7), 1.0)
+		else:
+			var v := o + Vector2(T * 0.5, -6)                   # the vent in the wall's face, glowing as it wakes
+			var hot := 0.0 if u < 2.0 else (0.5 if u < 2.6 else 1.0)
+			n.draw_rect(Rect2(o + Vector2(6, 0), Vector2(T - 12, float(t["len"]) * T)), Color(0.0, 0.0, 0.0, 0.2))
+			n.draw_rect(Rect2(v + Vector2(-10, -7), Vector2(20, 10)), Color(0.07, 0.05, 0.05))
+			for k in 3:
+				n.draw_line(v + Vector2(-6 + k * 6, -6), v + Vector2(-6 + k * 6, 2),
+					Color(0.3 + 0.7 * hot, 0.22 + 0.35 * hot, 0.18, 1.0), 2.0)
+
+
+func _draw_fire() -> void:
+	var n := _fire_n
+	for t in traps:
+		if t["k"] != "flame":
+			continue
+		var u := fmod(_clock + float(t["ph"]), float(t["per"]))
+		if u < 2.0:
+			continue
+		var cell: Vector2i = t["c"]
+		var top := Vector2((cell.x + 0.5) * T, cell.y * T - 4.0)
+		if u < 2.6:                                       # the warning: embers spit from the vent
+			for k in 4:
+				var p := top + Vector2(sin(_clock * 17.0 + k * 2.1) * 6.0, 2.0 + fmod(_clock * 60.0 + k * 9.0, 22.0))
+				n.draw_texture_rect(_glow, Rect2(p - Vector2(5, 5), Vector2(10, 10)), false, Color(1.0, 0.5, 0.2, 0.7))
+			continue
+		var ln := float(t["len"]) * T
+		var w := 1.0 - clampf((u - 3.35) / 0.25, 0.0, 1.0)
+		var y := 0.0
+		while y < ln:
+			var f := y / ln
+			var sz := T * (0.75 + 0.55 * f) * (0.85 + 0.15 * sin(_clock * 31.0 + y * 0.3)) * w
+			var p := top + Vector2(sin(_clock * 23.0 + y * 0.2) * 3.0, y)
+			n.draw_texture_rect(_glow, Rect2(p - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1.0, 0.4 + 0.25 * (1.0 - f), 0.15, 0.6))
+			n.draw_texture_rect(_glow, Rect2(p - Vector2(sz, sz) * 0.25, Vector2(sz, sz) * 0.5), false, Color(1.0, 0.9, 0.6, 0.55))
+			y += 8.0
+
+
+## an elite's affixes (also in its name)
+func _affix(e, n: int) -> void:
+	if e == null:
+		return
+	var pool: Array = AFFIXES.duplicate()
+	var got := PackedStringArray()
+	for k in n:
+		var a: String = pool[_rng.randi() % pool.size()]
+		pool.erase(a)
+		e.add_affix(a)
+		got.append(a)
+	e.display_name = " ".join(got) + " " + e.display_name
+
+
+## for critter.gd (a Summoner, a Splitting elite, a boss calling help): more foes, at a world position
+func summon(at: Vector2, n: int, lv: int) -> Array:
+	var out: Array = []
+	var local := at - position
+	for k in n:
+		var kk: String = "skel" if kind == "crypt" else main._kind_for(region, k % 3)
+		if kk in ["warden", "ratking", "knight"]:
+			kk = "skel"
+		var a := TAU * float(k) / float(n) + _rng.randf()
+		var p := local + Vector2(cos(a), sin(a) * 0.7) * 56.0
+		if is_blocked(p + position):
+			p = local
+		var cr = _foe(kk, p, lv, false)
+		cr.engage()
+		main.combat.bloom(cr.global_position + Vector2(0, -20), 40.0, Color(0.8, 0.3, 1.0), 0.4)
+		out.append(cr)
+	return out
+
+
+## for critter.gd: the boss at two thirds (calls help) and at a third (calls help and goes enraged)
+func boss_phase(e, n: int) -> void:
+	if not is_instance_valid(e) or e.dead:
+		return
+	var c = main.combat
+	c.number(e.global_position + Vector2(0, -e.body_h - 44), "IT CALLS THE DEEP" if n == 1 else "ENRAGED", Color(1.0, 0.4, 0.3), true)
+	c.ring(e.global_position, 170.0, Color(1.0, 0.35, 0.25), 0.6, 10.0)
+	c.trauma = minf(1.0, c.trauma + 0.5)
+	summon(e.global_position, 3 if dread else 2, level)
+	if n >= 2:
+		e.spd_mul *= 1.3
+		e.cd_mul *= 0.7
+		e.dmg *= 1.2
+		e.modulate = Color(1.35, 0.72, 0.68)
+		main._say("%s is enraged!" % e.display_name)
+	else:
+		main._say("%s calls for help from the deep!" % e.display_name)
+
+
+func _drop_key(at: Vector2) -> void:
+	var k := KeyN.new()
+	k.glow = _glow
+	k.position = at + position
+	actors.add_child(k)
+	key_node = k
+	lights.append([at, 110.0, Color(1.0, 0.8, 0.35), 0.8, 0.1])
+	main.combat.number(k.position + Vector2(0, -60), "KEY", Color(1.0, 0.85, 0.35), true)
+	main._say("The keybearer drops a heavy iron key.")
+
+
+func _spring_ambush() -> void:
+	ambush_state = 1
+	_shut("ambush")
+	for a in [main.pip, main.ione]:
+		if a != null and is_instance_valid(a):
+			a.global_position = main.hero.global_position + Vector2(_rng.randf_range(-30.0, 30.0), 24.0)
+	main.combat.trauma = minf(1.0, main.combat.trauma + 0.6)
+	main.combat.screen_flash(Color(0.5, 0.1, 0.05, 0.35), 0.3)
+	main._say("The gates slam shut behind you - an ambush!")
+	_wave(1)
+
+
+func _wave(n: int) -> void:
+	ambush_wave = n
+	var r: Rect2i = rooms[ambush_room]
+	var hl: Vector2 = main.hero.global_position - position
+	var count := (4 if n == 1 else 3) + (1 if dread else 0)
+	for k in count:
+		var p := _cell_in(r)
+		for t in 8:
+			if p.distance_to(hl) > 3.0 * T:
+				break
+			p = _cell_in(r)
+		var kk: String = main._kind_for(region, _rng.randi() % 3)
+		if kk in ["warden", "ratking", "knight"]:
+			kk = "skel"
+		if kind == "crypt" and _rng.randf() < 0.5:
+			kk = ["skel", "shade"][_rng.randi() % 2]
+		var cr = _foe(kk, p, level, false)
+		cr.engage()
+		ambush_foes.append(cr)
+		main.combat.bloom(cr.global_position + Vector2(0, -20), 44.0, Color(1.0, 0.35, 0.25), 0.4)
+	if n == 2:
+		var ek := "knight" if region in [3, 4, 5, 7, 8, 9, 10] or kind == "crypt" else "ratking"
+		var el = _foe(ek, _cell_in(r), level + 1, false)
+		_affix(el, 2 if dread else 1)
+		el.engage()
+		ambush_foes.append(el)
+	main.combat.number(main.hero.global_position + Vector2(0, -96), "AMBUSH!" if n == 1 else "SECOND WAVE", Color(1.0, 0.45, 0.3), true)
+
+
+func _end_ambush() -> void:
+	ambush_state = 2
+	_open_gate("ambush")
+	main.play.dungeon_flag(place_name, -2)
+	var r: Rect2i = rooms[ambush_room]
+	_chest(Vector2((r.position.x + r.size.x * 0.5) * T, (r.position.y + r.size.y * 0.5) * T), 50, false)
+	main.combat.number(main.hero.global_position + Vector2(0, -96), "AMBUSH BEATEN", Color(1.0, 0.85, 0.4), true)
+	main._say("The last one falls. The gates grind open - and something was left behind.")
+
+
+## the traps, the ambush, the key, the shrine, the sealed gate's hint
+func _step_more(hl: Vector2) -> String:
+	var hint := ""
+	var c = main.combat
+	var dmg := _trap_dmg()
+	for t in traps:
+		var per: float = t["per"]
+		var u := fmod(_clock + float(t["ph"]), per)
+		var cell: Vector2i = t["c"]
+		if t["k"] == "spikes":
+			var cyc := floori((_clock + float(t["ph"])) / per)
+			if u >= 2.1 and int(t["hit"]) != cyc:
+				if Rect2(Vector2(cell) * T + Vector2(4, 4), Vector2(T - 8, T - 8)).has_point(hl):
+					t["hit"] = cyc
+					c.hurt_hero(dmg, (Vector2(cell) + Vector2(0.5, 0.5)) * T + position)
+		else:
+			var L: Array = t["L"]
+			L[3] = 0.0 if u < 2.0 else (0.35 if u < 2.6 else 1.1)
+			if u >= 2.6 and u < 3.5:
+				var fr := Rect2(Vector2(cell.x * T + 5.0, cell.y * T - 6.0), Vector2(T - 10.0, float(t["len"]) * T + 6.0))
+				if fr.has_point(hl) and _clock - float(t["hit"]) > 0.45:
+					t["hit"] = _clock
+					c.hurt_hero(dmg * 0.8, Vector2((cell.x + 0.5) * T, cell.y * T) + position)
+	if ambush_room >= 0:
+		if ambush_state == 0:
+			var r: Rect2i = rooms[ambush_room]
+			if Rect2((Vector2(r.position) + Vector2(1.5, 1.5)) * T, (Vector2(r.size) - Vector2(3, 3)) * T).has_point(hl):
+				_spring_ambush()
+		elif ambush_state == 1:
+			var alive := 0
+			for f in ambush_foes:
+				if is_instance_valid(f) and not f.dead:
+					alive += 1
+			if alive == 0:
+				if ambush_wave == 1:
+					_wave(2)
+				else:
+					_end_ambush()
+			else:
+				hint = "The gates are shut - %d left" % alive
+	if key_node != null and is_instance_valid(key_node) and hl.distance_to(key_node.position - position) < 30.0:
+		key_node.queue_free()
+		key_node = null
+		has_key = true
+		main.play.dungeon_flag(place_name, -1)
+		_open_gate("boss")
+		c.number(main.hero.global_position + Vector2(0, -96), "HALL KEY", Color(1.0, 0.85, 0.35), true)
+		main._say("The Hall Key! Above, the gate to the boss's hall grinds open.")
+	if shrine_node != null and not shrine_used and hl.distance_to(shrine_node.position - position) < 36.0:
+		shrine_used = true
+		shrine_node.used = true
+		c.heal(c.hp_max)
+		c.ember = 100.0
+		c.honed_t = maxf(c.honed_t, 90.0)
+		c.ring(shrine_node.position, 120.0, Color(0.5, 0.9, 1.0), 0.6, 8.0)
+		main._say("An Ember shrine: health and Ember restored, and your blade burns hotter (+25% damage, 90 s).")
+	if _gate_sets.has("boss") and _gate_sets["boss"]["shut"]:
+		for cell in _gate_sets["boss"]["cells"]:
+			if hl.distance_to((Vector2(cell) + Vector2(0.5, 0.5)) * T) < 2.4 * T:
+				if keybearer != null and is_instance_valid(keybearer) and not keybearer.dead:
+					hint = "Sealed. %s carries the key." % keybearer.display_name
+				else:
+					hint = "Sealed. The key lies where the keybearer fell."
+				break
+	return hint
+
+
+class Shrine extends Node2D:
+	var glow: Texture2D
+	var used := false
+	var t := 0.0
+
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		draw_rect(Rect2(-12, -8, 24, 8), Color(0.2, 0.18, 0.22))
+		draw_rect(Rect2(-7, -34, 14, 27), Color(0.32, 0.3, 0.36))
+		draw_rect(Rect2(-7, -34, 3, 27), Color(0.46, 0.44, 0.52))
+		draw_rect(Rect2(-10, -38, 20, 5), Color(0.26, 0.24, 0.3))
+		var a := 0.22 if used else 0.8 + 0.2 * sin(t * 3.0)
+		var bob := sin(t * 2.0) * 2.0
+		draw_texture_rect(glow, Rect2(-20, -66 + bob, 40, 40), false, Color(0.45, 0.85, 1.0, a))
+		draw_circle(Vector2(0, -46 + bob), 6.0, Color(0.7, 0.95, 1.0, 0.3 + a * 0.6))
+		draw_circle(Vector2(0, -46 + bob), 3.0, Color(1, 1, 1, a))
+		for k in 3:
+			draw_rect(Rect2(-2, -30 + k * 8, 4, 3), Color(0.5, 0.9, 1.0, a * 0.8))
+
+
+class KeyN extends Node2D:
+	var glow: Texture2D
+	var t := 0.0
+
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var b := sin(t * 3.0) * 3.0 - 16.0
+		var g := Color(1.0, 0.82, 0.3)
+		draw_texture_rect(glow, Rect2(-22, b - 22, 44, 44), false, Color(1.0, 0.8, 0.3, 0.7))
+		draw_arc(Vector2(-6, b), 5.0, 0.0, TAU, 14, g, 3.0)
+		draw_rect(Rect2(-1, b - 1.5, 13, 3), g)
+		draw_rect(Rect2(8, b + 1, 2, 5), g)
+		draw_rect(Rect2(4, b + 1, 2, 4), g)
 
 
 # ------------------------------------------------------------------------------------------------ for the game

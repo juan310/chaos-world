@@ -12,7 +12,8 @@ extends Node2D
 ##   * T (pad D-pad down) travels to any lit beacon or explored town, when no foe is on you
 ##   * the game saves itself (every minute, at doors, on bounties and levels) and picks up where you left off
 
-const Loot = preload("res://loot.gd")   # Claude, 2026-12-07: gear to find, wear and trade
+const Loot = preload("res://loot.gd")
+const DungeonS = preload("res://dungeon.gd")   # Claude, 2026-12-07: the dread list   # Claude, 2026-12-07: gear to find, wear and trade
 const POTION_COST := 20
 const ROOM_COST := 10
 const HONE_COST := 15
@@ -1148,6 +1149,11 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 		Color(1.0, 0.95, 0.85)])
 	lines.append(["   Gloam rifts sealed %d   (they open on dark nights)" % rifts, Color(1.0, 0.95, 0.85)])
 	lines.append(["   dragons            %d / 8" % dragons, Color(1.0, 0.95, 0.85)])
+	var dread_done := 0                              # Claude, 2026-12-07
+	for k in DungeonS.DREAD:
+		if cleared.has(k):
+			dread_done += 1
+	lines.append(["   dread dungeons     %d / %d   (far above their lands)" % [dread_done, DungeonS.DREAD.size()], Color(1.0, 0.55, 0.45)])
 	lines.append(["", Color.WHITE])
 	lines.append(["YOU", Color(1.0, 0.8, 0.45)])
 	lines.append(["   level %d    gold %d    potions %d / %d" % [combat.level, gold, potions, potion_max], Color(1.0, 0.95, 0.85)])
@@ -1177,6 +1183,12 @@ func dungeon_opened(place: String) -> Dictionary:
 	return out
 
 
+## Claude, 2026-12-07: a dungeon's own marks: -1 its Hall Key found, -2 its ambush beaten
+func dungeon_flag(place: String, idx: int) -> void:
+	dun_open["%s#%d" % [place, idx]] = true
+	save_game()
+
+
 func dungeon_chest(place: String, idx: int, big: bool, at: Vector2, lv: int) -> void:
 	if not big:
 		dun_open["%s#%d" % [place, idx]] = true
@@ -1185,8 +1197,12 @@ func dungeon_chest(place: String, idx: int, big: bool, at: Vector2, lv: int) -> 
 	if big:
 		spill(at + Vector2(10, -4), value / 2, true)
 	combat.give_xp(int((10 + 5 * lv) * (5 if big else 1)))
-	if big or randf() < 0.5:                         # Claude, 2026-12-07: the hoard always holds gear
+	if big or idx >= 50 or randf() < 0.5:            # Claude, 2026-12-07: the hoard (and the ambush's chest) always hold gear
 		loot.give(loot.make(lv, "big" if big else "chest"), at)
+	var dread: bool = main._dun != null and main._dun.dread
+	if big and dread:                                # a dread hoard: two more pieces, Epic or better
+		loot.give(loot.make(lv, "big", "", 4 if randf() < 0.3 else 3), at + Vector2(-18, 4))
+		loot.give(loot.make(lv, "big", "", 3), at + Vector2(18, 4))
 	combat.bloom(at + Vector2(0, -14), 60.0 if big else 34.0, Color(1.0, 0.8, 0.35), 0.4)
 	_say("A great chest - the dungeon's hoard!" if big else "A chest, hidden down here.")
 	save_game()
@@ -1197,6 +1213,12 @@ func dungeon_cleared(place: String, what: String) -> void:
 	visited[place] = true
 	var lv: int = main._dun.level if main._dun != null else combat.level
 	combat.give_xp(60 + 20 * lv)
+	if main._dun != null and main._dun.dread:        # Claude, 2026-12-07: the grind paid off
+		combat.give_xp(200 + 40 * lv)
+		combat.points += 3
+		_banner("%s CLEARED" % what.to_upper(), "%s falls silent. +3 stat points, and a dread hoard." % place)
+		save_game()
+		return
 	_banner("%s CLEARED" % what.to_upper(), "%s is quiet now. Its hoard is yours." % place)
 	save_game()
 

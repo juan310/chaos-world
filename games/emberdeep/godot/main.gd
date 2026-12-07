@@ -346,10 +346,13 @@ func _make_lights() -> void:
 				_lights.append([pos, 6.0 * T, Color(1.0, 0.55, 0.22), 1.0, 0.12])
 			"lighthouse":
 				_lights.append([pos, 11.0 * T, Color(1.0, 0.92, 0.7), 1.0, -1.0])
-			"dungeon":
-				_lights.append([pos, 4.0 * T, Color(0.72, 0.4, 1.0), 0.85, 0.08])
-			"crypt":
-				_lights.append([pos, 4.0 * T, Color(0.55, 1.0, 0.7), 0.8, 0.08])
+			"dungeon", "crypt":                      # Claude, 2026-12-07: a dread one glows blood-red
+				if Dungeon.DREAD.has(str(p["name"])):
+					_lights.append([pos, 5.0 * T, Color(1.0, 0.22, 0.18), 0.95, 0.12])
+				elif str(p["kind"]) == "dungeon":
+					_lights.append([pos, 4.0 * T, Color(0.72, 0.4, 1.0), 0.85, 0.08])
+				else:
+					_lights.append([pos, 4.0 * T, Color(0.55, 1.0, 0.7), 0.8, 0.08])
 			"shrine":
 				_lights.append([pos, 3.5 * T, Color(0.45, 1.0, 0.95), 0.9, 0.05])
 			"lair":
@@ -1402,6 +1405,20 @@ func _film_setup() -> void:
 			["Wick's End", 1.0, 0.50, Vector2.ZERO, "fast travel to lit beacons and towns (T)", {"play": "travel", "wait": 100}],
 			["Wick's End", 2.0, 0.50, Vector2.ZERO, "the game saves and loads", {"play": "savetest", "wait": 100}],
 		]
+	if a.size() > 2 and a[2] == "deep":
+		# Claude, 2026-12-07: the harder dungeons: a dread door, traps, the ambush, the sealed hall and its key, an
+		# elite's affixes, the shrine, the boss calling help and going enraged
+		_film_list = [
+			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a dread dungeon's door: its level against yours", {"dun": "door", "want": "dungeon", "wait": 400}],
+			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "traps: a flame vent and a spike band", {"dun": "traps", "want": "dungeon", "wait": 500}],
+			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "the ambush: the gates slam shut", {"dun": "ambush", "want": "dungeon", "wait": 500}],
+			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "the boss's hall sealed: the keybearer has the key", {"dun": "gate", "want": "dungeon", "wait": 500}],
+			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "the keybearer: an elite with affixes", {"dun": "elite", "want": "dungeon", "wait": 500}],
+			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "the key falls; the gate opens", {"dun": "key", "want": "dungeon", "wait": 500}],
+			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "the Ember shrine", {"dun": "shrine", "want": "dungeon", "wait": 500}],
+			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "the boss at a third: help from the deep, enraged", {"dun": "phase", "want": "dungeon", "wait": 500}],
+			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "the whole dread dungeon from above", {"dun": "map", "want": "dungeon", "wait": 400}],
+		]
 	if a.size() > 2 and a[2] == "dungeon":
 		# Claude, 2026-12-07: down into a dungeon and a crypt: the way in, the halls, a fight, the boss, the hoard
 		_film_list = [
@@ -1959,8 +1976,12 @@ func _check_doors(delta: float) -> void:
 		_hint.text = "Foes at your back - the door stays shut"
 		return
 	_hint.text = "Walk up to enter %s" % room
-	if down:
-		_hint.text = "Walk up to go down into %s%s" % [room, "   (cleared)" if play.cleared.has(room) else ""]
+	if down:                                         # Claude, 2026-12-07: its level, and how it compares with yours
+		var dlv := _dungeon_level(best)
+		var gap := dlv - combat.level
+		var how := "deadly - come back stronger" if gap >= 6 else ("hard" if gap >= 3 else ("easy" if gap <= -5 else "fair"))
+		_hint.text = "Walk up to go down into %s   ·   %slevel %d (you %d: %s)%s" % [room,
+			"DREAD " if Dungeon.DREAD.has(room) else "", dlv, combat.level, how, "   (cleared)" if play.cleared.has(room) else ""]
 	if not _film and _door_cool <= 0.0 and absf(rel2.x) < 24.0 and rel2.y < 40.0 and (_push_up or hero.velocity.y < -30.0):
 		if down:
 			_enter_dungeon(best)
@@ -2110,6 +2131,20 @@ func _place_near(at: Vector2, kinds: Array, r: float) -> Dictionary:
 	return best
 
 
+## Claude, 2026-12-07: a way down's level: the land's danger at the door, kept to its region's range, one higher;
+## a dread one's own (far higher)
+func _dungeon_level(d: Array) -> int:
+	var pname := str(d[4]["name"])
+	if Dungeon.DREAD.has(pname):
+		return int(Dungeon.DREAD[pname])
+	var reg := maxi(1, _region_at(d[0]))
+	var lv := int(world.zone_at(d[0]).get("level", 1))
+	for r in ed.get("regions", []):
+		if int(r["id"]) == reg:
+			lv = clampi(lv, int(r["levels"][0]), int(r["levels"][1]))
+	return lv + 1
+
+
 func _enter_dungeon(d: Array) -> void:
 	var place: Dictionary = d[4]
 	var pname := str(place["name"])
@@ -2119,13 +2154,10 @@ func _enter_dungeon(d: Array) -> void:
 	var dn = Dungeon.new()
 	dn.place_name = pname
 	dn.kind = "crypt" if str(place["kind"]) == "crypt" else "dungeon"
-	dn.kind_label = "Crypt" if dn.kind == "crypt" else "Dungeon"
+	dn.dread = Dungeon.DREAD.has(pname)
+	dn.kind_label = ("Dread " if dn.dread else "") + ("Crypt" if dn.kind == "crypt" else "Dungeon")
 	dn.region = maxi(1, _region_at(d[0]))
-	var lv := int(world.zone_at(d[0]).get("level", 1))  # the land's danger at the door, kept to its region's range
-	for r in ed.get("regions", []):
-		if int(r["id"]) == dn.region:
-			lv = clampi(lv, int(r["levels"][0]), int(r["levels"][1]))
-	dn.level = lv + 1
+	dn.level = _dungeon_level(d)
 	dn.seed_n = absi(hash(pname)) % 1000003 + 1
 	dn.cleared = play.cleared.has(pname)
 	dn.opened = play.dungeon_opened(pname)
@@ -2164,7 +2196,10 @@ func _enter_dungeon(d: Array) -> void:
 	combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.6)
 	_air_visible(false)
 	play._banner(pname.to_upper(), "%s   ·   level %d%s" % [dn.kind_label, dn.level, "   ·   cleared" if dn.cleared else ""])
-	_say("You go down into %s. Walk back down the steps to climb out." % pname)
+	if dn.dread:
+		_say("A dread place: its monsters are far beyond this land. Walk back down the steps to flee.")
+	else:
+		_say("You go down into %s. Walk back down the steps to climb out." % pname)
 
 
 func _leave_dungeon() -> void:
@@ -2203,8 +2238,7 @@ func _dungeon_step(delta: float) -> void:
 		if _fallen <= 0.0:
 			_rise()
 		return
-	dn.step(local)
-	_hint.text = ""
+	_hint.text = dn.step(local)
 	if local.distance_to(dn.entry()) < 3.0 * T:
 		_hint.text = "Walk down the steps to climb out"
 	if dn.at_exit(local) and not _film:
@@ -2383,8 +2417,8 @@ func _film_dungeon(f: Dictionary) -> bool:
 		else:
 			play.cleared.erase(str(best[4]["name"]))
 			_enter_dungeon(best)
-			combat.hp_max = 400.0
-			combat.hp = 400.0
+			combat.hp_max = 400.0 if not _dun.dread else 9000.0
+			combat.hp = combat.hp_max
 		_film_phase = 1
 		_film_t = 0
 		return false
@@ -2394,6 +2428,8 @@ func _film_dungeon(f: Dictionary) -> bool:
 	var dn = _dun
 	if dn == null:
 		return _film_t > 60
+	if what in ["traps", "ambush", "gate", "elite", "key", "shrine", "phase"]:
+		return _film_deep(dn, what)
 	if _film_t == 8:
 		var at := Vector2.ZERO
 		match what:
@@ -2437,3 +2473,79 @@ func _film_dungeon(f: Dictionary) -> bool:
 	if what == "clear":
 		return _film_t >= 130
 	return _film_t >= 70
+
+
+## Claude, 2026-12-07: the film's shots of the harder dungeons (see the "deep" list)
+func _film_deep(dn, what: String) -> bool:
+	var put := func(local: Vector2) -> void:
+		hero.global_position = dn.global_position + local
+		pip.global_position = hero.global_position + Vector2(-26, 14)
+		ione.global_position = hero.global_position + Vector2(26, 14)
+		cam.position = hero.global_position
+		cam.reset_smoothing()
+	match what:
+		"traps":
+			var fl = null
+			var sp = null
+			for t in dn.traps:
+				if t["k"] == "flame" and fl == null:
+					fl = t
+				if t["k"] == "spikes" and sp == null:
+					sp = t
+			var t0 = fl if fl != null else sp
+			if t0 == null:
+				return _film_t > 30
+			var cell: Vector2i = t0["c"]
+			if _film_t == 8:
+				put.call((Vector2(cell) + Vector2(2.2, 2.0)) * T)
+			var u := fmod(dn._clock + float(t0["ph"]), float(t0["per"]))
+			return _film_t > 20 and ((t0["k"] == "flame" and u > 2.85 and u < 3.2) or (t0["k"] == "spikes" and u > 2.3)) or _film_t > 300
+		"ambush":
+			if dn.ambush_room < 0:
+				return _film_t > 30
+			if _film_t == 8:
+				put.call(dn.room_centre(dn.ambush_room))
+			return _film_t >= 70
+		"gate":
+			if not dn._gate_sets.has("boss"):
+				return _film_t > 30
+			var cells: Array = dn._gate_sets["boss"]["cells"]
+			var mid: Vector2 = (Vector2(cells[cells.size() / 2]) + Vector2(0.5, 0.5)) * T
+			var away: Vector2 = (mid - dn.room_centre(1)).normalized()
+			if _film_t == 8:
+				put.call(mid + away * 1.6 * T)
+			return _film_t >= 40
+		"elite":
+			var kb = dn.keybearer
+			if kb == null or not is_instance_valid(kb):
+				return _film_t > 30
+			if _film_t == 8:
+				put.call(kb.global_position - dn.global_position + Vector2(0, 80))
+				kb.engage()
+			return _film_t >= 60
+		"key":
+			var kb2 = dn.keybearer
+			if _film_t == 8 and kb2 != null and is_instance_valid(kb2) and not kb2.dead:
+				put.call(kb2.global_position - dn.global_position + Vector2(0, 60))
+				combat.dot(kb2, kb2.hp + 1.0, Color.WHITE)
+			if _film_t == 40 and dn.key_node != null and is_instance_valid(dn.key_node):
+				put.call(dn.key_node.position - dn.global_position + Vector2(0, 6))
+			return _film_t >= 56
+		"shrine":
+			if dn.shrine_node == null:
+				return _film_t > 30
+			if _film_t == 8:
+				combat.hp = combat.hp_max * 0.4
+				put.call(dn.shrine_node.position - dn.global_position + Vector2(0, 26))
+			return _film_t >= 40
+		"phase":
+			var b = dn.boss
+			if b == null or not is_instance_valid(b):
+				return _film_t > 30
+			if _film_t == 8:
+				put.call(dn.room_centre(1) + Vector2(0, 3.0 * T))
+				b.engage()
+			if _film_t == 20:
+				combat.dot(b, b.hp_max * 0.7, Color.WHITE)
+			return _film_t >= 70
+	return _film_t >= 60
