@@ -669,9 +669,37 @@ func armour_cost() -> int:
 func _open(title: String, opts: Array) -> void:
 	_menu_title = title
 	_menu = opts
-	_menu_i = 0
+	_menu_i = maxi(0, _menu_step(-1, 1))
 	_menu_top = 0
 	_menu_open = true
+
+
+## Claude, 2026-12-07: a "none" row is words (a speech, a requirement), not a choice: drawn plain, never picked
+func _menu_text(i: int) -> bool:
+	var o: Array = _menu[i]
+	return o.size() > 3 and str(o[3]) == "none"
+
+
+## the next row you can pick from i, going d (+1 / -1) round the list; -1 when every row is words
+func _menu_step(i: int, d: int) -> int:
+	var n := _menu.size()
+	for k in n:
+		var j := posmod(i + d * (k + 1), n)
+		if not _menu_text(j):
+			return j
+	return -1
+
+
+## the k-th row you can pick among those on screen (number keys 1-9)
+func _menu_pick(k: int) -> int:
+	var c := 0
+	for i in range(_menu_top, mini(_menu.size(), _menu_top + ROWS)):
+		if _menu_text(i):
+			continue
+		if c == k:
+			return i
+		c += 1
+	return -1
 
 
 ## fast travel: every lit beacon and explored town, nearest first; not while a foe is on you
@@ -944,9 +972,9 @@ func handle_input(e: InputEvent) -> bool:
 		if e is InputEventKey and e.pressed:
 			match e.keycode:
 				KEY_W, KEY_UP:
-					_menu_i = (_menu_i - 1 + n) % n
+					_menu_i = maxi(0, _menu_step(_menu_i, -1))
 				KEY_S, KEY_DOWN:
-					_menu_i = (_menu_i + 1) % n
+					_menu_i = maxi(0, _menu_step(_menu_i, 1))
 				KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J:
 					if not e.echo:
 						_choose(_menu_i)
@@ -955,14 +983,14 @@ func handle_input(e: InputEvent) -> bool:
 				_:
 					var k: int = e.keycode - KEY_1
 					if k >= 0 and k < mini(n, ROWS) and not e.echo:
-						_choose(_menu_top + k)
+						_choose(_menu_pick(k))
 			return true
 		if e is InputEventJoypadButton and e.pressed:
 			match e.button_index:
 				JOY_BUTTON_DPAD_UP:
-					_menu_i = (_menu_i - 1 + n) % n
+					_menu_i = maxi(0, _menu_step(_menu_i, -1))
 				JOY_BUTTON_DPAD_DOWN:
-					_menu_i = (_menu_i + 1) % n
+					_menu_i = maxi(0, _menu_step(_menu_i, 1))
 				JOY_BUTTON_A, JOY_BUTTON_X:
 					_choose(_menu_i)
 				JOY_BUTTON_B, JOY_BUTTON_BACK:
@@ -971,7 +999,7 @@ func handle_input(e: InputEvent) -> bool:
 		if e is InputEventMouseMotion or e is InputEventMouseButton:
 			var mp: Vector2 = e.position
 			for i in _menu_rects.size():
-				if (_menu_rects[i] as Rect2).has_point(mp):
+				if (_menu_rects[i] as Rect2).has_point(mp) and not _menu_text(i):
 					_menu_i = i
 					if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 						_choose(i)
@@ -1139,6 +1167,8 @@ func _draw_menu(c: Control, f: Font, vp: Vector2) -> void:
 		_menu_top = _menu_i
 	elif _menu_i >= _menu_top + shown:
 		_menu_top = _menu_i - shown + 1
+	if _menu_i < shown and _menu_step(_menu_i, -1) >= _menu_i:   # the first choice: keep the words above it in view
+		_menu_top = 0
 	var h := 70.0 + lh * shown + 30.0
 	var r := Rect2((vp.x - w) * 0.5, vp.y * 0.5 - h * 0.5, w, h)
 	_panel(c, r)
@@ -1147,6 +1177,7 @@ func _draw_menu(c: Control, f: Font, vp: Vector2) -> void:
 	if _menu.size() > shown:
 		c.draw_string(f, r.position + Vector2(18, 36), "%d / %d" % [_menu_i + 1, _menu.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.7, 0.66, 0.62))
 	_menu_rects.clear()
+	var num := 0
 	for i in range(_menu.size()):
 		if i < _menu_top or i >= _menu_top + shown:
 			_menu_rects.append(Rect2())
@@ -1154,7 +1185,7 @@ func _draw_menu(c: Control, f: Font, vp: Vector2) -> void:
 		var o: Array = _menu[i]
 		var row := Rect2(r.position.x + 14, r.position.y + 56 + (i - _menu_top) * lh, w - 28, lh - 4)
 		_menu_rects.append(row)
-		if i == _menu_i:
+		if i == _menu_i and not _menu_text(i):
 			c.draw_rect(row, Color(0.75, 0.5, 0.2, 0.28))
 			c.draw_rect(row, Color(1.0, 0.75, 0.4, 0.8), false, 1.5)
 		var cost: int = o[1]
@@ -1162,7 +1193,12 @@ func _draw_menu(c: Control, f: Font, vp: Vector2) -> void:
 		var col := Color(1.0, 0.95, 0.85) if ok else Color(0.55, 0.52, 0.52)
 		if o.size() > 6 and o[6] is Color:          # Claude, 2026-12-07: gear in its rarity's colour
 			col = (o[6] as Color) if ok or not o[2] else (o[6] as Color).darkened(0.45)
-		c.draw_string(f, row.position + Vector2(10, 23), "%d   %s" % [i - _menu_top + 1, str(o[0])], HORIZONTAL_ALIGNMENT_LEFT,
+		if _menu_text(i):                           # words: no number, in their own colour
+			var tc := (o[6] as Color) if o.size() > 6 and o[6] is Color else Color(0.85, 0.82, 0.78)
+			c.draw_string(f, row.position + Vector2(10, 23), str(o[0]), HORIZONTAL_ALIGNMENT_LEFT, w - 50, 18, tc)
+			continue
+		num += 1
+		c.draw_string(f, row.position + Vector2(10, 23), "%d   %s" % [num, str(o[0])], HORIZONTAL_ALIGNMENT_LEFT,
 			w - 150 if cost > 0 else w - 50, 18, col)
 		if cost > 0:
 			c.draw_string(f, row.position + Vector2(row.size.x - 130, 23), "%d gold" % cost, HORIZONTAL_ALIGNMENT_RIGHT, 120, 17,

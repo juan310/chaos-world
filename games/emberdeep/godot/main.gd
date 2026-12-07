@@ -1512,7 +1512,7 @@ func _film_setup() -> void:
 		# Claude, 2026-12-07: the night's kin and the wild's (each caught in its warning), the towns' people, the watch at
 		# work, the underworld by night, and the throne room's royal guards and king
 		_film_list = [
-			["Last Bell", 2.0, 0.90, Vector2.ZERO, "a vampire steps out of the mist beside you", {"pack": ["vampire"], "watch": true, "idle": true, "wait": 300}],
+			["The Catacombs", 2.0, 0.90, Vector2.ZERO, "a vampire steps out of the mist in the crypt fields", {"pack": ["vampire"], "watch": true, "idle": true, "wait": 300}],
 			["Briarhome", 2.0, 0.88, Vector2.ZERO, "a werewolf: three bites in a row", {"pack": ["werewolf"], "watch": true, "idle": true, "wait": 300}],
 			["Ashford Mill", 2.0, 0.45, Vector2.ZERO, "a wolf pack: one howl wakes them all", {"pack": ["wolf", "wolf", "wolf"], "watch": true, "idle": true}],
 			["Lanternmoss", 2.0, 0.86, Vector2.ZERO, "ghouls: the pounce's landing painted first", {"pack": ["ghoul", "ghoul"], "watch": true, "idle": true}],
@@ -1525,7 +1525,7 @@ func _film_setup() -> void:
 			["Wick's End", 1.4, 0.45, Vector2.ZERO, "Wick's End by day: townsfolk and the watch in the streets", {"people": "look", "wait": 260}],
 			["Last Bell", 1.0, 0.46, Vector2.ZERO, "Last Bell: guards on their rounds, a lady and her royal guards", {"people": "noble", "wait": 260}],
 			["Last Bell", 1.4, 0.47, Vector2.ZERO, "two guards at every gate", {"people": "gate", "wait": 260}],
-			["Last Bell", 1.4, 0.48, Vector2.ZERO, "monsters wander in - the watch meets them", {"people": "raid", "wait": 330}],
+			["Last Bell", 1.4, 0.87, Vector2.ZERO, "by night monsters wander in - the watch meets them", {"people": "raid", "wait": 330}],
 			["Ashford Mill", 2.0, 0.44, Vector2.ZERO, "the farmer: his purpose and his work for you", {"people": "talk", "role": "farmer", "wait": 220}],
 			["Wick's End", 2.0, 0.46, Vector2.ZERO, "the crier and the WANTED poster", {"people": "talk", "role": "crier", "wait": 220}],
 			["Wick's End", 2.0, 0.47, Vector2.ZERO, "the beggar: a coin for a whisper", {"people": "talk", "role": "beggar", "wait": 220}],

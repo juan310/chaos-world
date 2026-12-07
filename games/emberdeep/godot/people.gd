@@ -530,11 +530,11 @@ func _talk(p) -> void:
 		"fence":
 			opts.append(["Trade with the Fence (the night market)", 0, true, "call", func(): play.market_at(at)])
 		"thief":
-			opts.append(["The Gloam Hands ...", 0, true, "call", func(): society.guild_menu("hands", at)])
+			opts.append(["The Gloam Hands: who they are, and joining them", 0, true, "call", func(): society.guild_menu("hands", at)])
 		"smuggler":
-			opts.append(["The Black Lantern ...", 0, true, "call", func(): society.guild_menu("lantern", at)])
+			opts.append(["The Black Lantern: who they are, and joining them", 0, true, "call", func(): society.guild_menu("lantern", at)])
 		"assassin":
-			opts.append(["The Silent Knives ...", 0, true, "call", func(): society.guild_menu("knives", at)])
+			opts.append(["The Silent Knives: who they are, and joining them", 0, true, "call", func(): society.guild_menu("knives", at)])
 		"captain":
 			opts.append_array(society._lines(_watch_news(nm), Color(0.8, 0.9, 1.0)))
 	if role in ["farmer", "merchant", "scholar", "herbalist", "crier", "hunter", "lady", "noble", "captain"]:
