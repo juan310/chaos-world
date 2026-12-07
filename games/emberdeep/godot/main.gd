@@ -30,6 +30,7 @@ const Play = preload("res://play.gd")          # Claude, 2026-12-07: gold, potio
 const INSIDE_AT := Vector2(-90000.0, -90000.0)    # Claude, 2026-12-06: rooms are built out here, far off the map
 const Dungeon = preload("res://dungeon.gd")    # Claude, 2026-12-07: the halls under cave mouths and crypt doors
 const DUNGEON_AT := Vector2(-90000.0, -60000.0)
+const Events = preload("res://events.gd")      # Claude, 2026-12-07: world events (Gloam rifts at night)
 const DIR := "res://world/ashen_world/"
 const DAY_LEN := 600.0
 const ZOOMS := [0.25, 0.5, 1.0, 2.0, 3.0]
@@ -186,6 +187,7 @@ var _used_at := {}                # once-only uses (chests) and how recently oth
 var _hint: Label
 var play                          # Claude, 2026-12-07: the things to do (play.gd)
 var _dun = null                   # Claude, 2026-12-07: the dungeon the party is down in (dungeon.gd)
+var events                        # Claude, 2026-12-07: world events (events.gd)
 var _dun_door: Array = []         # the cave mouth or crypt door they went down by
 var _dun_zoom := 1.0
 ## the light a building gives at night: [radius px, colour, strength, flicker, height share]
@@ -239,6 +241,9 @@ func _ready() -> void:
 	play = Play.new()
 	add_child(play)
 	play.setup(self)
+	events = Events.new()
+	add_child(events)
+	events.setup(self)
 	_ready_done = true
 	if _film:
 		_film_setup()
@@ -1386,6 +1391,14 @@ func _film_setup() -> void:
 			["Old Barrow", 1.0, 0.86, Vector2.ZERO, "the crypt's warden at its altar", {"dun": "boss", "want": "crypt", "wait": 500}],
 			["Old Barrow", 1.0, 0.86, Vector2.ZERO, "the whole crypt from above (zoomed out)", {"dun": "map", "want": "crypt", "wait": 400}],
 		]
+	if a.size() > 2 and a[2] == "rift":
+		# Claude, 2026-12-07: a Gloam rift at night: it opens (banner, arrow, clock), its waves, its chief, sealed
+		_film_list = [
+			["Old Watchfire", 1.0, 0.93, Vector2.ZERO, "a Gloam rift opens: banner, arrow, clock", {"rift": "open", "wait": 200}],
+			["Old Watchfire", 1.0, 0.94, Vector2.ZERO, "its first wave", {"rift": "fight", "wait": 400}],
+			["Old Watchfire", 1.0, 0.95, Vector2.ZERO, "the last wave and its Gloamspawn chief", {"rift": "chief", "wait": 400}],
+			["Old Watchfire", 1.0, 0.96, Vector2.ZERO, "sealed: the hoard spills out", {"rift": "sealed", "wait": 200}],
+		]
 	if a.size() > 2 and a[2] == "dragon":
 		# Hoarwing at Rimecrown Keep: each shot sets her up, forces a move, and snaps it at its moment
 		_film_list = [
@@ -1420,6 +1433,7 @@ func _film_step(_delta: float) -> void:
 	if _dun != null:
 		_leave_dungeon()
 	play.film("close")
+	events.film_reset()
 	_film_t = 0
 	_film_phase = 0
 	if _film_i >= _film_list.size():
@@ -1453,6 +1467,9 @@ func _film_step(_delta: float) -> void:
 		_film_dragon_setup(s[5], pos)
 	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun")):
 		_film_wait = int(s[5].get("wait", 400))
+	elif s.size() > 5 and s[5].has("rift"):
+		_film_wait = int(s[5].get("wait", 300))
+		events.film_setup(s[5])
 	elif s.size() > 5 and s[5].has("play"):
 		_film_wait = int(s[5].get("wait", 200))
 		play.film_setup(s[5])
@@ -1547,6 +1564,8 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_inside(f)
 	if f.has("dun"):
 		return _film_dungeon(f)
+	if f.has("rift"):
+		return events.film_frame(f)
 	if f.has("play"):
 		return play.film_frame(f)
 	var foe = null

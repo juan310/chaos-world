@@ -49,6 +49,7 @@ var dragons := 0
 var totals := {"shrine": 0, "beacon": 0, "chest": 0, "place": 0, "dungeon": 0}
 var cleared := {}                  # Claude, 2026-12-07: dungeon or crypt name -> true (its boss slain)
 var dun_open := {}                 # "place#chest" -> true: chests found down in the dungeons
+var rifts := 0                     # Claude, 2026-12-07: Gloam rifts sealed (events.gd)
 var _places: Array = []            # [name, kind, pos px, radius px, region]
 var _coins: Array = []
 var _gold_pop := 0
@@ -685,7 +686,7 @@ func save_game(force := false) -> void:
 		"shrines": shrines, "dragons": dragons, "visited": visited.keys(), "chests": chests_open.keys(), "given": _given.keys(),
 		"bounties": bl, "level": combat.level, "xp": combat.xp, "hp_max": combat.hp_max, "kills": combat.kills,
 		"at": [at.x, at.y], "day": main.day_t, "dragon": main._dragon_done, "used": main._used_at.keys(),
-		"map": main.minimap.save_state(), "cleared": cleared.keys(), "dun": dun_open.keys()}
+		"map": main.minimap.save_state(), "cleared": cleared.keys(), "dun": dun_open.keys(), "rifts": rifts}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -710,6 +711,7 @@ func load_game(force := false) -> bool:
 		chests_open[str(k)] = true
 	for k in d.get("given", []):
 		_given[str(k)] = true
+	rifts = int(d.get("rifts", 0))
 	for k in d.get("cleared", []):
 		cleared[str(k)] = true
 	for k in d.get("dun", []):
@@ -1035,6 +1037,7 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	lines.append(["   chests opened      %d / %d" % [chests_open.size(), totals["chest"]], Color(1.0, 0.95, 0.85)])
 	lines.append(["   dungeons cleared   %d / %d   (and %d chests found below)" % [cleared.size(), totals["dungeon"], dun_open.size()],
 		Color(1.0, 0.95, 0.85)])
+	lines.append(["   Gloam rifts sealed %d   (they open on dark nights)" % rifts, Color(1.0, 0.95, 0.85)])
 	lines.append(["   dragons            %d / 8" % dragons, Color(1.0, 0.95, 0.85)])
 	lines.append(["", Color.WHITE])
 	lines.append(["YOU", Color(1.0, 0.8, 0.45)])
