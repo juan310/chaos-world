@@ -669,6 +669,21 @@ func travel_menu() -> void:
 	_open("Travel", opts)
 
 
+## Claude, 2026-12-07: stat points - spend them one at a time; the menu stays open
+func stats_menu() -> void:
+	var opts: Array = []
+	for k in combat.STATS:
+		var info: Array = combat.STAT_INFO[k]
+		opts.append(["%s  %d   -   %s" % [info[0], combat.stats[k], info[1]], 0, combat.points > 0, "stat", k])
+	opts.append(["damage %d   ·   critical %.1f%%  x%.2f   ·   health %d" % [int(combat.hero_damage()),
+		combat.crit_chance() * 100.0, combat.crit_mult(), int(combat.hp_max)], 0, false, "none", null])
+	opts.append(["Done", 0, true, "leave", null])
+	var t := "Stats - %d point%s to spend" % [combat.points, "" if combat.points == 1 else "s"]
+	if combat.points <= 0:
+		t = "Stats - level up for more points"
+	_open(t, opts)
+
+
 ## Claude, 2026-12-07: boats. A pier in a port town takes you to any other port for a fare - the only way to the far
 ## isles (the Skyrift and the Sunken Isles), and a quick way round the coast
 func sail_menu(from: String) -> void:
@@ -714,7 +729,8 @@ func save_game(force := false) -> void:
 		"shrines": shrines, "dragons": dragons, "visited": visited.keys(), "chests": chests_open.keys(), "given": _given.keys(),
 		"bounties": bl, "level": combat.level, "xp": combat.xp, "hp_max": combat.hp_max, "kills": combat.kills,
 		"at": [at.x, at.y], "day": main.day_t, "dragon": main._dragon_done, "used": main._used_at.keys(),
-		"map": main.minimap.save_state(), "cleared": cleared.keys(), "dun": dun_open.keys(), "rifts": rifts}
+		"map": main.minimap.save_state(), "cleared": cleared.keys(), "dun": dun_open.keys(), "rifts": rifts,
+		"stats": combat.stats, "points": combat.points, "crits": combat.crits}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -759,6 +775,13 @@ func load_game(force := false) -> bool:
 	combat.hp_max = float(d.get("hp_max", 100.0))
 	combat.hp = combat.hp_max
 	combat.kills = int(d.get("kills", 0))
+	if d.get("stats") is Dictionary:                 # Claude, 2026-12-07: stat points
+		for k in combat.STATS:
+			combat.stats[k] = int(d["stats"].get(k, 0))
+		combat.points = int(d.get("points", 0))
+	else:                                            # a save from before stat points: the levels' points to spend
+		combat.points = combat.POINTS_PER_LEVEL * (combat.level - 1)
+	combat.crits = int(d.get("crits", 0))
 	combat.blade_mult = 1.0 + 0.15 * blade
 	combat.harm_mult = maxf(0.6, 1.0 - 0.05 * armour)
 	main.day_t = float(d.get("day", 0.3))
@@ -808,6 +831,12 @@ func _choose(i: int) -> void:
 			_teleport(o[4] + Vector2(0, 2.0 * T))
 			_say("You travel to %s." % str(o[0]).get_slice("   ", 0))
 			save_game()
+		"stat":
+			if combat.spend_point(str(o[4])):
+				combat.ring(hero.global_position + Vector2(0, -20), 60.0, Color(1.0, 0.85, 0.4), 0.4, 3.0)
+				_say("%s %d." % [combat.STAT_INFO[o[4]][0], combat.stats[o[4]]])
+			stats_menu()
+			_menu_i = i
 		"sail":
 			main.combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 1.2)
 			_teleport(o[4] + Vector2(0, 2.0 * T))
@@ -900,6 +929,9 @@ func handle_input(e: InputEvent) -> bool:
 		if e.keycode == KEY_T:
 			travel_menu()
 			return true
+		if e.keycode == KEY_P:
+			stats_menu()
+			return true
 	if e is InputEventJoypadButton and e.pressed:
 		if e.button_index == JOY_BUTTON_DPAD_UP:
 			drink()
@@ -909,6 +941,9 @@ func handle_input(e: InputEvent) -> bool:
 			return true
 		if e.button_index == JOY_BUTTON_BACK:
 			_journal = true
+			return true
+		if e.button_index == JOY_BUTTON_DPAD_LEFT:
+			stats_menu()
 			return true
 	return false
 
@@ -933,6 +968,10 @@ func _draw_hud() -> void:
 		Color(1.0, 0.8, 0.8) if potions > 0 else Color(0.6, 0.5, 0.5))
 	if blade > 0 or armour > 0:
 		c.draw_string(f, Vector2(x, y + 40), "blade +%d   armour +%d" % [blade, armour], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.82, 0.8))
+	if combat.points > 0:                            # Claude, 2026-12-07: points waiting to be spent
+		var pa := 0.65 + 0.35 * sin(Time.get_ticks_msec() / 180.0)
+		c.draw_string(f, Vector2(x, y + 58), "+%d stat points   P" % combat.points, HORIZONTAL_ALIGNMENT_LEFT, -1, 15,
+			Color(1.0, 0.85, 0.35, pa))
 	# the bounty tracker, under the map
 	var tx := vp.x - 330.0
 	var ty := 268.0
@@ -1043,7 +1082,8 @@ func _draw_menu(c: Control, f: Font, vp: Vector2) -> void:
 		var cost: int = o[1]
 		var ok: bool = o[2] and cost <= gold
 		var col := Color(1.0, 0.95, 0.85) if ok else Color(0.55, 0.52, 0.52)
-		c.draw_string(f, row.position + Vector2(10, 23), "%d   %s" % [i - _menu_top + 1, str(o[0])], HORIZONTAL_ALIGNMENT_LEFT, w - 150, 18, col)
+		c.draw_string(f, row.position + Vector2(10, 23), "%d   %s" % [i - _menu_top + 1, str(o[0])], HORIZONTAL_ALIGNMENT_LEFT,
+			w - 150 if cost > 0 else w - 50, 18, col)
 		if cost > 0:
 			c.draw_string(f, row.position + Vector2(row.size.x - 130, 23), "%d gold" % cost, HORIZONTAL_ALIGNMENT_RIGHT, 120, 17,
 				GOLD if cost <= gold else Color(0.9, 0.35, 0.3))
@@ -1078,6 +1118,10 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	lines.append(["YOU", Color(1.0, 0.8, 0.45)])
 	lines.append(["   level %d    gold %d    potions %d / %d" % [combat.level, gold, potions, potion_max], Color(1.0, 0.95, 0.85)])
 	lines.append(["   blade +%d    armour +%d    kills %d" % [blade, armour, combat.kills], Color(1.0, 0.95, 0.85)])
+	lines.append(["   might %d   vigor %d   agility %d   spirit %d   (P: %d points to spend)" % [combat.stats["might"],
+		combat.stats["vigor"], combat.stats["agility"], combat.stats["spirit"], combat.points], Color(1.0, 0.95, 0.85)])
+	lines.append(["   damage %d   critical %.1f%% x%.2f   (%d critical hits)" % [int(combat.hero_damage()),
+		combat.crit_chance() * 100.0, combat.crit_mult(), combat.crits], Color(1.0, 0.95, 0.85)])
 	var lh := 26.0
 	var h := 64.0 + lh * lines.size() + 20.0
 	var r := Rect2((vp.x - w) * 0.5, vp.y * 0.5 - h * 0.5, w, h)

@@ -58,8 +58,8 @@ func _layout() -> void:
 		_buttons.append([id, a + Vector2(cos(r), sin(r)) * 150.0 * k, 36.0 * k, ""])
 	_buttons.append(["dash", a + Vector2(cos(deg_to_rad(146.0)), sin(deg_to_rad(146.0))) * 150.0 * k, 40.0 * k, "Dash"])
 	_buttons.append(["potion", a + Vector2(-290.0 * k, 96.0 * k), 34.0 * k, "Potion"])
-	var top := ["map", "journal", "travel", "lantern"]
-	var names := ["Map", "Journal", "Travel", "Light"]
+	var top := ["map", "journal", "travel", "lantern", "stats"]
+	var names := ["Map", "Journal", "Travel", "Light", "Stats"]
 	for i in top.size():
 		_buttons.append([top[i], Vector2(48.0 * k + i * 82.0 * k, 84.0 * k), 30.0 * k, names[i]])
 
@@ -141,6 +141,8 @@ func _press(id: String) -> void:
 			play.travel_menu()
 		"lantern":
 			hero.lantern = not hero.lantern
+		"stats":
+			play.stats_menu()
 		_:
 			if main._room == null:
 				hero.want_skill(id, _aim())
@@ -209,6 +211,8 @@ func _draw_ui() -> void:
 			main._skill_icon(c, id, at, lit)
 			if cd > 0.0:
 				c.draw_arc(at, r - 4.0 * k, -PI * 0.5, -PI * 0.5 + TAU * cd, 30, Color(0, 0, 0, 0.7), 6.0 * k)
+		if id == "stats" and combat.points > 0:            # Claude, 2026-12-07: points waiting
+			c.draw_circle(at + Vector2(r * 0.7, -r * 0.7), 7.0 * k, Color(1.0, 0.8, 0.3))
 		var text: String = b[3]
 		if id == "attack" and main._room != null:
 			text = "Use"

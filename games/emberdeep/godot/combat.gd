@@ -20,6 +20,17 @@ const TOKENS := {"melee": 2, "ranged": 2}
 const SKILLS := {"cleave": [30.0, 3.5, "Cleave", "Q"], "charge": [25.0, 4.5, "Charge", "E"],
 	"firebolt": [18.0, 0.9, "Firebolt", "R"], "wave": [40.0, 6.0, "Flame Wave", "F"], "sunflare": [0.0, 45.0, "Sunflare", "C"]}
 const SKILL_ORDER := ["cleave", "charge", "firebolt", "wave", "sunflare"]
+## Claude, 2026-12-07: stat points. Every level brings POINTS_PER_LEVEL to spend (P, or Stats on a phone):
+const POINTS_PER_LEVEL := 3
+const STATS := ["might", "vigor", "agility", "spirit"]
+const STAT_INFO := {
+	"might": ["Might", "+3% damage, +2% critical damage"],
+	"vigor": ["Vigor", "+9 health, mend faster"],
+	"agility": ["Agility", "+0.6% critical chance, quicker dash"],
+	"spirit": ["Spirit", "+3% Ember, +2% skill damage, -1% cooldowns"],
+}
+const CRIT_BASE := 0.05
+const CRITX_BASE := 1.6
 
 var hero
 var cam: Camera2D
@@ -50,6 +61,10 @@ var honed_t := 0.0                    # Claude, 2026-12-06: a smith's honing (+2
 var ward_t := 0.0                     # a chapel's blessing (a fifth less harm), seconds left
 var blade_mult := 1.0                 # Claude, 2026-12-07: the smith's better blades
 var harm_mult := 1.0                  # and better armour
+var stats := {"might": 0, "vigor": 0, "agility": 0, "spirit": 0}
+var points := 0                       # stat points not spent yet
+var gear := {"dmg": 0.0, "crit": 0.0, "critx": 0.0, "ember": 0.0}   # from what the hero wears (the market's gear)
+var crits := 0
 
 
 func _ready() -> void:
@@ -99,8 +114,8 @@ func _process(delta: float) -> void:
 	if cam != null:
 		var s := trauma * trauma * 7.0 / maxf(cam.zoom.x, 0.25)
 		cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * s
-	if _clock - last_fight > 5.0 and hp < hp_max:       # out of a fight, the hero mends
-		hp = minf(hp_max, hp + delta * 4.0)
+	if _clock - last_fight > 5.0 and hp < hp_max:       # out of a fight, the hero mends (faster with Vigor)
+		hp = minf(hp_max, hp + delta * (4.0 + 0.35 * stats["vigor"]))
 	for i in range(ice.size() - 1, -1, -1):
 		ice[i][2] -= delta
 		if ice[i][2] <= 0.0:
@@ -176,7 +191,28 @@ func release_token(e) -> void:
 
 
 func hero_damage() -> float:
-	return (10.0 + 2.2 * (level - 1)) * (1.25 if honed_t > 0.0 else 1.0) * blade_mult
+	return (10.0 + 2.2 * (level - 1)) * (1.25 if honed_t > 0.0 else 1.0) * blade_mult \
+		* (1.0 + 0.03 * stats["might"] + float(gear["dmg"]))
+
+
+func crit_chance() -> float:
+	return CRIT_BASE + 0.006 * stats["agility"] + float(gear["crit"])
+
+
+func crit_mult() -> float:
+	return CRITX_BASE + 0.02 * stats["might"] + float(gear["critx"])
+
+
+## spend one stat point
+func spend_point(stat: String) -> bool:
+	if points <= 0 or not stats.has(stat):
+		return false
+	points -= 1
+	stats[stat] += 1
+	if stat == "vigor":
+		hp_max += 9.0
+		hp = minf(hp_max, hp + 9.0)
+	return true
 
 
 ## the hero's blow lands on every enemy in an arc (arc 360 = all round). opts: mult, kb, stop (frames), stagger,
@@ -204,7 +240,8 @@ func hit_arc(origin: Vector2, dir: Vector2, reach: float, arc_deg: float, opts: 
 	elif n > 0:
 		hits += n
 		last_fight = _clock
-		ember = minf(100.0, ember + (5.0 + 2.0 * float(opts.get("stop", 3)) / 3.0) * (1.0 if n == 1 else 1.4))
+		ember = minf(100.0, ember + (5.0 + 2.0 * float(opts.get("stop", 3)) / 3.0) * (1.0 if n == 1 else 1.4)
+			* (1.0 + 0.03 * stats["spirit"] + float(gear["ember"])))
 		sun = minf(100.0, sun + 1.5 * n)
 		var stop: int = opts.get("stop", 3)
 		hero.freeze_t = maxf(hero.freeze_t, stop / 60.0)
@@ -214,20 +251,34 @@ func hit_arc(origin: Vector2, dir: Vector2, reach: float, arc_deg: float, opts: 
 
 func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 	var dmg := hero_damage() * float(opts.get("mult", 1.0))
-	var crit := randf() < 0.08 + float(opts.get("crit", 0.0))
+	# Claude, 2026-12-07: critical hits from Agility (heavy blows and finishers crit more often), sized by Might;
+	# skills grow with Spirit; a foe whose guard is broken takes half again
+	var crit := randf() < crit_chance() + float(opts.get("crit", 0.0))
 	if crit:
-		dmg *= 1.8
+		dmg *= crit_mult()
+		crits += 1
+	if opts.get("skill", false):
+		dmg *= 1.0 + 0.02 * stats["spirit"]
+	var broken := e.has_method("is_broken") and e.is_broken()
+	if broken:
+		dmg *= 1.5
 	if opts.get("fire", false) and e.kind == "shade":
 		dmg *= 2.0
 	dmg = roundf(dmg * randf_range(0.92, 1.08))
-	var stop: int = opts.get("stop", 3) + (2 if crit else 0)
-	var killed: bool = e.take_hit(dmg, dir, float(opts.get("kb", 60.0)), bool(opts.get("stagger", true)), stop / 60.0)
+	var stop: int = opts.get("stop", 3) + (3 if crit else 0)
+	if e.has_method("break_poise") and not opts.get("ally", false):
+		e.break_poise(float(opts.get("poise", 8.0)) * (1.5 if crit else 1.0))
+	var killed: bool = e.take_hit(dmg, dir, float(opts.get("kb", 60.0)) * (1.25 if crit else 1.0), bool(opts.get("stagger", true)), stop / 60.0)
 	if opts.get("burn", 0.0) > 0.0 and not killed:
 		e.burn(hero_damage() * float(opts["burn"]), 1.5)
 	var col := Color(1.0, 0.62, 0.2) if opts.get("fire", false) else Color(1.0, 0.95, 0.8)
 	var p: Vector2 = e.global_position + Vector2(0, -e.body_h * 0.5)
-	sparks(p, dir, col, 10 if crit else 6, 1.3 if crit else 1.0)
-	number(p + Vector2(0, -e.body_h * 0.5), str(int(dmg)) + ("!" if crit else ""), Color(1.0, 0.85, 0.3) if crit else Color(1, 1, 1), crit)
+	sparks(p, dir, col, 14 if crit else 6, 1.5 if crit else 1.0)
+	if crit:
+		ring(p, 30.0, Color(1.0, 0.82, 0.3), 0.22, 3.0, 0.3)
+		trauma = minf(1.0, trauma + 0.12)
+	number(p + Vector2(0, -e.body_h * 0.5), ("CRIT " if crit else "") + str(int(dmg)) + ("!" if crit else ""),
+		Color(1.0, 0.85, 0.3) if crit else (Color(1.0, 0.75, 0.45) if broken else Color(1, 1, 1)), crit)
 	if killed:
 		_killed(e)
 
@@ -270,6 +321,7 @@ func give_xp(gain: int) -> void:
 	while xp >= xp_need():
 		xp -= xp_need()
 		level += 1
+		points += POINTS_PER_LEVEL
 		hp_max += 10.0
 		hp = hp_max
 		ring(hero.global_position + Vector2(0, -20), 90.0, Color(1.0, 0.85, 0.4), 0.6, 4.0)
@@ -332,7 +384,7 @@ func can_use(id: String) -> bool:
 
 func spend(id: String) -> void:
 	var s: Array = SKILLS[id]
-	cooldowns[id] = s[1]
+	cooldowns[id] = s[1] * maxf(0.6, 1.0 - 0.01 * stats["spirit"])
 	if id == "sunflare":
 		sun = 0.0
 	else:

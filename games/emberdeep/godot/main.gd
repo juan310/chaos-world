@@ -399,7 +399,8 @@ func _spawn_party() -> void:
 	combat.cam = cam
 	add_child(combat)
 	combat.hero_fell.connect(_on_fell)
-	combat.leveled.connect(func(l): _say("Level %d - stronger, and fully mended" % l))
+	combat.leveled.connect(func(l): _say("Level %d - fully mended, %d stat points to spend (%s)" % [l, combat.points,
+		"Stats" if touch != null and touch.active else "P"]))
 	hero.combat = combat
 	pip.combat = combat
 	ione.combat = combat
@@ -970,6 +971,13 @@ func _draw_bars() -> void:
 		c.draw_string(f, Vector2(br.position.x, br.position.y - 8.0), "%s   Lv %d" % [b.display_name, b.level], HORIZONTAL_ALIGNMENT_CENTER, w, 20, Color(0.92, 0.82, 1.0))
 		_meter(c, br, b.hp / b.hp_max, Color(0.65, 0.3, 0.95) if not b._phase2 else Color(0.9, 0.3, 0.6), "")
 		c.draw_line(br.position + Vector2(w * 0.5, -2), br.position + Vector2(w * 0.5, 16), Color(1, 1, 1, 0.5), 1.0)
+		if b.has_method("poise_cap") and b.poise_cap() > 0.0:   # Claude, 2026-12-07: its guard; heavy blows break it
+			var gr := Rect2(br.position + Vector2(w * 0.15, 20.0), Vector2(w * 0.7, 6.0))
+			var gu: float = 1.0 if b.broken_t > 0.0 else b.poise / b.poise_cap()
+			_meter(c, gr, gu, Color(1.0, 0.92, 0.5) if b.broken_t <= 0.0 else Color(1.0, 0.55, 0.2), "")
+			if b.broken_t > 0.0:
+				c.draw_string(f, Vector2(br.position.x, gr.end.y + 18.0), "GUARD BROKEN - strike now!", HORIZONTAL_ALIGNMENT_CENTER, w, 16,
+					Color(1.0, 0.85, 0.4))
 
 
 func _meter(c: Control, r: Rect2, u: float, col: Color, text: String) -> void:
@@ -1427,6 +1435,13 @@ func _film_setup() -> void:
 			["Gallowsport", 1.0, 0.45, Vector2.ZERO, "sailing to Stormwatch in the Skyrift Isles", {"sail": "go", "to": "Stormwatch", "wait": 280}],
 			["Saltglass Port", 1.0, 0.85, Vector2.ZERO, "at night, sailing to Drowned Harbor in the Sunken Isles", {"sail": "go", "to": "Drowned Harbor", "wait": 280}],
 		]
+	if a.size() > 2 and a[2] == "stats":
+		# Claude, 2026-12-07: stat points, critical hits and guard breaks
+		_film_list = [
+			["Wick's End", 2.0, 0.45, Vector2.ZERO, "the stats menu: points to spend at level 12", {"statmenu": true, "wait": 120}],
+			["Ashford Mill", 1.6, 0.45, Vector2.ZERO, "critical hits (Agility 60 for the film)", {"pack": ["skel", "skel", "rat"], "crit": true, "wait": 260}],
+			["Coldbrook", 1.6, 0.50, Vector2.ZERO, "a charged heavy blow breaks a Hollow Knight's guard", {"pack": ["knight"], "heavy": true, "guard": true, "wait": 300}],
+		]
 	if a.size() > 2 and a[2] == "touch":
 		# Claude, 2026-12-07: the phone controls over the game
 		_film_list = [
@@ -1508,6 +1523,12 @@ func _film_step(_delta: float) -> void:
 		_film_wait = int(s[5].get("wait", 70))
 	elif s.size() > 5 and s[5].has("sail"):
 		_film_wait = int(s[5].get("wait", 200))
+	elif s.size() > 5 and s[5].has("statmenu"):
+		_film_wait = int(s[5].get("wait", 120))
+		combat.level = 12
+		combat.stats = {"might": 6, "vigor": 4, "agility": 5, "spirit": 3}
+		combat.points = 15
+		play.stats_menu()
 	elif s.size() > 5 and s[5].has("touch"):
 		_film_wait = int(s[5].get("wait", 100))
 		touch.film_show(Vector2(0.75, -0.45) if s[5]["touch"] == "stick" else Vector2.ZERO)
@@ -1536,6 +1557,11 @@ func _film_step(_delta: float) -> void:
 			var e = _spawn_enemy(str(kinds[i]), at, 3)
 			e.engage()
 			_film_pack.append(e)
+			if f.get("guard", false):                    # Claude, 2026-12-07: its guard nearly worn, for the picture
+				e._poise_set = true
+				e.poise = 30.0
+		combat.stats["agility"] = 60 if f.get("crit", false) else 0
+		combat.crits = 0
 
 
 func _film_dragon_setup(f: Dictionary, keep: Vector2) -> void:
@@ -1610,7 +1636,7 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_dungeon(f)
 	if f.has("rift"):
 		return events.film_frame(f)
-	if f.has("look"):
+	if f.has("look") or f.has("statmenu"):
 		hero.set_move_input(Vector2.ZERO)
 		return false
 	if f.has("sail"):
@@ -1650,6 +1676,10 @@ func _film_fight(f: Dictionary) -> bool:
 			if d < bd:
 				bd = d
 				foe = e
+	if f.get("crit", false) and combat.crits > 0 and _film_wait < int(f.get("wait", 200)) - 30:
+		return true                                # Claude, 2026-12-07: the moment a critical hit lands
+	if f.get("guard", false) and foe != null and foe.has_method("is_broken") and foe.is_broken():
+		return true
 	if f.get("watch", false):
 		for e in combat.enemies:
 			if is_instance_valid(e) and not e.dead and e.state == "tell" and e._st >= e._tell_time() * 0.6:

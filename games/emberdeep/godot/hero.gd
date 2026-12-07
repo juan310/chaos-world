@@ -42,6 +42,10 @@ const ACTS := {
 	"wave": {"s": 0.18, "a": 0.35, "r": 0.20, "m": 1.1, "reach": 150.0, "arc": 360.0, "kb": 220.0, "stop": 4, "lunge": 0.0, "fin": true},
 	"sunflare": {"s": 0.45, "a": 0.10, "r": 0.40, "m": 4.0, "reach": 230.0, "arc": 360.0, "kb": 420.0, "stop": 10, "lunge": 0.0, "fin": true},
 }
+## Claude, 2026-12-07: how hard each blow wears down a guard (elites, chiefs, bosses), and extra critical chance
+const POISE := {"a1": 8.0, "a2": 8.0, "a3": 18.0, "h1": 34.0, "h2": 52.0, "da": 12.0, "cleave": 14.0, "charge": 22.0,
+	"firebolt": 6.0, "wave": 10.0, "sunflare": 70.0}
+const CRIT_PLUS := {"a3": 0.10, "h1": 0.15, "h2": 0.30, "da": 0.05}
 const BLADE := Color(1.0, 0.93, 0.78, 0.9)
 const FIRE := Color(1.0, 0.55, 0.18, 0.95)
 
@@ -243,7 +247,7 @@ func step(delta: float) -> void:
 			_ghost_t = 0.035
 			_ghost()
 		if _dash_t <= 0.0:
-			_dash_cd = DASH_COOLDOWN
+			_dash_cd = DASH_COOLDOWN * maxf(0.6, 1.0 - 0.01 * float(combat.stats["agility"]))
 			velocity = _dash_dir * max_speed
 			invulnerable = false
 			_since_dash = 0.0
@@ -401,7 +405,7 @@ func _run_act(delta: float) -> void:
 		elif act == "charge":
 			at = global_position + Vector2(0, -18)
 		combat.hit_arc(at, _aim, reach, float(_ad["arc"]), {"mult": _ad["m"], "kb": _ad["kb"], "stop": _ad["stop"],
-			"once": _hit_once, "fire": act in ["wave", "sunflare"], "burn": 0.25 if act == "wave" else 0.0,
+			"once": _hit_once, "poise": POISE.get(act, 8.0), "crit": CRIT_PLUS.get(act, 0.0), "skill": combat.SKILLS.has(act), "fire": act in ["wave", "sunflare"], "burn": 0.25 if act == "wave" else 0.0,
 			"shake": 0.6 if act == "sunflare" else (0.25 if _ad.get("fin", false) else 0.1)})
 	if act_t >= _s + a + r:
 		_end_act()
@@ -434,7 +438,7 @@ func _on_blow(center: Vector2) -> void:
 			combat.sparks(global_position, -_aim, Color(0.8, 0.9, 1.0), 12, 1.2)
 		"firebolt":
 			combat.bolt(center + _aim * 16.0, _aim, 520.0, 0.0, true, FIRE, {"mult": _ad["m"], "kb": _ad["kb"], "stop": _ad["stop"],
-				"burn": 0.3, "fire": true})
+				"burn": 0.3, "fire": true, "poise": POISE["firebolt"], "skill": true})
 		"wave":
 			combat.melt(global_position, reach)
 			combat.ring(global_position, reach, FIRE, 0.4, 12.0, 0.15)

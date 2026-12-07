@@ -78,6 +78,10 @@ var _phase2 := false
 var _leap_from := Vector2.ZERO
 var _leap_to := Vector2.ZERO
 var bar_t := 0.0
+var poise := 0.0                       # Claude, 2026-12-07: an elite's, chief's or boss's guard; heavy blows break it
+var broken_t := 0.0                    # seconds left stunned after the guard broke (it takes half again in that time)
+var _poise_idle := 0.0
+var _poise_set := false
 var _hop := 0.0                        # the boss's leap height
 
 
@@ -187,6 +191,24 @@ func _process(delta: float) -> void:
 	if _kb.length() > 2.0:                     # knockback slides out and eases to a stop
 		_try_move(_kb * delta)
 		_kb = _kb.lerp(Vector2.ZERO, 1.0 - exp(-7.0 * delta))
+	var cap := poise_cap()
+	if cap > 0.0 and not _poise_set:            # (a chief is named after it is made: its guard is set here)
+		_poise_set = true
+		poise = cap
+	if cap > 0.0:                              # the guard comes back when left alone for a while
+		_poise_idle += delta
+		if broken_t <= 0.0 and _poise_idle > 3.0:
+			poise = minf(cap, poise + cap * 0.3 * delta)
+	if broken_t > 0.0:                         # Claude, 2026-12-07: guard broken - dazed, swaying, open to blows
+		broken_t -= delta
+		_spr.rotation = sin(_t * 9.0) * 0.12
+		_mat.set_shader_parameter("tint", Color(1.0, 0.95, 0.6, 1.0))
+		if broken_t <= 0.0:
+			_spr.rotation = 0.0
+			poise = cap
+			_to_state("chase")
+		_pose()
+		return
 	_st += delta
 	var ok: bool = hero != null and combat != null and combat.hp > 0.0
 	var to_h: Vector2 = hero.global_position - position if hero != null else Vector2.ZERO
@@ -455,8 +477,10 @@ func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float
 	_flash = 1.0
 	freeze_t = maxf(freeze_t, stop)
 	bar_t = 5.0
-	var poise := 0.08 if boss else (0.45 if elite else 1.0)
-	_kb = dir * kb * poise
+	var heft := 0.08 if boss else (0.45 if elite else 1.0)
+	if broken_t > 0.0:
+		heft = maxf(heft, 0.5)
+	_kb = dir * kb * heft
 	engage()
 	if boss and not _phase2 and hp <= hp_max * 0.5:
 		_phase2 = true
@@ -473,6 +497,43 @@ func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float
 			_cd = 0.5
 		_to_state("hurt")
 	return false
+
+
+## Claude, 2026-12-07: how much guard this foe has (0: none - small foes are staggered by any blow anyway)
+func poise_cap() -> float:
+	if boss:
+		return 200.0
+	if elite or has_meta("chief"):
+		return 110.0 if not has_meta("dread") else 160.0
+	return 0.0
+
+
+func is_broken() -> bool:
+	return broken_t > 0.0
+
+
+## a blow wears the guard down: heavy blows most, crits half again; at nothing it breaks and the foe is dazed
+func break_poise(amount: float) -> void:
+	var cap := poise_cap()
+	if cap <= 0.0 or broken_t > 0.0 or dead:
+		return
+	if not _poise_set:
+		_poise_set = true
+		poise = cap
+	_poise_idle = 0.0
+	poise -= amount
+	if poise > 0.0:
+		return
+	poise = 0.0
+	broken_t = 2.0 if boss else 2.6
+	_drop_tel()
+	if combat != null:
+		combat.release_token(self)
+		combat.number(global_position + Vector2(0, -body_h - 34), "GUARD BROKEN", Color(1.0, 0.9, 0.4), true)
+		combat.ring(global_position + Vector2(0, -body_h * 0.5), body_h * 1.1, Color(1.0, 0.85, 0.4), 0.4, 6.0)
+		combat.sparks(global_position + Vector2(0, -body_h * 0.7), Vector2.UP, Color(1.0, 0.9, 0.5), 18, 1.4)
+		combat.trauma = minf(1.0, combat.trauma + 0.35)
+	_to_state("stun")
 
 
 func burn(total: float, sec: float) -> void:
@@ -548,3 +609,8 @@ class Bar extends Node2D:
 		var u: float = clampf(e.hp / e.hp_max, 0.0, 1.0)
 		draw_rect(Rect2(-w * 0.5 - 1.0, y - 1.0, w + 2.0, 5.0), Color(0.05, 0.03, 0.05, 0.85))
 		draw_rect(Rect2(-w * 0.5, y, w * u, 3.0), Color(0.95, 0.3, 0.25) if not e.elite else Color(1.0, 0.6, 0.2))
+		var cap: float = e.poise_cap()
+		if cap > 0.0:                            # Claude, 2026-12-07: the guard, under the health
+			var g: float = 1.0 if e.broken_t > 0.0 else clampf(e.poise / cap, 0.0, 1.0)
+			draw_rect(Rect2(-w * 0.5 - 1.0, y + 4.0, w + 2.0, 3.0), Color(0.05, 0.03, 0.05, 0.85))
+			draw_rect(Rect2(-w * 0.5, y + 4.5, w * g, 2.0), Color(1.0, 0.92, 0.5) if e.broken_t <= 0.0 else Color(1.0, 0.6, 0.2))
