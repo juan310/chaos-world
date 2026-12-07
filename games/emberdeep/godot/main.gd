@@ -1643,6 +1643,9 @@ func _enter(d: Array) -> void:
 	add_child(r)
 	r.setup()
 	_room = r
+	_region_t = 0.0  # Claude, 2026-12-07: no region title inside a room
+	_banner.modulate.a = 0.0
+	_banner_sub.modulate.a = 0.0
 	_room_door = d
 	_room_zoom = cam.zoom.x
 	world.process_mode = Node.PROCESS_MODE_DISABLED
