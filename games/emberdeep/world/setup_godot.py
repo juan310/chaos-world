@@ -13,7 +13,7 @@ RAW = "https://raw.githubusercontent.com/juan310/chaos-world/%s/games/emberdeep/
 PROJ = os.path.join(HERE, "godot")
 GAME = ["project.godot", "main.tscn", "main.gd", "hero.gd", "follower.gd", "critter.gd", "combat.gd", "dragon.gd", "interior.gd", "play.gd", "dungeon.gd", "events.gd", "touch.gd", "assets/sprites.png", "assets/dragon_hoarwing.png",
         "assets/sprites.json", "assets/interior.png", "assets/interior.json", "assets/buildings.json", "README.md"]
-TOOLS = ["continent.py", "build_world.py", "setup_godot.py", "interiors.py"]
+TOOLS = ["continent.py", "build_world.py", "setup_godot.py", "interiors.py", "audit_world.py"]
 SF = os.path.join(os.environ["LOCALAPPDATA"], "ClaudeEyesStudio", "app", "eyeslib", "sprite", "godot")
 SF_FILES = ["sf_world.gd", "sf_minimap.gd", "sf_mover.gd", "sf_skeleton.gd", "sf_skeleton_node.gd", "sf_fx.gd", "sf_directions.gd"]
 sys.path.insert(0, os.path.join(os.environ["LOCALAPPDATA"], "ClaudeEyesStudio", "app"))
