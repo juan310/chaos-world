@@ -342,6 +342,13 @@ func _sky(top: Color, hor: Color, fog: Color, fogd: float, amb: Color, amb_e := 
 	_env.ambient_light_energy = amb_e
 
 
+## Claude, 2026-12-07: by day the film curve keeps its colour: a wider white and less exposure (at white 1.0 the
+## bright ground burned pale); by night the dark scenes keep the lift they were lit for
+func _day_tone(day: float) -> void:
+	_env.tonemap_exposure = lerpf(1.25, 0.8, day)
+	_env.tonemap_white = lerpf(1.0, 4.0, day)
+
+
 func _sun_light(deg: Vector3, col: Color, e: float, shadow := true) -> DirectionalLight3D:
 	var l := DirectionalLight3D.new()
 	l.rotation_degrees = deg
@@ -1324,6 +1331,7 @@ func _s_sunfall() -> void:
 		_env.ambient_light_energy = lerpf(0.55, 0.35, night)
 		_env.fog_light_color = Color(0.62, 0.66, 0.74).lerp(Color(0.12, 0.05, 0.16), night)
 		_env.fog_density = lerpf(0.0028, 0.012, night)
+		_day_tone(1.0 - night)
 		sl.light_energy = lerpf(1.4, 0.15, _ease(8.0, 13.0, t))
 		cl.light_energy = 6.0 * _ease(11.8, 12.4, t)
 		var g := _ease(13.0, 24.0, t)
@@ -2024,6 +2032,7 @@ func _s_dawn() -> void:
 		_env.ambient_light_energy = lerpf(0.35, 0.6, day)
 		_env.fog_light_color = Color(0.12, 0.05, 0.16).lerp(Color(0.68, 0.7, 0.76), day)
 		_env.fog_density = lerpf(0.03, 0.0025, day)
+		_day_tone(day)
 		cg.visible = day < 0.6
 		sl.light_energy = 1.3 * day
 		sl.rotation_degrees = Vector3(lerpf(-3.0, -28.0, up), 180.0, 0)
