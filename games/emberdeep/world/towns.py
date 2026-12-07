@@ -443,8 +443,17 @@ def plan(m, D, ed, kitnames, sizes, T, water_names, biome_names, seed=11, log=pr
         every so often, and the wall drawn whole between them"""
         gaps = []
         ys = [int(y) for y in np.arange(math.floor(ya), math.ceil(yb)) if 0 <= y < H]
-        cross = [y for y in ys if any(0 <= x + d < W and (road0[y, int(x + d)] or street[y, int(x + d)]) for d in (-1, 0, 1))]
-        for run in crossings(cross):
+        # Claude, 2026-12-07: openings only where a road comes in (the side streets end at the wall, as in a real
+        # walled town: an opening and two towers for every street made the sides a stack of towers); a side with no
+        # road keeps one opening, at the street nearest its middle
+        def hits(grid):
+            return [y for y in ys if any(0 <= x + d < W and grid[y, int(x + d)] for d in (-1, 0, 1))]
+        runs = crossings(hits(road0))
+        if not runs:
+            sr = crossings(hits(street))
+            mid = (ya + yb) * 0.5
+            runs = sorted(sr, key=lambda r: abs((r[0] + r[-1]) * 0.5 - mid))[:1]
+        for run in runs:
             g0, g1 = run[0] - 0.6, run[-1] + 1.6
             gaps.append((g0, g1))
             place("h_tower", [(x, g0 + 0.2 - k * 0.5) for k in range(4)], lvl, box=False, free=True, roads_ok=True)
