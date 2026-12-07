@@ -15,15 +15,15 @@ extends Node2D
 ## The buildings are the world's own pictures (SightForge's atlas), so they match the towns.
 
 const BUILDS := {
-	"cabin": ["Cabin", "h_house_3", 150, "rest and save; you rise here when you fall nearby"],
-	"well": ["Well", "h_well_0", 120, "fills your potions every 10 minutes, and you carry one more"],
+	"cabin": ["Cabin", "h_house_3", 150, "rest, save, and rise here"],
+	"well": ["Well", "h_well_0", 120, "potions refilled; carry one more"],
 	"stall": ["Market Stall", "h_stall_1", 300, "sell and buy at home"],
-	"stash": ["Stash Tent", "h_tent_0", 250, "keeps 30 pieces of gear safe"],
-	"forge": ["Forge", "h_smithy_1", 500, "reforge gear (new affixes); hone your blade free"],
+	"stash": ["Stash Tent", "h_tent_0", 250, "keeps 30 pieces of gear"],
+	"forge": ["Forge", "h_smithy_1", 500, "reforge gear; free honing"],
 	"windmill": ["Windmill", "h_windmill_1", 700, "earns gold while you roam"],
-	"tower": ["Watchtower", "h_tower_2", 900, "+10% experience from every kill"],
-	"chapel": ["Chapel", "h_chapel_0", 1200, "take back your stat points to spend again"],
-	"statue": ["Hall of Trophies", "h_statue_2", 1500, "+3% damage per dread dungeon cleared and dragon slain"],
+	"tower": ["Watchtower", "h_tower_2", 900, "+10% experience from kills"],
+	"chapel": ["Chapel", "h_chapel_0", 1200, "take back your stat points"],
+	"statue": ["Hall of Trophies", "h_statue_2", 1500, "+3% damage per dread / dragon"],
 }
 const ORDER := ["cabin", "well", "stall", "stash", "forge", "windmill", "tower", "chapel", "statue"]
 const STASH_MAX := 30
@@ -400,9 +400,9 @@ func forge_menu() -> void:
 	all.append_array(loot.bag)
 	for it in all:
 		var cost := maxi(20, int(it["value"]))
-		opts.append(["Reforge  " + loot.label(it), cost, true, "call", _reforge.bind(it), null, loot.colour(it)])
+		opts.append(["Reforge (new affixes)  " + loot.label(it), cost, true, "call", _reforge.bind(it), null, loot.colour(it)])
 	opts.append(["Leave", 0, true, "leave", null])
-	main.play._open("Forge   (reforge: new affixes, same level and rarity)", opts)
+	main.play._open("Forge", opts)
 
 
 func _hone() -> void:
