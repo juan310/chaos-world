@@ -323,7 +323,7 @@ func _make_env() -> void:
 	_env.tonemap_exposure = 1.25
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.9
-	_env.glow_bloom = 0.12
+	_env.glow_bloom = 0.0  ## Claude, 2026-12-07: bloom spread the bright sky over the ground (a pale haze by day); glow stays for lights
 	_env.glow_hdr_threshold = 0.9
 	var we := WorldEnvironment.new()
 	we.environment = _env
@@ -1893,7 +1893,7 @@ func _s_fog() -> void:
 			(b[0] as Node3D).position = Vector3(float(b[1]) * lerpf(7.0, 20.0, part), 4.0, float(b[2]) - t * 0.8))
 	_shot(6.5, Vector3(0, 7, -14), Vector3(0, 1, 10), Vector3(0, 6, -11), Vector3(0, 1, 14), "",
 		"No ship has crossed the black fog since the Sunfall.")
-	_shot(6.0, Vector3(10, 6, -1), Vector3(0, 2.5, 12), Vector3(9, 6.5, 2), Vector3(0, 2.5, 22), "",
+	_shot(6.0, Vector3(2.5, 10, -10), Vector3(0, 2.5, 14), Vector3(1.5, 11, -7), Vector3(0, 2.5, 24), "",
 		"But the light of the Ember Crown parts it like a curtain.")
 	_shot(6.5, Vector3(-3.0, 2.6, 2.4), Vector3(-0.6, 2.3, 0.5), Vector3(-2.8, 2.7, 2.1), Vector3(-0.6, 2.4, 0.5), "Kestrel",
 		"Isles ahead. Drowned Harbor to the south-west, Stormwatch where the storms are.", 40.0)

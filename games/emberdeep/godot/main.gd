@@ -1562,7 +1562,7 @@ func _film_setup() -> void:
 			["Wick's End", 2.0, 0.45, Vector2.ZERO, "the story's goal on screen (Act II) and its arrow", {"storyplay": "hud", "ch": 3, "wait": 120}],
 			["Wick's End", 2.0, 0.45, Vector2.ZERO, "the journal: the story's page", {"storyplay": "journal", "ch": 3, "wait": 120}],
 			["Wick's End", 2.0, 0.45, Vector2.ZERO, "the journal's V: the scenes seen, to watch again", {"storyplay": "scenes", "ch": 3, "wait": 120}],
-			["Kingsgate Castle", 1.4, 0.55, Vector2.ZERO, "Act III: Morrow comes out at Kingsgate Castle", {"storyplay": "duel", "ch": 7, "wait": 480}],
+			["Kingsgate Castle", 1.4, 0.55, Vector2.ZERO, "Act III: Morrow comes out at Kingsgate Castle", {"storyplay": "duel", "ch": 7, "wait": 700}],
 		])
 	if a.size() > 2 and a[2] == "towns":
 		# Claude, 2026-12-07: the settlements laid out along streets: squares, walls and gates, a castle's bailey, fields
