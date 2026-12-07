@@ -38,6 +38,8 @@ ENTER = {              # building -> (room kind, shape, floor, wall)
     "h_lighthouse": ("lighthouse", "round", "f_flagstone", "w_stone"),
     "h_windmill": ("windmill", "round", "f_earth", "w_logs"),
 }
+# Claude, 2026-12-07: cave mouths and crypt doors lead down into dungeon.gd's halls; only their doors are measured
+MOUTHS = {"h_cave": "dungeon", "h_crypt": "crypt"}
 
 
 def feet(a):
@@ -135,6 +137,19 @@ def plan_of(a, shape, door_x, x0, x1):
 def buildings():
     out = {}
     for name, (seeds, k, fp) in BW.BUILD.items():
+        if name in MOUTHS:
+            for i, s in enumerate(BW.PICKS.get(name, seeds)):
+                try:
+                    a = BW.cutout(name, s, "building", k)
+                except (FileNotFoundError, ValueError) as e:
+                    print("skip", name, s, e)
+                    continue
+                fx, fy = feet(a)
+                dx, dy, x0, x1 = find_door(a)
+                out["%s_%d" % (name, i)] = {"room": MOUTHS[name], "door": [round(dx - fx, 1), round(dy - fy, 1)],
+                                            "size": [int(a.shape[1]), int(a.shape[0])]}
+                print("%s_%d" % (name, i), "door", out["%s_%d" % (name, i)]["door"], flush=True)
+            continue
         if name not in ENTER:
             continue
         kind, shape, floor, wall = ENTER[name]
@@ -282,7 +297,7 @@ def sheet(b):
     from PIL import ImageDraw
     cells = []
     for name, (seeds, k, fp) in BW.BUILD.items():
-        if name not in ENTER:
+        if name not in ENTER and name not in MOUTHS:
             continue
         for i, s in enumerate(BW.PICKS.get(name, seeds)):
             key = "%s_%d" % (name, i)
@@ -291,7 +306,7 @@ def sheet(b):
     q = 6                                            # px per plan tile
     tiles = []
     for key, a, info in cells:
-        W, D = info["w"], max(c[1] for c in info["cols"])
+        W, D = info.get("w", 0), max([c[1] for c in info.get("cols", [])] or [0])
         w = max(a.shape[1], W * q) + 10
         h = a.shape[0] + D * q + 30
         im = Image.new("RGBA", (w, h), (30, 32, 36, 255))
@@ -301,7 +316,7 @@ def sheet(b):
         dx, dy = fx + info["door"][0], fy + info["door"][1]
         d.rectangle([dx - 4, dy - 14, dx + 4, dy], outline=(255, 140, 30, 255), width=2)
         oy = a.shape[0] + 6
-        for c, (fr, bk) in enumerate(info["cols"]):
+        for c, (fr, bk) in enumerate(info.get("cols", [])):
             for r in range(D - bk, D - fr):
                 col = (255, 140, 30, 255) if (c == info["door_col"] and r == D - 1) else (150, 120, 90, 255)
                 d.rectangle([c * q, oy + r * q, c * q + q - 2, oy + r * q + q - 2], fill=col)

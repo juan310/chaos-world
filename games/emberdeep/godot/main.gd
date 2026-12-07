@@ -28,6 +28,8 @@ const Dragon = preload("res://dragon.gd")
 const Interior = preload("res://interior.gd")
 const Play = preload("res://play.gd")          # Claude, 2026-12-07: gold, potions, shops, bounties, chests, journal
 const INSIDE_AT := Vector2(-90000.0, -90000.0)    # Claude, 2026-12-06: rooms are built out here, far off the map
+const Dungeon = preload("res://dungeon.gd")    # Claude, 2026-12-07: the halls under cave mouths and crypt doors
+const DUNGEON_AT := Vector2(-90000.0, -60000.0)
 const DIR := "res://world/ashen_world/"
 const DAY_LEN := 600.0
 const ZOOMS := [0.25, 0.5, 1.0, 2.0, 3.0]
@@ -183,6 +185,9 @@ var _use_here: Array = []         # the use at hand inside: [stand pos, use, lab
 var _used_at := {}                # once-only uses (chests) and how recently others were used
 var _hint: Label
 var play                          # Claude, 2026-12-07: the things to do (play.gd)
+var _dun = null                   # Claude, 2026-12-07: the dungeon the party is down in (dungeon.gd)
+var _dun_door: Array = []         # the cave mouth or crypt door they went down by
+var _dun_zoom := 1.0
 ## the light a building gives at night: [radius px, colour, strength, flicker, height share]
 const WINDOW := {"h_house": [112.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4], "h_stonehouse": [112.0, Color(1.0, 0.74, 0.42), 0.8, 0.08, 0.4],
 	"h_stilt": [104.0, Color(1.0, 0.76, 0.45), 0.75, 0.1, 0.45], "h_tent": [88.0, Color(1.0, 0.62, 0.3), 0.75, 0.15, 0.3],
@@ -591,6 +596,10 @@ func _process(delta: float) -> void:
 		_inside_step(delta)
 		_update_hud()
 		return
+	if _dun != null:                                # Claude, 2026-12-07: down in a dungeon, the world waits too
+		_dungeon_step(delta)
+		_update_hud()
+		return
 	cam.position = hero.global_position + hero.velocity * 0.12
 	cam.position = _boss_frame(cam.position)
 	if not _film:
@@ -855,6 +864,8 @@ func _on_fell() -> void:
 
 
 func _rise() -> void:
+	if _dun != null:                                # Claude, 2026-12-07: the Ember carries you up out of the dark
+		_leave_dungeon()
 	var hp: Vector2 = hero.global_position
 	var best := Vector2(-1, -1)
 	var bd := 1e18
@@ -930,7 +941,7 @@ func _draw_bars() -> void:
 	# a boss in the fight: its name and its bar across the top
 	var b = null
 	for e in combat.enemies:
-		if is_instance_valid(e) and e.boss and not e.dead and not (e.state in ["wander", "return"]) \
+		if is_instance_valid(e) and (e.boss or e.has_meta("chief")) and not e.dead and not (e.state in ["wander", "return"]) \
 				and e.global_position.distance_to(hero.global_position) < 800.0:
 			b = e
 	if b != null:
@@ -1028,13 +1039,13 @@ func _update_hud() -> void:
 	_note.position = Vector2(18, vp.y - 160)
 	_hint.position = Vector2(vp.x * 0.5 - 300.0, vp.y - 150.0)
 	_hint.size = Vector2(600.0, 30.0)
-	minimap.visible = _room == null
+	minimap.visible = not indoors()
 	_bars.queue_redraw()
 	if Time.get_ticks_msec() / 1000.0 > _note_until:
 		_note.text = ""
 	var hours := int(day_t * 24.0)
 	var mins := int(fmod(day_t * 24.0 * 60.0, 60.0))
-	var zone: Dictionary = world.zone_at(hero.global_position if _room == null else _room_door[0])
+	var zone: Dictionary = world.zone_at(outside_at())
 	var reg := ""
 	for r in ed.get("regions", []):
 		if int(r["id"]) == _region:
@@ -1361,6 +1372,19 @@ func _film_setup() -> void:
 			["Wick's End", 1.0, 0.50, Vector2.ZERO, "fast travel to lit beacons and towns (T)", {"play": "travel", "wait": 100}],
 			["Wick's End", 2.0, 0.50, Vector2.ZERO, "the game saves and loads", {"play": "savetest", "wait": 100}],
 		]
+	if a.size() > 2 and a[2] == "dungeon":
+		# Claude, 2026-12-07: down into a dungeon and a crypt: the way in, the halls, a fight, the boss, the hoard
+		_film_list = [
+			["Emberdeep", 2.0, 0.55, Vector2.ZERO, "Emberdeep's cave mouth: the way down", {"dun": "door", "want": "dungeon", "wait": 400}],
+			["Emberdeep", 1.0, 0.55, Vector2.ZERO, "the entrance hall below, torches on the walls", {"dun": "entry", "want": "dungeon", "wait": 400}],
+			["Emberdeep", 1.0, 0.55, Vector2.ZERO, "a room of monsters", {"dun": "fight", "want": "dungeon", "wait": 500}],
+			["Emberdeep", 1.0, 0.55, Vector2.ZERO, "the chief in the top hall, its name and bar", {"dun": "boss", "want": "dungeon", "wait": 500}],
+			["Emberdeep", 1.0, 0.55, Vector2.ZERO, "the chief falls: cleared, the great chest", {"dun": "clear", "want": "dungeon", "wait": 500}],
+			["Old Barrow", 2.0, 0.86, Vector2.ZERO, "the Old Barrow's door at night", {"dun": "door", "want": "crypt", "wait": 400}],
+			["Old Barrow", 1.0, 0.86, Vector2.ZERO, "inside the crypt: bookcases, candles, banners", {"dun": "room", "want": "crypt", "wait": 400}],
+			["Old Barrow", 1.0, 0.86, Vector2.ZERO, "the crypt's warden at its altar", {"dun": "boss", "want": "crypt", "wait": 500}],
+			["Old Barrow", 1.0, 0.86, Vector2.ZERO, "the whole crypt from above (zoomed out)", {"dun": "map", "want": "crypt", "wait": 400}],
+		]
 	if a.size() > 2 and a[2] == "dragon":
 		# Hoarwing at Rimecrown Keep: each shot sets her up, forces a move, and snaps it at its moment
 		_film_list = [
@@ -1392,6 +1416,8 @@ func _film_step(_delta: float) -> void:
 	_film_i += 1
 	if _room != null:
 		_leave()
+	if _dun != null:
+		_leave_dungeon()
 	play.film("close")
 	_film_t = 0
 	_film_phase = 0
@@ -1424,7 +1450,7 @@ func _film_step(_delta: float) -> void:
 	_film_pack.clear()
 	if s.size() > 5 and s[5].has("dragon"):
 		_film_dragon_setup(s[5], pos)
-	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door")):
+	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun")):
 		_film_wait = int(s[5].get("wait", 400))
 	elif s.size() > 5 and s[5].has("play"):
 		_film_wait = int(s[5].get("wait", 200))
@@ -1518,6 +1544,8 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_dragon(f)
 	if f.has("inside") or f.has("door"):
 		return _film_inside(f)
+	if f.has("dun"):
+		return _film_dungeon(f)
 	if f.has("play"):
 		return play.film_frame(f)
 	var foe = null
@@ -1575,7 +1603,11 @@ func _film_snap() -> void:
 				"hp": int(_dragon.hp), "hp_max": int(_dragon.hp_max), "ice": combat.ice.size(), "spared": _dragon.spared}},
 		"room": {} if _room == null else {"kind": _room.kind, "w": _room.W, "d": _room.D, "uses": _room.uses.size(),
 			"things": _room.actors.get_child_count(), "lights": _room.lights.size(), "mirrored": _room.flip, "piece": _room_door[1]},
-		"hint": _hint.text, "play": play.film_info()})
+		"hint": _hint.text, "play": play.film_info(),
+		"dungeon": {} if _dun == null else {"name": _dun.place_name, "kind": _dun.kind, "level": _dun.level, "rooms": _dun.rooms.size(),
+			"size": [_dun.W, _dun.H], "foes": _dun.foes_left(), "lights": _dun.lights.size(), "chests": _dun.chests.size(),
+			"cleared": _dun.cleared, "boss": "" if _dun.boss == null or not is_instance_valid(_dun.boss) else _dun.boss.display_name,
+			"at": (hero.global_position - _dun.global_position) / T}})
 
 
 # ------------------------------------------------------------------------------------------------ inside buildings
@@ -1627,10 +1659,20 @@ func _door_of(node: Node2D, p: Dictionary) -> void:
 		wp += (par as Node2D).position
 	var d: Array = info["door"]
 	var at := wp + Vector2(float(d[0]) * (-1.0 if mirrored else 1.0), float(d[1]))
+	var entry := [at, name, mirrored, node]
+	if str(info.get("room", "")) in ["dungeon", "crypt"]:      # Claude, 2026-12-07: a way down: whose is it?
+		var place := _place_near(at, ["dungeon", "crypt"], 14.0 * T)
+		if place.is_empty():
+			return
+		entry.append(place)
 	var cell := Vector2i(floori(at.x / SEE_CELL), floori(at.y / SEE_CELL))
 	if not _doors.has(cell):
 		_doors[cell] = []
-	_doors[cell].append([at, name, mirrored, node])
+	for o in _doors[cell]:                           # the world made this piece again (streamed back in)
+		if o[0].distance_squared_to(at) < 4.0:
+			o[3] = node
+			return
+	_doors[cell].append(entry)
 
 
 func _check_doors(delta: float) -> void:
@@ -1654,6 +1696,9 @@ func _check_doors(delta: float) -> void:
 	if best.is_empty():
 		return
 	var room: String = ROOM_NAME.get(str(_bld[best[1]]["room"]), "inside")
+	var down := best.size() > 4                      # Claude, 2026-12-07: a cave mouth or crypt door
+	if down:
+		room = str(best[4]["name"])
 	var rel2: Vector2 = hp - best[0]
 	var foes := false
 	for e in combat.enemies:
@@ -1663,8 +1708,13 @@ func _check_doors(delta: float) -> void:
 		_hint.text = "Foes at your back - the door stays shut"
 		return
 	_hint.text = "Walk up to enter %s" % room
+	if down:
+		_hint.text = "Walk up to go down into %s%s" % [room, "   (cleared)" if play.cleared.has(room) else ""]
 	if not _film and _door_cool <= 0.0 and absf(rel2.x) < 24.0 and rel2.y < 40.0 and (_push_up or hero.velocity.y < -30.0):
-		_enter(best)
+		if down:
+			_enter_dungeon(best)
+		else:
+			_enter(best)
 
 
 func _enter(d: Array) -> void:
@@ -1773,6 +1823,137 @@ func _inside_step(_delta: float) -> void:
 	_hint.text = ("E  " + str(_use_here[2])) if not _use_here.is_empty() else ""
 	if local.y > r.D * T + 2.0 and not _film:
 		_leave()
+
+
+# ------------------------------------------------------------------------------------------------ down in the dungeons
+## Claude, 2026-12-07: the 15 dungeons' cave mouths and the 5 crypts' doors go down into dungeon.gd's halls: rooms of
+## monsters, an elite, chests, and a boss in the top hall; walking back down the entrance steps climbs out again.
+func indoors() -> bool:
+	return _room != null or _dun != null
+
+
+## where the party stands in the world (indoors: just outside the door they came in by)
+func outside_at() -> Vector2:
+	if _room != null:
+		return _room_door[0] + Vector2(0, 30)
+	if _dun != null:
+		return _dun_door[0] + Vector2(0, 40)
+	return hero.global_position
+
+
+## where loot lies: in the world, or down in the dungeon
+func coin_parent() -> Node2D:
+	return _dun.actors if _dun != null else world._entities
+
+
+func _place_near(at: Vector2, kinds: Array, r: float) -> Dictionary:
+	var best := {}
+	var bd := r * r
+	for p in ed.get("places", []):
+		if not (str(p["kind"]) in kinds):
+			continue
+		var d := at.distance_squared_to(Vector2(float(p["x"]), float(p["y"])) * T)
+		if d < bd:
+			bd = d
+			best = p
+	return best
+
+
+func _enter_dungeon(d: Array) -> void:
+	var place: Dictionary = d[4]
+	var pname := str(place["name"])
+	for e in combat.enemies:
+		if is_instance_valid(e) and not e.dead and e.has_method("calm"):
+			e.calm()
+	var dn = Dungeon.new()
+	dn.place_name = pname
+	dn.kind = "crypt" if str(place["kind"]) == "crypt" else "dungeon"
+	dn.kind_label = "Crypt" if dn.kind == "crypt" else "Dungeon"
+	dn.region = maxi(1, _region_at(d[0]))
+	dn.level = maxi(int(world.zone_at(d[0]).get("level", 1)), play._region_level(dn.region)) + 1
+	dn.seed_n = absi(hash(pname)) % 1000003 + 1
+	dn.cleared = play.cleared.has(pname)
+	dn.opened = play.dungeon_opened(pname)
+	dn.atlas = _int_atlas
+	dn.rects = _int_rects
+	dn.shader_code = DARK_SHADER
+	dn.main = self
+	dn.sheet = _sheet
+	dn.meta = _meta
+	dn.position = DUNGEON_AT
+	add_child(dn)
+	dn.setup()
+	_dun = dn
+	_dun_door = d
+	_dun_zoom = cam.zoom.x
+	_region_t = 0.0
+	_banner.modulate.a = 0.0
+	_banner_sub.modulate.a = 0.0
+	play.save_game()
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	world.visible = false
+	for a in [hero, pip, ione]:
+		if a != null:
+			a.reparent(dn.actors, false)
+			a.world = null
+	hero.global_position = dn.global_position + dn.entry()
+	hero.velocity = Vector2.ZERO
+	if pip != null:
+		pip.global_position = hero.global_position + Vector2(-26, 10)
+	if ione != null:
+		ione.global_position = hero.global_position + Vector2(26, 10)
+	cam.zoom = Vector2.ONE * clampf(cam.zoom.x, 1.0, 2.0)
+	cam.position = hero.global_position
+	cam.reset_smoothing()
+	combat.ice.clear()
+	combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.6)
+	_air_visible(false)
+	play._banner(pname.to_upper(), "%s   ·   level %d%s" % [dn.kind_label, dn.level, "   ·   cleared" if dn.cleared else ""])
+	_say("You go down into %s. Walk back down the steps to climb out." % pname)
+
+
+func _leave_dungeon() -> void:
+	var d := _dun_door
+	var out: Vector2 = d[0] + Vector2(0, 40)
+	world.process_mode = Node.PROCESS_MODE_INHERIT
+	world.visible = true
+	for a in [hero, pip, ione]:
+		if a != null:
+			a.reparent(world._entities, false)
+			a.world = world
+	hero.global_position = out
+	hero.velocity = Vector2.ZERO
+	if pip != null:
+		pip.global_position = out + Vector2(-24, 18)
+	if ione != null:
+		ione.global_position = out + Vector2(24, 18)
+	_dun.queue_free()
+	_dun = null
+	cam.zoom = Vector2.ONE * _dun_zoom
+	cam.position = hero.global_position
+	cam.reset_smoothing()
+	_door_cool = 1.5
+	combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.4)
+	_air_visible(true)
+	play.save_game()
+
+
+func _dungeon_step(delta: float) -> void:
+	var dn = _dun
+	cam.position = hero.global_position + hero.velocity * 0.12
+	var local: Vector2 = hero.global_position - dn.global_position
+	dn.shade(local, hero.lantern)
+	if _fallen > 0.0:
+		_fallen -= delta
+		if _fallen <= 0.0:
+			_rise()
+		return
+	dn.step(local)
+	_hint.text = ""
+	if local.distance_to(dn.entry()) < 3.0 * T:
+		_hint.text = "Walk down the steps to climb out"
+	if dn.at_exit(local) and not _film:
+		_leave_dungeon()
 
 
 ## what the hero does with the thing at hand
@@ -1920,3 +2101,84 @@ func _film_inside(f: Dictionary) -> bool:
 	if f.has("play") and _room != null and _film_t == 30:
 		play.film(str(f["play"]))
 	return _film_t >= int(f.get("settle", 60))
+
+
+## Claude, 2026-12-07: the film's dungeon shots: find the nearest way down of the kind wanted, go down, and set the scene
+func _film_dungeon(f: Dictionary) -> bool:
+	_film_t += 1
+	hero.set_move_input(Vector2.ZERO)
+	if _film_phase == 0:
+		if _film_t < 50:
+			return false
+		var best: Array = []
+		var bd := 1e18
+		for cell in _doors:
+			for d in _doors[cell]:
+				if d.size() > 4 and str(_bld[d[1]]["room"]) == str(f.get("want", "dungeon")):
+					var dd: float = d[0].distance_squared_to(hero.global_position)
+					if dd < bd:
+						bd = dd
+						best = d
+		if best.is_empty():
+			return _film_t > 160
+		if f["dun"] == "door":
+			hero.global_position = best[0] + Vector2(0, 34)
+			cam.position = hero.global_position
+			cam.reset_smoothing()
+		else:
+			play.cleared.erase(str(best[4]["name"]))
+			_enter_dungeon(best)
+			combat.hp_max = 400.0
+			combat.hp = 400.0
+		_film_phase = 1
+		_film_t = 0
+		return false
+	var what := str(f["dun"])
+	if what == "door":
+		return _film_t >= 60
+	var dn = _dun
+	if dn == null:
+		return _film_t > 60
+	if _film_t == 8:
+		var at := Vector2.ZERO
+		match what:
+			"room", "fight":
+				at = dn.room_centre(2) + Vector2(0, 40)
+			"boss", "clear":
+				at = dn.room_centre(1) + Vector2(0, 3.5 * T)
+			"map":
+				at = Vector2(dn.W, dn.H) * T * 0.5
+				cam.zoom = Vector2.ONE * 0.5
+			_:
+				at = dn.entry() + Vector2(0, -2.0 * T)
+		hero.global_position = dn.global_position + at
+		pip.global_position = hero.global_position + Vector2(-26, 14)
+		ione.global_position = hero.global_position + Vector2(26, 14)
+		cam.position = hero.global_position
+		cam.reset_smoothing()
+	if what == "fight" and _film_t > 20:
+		var foe = null
+		var fd := 1e9
+		for e in combat.enemies:
+			if is_instance_valid(e) and not e.dead:
+				var dd: float = e.global_position.distance_to(hero.global_position)
+				if dd < fd:
+					fd = dd
+					foe = e
+		if foe != null:
+			var to: Vector2 = foe.global_position - hero.global_position
+			if to.length() > 48.0:
+				hero.set_move_input(to.normalized() * 0.9)
+			elif _film_t % 14 == 0:
+				hero.want_attack()
+		return _film_t >= 200
+	if what == "boss" and _film_t > 30 and dn.boss != null and is_instance_valid(dn.boss):
+		dn.boss.engage()
+		if dn.boss.state == "tell" and _film_t > 90:
+			return true
+		return _film_t >= 260
+	if what == "clear" and _film_t == 40 and dn.boss != null and is_instance_valid(dn.boss):
+		combat.dot(dn.boss, dn.boss.hp + 1.0, Color.WHITE)
+	if what == "clear":
+		return _film_t >= 130
+	return _film_t >= 70

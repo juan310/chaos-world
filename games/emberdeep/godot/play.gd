@@ -46,7 +46,9 @@ var visited := {}                  # place name -> true (explored, blessed or li
 var lit := {}                      # beacon name -> position
 var chests_open := {}              # place name -> true
 var dragons := 0
-var totals := {"shrine": 0, "beacon": 0, "chest": 0, "place": 0}
+var totals := {"shrine": 0, "beacon": 0, "chest": 0, "place": 0, "dungeon": 0}
+var cleared := {}                  # Claude, 2026-12-07: dungeon or crypt name -> true (its boss slain)
+var dun_open := {}                 # "place#chest" -> true: chests found down in the dungeons
 var _places: Array = []            # [name, kind, pos px, radius px, region]
 var _coins: Array = []
 var _gold_pop := 0
@@ -96,6 +98,8 @@ func setup(m) -> void:
 			totals["place"] += 1
 		if kind in CHEST_KINDS:
 			totals["chest"] += 1
+		if kind in ["dungeon", "crypt"]:
+			totals["dungeon"] += 1
 	var layer := CanvasLayer.new()
 	layer.layer = 6
 	add_child(layer)
@@ -157,7 +161,7 @@ func _process(delta: float) -> void:
 	_tick -= delta
 	if _tick <= 0.0:
 		_tick = 0.25
-		if main._room == null:
+		if not main.indoors():
 			_check_places()
 			_update_chests()
 			_update_bounties()
@@ -205,7 +209,7 @@ func _coin(at: Vector2, v: int, potion: bool) -> void:
 	var c := Coin.new()
 	c.value = v
 	c.potion = potion
-	c.position = at + Vector2(randf_range(-6, 6), randf_range(-3, 3))
+	var spot := at + Vector2(randf_range(-6, 6), randf_range(-3, 3))
 	var a := randf() * TAU
 	c.vel = Vector2(cos(a), sin(a) * 0.6) * randf_range(40.0, 120.0)
 	c.h = 10.0
@@ -218,7 +222,8 @@ func _coin(at: Vector2, v: int, potion: bool) -> void:
 	g.z_index = 44
 	g.position = Vector2(0, -5)
 	c.add_child(g)
-	world._entities.add_child(c)
+	main.coin_parent().add_child(c)               # Claude, 2026-12-07: the world, or the dungeon the party is in
+	c.global_position = spot
 	_coins.append(c)
 
 
@@ -229,7 +234,7 @@ func _update_coins(delta: float) -> void:
 		if not is_instance_valid(c):
 			_coins.remove_at(i)
 			continue
-		if main._room != null:
+		if not c.is_visible_in_tree():               # left behind in the world while the party is indoors
 			continue
 		c.t += delta
 		c.vh -= 560.0 * delta
@@ -238,7 +243,7 @@ func _update_coins(delta: float) -> void:
 			c.h = 0.0
 			c.vh = -c.vh * 0.35 if absf(c.vh) > 40.0 else 0.0
 		c.vel = c.vel.move_toward(Vector2.ZERO, 240.0 * delta)
-		var to: Vector2 = hp + Vector2(0, -8) - c.position
+		var to: Vector2 = hp + Vector2(0, -8) - c.global_position
 		var d := to.length()
 		var want: bool = not c.potion or potions < potion_max
 		if want and c.t > 0.45 and d < 130.0:
@@ -633,7 +638,7 @@ func _open(title: String, opts: Array) -> void:
 
 ## fast travel: every lit beacon and explored town, nearest first; not while a foe is on you
 func travel_menu() -> void:
-	if main._room != null:
+	if main.indoors():
 		_say("Step outside to travel.")
 		return
 	for e in combat.enemies:
@@ -675,12 +680,12 @@ func save_game(force := false) -> void:
 		if c.has("target"):
 			c["target"] = [c["target"].x, c["target"].y]
 		bl.append(c)
-	var at: Vector2 = hero.global_position if main._room == null else main._room_door[0] + Vector2(0, 30)
+	var at: Vector2 = main.outside_at()
 	var d := {"v": 1, "gold": gold, "potions": potions, "blade": blade, "armour": armour, "done": bounties_done,
 		"shrines": shrines, "dragons": dragons, "visited": visited.keys(), "chests": chests_open.keys(), "given": _given.keys(),
 		"bounties": bl, "level": combat.level, "xp": combat.xp, "hp_max": combat.hp_max, "kills": combat.kills,
 		"at": [at.x, at.y], "day": main.day_t, "dragon": main._dragon_done, "used": main._used_at.keys(),
-		"map": main.minimap.save_state()}
+		"map": main.minimap.save_state(), "cleared": cleared.keys(), "dun": dun_open.keys()}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -705,6 +710,10 @@ func load_game(force := false) -> bool:
 		chests_open[str(k)] = true
 	for k in d.get("given", []):
 		_given[str(k)] = true
+	for k in d.get("cleared", []):
+		cleared[str(k)] = true
+	for k in d.get("dun", []):
+		dun_open[str(k)] = true
 	for p in _places:
 		if p[1] == "beacon" and visited.has(p[0]):
 			lit[p[0]] = p[2]
@@ -901,7 +910,7 @@ func _draw_hud() -> void:
 		c.draw_string(f, Vector2(tx, ty), _progress(b), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(0.8, 0.85, 0.95))
 		ty += 26.0
 	c.draw_string(f, Vector2(tx, ty), "Tab journal    T travel", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
-	if main._room == null:
+	if not main.indoors():
 		_draw_arrow(c, f, vp)
 	if _banner_t > 0.0:
 		var a := clampf(_banner_t / 0.6, 0.0, 1.0) * clampf((4.0 - _banner_t) / 0.25, 0.0, 1.0)
@@ -919,7 +928,7 @@ func _progress(b: Dictionary) -> String:
 			return "%d / %d slain   ·   %d gold" % [b["have"], b["need"], b["gold"]]
 		_:
 			var d: Vector2 = b["target"] - hero.global_position
-			var where: String = "here" if main._room == null and d.length() < 6.0 * T else main._dir_words(d)
+			var where: String = "here" if not main.indoors() and d.length() < 6.0 * T else main._dir_words(d)
 			return "%s   ·   %d gold" % [where, b["gold"]]
 
 
@@ -1024,6 +1033,8 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	lines.append(["   shrines blessed    %d / %d   (+5 health each)" % [shrines, totals["shrine"]], Color(1.0, 0.95, 0.85)])
 	lines.append(["   beacons lit        %d / %d   (you rise at them)" % [lit.size(), totals["beacon"]], Color(1.0, 0.95, 0.85)])
 	lines.append(["   chests opened      %d / %d" % [chests_open.size(), totals["chest"]], Color(1.0, 0.95, 0.85)])
+	lines.append(["   dungeons cleared   %d / %d   (and %d chests found below)" % [cleared.size(), totals["dungeon"], dun_open.size()],
+		Color(1.0, 0.95, 0.85)])
 	lines.append(["   dragons            %d / 8" % dragons, Color(1.0, 0.95, 0.85)])
 	lines.append(["", Color.WHITE])
 	lines.append(["YOU", Color(1.0, 0.8, 0.45)])
@@ -1038,6 +1049,39 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 		c.draw_string(f, r.position + Vector2(24, 70 + i * lh), str(lines[i][0]), HORIZONTAL_ALIGNMENT_LEFT, w - 40, 16, lines[i][1])
 
 
+# ------------------------------------------------------------------------------------------------ dungeons (dungeon.gd)
+## Claude, 2026-12-07: which chests of this dungeon were found before (chest index -> true)
+func dungeon_opened(place: String) -> Dictionary:
+	var out := {}
+	for k in dun_open.keys():
+		var parts := str(k).rsplit("#", true, 1)
+		if parts.size() == 2 and parts[0] == place:
+			out[int(parts[1])] = true
+	return out
+
+
+func dungeon_chest(place: String, idx: int, big: bool, at: Vector2, lv: int) -> void:
+	if not big:
+		dun_open["%s#%d" % [place, idx]] = true
+	var value := int(round((20.0 + 8.0 * lv) * (4.0 if big else 1.0) * randf_range(0.85, 1.2)))
+	spill(at + Vector2(0, -6), value, big or randf() < 0.5)
+	if big:
+		spill(at + Vector2(10, -4), value / 2, true)
+	combat.give_xp(int((10 + 5 * lv) * (5 if big else 1)))
+	combat.bloom(at + Vector2(0, -14), 60.0 if big else 34.0, Color(1.0, 0.8, 0.35), 0.4)
+	_say("A great chest - the dungeon's hoard!" if big else "A chest, hidden down here.")
+	save_game()
+
+
+func dungeon_cleared(place: String, what: String) -> void:
+	cleared[place] = true
+	visited[place] = true
+	var lv: int = main._dun.level if main._dun != null else combat.level
+	combat.give_xp(60 + 20 * lv)
+	_banner("%s CLEARED" % what.to_upper(), "%s is quiet now. Its hoard is yours." % place)
+	save_game()
+
+
 # ------------------------------------------------------------------------------------------------ the film
 ## for the film: open a keeper's menu, the journal, or drop loot, so the picture shows it
 func film(what: String) -> void:
@@ -1045,7 +1089,7 @@ func film(what: String) -> void:
 		"inn":
 			shop("inn", hero.global_position)
 		"bounties":
-			_menu_at = main._room_door[0] if main._room != null else hero.global_position
+			_menu_at = main.outside_at()
 			_open("Bounties", [])
 			var opts: Array = []
 			for b in offers(_menu_at):
