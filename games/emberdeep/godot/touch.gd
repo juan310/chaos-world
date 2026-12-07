@@ -51,12 +51,12 @@ func _layout() -> void:
 	var k := _k()
 	var a := Vector2(vp.x - 150.0 * k, vp.y - 160.0 * k)
 	_buttons = [["attack", a, 64.0 * k, "Attack"]]
-	var angs := [186.0, 218.0, 250.0, 282.0, 314.0]
+	var angs := [180.0, 214.0, 248.0, 282.0, 316.0]
 	for i in Combat.SKILL_ORDER.size():
 		var id: String = Combat.SKILL_ORDER[i]
 		var r := deg_to_rad(angs[i])
-		_buttons.append([id, a + Vector2(cos(r), sin(r)) * 138.0 * k, 36.0 * k, str(Combat.SKILLS[id][2])])
-	_buttons.append(["dash", a + Vector2(cos(deg_to_rad(150.0)), sin(deg_to_rad(150.0))) * 136.0 * k, 40.0 * k, "Dash"])
+		_buttons.append([id, a + Vector2(cos(r), sin(r)) * 150.0 * k, 36.0 * k, ""])
+	_buttons.append(["dash", a + Vector2(cos(deg_to_rad(146.0)), sin(deg_to_rad(146.0))) * 150.0 * k, 40.0 * k, "Dash"])
 	_buttons.append(["potion", a + Vector2(-290.0 * k, 96.0 * k), 34.0 * k, "Potion"])
 	var top := ["map", "journal", "travel", "lantern"]
 	var names := ["Map", "Journal", "Travel", "Light"]

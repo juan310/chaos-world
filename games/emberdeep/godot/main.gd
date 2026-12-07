@@ -927,8 +927,8 @@ func _draw_bars() -> void:
 	_meter(c, Rect2(x, y, 290, 9), combat.sun / 100.0, Color(1.0, 0.85, 0.35) * glow, "Sun - ready (C)" if full else "")
 	y += 15.0
 	_meter(c, Rect2(x, y, 290, 5), float(combat.xp) / float(combat.xp_need()), Color(0.55, 0.75, 1.0), "")
-	# skills, bottom middle
-	var n: int = Combat.SKILL_ORDER.size()
+	# skills, bottom middle (on a phone the touch buttons show them instead)
+	var n: int = Combat.SKILL_ORDER.size() if touch == null or not touch.active else 0
 	var sz := 58.0
 	var gap := 10.0
 	var sx := (vp.x - (sz * n + gap * (n - 1))) * 0.5
@@ -1411,6 +1411,12 @@ func _film_setup() -> void:
 			["Old Watchfire", 1.0, 0.95, Vector2.ZERO, "the last wave and its Gloamspawn chief", {"rift": "chief", "wait": 400}],
 			["Old Watchfire", 1.0, 0.96, Vector2.ZERO, "sealed: the hoard spills out", {"rift": "sealed", "wait": 200}],
 		]
+	if a.size() > 2 and a[2] == "audit" and FileAccess.file_exists("res://audit_spots.json"):
+		# Claude, 2026-12-07: the map audit's worst spots (world/audit_world.py), each looked at in the game itself
+		_film_list = []
+		for sp in JSON.parse_string(FileAccess.get_file_as_string("res://audit_spots.json")):
+			_film_list.append(["spot", 1.0, 0.45, Vector2.ZERO, "%s: %s" % [sp["what"], sp["text"]],
+				{"at": sp["at"], "look": true, "wait": 70}])
 	if a.size() > 2 and a[2] == "touch":
 		# Claude, 2026-12-07: the phone controls over the game
 		_film_list = [
@@ -1461,6 +1467,8 @@ func _film_step(_delta: float) -> void:
 		return
 	var s: Array = _film_list[_film_i]
 	var p: Dictionary = world.place(s[0])
+	if s.size() > 5 and s[5].has("at"):             # Claude, 2026-12-07: a spot on the map, not a named place
+		p = {"x": float(s[5]["at"][0]), "y": float(s[5]["at"][1])}
 	if p.is_empty():
 		_film_out.append({"name": s[0], "missing": true})
 		return
@@ -1486,6 +1494,8 @@ func _film_step(_delta: float) -> void:
 		_film_dragon_setup(s[5], pos)
 	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun")):
 		_film_wait = int(s[5].get("wait", 400))
+	elif s.size() > 5 and s[5].has("look"):
+		_film_wait = int(s[5].get("wait", 70))
 	elif s.size() > 5 and s[5].has("touch"):
 		_film_wait = int(s[5].get("wait", 100))
 		touch.film_show(Vector2(0.75, -0.45) if s[5]["touch"] == "stick" else Vector2.ZERO)
@@ -1588,6 +1598,9 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_dungeon(f)
 	if f.has("rift"):
 		return events.film_frame(f)
+	if f.has("look"):
+		hero.set_move_input(Vector2.ZERO)
+		return false
 	if f.has("touch"):
 		hero.set_move_input(Vector2(0.75, -0.45) * 0.8 if f["touch"] == "stick" else Vector2.ZERO)
 		return false
