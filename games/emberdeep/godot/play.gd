@@ -19,14 +19,16 @@ const ROOM_COST := 10
 const HONE_COST := 15
 const BLESS_COST := 10
 const RUMOUR_COST := 5
-const MAX_BOUNTIES := 3
+const MAX_BOUNTIES := 5                # Claude, 2026-12-07: more people give work now (people.gd)
 const SAVE := "user://emberdeep_save.json"
 const TOWNS := ["town", "city", "port", "village", "start", "homestead"]
 const ROWS := 9                        # menu rows shown at once (long lists scroll)
 const GOLD := Color(1.0, 0.82, 0.3)
 const FIND_KINDS := ["dungeon", "crypt", "castle", "landmark", "lighthouse", "village", "town", "port", "city"]
 const CHEST_KINDS := ["lair", "landmark", "castle", "dungeon", "crypt"]
-const PLURAL := {"rat": "rats", "bat": "bats", "skel": "skeletons", "shade": "shades", "cultist": "cultists",
+const PLURAL := {"vampire": "vampires", "werewolf": "werewolves", "wolf": "wolves", "ghoul": "ghouls", "zombie": "zombies",
+	"banshee": "banshees", "gargoyle": "gargoyles", "spider": "spiders", "lich": "liches", "cutthroat": "cutthroats", "assassin": "assassins",
+	"rat": "rats", "bat": "bats", "skel": "skeletons", "shade": "shades", "cultist": "cultists",
 	"knight": "hollow knights", "ratking": "rat kings"}
 const ELITE_NAMES := ["Grimtooth", "Old Gnaw", "Ser Hollowmere", "the Ashen Squire", "Mother Mange", "Rustjaw",
 	"Ser Wick the Drowned", "Bonelord Kael", "the Lantern-Eater", "Ser Gallow", "Fleabane", "the Mire Baron"]
@@ -560,6 +562,8 @@ func _update_bounties() -> void:
 				if rifts > int(b.get("base", 0)):
 					done.append(b)
 			"reach":
+				if b.get("night", false) and not main.is_night():   # Claude, 2026-12-07: the underworld works after dark
+					continue
 				if not main.indoors() and hp.distance_to(b["target"]) < float(b.get("radius", 5.0 * T)):
 					done.append(b)
 			"clear":
@@ -1049,11 +1053,12 @@ func _draw_hud() -> void:
 	if bounties.is_empty():
 		c.draw_string(f, Vector2(tx, ty), "none - ask at a tavern", HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(0.75, 0.72, 0.72))
 		ty += 20.0
+	var tight := bounties.size() > 3                 # Claude, 2026-12-07: five fit when the rows close up
 	for b in bounties:
-		c.draw_string(f, Vector2(tx, ty), str(b["title"]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 18, Color(1.0, 0.95, 0.85))
-		ty += 20.0
-		c.draw_string(f, Vector2(tx, ty), _progress(b), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(0.8, 0.85, 0.95))
-		ty += 26.0
+		c.draw_string(f, Vector2(tx, ty), str(b["title"]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15 if tight else 18, Color(1.0, 0.95, 0.85))
+		ty += 17.0 if tight else 20.0
+		c.draw_string(f, Vector2(tx, ty), _progress(b), HORIZONTAL_ALIGNMENT_RIGHT, 316, 13 if tight else 15, Color(0.8, 0.85, 0.95))
+		ty += 21.0 if tight else 26.0
 	c.draw_string(f, Vector2(tx, ty), "Tab journal    T travel    O party", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
 	if not main.indoors():
 		_draw_arrow(c, f, vp)
@@ -1076,6 +1081,8 @@ func _progress(b: Dictionary) -> String:
 		_:
 			var d: Vector2 = b["target"] - hero.global_position
 			var where: String = "here" if not main.indoors() and d.length() < 6.0 * T else main._dir_words(d)
+			if b.get("night", false):                # Claude, 2026-12-07: underworld work waits for the dark
+				where += "   ·   after dark"
 			return "%s   ·   %d gold" % [where, b["gold"]]
 
 

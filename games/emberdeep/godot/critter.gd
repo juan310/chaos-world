@@ -32,9 +32,27 @@ const KINDS := {
 	"ratking": {"hp": 90, "dmg": 14, "speed": 64, "walk": 36, "atk": "slam", "reach": 56, "aoe": 76, "tell": 0.8, "act": 0.14, "rec": 0.9, "cd": 2.4, "r": 16, "lunge": 200, "rank": "elite"},
 	"knight": {"hp": 110, "dmg": 16, "speed": 56, "walk": 30, "atk": "cleave", "reach": 66, "arc": 150, "tell": 0.75, "act": 0.14, "rec": 0.9, "cd": 2.2, "r": 14, "lunge": 120, "rank": "elite"},
 	"cultist": {"hp": 45, "dmg": 11, "speed": 58, "walk": 34, "atk": "fire", "reach": 230, "keep": 165, "tell": 0.6, "act": 0.1, "rec": 0.8, "cd": 2.4, "r": 11},
+	# Claude, 2026-12-07: the night's kin and the wild's (SightForge sprites); new keys:
+	#   blink (vanishes in mist and steps out beside its prey), combo (bites again at once, n in all), pack (one howl
+	#   wakes its kin), rise (gets up once - strike it while it lies), armor (stone: takes this much of a blow),
+	#   fly (passes over walls), chill (its blow slows), and the attacks pounce (a leap painted where it lands),
+	#   wail (a ring around itself), web (a sticky bolt) and spread (a fan of bolts)
+	"vampire": {"hp": 70, "dmg": 13, "speed": 82, "walk": 40, "atk": "slash", "reach": 46, "arc": 110, "tell": 0.5, "act": 0.14, "rec": 0.55, "cd": 1.6, "r": 11, "lunge": 340, "blink": true, "vamp": 0.8},
+	"werewolf": {"hp": 130, "dmg": 12, "speed": 98, "walk": 44, "atk": "bite", "reach": 36, "arc": 80, "tell": 0.45, "act": 0.14, "rec": 0.3, "cd": 2.2, "r": 15, "lunge": 300, "combo": 3, "rank": "elite"},
+	"wolf": {"hp": 26, "dmg": 7, "speed": 102, "walk": 52, "atk": "bite", "reach": 30, "arc": 70, "tell": 0.45, "act": 0.14, "rec": 0.5, "cd": 1.4, "r": 10, "lunge": 300, "pack": true},
+	"ghoul": {"hp": 50, "dmg": 11, "speed": 70, "walk": 34, "atk": "pounce", "reach": 150, "aoe": 40, "tell": 0.55, "act": 0.34, "rec": 0.75, "cd": 2.0, "r": 11},
+	"zombie": {"hp": 64, "dmg": 15, "speed": 36, "walk": 18, "atk": "slash", "reach": 40, "arc": 100, "tell": 0.75, "act": 0.14, "rec": 0.9, "cd": 2.0, "r": 12, "lunge": 90, "rise": true},
+	"banshee": {"hp": 40, "dmg": 12, "speed": 72, "walk": 40, "atk": "wail", "reach": 70, "aoe": 92, "tell": 0.9, "act": 0.2, "rec": 0.9, "cd": 3.0, "r": 10, "fly": true, "chill": 1.2},
+	"gargoyle": {"hp": 90, "dmg": 15, "speed": 64, "walk": 30, "atk": "pounce", "reach": 210, "aoe": 56, "tell": 0.75, "act": 0.44, "rec": 1.0, "cd": 2.8, "r": 13, "fly": true, "armor": 0.6},
+	"spider": {"hp": 30, "dmg": 8, "speed": 84, "walk": 40, "atk": "web", "reach": 200, "keep": 120, "tell": 0.55, "act": 0.1, "rec": 0.7, "cd": 2.4, "r": 11, "chill": 1.6},
+	"lich": {"hp": 280, "dmg": 17, "speed": 46, "walk": 24, "atk": "spread", "reach": 240, "keep": 170, "tell": 0.8, "act": 0.1, "rec": 0.9, "cd": 2.3, "r": 13, "rank": "elite", "summon": true},
+	# the underworld's blades (people.gd): a cutthroat lifts a purse with every blow (dropped again when it falls)
+	"cutthroat": {"hp": 46, "dmg": 10, "speed": 92, "walk": 40, "atk": "slash", "reach": 40, "arc": 90, "tell": 0.42, "act": 0.12, "rec": 0.5, "cd": 1.3, "r": 10, "lunge": 300, "steal": true},
+	"assassin": {"hp": 90, "dmg": 17, "speed": 96, "walk": 40, "atk": "slash", "reach": 42, "arc": 80, "tell": 0.38, "act": 0.12, "rec": 0.6, "cd": 1.7, "r": 10, "lunge": 380, "blink": true, "rank": "elite"},
 	"warden": {"hp": 600, "dmg": 24, "speed": 52, "walk": 24, "atk": "boss", "reach": 100, "aoe": 92, "arc": 200, "tell": 1.1, "act": 0.25, "rec": 0.9, "cd": 1.4, "r": 24, "lunge": 0, "rank": "boss"},
 }
-const NAMES := {"warden": "The Gloam Warden", "ratking": "Rat King", "knight": "Hollow Knight"}
+const NAMES := {"warden": "The Gloam Warden", "ratking": "Rat King", "knight": "Hollow Knight", "lich": "Bone Lich",
+	"gargoyle": "Gargoyle", "werewolf": "Werewolf"}
 
 var world: Node
 var hero: Node2D
@@ -93,6 +111,12 @@ var vamp := 0.0
 var _summon_t := 5.0
 var _summons: Array = []
 var _phase_n := 0
+var foe = null                          # Claude, 2026-12-07: a town guard it fights instead of the hero (people.gd)
+var host = null                         # who answers summon() outdoors (main); the dungeon answers it inside
+var _blink_cd := 2.0
+var _combo_n := 0
+var _risen := false
+var stolen := 0
 
 
 func setup(sheet: Texture2D, meta: Dictionary) -> void:
@@ -101,7 +125,11 @@ func setup(sheet: Texture2D, meta: Dictionary) -> void:
 	var at := AtlasTexture.new()
 	at.atlas = sheet
 	at.region = Rect2(r[0], r[1], r[2], r[3])
-	_fly = kind == "bat"
+	_fly = kind == "bat" or K.get("fly", false)
+	vamp = float(K.get("vamp", 0.0))
+	if K.get("summon", false) and not ("Summoner" in affixes):
+		affixes.append("Summoner")
+		_summon_t = 4.0
 	boss = K.get("rank", "") == "boss"
 	elite = K.get("rank", "") == "elite"
 	display_name = NAMES.get(kind, kind.capitalize())
@@ -155,6 +183,11 @@ func engage() -> void:
 		_to_state("chase")
 		if combat != null:
 			combat.number(global_position + Vector2(0, -body_h - 10), "!", Color(1.0, 0.85, 0.3), false)
+			if K.get("pack", false):             # Claude, 2026-12-07: one howl and the whole pack comes
+				for e in combat.enemies:
+					if e != self and is_instance_valid(e) and e.kind == kind and e.position.distance_to(position) < 300.0:
+						e.foe = foe
+						e.engage()
 
 
 func calm() -> void:
@@ -220,8 +253,17 @@ func _process(delta: float) -> void:
 		_pose()
 		return
 	_st += delta
-	var ok: bool = hero != null and combat != null and combat.hp > 0.0
-	var to_h: Vector2 = hero.global_position - position if hero != null else Vector2.ZERO
+	_blink_cd -= delta
+	if foe != null and (not is_instance_valid(foe) or foe.get("down")):   # Claude, 2026-12-07: a guard fell or left
+		foe = null
+		if state == "chase":
+			calm()
+	if foe != null and state in ["wander", "chase", "return"] and hero != null and combat != null and combat.hp > 0.0 \
+			and hero.global_position.distance_to(position) < SIGHT * 0.8:
+		foe = null                              # the hero, close by, comes first
+	var tgt: Node2D = foe if foe != null else hero
+	var ok: bool = tgt != null and combat != null and (foe != null or combat.hp > 0.0)
+	var to_h: Vector2 = tgt.global_position - position if tgt != null else Vector2.ZERO
 	var dist := to_h.length()
 	match state:
 		"wander":
@@ -242,8 +284,9 @@ func _process(delta: float) -> void:
 						for m in _summons:
 							if is_instance_valid(m) and not m.dead:
 								alive += 1
-						if alive < 4 and world != null and world.has_method("summon"):
-							_summons.append_array(world.summon(global_position, 2, maxi(1, level - 1)))
+						var sm = world if world != null and world.has_method("summon") else host
+						if alive < 4 and sm != null and sm.has_method("summon"):
+							_summons.append_array(sm.summon(global_position, 2, maxi(1, level - 1)))
 							combat.number(global_position + Vector2(0, -body_h - 24), "SUMMONS", Color(0.8, 0.45, 1.0), false)
 		"tell":
 			if _st >= _tell_time():
@@ -255,12 +298,26 @@ func _process(delta: float) -> void:
 				_to_state("recover")
 		"recover":
 			if _st >= float(K["rec"]) * (0.75 if _phase2 else 1.0) * (0.7 if cd_mul < 0.9 else 1.0):
-				if combat != null:
-					combat.release_token(self)
-				_cd = float(K["cd"]) * randf_range(0.8, 1.25) * cd_mul
-				_to_state("chase")
+				if int(K.get("combo", 1)) > _combo_n + 1 and ok and dist < float(K["reach"]) * 2.6:
+					_combo_n += 1                   # Claude, 2026-12-07: the werewolf bites again, faster
+					_begin_tell(to_h)
+				else:
+					_combo_n = 0
+					if combat != null:
+						combat.release_token(self)
+					_cd = float(K["cd"]) * randf_range(0.8, 1.25) * cd_mul
+					_to_state("chase")
 		"hurt":
 			if _st >= 0.26:
+				_to_state("chase")
+		"down":                                    # Claude, 2026-12-07: a zombie lies still... then gets up
+			if _st >= 3.2:
+				hp = hp_max * 0.45
+				_spr.rotation = 0.0
+				_spr.modulate.a = 1.0
+				_bar.visible = true
+				combat.number(global_position + Vector2(0, -body_h - 20), "IT RISES", Color(0.6, 1.0, 0.5), true)
+				combat.burst(global_position, Color(0.4, 0.5, 0.3), 14, 20.0, true)
 				_to_state("chase")
 		"return":
 			var to := home - position
@@ -276,6 +333,8 @@ func _tell_time() -> float:
 	var t: float = K["tell"]
 	if _move == "bolts":
 		t *= 0.8
+	if _combo_n > 0:
+		t *= 0.55
 	return t * (0.75 if _phase2 else 1.0) * (0.85 if cd_mul < 0.9 else 1.0)
 
 
@@ -298,6 +357,9 @@ func _wander(delta: float) -> void:
 func _chase(delta: float, to_h: Vector2, dist: float) -> void:
 	var spd: float = float(K["speed"]) * spd_mul
 	var dir := to_h / maxf(dist, 0.01)
+	if K.get("blink", false) and _blink_cd <= 0.0 and dist > 110.0 and dist < SIGHT * 1.6:
+		_blink(to_h)                             # Claude, 2026-12-07: the vampire steps out of the mist beside you
+		return
 	var tangent := dir.orthogonal() * _orbit
 	var want := Vector2.ZERO
 	if K.has("keep"):                          # shooters: keep away, strafe, shoot when their turn comes
@@ -308,18 +370,18 @@ func _chase(delta: float, to_h: Vector2, dist: float) -> void:
 			want = dir
 		else:
 			want = tangent * 0.5
-		if dist < float(K["reach"]) and _cd <= 0.0 and combat.take_token(self, "ranged"):
+		if dist < float(K["reach"]) and _cd <= 0.0 and (foe != null or combat.take_token(self, "ranged")):
 			_begin_tell(to_h)
 			return
 	else:
 		var tok := false
 		if _cd <= 0.0:
-			tok = combat.take_token(self, "melee")
+			tok = foe != null or combat.take_token(self, "melee")
 		var reach: float = K["reach"]
 		if boss:
 			reach = 150.0                       # the Warden picks its move from further away
 		if tok:
-			if dist <= reach + radius:
+			if dist <= reach + radius and (K["atk"] != "pounce" or dist > 40.0 or _st > 1.5):
 				_begin_tell(to_h)
 				return
 			want = dir
@@ -334,6 +396,30 @@ func _chase(delta: float, to_h: Vector2, dist: float) -> void:
 	_try_move(want.normalized() * spd * delta * (1.0 if want.length() > 0.9 else want.length()))
 	if absf(want.x) > 0.1:
 		_spr.flip_h = to_h.x < 0.0
+
+
+## Claude, 2026-12-07: where its prey stands (the hero, or the guard it is fighting)
+func _tpos() -> Vector2:
+	if foe != null and is_instance_valid(foe):
+		return foe.global_position
+	return hero.global_position if hero != null else position
+
+
+func _blink(to_h: Vector2) -> void:
+	_blink_cd = 6.5
+	var from := position
+	var side := to_h.normalized().orthogonal() * (1.0 if randf() < 0.5 else -1.0)
+	var to := position + to_h - to_h.normalized() * 40.0 + side * 30.0
+	if world != null and world.is_blocked(to):
+		to = position + to_h * 0.6
+		if world.is_blocked(to):
+			return
+	combat.burst(from + Vector2(0, -20), Color(0.55, 0.1, 0.2), 18, 24.0, true)
+	combat.bloom(from + Vector2(0, -20), 40.0, Color(0.6, 0.1, 0.25), 0.35)
+	position = to
+	combat.burst(to + Vector2(0, -20), Color(0.55, 0.1, 0.2), 18, 24.0, true)
+	combat.bloom(to + Vector2(0, -20), 40.0, Color(0.7, 0.15, 0.3), 0.35)
+	_cd = minf(_cd, 0.2)
 
 
 func _try_move(v: Vector2) -> bool:
@@ -368,7 +454,7 @@ func _begin_tell(to_h: Vector2) -> void:
 		match _move:
 			"slam":
 				_leap_from = position
-				_leap_to = hero.global_position
+				_leap_to = _tpos()
 				_tel = combat.telegraph(_leap_to, float(K["aoe"]), t)
 			"sweep":
 				_tel = combat.telegraph(position, float(K["reach"]) + 10.0, t, _dir, float(K["arc"]))
@@ -385,6 +471,25 @@ func _begin_tell(to_h: Vector2) -> void:
 		"bolt", "fire":
 			combat.bloom(position + Vector2(0, -body_h * 0.6) + _dir * 10.0, 22.0,
 				Color(0.65, 0.4, 1.0) if atk == "bolt" else Color(1.0, 0.5, 0.2), t)
+		"web":
+			combat.bloom(position + Vector2(0, -body_h * 0.5) + _dir * 10.0, 20.0, Color(0.9, 0.9, 0.85), t)
+		"spread":
+			combat.bloom(position + Vector2(0, -body_h * 0.6), 40.0, Color(0.45, 1.0, 0.6), t)
+		"wail":
+			_tel = combat.telegraph(position, float(K["aoe"]), t)
+			combat.bloom(position + Vector2(0, -body_h * 0.6), 34.0, Color(0.7, 0.85, 1.0), t)
+		"pounce":                                  # Claude, 2026-12-07: the leap's landing is painted first
+			_leap_from = position
+			var reach_to := _tpos()
+			var v := reach_to - position
+			if v.length() > float(K["reach"]) + 20.0:
+				v = v.normalized() * (float(K["reach"]) + 20.0)
+			_leap_to = position + v
+			var tries := 0
+			while not _fly and world != null and world.is_blocked(_leap_to) and tries < 6:
+				_leap_to = _leap_to.lerp(position, 0.3)
+				tries += 1
+			_tel = combat.telegraph(_leap_to, float(K["aoe"]), t)
 	if elite:
 		combat.bloom(position + Vector2(0, -body_h * 0.5), 46.0, Color(1.0, 0.3, 0.2), 0.25)
 
@@ -415,11 +520,21 @@ func _attack_start() -> void:
 			combat.slash(position + Vector2(0, -body_h * 0.45), _dir, float(K["reach"]) * 0.35, float(K["reach"]) + 6.0,
 				float(K["arc"]), Color(1.0, 0.45, 0.35, 0.85) if elite else Color(0.95, 0.85, 0.8, 0.8), 0.2)
 		"bolt":
-			combat.bolt(mouth + _dir * 10.0, (hero.global_position + Vector2(0, -24) - mouth).normalized(), 250.0, dmg, false, Color(0.65, 0.4, 1.0))
+			combat.bolt(mouth + _dir * 10.0, (_tpos() + Vector2(0, -24) - mouth).normalized(), 250.0, dmg, false, Color(0.65, 0.4, 1.0), _bolt_opts())
 		"fire":
-			var aim := (hero.global_position + Vector2(0, -24) - mouth).normalized()
+			var aim := (_tpos() + Vector2(0, -24) - mouth).normalized()
 			for k in ([-0.22, 0.0, 0.22] if level >= 8 else [0.0]):
-				combat.bolt(mouth + aim * 10.0, aim.rotated(k), 290.0, dmg, false, Color(1.0, 0.5, 0.2))
+				combat.bolt(mouth + aim * 10.0, aim.rotated(k), 290.0, dmg, false, Color(1.0, 0.5, 0.2), _bolt_opts())
+		"web":                                     # Claude, 2026-12-07: sticky: it slows whoever it strikes
+			var o := _bolt_opts()
+			o["chill"] = float(K.get("chill", 1.5))
+			combat.bolt(mouth, (_tpos() + Vector2(0, -24) - mouth).normalized(), 230.0, dmg, false, Color(0.92, 0.92, 0.86), o)
+		"spread":
+			var aim2 := (_tpos() + Vector2(0, -24) - mouth).normalized()
+			var n := 5 if level < 14 else 7
+			for i in n:
+				var k2 := (float(i) - float(n - 1) * 0.5) * 0.2
+				combat.bolt(mouth + aim2 * 10.0, aim2.rotated(k2), 220.0, dmg * 0.7, false, Color(0.45, 1.0, 0.6), _bolt_opts())
 
 
 func _attack_step(delta: float) -> void:
@@ -431,9 +546,19 @@ func _attack_step(delta: float) -> void:
 	if atk in ["bite", "slash", "cleave", "swoop", "slam"]:
 		var u := clampf(_st / act, 0.0, 1.0)
 		_try_move(_dir * float(K["lunge"]) * (1.0 - u * 0.7) * delta)
+	if atk == "pounce":                         # Claude, 2026-12-07: up, over, and down where it was painted
+		var u2 := clampf(_st / act, 0.0, 1.0)
+		position = _leap_from.lerp(_leap_to, u2 * u2 * (3.0 - 2.0 * u2))
+		_hop = sin(u2 * PI) * (54.0 if _fly else 34.0)
+		if u2 >= 1.0 and not _did_hit:
+			_did_hit = true
+			_shock(_leap_to, float(K["aoe"]), Color(0.75, 0.7, 0.6))
+			if combat.in_ellipse(_leap_to, _tpos(), float(K["aoe"]) + 6.0):
+				_hurt(dmg, _leap_to)
+		return
 	if _did_hit:
 		return
-	var hp_at: Vector2 = hero.global_position
+	var hp_at: Vector2 = _tpos()
 	match atk:
 		"bite", "swoop":
 			if position.distance_to(hp_at) < radius + 16.0:
@@ -450,11 +575,19 @@ func _attack_step(delta: float) -> void:
 				_shock(c, float(K["aoe"]), Color(0.9, 0.7, 0.5))
 				if combat.in_ellipse(c, hp_at, float(K["aoe"]) + 6.0):
 					_hurt(dmg, c)
+		"wail":                                    # Claude, 2026-12-07: a scream that rings out around it
+			if _st >= act * 0.4:
+				_did_hit = true
+				combat.ring(position, float(K["aoe"]), Color(0.7, 0.85, 1.0), 0.45, 9.0, 0.15)
+				combat.ring(position, float(K["aoe"]) * 0.6, Color(0.85, 0.95, 1.0), 0.35, 5.0, 0.1)
+				combat.trauma = minf(1.0, combat.trauma + 0.2)
+				if combat.in_ellipse(position, hp_at, float(K["aoe"]) + 6.0):
+					_hurt(dmg, position)
 
 
 func _boss_step(_delta: float) -> void:
 	var act: float = K["act"]
-	var hp_at: Vector2 = hero.global_position
+	var hp_at: Vector2 = _tpos()
 	match _move:
 		"slam":                                  # a leap that lands where the warning was painted
 			var u := clampf(_st / act, 0.0, 1.0)
@@ -494,6 +627,14 @@ func _in_arc(from: Vector2, p: Vector2, reach: float, arc: float) -> bool:
 func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float) -> bool:
 	if dead:
 		return false
+	if K.has("armor") and broken_t <= 0.0:       # Claude, 2026-12-07: stone skin turns part of every blow
+		amount = roundf(amount * float(K["armor"]))
+		if combat != null and randf() < 0.3:
+			combat.sparks(global_position + Vector2(0, -body_h * 0.6), -dir, Color(0.75, 0.75, 0.7), 5, 0.8)
+	if state == "down":                          # struck while it lies: it stays down for good
+		hp = 0.0
+		_die(dir)
+		return true
 	hp -= amount
 	_flash = 1.0
 	freeze_t = maxf(freeze_t, stop)
@@ -511,6 +652,19 @@ func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float
 		while _phase_n < 2 and hp <= hp_max * (0.66 if _phase_n == 0 else 0.33):   # Claude, 2026-12-07
 			_phase_n += 1
 			world.call_deferred("boss_phase", self, _phase_n)
+	if hp <= 0.0 and K.get("rise", false) and not _risen:
+		_risen = true                            # Claude, 2026-12-07: it falls... but this is not the end of it
+		hp = 1.0
+		_drop_tel()
+		if combat != null:
+			combat.release_token(self)
+			combat.number(global_position + Vector2(0, -body_h - 14), "strike it while it lies!", Color(0.7, 1.0, 0.6), false)
+		_spr.rotation = deg_to_rad(80.0) * (1.0 if dir.x >= 0.0 else -1.0)
+		_spr.modulate.a = 0.75
+		_bar.visible = false
+		_kb = dir * kb * 0.5
+		_to_state("down")
+		return false
 	if hp <= 0.0:
 		_die(dir)
 		return true
@@ -548,12 +702,27 @@ func add_affix(a: String) -> void:
 
 ## a blow that lands on the hero (a Vampiric foe drinks from it)
 func _hurt(amount: float, from: Vector2) -> void:
+	if foe != null and is_instance_valid(foe):   # Claude, 2026-12-07: the blow lands on the guard
+		foe.take_blow(amount, from, self)
+		return
 	var before: float = combat.hp
 	combat.hurt_hero(amount, from)
 	if vamp > 0.0 and combat.hp < before:
 		var gain := (before - float(combat.hp)) * vamp
 		hp = minf(hp_max, hp + gain)
 		combat.number(global_position + Vector2(0, -body_h - 14), "+%d" % int(gain), Color(0.5, 1.0, 0.5), false)
+	if K.has("chill") and K["atk"] != "web" and combat.hp < before:
+		combat.shove_hero(Vector2.ZERO, float(K["chill"]))
+	if K.get("steal", false) and combat.hp < before and host != null and host.play != null and int(host.play.gold) > 0:
+		var g: int = mini(int(host.play.gold), 5 + int(host.play.gold * 0.05))
+		g = mini(g, 60)
+		host.play.gold -= g                      # Claude, 2026-12-07: a cutthroat's quick fingers
+		stolen += g
+		combat.number(global_position + Vector2(0, -body_h - 14), "-%d gold" % g, Color(1.0, 0.8, 0.3), false)
+
+
+func _bolt_opts() -> Dictionary:
+	return {"foe": foe} if foe != null else {}
 
 
 ## Claude, 2026-12-07: how much guard this foe has (0: none - small foes are staggered by any blow anyway)
@@ -602,13 +771,17 @@ func burn(total: float, sec: float) -> void:
 func _die(dir: Vector2) -> void:
 	dead = true
 	_drop_tel()
-	if "Splitting" in affixes and world != null and world.has_method("summon"):   # Claude, 2026-12-07
-		world.call_deferred("summon", global_position, 3, maxi(1, level - 1))
+	var sm = world if world != null and world.has_method("summon") else host
+	if "Splitting" in affixes and sm != null and sm.has_method("summon"):   # Claude, 2026-12-07
+		sm.call_deferred("summon", global_position, 3, maxi(1, level - 1))
+	if stolen > 0 and host != null and host.play != null:   # Claude, 2026-12-07: the purse falls with the thief
+		host.play.spill(global_position, stolen, false)
+		stolen = 0
 	if combat != null:
 		combat.unregister(self)
 		combat.sparks(global_position + Vector2(0, -body_h * 0.5), dir, Color(1.0, 0.95, 0.85), 14 if (elite or boss) else 8, 1.3)
 		combat.bloom(global_position + Vector2(0, -body_h * 0.5), body_h * 0.9,
-			Color(0.6, 0.45, 1.0) if kind in ["shade", "warden"] else Color(1.0, 0.85, 0.6), 0.45)
+			Color(0.6, 0.45, 1.0) if kind in ["shade", "warden", "lich", "banshee"] else Color(1.0, 0.85, 0.6), 0.45)
 		if boss:
 			combat.ring(global_position, 220.0, Color(1.0, 0.85, 0.5), 0.9, 14.0)
 			combat.burst(global_position, Color(1.0, 0.8, 0.4), 60, 60.0, true)
@@ -624,6 +797,8 @@ func _die(dir: Vector2) -> void:
 
 
 func _pose() -> void:
+	if state == "down":
+		return
 	var walking := state in ["chase", "return"] or (state == "wander" and _wait <= 0.0)
 	var m := size_mul
 	var oy := (-_spr.texture.get_size().y + 2.0) * m

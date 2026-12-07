@@ -738,8 +738,17 @@ class Bolt extends Node2D:
 				combat.burst(position, col, 10, 6.0)
 				queue_free()
 		else:
+			var f = opts.get("foe")                      # Claude, 2026-12-07: a monster's bolt at a town guard
+			if f != null and is_instance_valid(f) and not f.down:
+				if position.distance_to(f.global_position + Vector2(0, -24)) < 18.0:
+					f.take_blow(dmg, position - vel, null)
+					combat.bloom(position, 28.0, col, 0.25)
+					queue_free()
+					return
 			var h: Vector2 = combat.hero.global_position + Vector2(0, -24)
 			if position.distance_to(h) < 16.0:
 				combat.hurt_hero(dmg, position - vel)
+				if opts.has("chill"):                    # Claude, 2026-12-07: a spider's web slows
+					combat.shove_hero(Vector2.ZERO, float(opts["chill"]))
 				combat.bloom(position, 28.0, col, 0.25)
 				queue_free()

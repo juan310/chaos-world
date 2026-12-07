@@ -583,10 +583,10 @@ func _monsters() -> void:
 		var n := 2 + _rng.randi() % 3 + (1 if dread else 0)
 		for k in n:
 			var kind_s: String = main._kind_for(region, _rng.randi() % 3)
-			if kind_s == "warden" or kind_s == "ratking" or kind_s == "knight":
+			if main.is_elite_kind(kind_s) or kind_s in ["gargoyle", "vampire"]:   # Claude, 2026-12-07
 				kind_s = "skel"
 			if kind == "crypt" and _rng.randf() < 0.5:
-				kind_s = ["skel", "shade"][_rng.randi() % 2]
+				kind_s = ["skel", "shade", "zombie", "ghoul"][_rng.randi() % 4]
 			_foe(kind_s, _cell_in(r), level, false)
 	# Claude, 2026-12-07: the keybearer (and in a dread place a second elite): rooms this side of the boss's gate
 	var open_rooms: Array = []
@@ -955,7 +955,7 @@ func summon(at: Vector2, n: int, lv: int) -> Array:
 	var local := at - position
 	for k in n:
 		var kk: String = "skel" if kind == "crypt" else main._kind_for(region, k % 3)
-		if kk in ["warden", "ratking", "knight"]:
+		if main.is_elite_kind(kk) or kk in ["gargoyle", "vampire"]:   # Claude, 2026-12-07
 			kk = "skel"
 		var a := TAU * float(k) / float(n) + _rng.randf()
 		var p := local + Vector2(cos(a), sin(a) * 0.7) * 56.0
@@ -1022,10 +1022,10 @@ func _wave(n: int) -> void:
 				break
 			p = _cell_in(r)
 		var kk: String = main._kind_for(region, _rng.randi() % 3)
-		if kk in ["warden", "ratking", "knight"]:
+		if main.is_elite_kind(kk) or kk in ["gargoyle", "vampire"]:   # Claude, 2026-12-07
 			kk = "skel"
 		if kind == "crypt" and _rng.randf() < 0.5:
-			kk = ["skel", "shade"][_rng.randi() % 2]
+			kk = ["skel", "shade", "zombie", "ghoul"][_rng.randi() % 4]
 		var cr = _foe(kk, p, level, false)
 		cr.engage()
 		ambush_foes.append(cr)

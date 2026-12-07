@@ -602,6 +602,8 @@ def main():
     for f in ("region.png", "lava.png", "ice.png", "gloam.png", "danger.png", "world_map.png"):
         shutil.copy2(os.path.join(src, f), os.path.join(d, f))
     ed["walls"] = tp["walls"]                               # Claude, 2026-12-07: castle and city walls (walls.gd)
+    ed["streets"] = tp["streets"]                           # Claude, 2026-12-07: the guards' and townsfolk's ways (people.gd)
+    ed["boxes"] = {k: [round(float(x), 2) for x in v] for k, v in tp["boxes"].items()}
     json.dump(ed, open(os.path.join(d, "emberdeep_world.json"), "w"), indent=1)   # with the places that moved
     lava = np.asarray(Image.open(os.path.join(src, "lava.png")).convert("L")).astype(np.float32) / 255.0
     glow = ndimage.gaussian_filter(lava, 5.0) * 2.2 + ndimage.gaussian_filter(lava, 1.5) * 0.6

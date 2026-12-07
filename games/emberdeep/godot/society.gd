@@ -28,6 +28,10 @@ extends Node
 ##     mends you as you go, roast boar makes you hit harder, honey cakes teach faster, spiced cider keeps out the
 ##     cold and fills the Ember), sells potions, gives bounties and rumours. Locals drink and gossip - and talk
 ##     about where the companions are.
+##   * THE UNDERWORLD (Claude, 2026-12-07; people.gd): three secret guilds, met only by night and only by those who
+##     know: the Gloam Hands (thieves - a beggar's coin tells you where they meet), the Silent Knives (assassins -
+##     for the Hands' best, and never for one of the Bell Order) and the Black Lantern (smugglers by the docks).
+##     Their work is done after dark: purses and ledgers, contracts on the realm's worst, contraband to the ports.
 ##   * THE CLOCK: days are counted; the time and the part of the day show at the top of the screen.
 
 const RANKS := [   # [title, renown, level, deed key, what the deed is, price cut %, stipend each dawn, land bonus tiles]
@@ -69,8 +73,22 @@ const GUILDS := {
 		"ranks": ["Sapling", "Warden", "Thorn-reader", "Elder"],
 		"perks": ["+5% experience", "+10% experience", "+15% experience", "+20% experience"],
 		"join": [["explored", 5]], "work": "hunt beasts, find the wild places, carry herbs"},
+	# Claude, 2026-12-07: the underworld - secret guilds, met by night (people.gd), work done after dark
+	"hands": {"name": "Gloam Hands", "agent": "Gloam Hand", "where": "a thief in the dark streets of a town, by night", "secret": true,
+		"ranks": ["Cutpurse", "Lockpick", "Shadow", "Hand of the Gloam"],
+		"perks": ["+10% gold from foes", "everything in the shops 5% cheaper", "+20% gold from foes", "+5% critical chance"],
+		"join": [["level", 4], ["night"]], "work": "lift purses and ledgers after dark, and keep the cutthroats off your back"},
+	"knives": {"name": "Silent Knives", "agent": "Silent Knife", "where": "a hooded figure in a city or port, by night", "secret": true,
+		"ranks": ["Blade in the Dark", "Quiet Hand", "Nightblade", "Master of Knives"],
+		"perks": ["+5% critical chance", "+10% damage at night", "+10% critical chance", "+20% damage at night"],
+		"join": [["guild", "hands", 1], ["level", 12], ["elites", 3], ["not_guild", "bell"]], "work": "contracts on the realm's worst, done by night"},
+	"lantern": {"name": "Black Lantern", "agent": "Smuggler", "where": "a smuggler by the docks of a port, by night", "secret": true,
+		"ranks": ["Runner", "Lantern-bearer", "Captain of Shadows", "Lantern Lord"],
+		"perks": ["sailing at half price", "+1 potion carried", "everything in the shops 10% cheaper", "sailing is free, +15% gold from foes"],
+		"join": [["level", 6], ["gold", 100], ["night"]], "work": "contraband to the ports after dark, past the harbourmasters"},
 }
 const GUILD_ORDER := ["lamp", "bell", "blades", "tide", "thorn"]
+const UNDER_ORDER := ["hands", "knives", "lantern"]
 const GUILD_PTS := [0, 3, 7, 12]          # guild work done to reach each rank
 const GUILD_LV := [1, 8, 16, 26]          # and the level
 const COMPANIONS := {
@@ -137,6 +155,8 @@ var _pot_given := 0
 var _last_time := -1.0
 var _menu_at := Vector2.ZERO
 var _regen_acc := 0.0
+var secrets := {}                        # Claude, 2026-12-07: what you have learned (the beggar's word: "hands")
+var folk_work := {}                      # the townsfolk's small favours already done ("place|role#day")
 
 
 func setup(m) -> void:
@@ -195,7 +215,7 @@ func add_renown(n: int, why := "") -> void:
 
 func _on_killed(e) -> void:
 	var kind = e.get("kind")
-	if kind != null and str(kind) in ["skel", "shade", "warden"]:
+	if kind != null and str(kind) in ["skel", "shade", "warden", "zombie", "ghoul", "lich", "banshee", "vampire"]:
 		undead += 1
 	if e.elite:
 		elites += 1
@@ -264,6 +284,17 @@ func apply_perks() -> void:
 	var g_bell: int = guilds.get("bell", -1)
 	var g_blades: int = guilds.get("blades", -1)
 	var g_thorn: int = guilds.get("thorn", -1)
+	var g_hands: int = guilds.get("hands", -1)
+	var g_knives: int = guilds.get("knives", -1)
+	var g_lantern: int = guilds.get("lantern", -1)
+	if g_hands >= 3:                           # Claude, 2026-12-07: the underworld's gifts
+		crit += 0.05
+	if g_knives >= 0:
+		crit += 0.10 if g_knives >= 2 else 0.05
+		if night() and g_knives >= 1:
+			dmg += 0.20 if g_knives >= 3 else 0.10
+	if g_lantern >= 1:
+		pot += 1
 	if g_lamp >= 0 and night():
 		xp += 0.10 if g_lamp >= 2 else 0.05
 		if g_lamp >= 3:
@@ -297,17 +328,37 @@ func apply_perks() -> void:
 
 
 func price_mult() -> float:
-	return 1.0 - float(RANKS[rank][5]) / 100.0
+	var m := 1.0 - float(RANKS[rank][5]) / 100.0
+	if int(guilds.get("hands", -1)) >= 1:        # Claude, 2026-12-07: the underworld knows a cheaper price
+		m -= 0.05
+	if int(guilds.get("lantern", -1)) >= 2:
+		m -= 0.10
+	return maxf(0.5, m)
 
 
 func gold_mult() -> float:
 	var t: int = guilds.get("tide", -1)
-	return 1.25 if t >= 2 else (1.15 if t >= 1 else 1.0)
+	var m := 1.25 if t >= 2 else (1.15 if t >= 1 else 1.0)
+	var h: int = guilds.get("hands", -1)
+	if h >= 0:
+		m += 0.20 if h >= 2 else 0.10
+	if int(guilds.get("lantern", -1)) >= 3:
+		m += 0.15
+	return m
 
 
 func sail_mult() -> float:
 	var t: int = guilds.get("tide", -1)
-	return 0.0 if t >= 3 else (0.5 if t >= 0 else 1.0)
+	var m := 0.0 if t >= 3 else (0.5 if t >= 0 else 1.0)
+	var l: int = guilds.get("lantern", -1)
+	if l >= 0:
+		m = minf(m, 0.0 if l >= 3 else 0.5)
+	return m
+
+
+## Claude, 2026-12-07: a secret learned (the beggar's word)
+func secret(k: String) -> bool:
+	return secrets.has(k)
 
 
 func potion_heal() -> float:
@@ -343,6 +394,11 @@ func req_state(r: Array) -> Array:
 			return [night(), "come after dark"]
 		"rank":
 			return [rank >= int(r[1]), "be a %s of the realm   (you: %s)" % [RANKS[int(r[1])][0], RANKS[rank][0]]]
+		"elites":                                # Claude, 2026-12-07: the underworld's terms
+			return [elites >= int(r[1]), "slay %d elite foes   (you: %d)" % [int(r[1]), elites]]
+		"not_guild":
+			var gn: Dictionary = GUILDS[str(r[1])]
+			return [not guilds.has(str(r[1])), "not one of the %s" % gn["name"]]
 		"guild":
 			var g: Dictionary = GUILDS[str(r[1])]
 			var have: int = guilds.get(str(r[1]), -1)
@@ -412,7 +468,11 @@ func _rank_deed(k: String) -> Array:
 		"beacons":
 			return [play.lit.size() >= 25, "light 25 beacons   (you: %d)" % play.lit.size()]
 		"crown":
-			return [guilds.size() >= 5 and play.gold >= 20000, "join every guild (you: %d / 5) and pay 20000 gold for the crown" % guilds.size()]
+			var pub := 0                          # Claude, 2026-12-07: the five open guilds (not the underworld)
+			for g in GUILD_ORDER:
+				if guilds.has(g):
+					pub += 1
+			return [pub >= 5 and play.gold >= 20000, "join every guild (you: %d / 5) and pay 20000 gold for the crown" % pub]
 	return [true, ""]
 
 
@@ -447,6 +507,11 @@ func guests(room: String, at: Vector2) -> Array:
 		elif kind == "village" or town == "Briarhome":
 			g = "thorn"
 		out.append(["agent", g, "guild:" + g, "Talk to the %s (%s)" % [GUILDS[g]["agent"].to_lower(), GUILDS[g]["name"]]])
+	if room == "keep":                          # Claude, 2026-12-07: royal guards flank the throne; the king sits in Last Bell
+		if town == "Last Bell":
+			out.append(["main", "king", "king", "Speak with King Corvin"])
+		out.append(["main", "royal", "", ""])
+		out.append(["main", "royal", "", ""])
 	for k in COMP_ORDER:
 		var c: Dictionary = COMPANIONS[k]
 		if recruited.has(k) or str(c["home"]) != town or str(c["at"]) != room:
@@ -471,6 +536,9 @@ func use(u: String, at: Vector2) -> bool:
 		return true
 	if u == "lord":
 		lord_menu(at)
+		return true
+	if u == "king":
+		king_menu(at)
 		return true
 	if u.begins_with("guild:"):
 		guild_menu(u.substr(6), at)
@@ -631,6 +699,37 @@ func _raise(i: int, lname: String) -> void:
 	play.save_game()
 
 
+## Claude, 2026-12-07: King Corvin of Last Bell: old and grey, the Regent rules in his name - but a royal decree is
+## his to give, to those the realm already knows
+func king_menu(at: Vector2) -> void:
+	_menu_at = at
+	var opts: Array = []
+	opts.append_array(_lines("\"The sun fell, and my kingdom fell with it. The Regent keeps my realm; I keep my memories. " +
+		"But I still remember how to reward a true blade.\"", Color(1.0, 0.92, 0.75)))
+	var ok: bool = rank >= 3
+	opts.append(["   %s  be a Squire of the realm or higher   (you: %s)" % ["[done]" if ok else "[    ]", RANKS[rank][0]], 0, false,
+		"none", null, null, Color(0.55, 0.95, 0.55) if ok else Color(0.95, 0.6, 0.5)])
+	opts.append(["Ask for a royal decree", 0, ok and play.bounties.size() < play.MAX_BOUNTIES, "call", func(): _decree()])
+	opts.append(["Leave", 0, true, "leave", null])
+	play._open("King Corvin the Grey", opts)
+
+
+func _decree() -> void:
+	var lv: int = play._region_level(main._region_at(_menu_at))
+	var marks := [["lich", "Vaurn the Bone Lich"], ["vampire", "Lady Sanguine"], ["werewolf", "the Ashen Hound"], ["gargoyle", "Old Stoneheart"]]
+	var mk: Array = marks[randi() % marks.size()]
+	var b: Dictionary = main.people._slay(_menu_at, str(mk[0]), str(mk[1]), lv + 6) if main.people != null else {}
+	if b.is_empty():
+		play._say("King Corvin: \"Not today. Go, and come back when the realm needs you.\"")
+		return
+	b["title"] = "Royal decree: %s" % b["title"]
+	b["gold"] = int(int(b["gold"]) * 2.0)
+	b["guild"] = "noble"
+	b["renown"] = 50
+	play._add_bounty(b)
+	play._say("King Corvin: \"%s has haunted my realm too long. Bring me word of its end.\"" % mk[1])
+
+
 func _noble_task(lname: String) -> void:
 	var b := _make_task("noble", _menu_at)
 	if b.is_empty():
@@ -647,10 +746,13 @@ func guild_menu(g: String, at: Vector2) -> void:
 	var opts: Array = []
 	var r: int = guilds.get(g, -1)
 	if r < 0:
+		var reqs: Array = G["join"].duplicate()
+		if g == "bell" and guilds.has("knives"):     # Claude, 2026-12-07: the Bell will not have a Silent Knife
+			reqs.append(["not_guild", "knives"])
 		opts.append_array(_lines("The %s: %s" % [G["name"], G["work"]], Color(1.0, 0.85, 0.5)))
 		opts.append(["First rank: %s   (%s)" % [G["ranks"][0], G["perks"][0]], 0, false, "none", null, null, Color(0.9, 0.9, 1.0)])
-		opts.append_array(_req_rows(G["join"]))
-		opts.append(["Join the %s" % G["name"], 0, _all_met(G["join"]), "call", func(): _join(g)])
+		opts.append_array(_req_rows(reqs))
+		opts.append(["Join the %s" % G["name"], 0, _all_met(reqs), "call", func(): _join(g)])
 	else:
 		var pts: int = gpts.get(g, 0)
 		opts.append(["%s of the %s   ·   work done %d" % [G["ranks"][r], G["name"], pts], 0, false, "none", null, null, Color(1.0, 0.85, 0.5)])
@@ -717,6 +819,12 @@ func _make_task(g: String, at: Vector2) -> Dictionary:
 			kinds = ["hunt", "find_wild", "herbs"]
 		"noble":
 			kinds = ["clear_dungeon", "slay", "rift", "hunt_many"]
+		"hands":                                   # Claude, 2026-12-07: the underworld's work, by night
+			kinds = ["purse", "ledger"]
+		"knives":
+			kinds = ["contract"]
+		"lantern":
+			kinds = ["contraband"]
 	kinds.shuffle()
 	for k in kinds:
 		var b := _task_of(k, at, reg, lv)
@@ -744,6 +852,36 @@ func _task_of(k: String, at: Vector2, reg: int, lv: int) -> Dictionary:
 			return play._hunt(kind, need, lv)
 		"hunt_shade":
 			return play._hunt("shade", 5 + randi() % 3, lv)
+		"contract":                                # Claude, 2026-12-07: a Silent Knives contract
+			var marks := [["vampire", "Count Vey"], ["werewolf", "the Moon-Eater"], ["lich", "Ossuar the Patient"], ["knight", "Ser Malric"],
+				["cutthroat", "Red Jory"], ["ghoul", "the Gravemaw"]]
+			var mk: Array = marks[randi() % marks.size()]
+			var c: Dictionary = main.people._slay(at, str(mk[0]), str(mk[1]), lv + 4) if main.people != null else {}
+			if not c.is_empty():
+				c["title"] = "Contract: %s" % c["title"]
+				c["gold"] = int(int(c["gold"]) * 1.3)
+				c["words"] = "%s. No witnesses, no questions. The coin is waiting." % mk[1]
+			return c
+		"purse", "ledger", "contraband":
+			var want2: Array = {"purse": ["town", "city", "port"], "ledger": ["castle", "city"], "contraband": ["port"]}[k]
+			var best2: Array = []
+			var bd2 := 1e18
+			for p in play._places:
+				if not (p[1] in want2) or play._given.has(p[0]):
+					continue
+				var d2: float = at.distance_to(p[2])
+				if d2 < 20.0 * T or d2 > 400.0 * T:
+					continue
+				if d2 < bd2:
+					bd2 = d2
+					best2 = p
+			if best2.is_empty():
+				return {}
+			var plv2: int = play._region_level(int(best2[4]))
+			var what: String = {"purse": "Lift a fat purse in %s after dark", "ledger": "Steal the steward's ledger in %s by night",
+				"contraband": "Run contraband into %s after dark"}[k] % best2[0]
+			return {"type": "reach", "night": true, "title": what, "place": best2[0], "target": best2[2],
+				"radius": float(best2[3]) + 1.0 * T, "gold": 70 + int(bd2 / T * 0.4) + 12 * plv2, "xp": 30 + 10 * plv2}
 		"hunt_undead":
 			return play._hunt("skel" if randf() < 0.6 else "shade", 6 + randi() % 4, lv)
 		"slay":
@@ -910,6 +1048,13 @@ func journal_lines() -> Array:
 			gl.append("%s %s" % [GUILDS[g]["name"].get_slice(" ", 0), GUILDS[g]["ranks"][int(guilds[g])]])
 	out.append(["   guilds: %s" % (", ".join(gl) if not gl.is_empty() else "none yet - a smith, a priest or an inn's guest will take you"),
 		Color(1.0, 0.95, 0.85)])
+	var ul: Array = []                           # Claude, 2026-12-07: the underworld, once you know of it
+	for g in UNDER_ORDER:
+		if guilds.has(g):
+			ul.append("%s %s" % [GUILDS[g]["name"], GUILDS[g]["ranks"][int(guilds[g])]])
+	if not ul.is_empty() or secret("hands"):
+		out.append(["   the underworld: %s" % (", ".join(ul) if not ul.is_empty() else "the Gloam Hands meet in the dark streets by night"),
+			Color(0.8, 0.7, 0.95)])
 	var pl: Array = []
 	for k in party:
 		pl.append(str(COMPANIONS[k]["name"]).get_slice(" ", 0))
@@ -927,7 +1072,8 @@ func journal_lines() -> Array:
 
 func save_state() -> Dictionary:
 	return {"renown": renown, "rank": rank, "guilds": guilds, "gpts": gpts, "recruited": recruited.keys(), "party": party,
-		"met": met.keys(), "meal": meal, "meal_t": meal_t, "rested": rested_t, "undead": undead, "elites": elites}
+		"met": met.keys(), "meal": meal, "meal_t": meal_t, "rested": rested_t, "undead": undead, "elites": elites,
+		"secrets": secrets.keys(), "folk_work": folk_work.keys()}
 
 
 func load_state(d: Dictionary) -> void:
@@ -956,6 +1102,12 @@ func load_state(d: Dictionary) -> void:
 	rested_t = float(d.get("rested", 0.0))
 	undead = int(d.get("undead", 0))
 	elites = int(d.get("elites", 0))
+	secrets.clear()                              # Claude, 2026-12-07
+	for k in d.get("secrets", []):
+		secrets[str(k)] = true
+	folk_work.clear()
+	for k in d.get("folk_work", []):
+		folk_work[str(k)] = true
 
 
 # ------------------------------------------------------------------------------------------------ the film
@@ -983,6 +1135,9 @@ func film(what: String) -> void:
 			party_menu()
 		"companion":
 			companion_menu("kestrel")
+		"king":                                  # Claude, 2026-12-07
+			rank = 4
+			king_menu(main._room_door[0] if not main._room_door.is_empty() else main.hero.global_position)
 		"journal":
 			renown = 160
 			rank = 2

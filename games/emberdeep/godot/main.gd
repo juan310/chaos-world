@@ -35,6 +35,7 @@ const Touch = preload("res://touch.gd")        # Claude, 2026-12-07: phone contr
 const Base = preload("res://base.gd")          # Claude, 2026-12-07: your land at the Homestead, and what you build
 const Walls = preload("res://walls.gd")        # Claude, 2026-12-07: castle and city walls, drawn whole
 const Society = preload("res://society.gd")    # Claude, 2026-12-07: ranks, lords, guilds, companions, inns
+const People = preload("res://people.gd")      # Claude, 2026-12-07: townsfolk, soldiers, the underworld
 const DIR := "res://world/ashen_world/"
 const DAY_LEN := 900.0              # Claude, 2026-12-07: a day and a night in 15 minutes (was 10)
 const ZOOMS := [0.25, 0.5, 1.0, 2.0, 3.0]
@@ -199,6 +200,7 @@ var base                          # Claude, 2026-12-07: your land (base.gd)
 var events                        # Claude, 2026-12-07: world events (events.gd)
 var walls                         # Claude, 2026-12-07: the castle and city walls (walls.gd)
 var society                       # Claude, 2026-12-07: ranks, lords, guilds, companions, inns (society.gd)
+var people                        # Claude, 2026-12-07: the towns' people and soldiers (people.gd)
 var day_n := 1                    # Claude, 2026-12-07: the days, counted
 var touch                         # Claude, 2026-12-07: phone controls (touch.gd)
 var _dun_door: Array = []         # the cave mouth or crypt door they went down by
@@ -266,6 +268,9 @@ func _ready() -> void:
 	add_child(society)
 	society.setup(self)
 	society.ready_up(play.soc_data)
+	people = People.new()                            # Claude, 2026-12-07: townsfolk, guards, the underworld
+	add_child(people)
+	people.setup(self)
 	events = Events.new()
 	add_child(events)
 	events.setup(self)
@@ -534,8 +539,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				hero.want_attack(_key_aim())
 			KEY_Q:
 				hero.want_skill("cleave", _key_aim())
-			KEY_E:
-				hero.want_skill("charge", _key_aim())
+			KEY_E:                                 # Claude, 2026-12-07: E talks to someone close by, else charges
+				if people == null or not people.talk_near():
+					hero.want_skill("charge", _key_aim())
 			KEY_R:
 				hero.want_skill("firebolt", _key_aim())
 			KEY_F:
@@ -661,6 +667,8 @@ func _process(delta: float) -> void:
 	_check_doors(delta)
 	_update_region(delta)
 	_update_critters(delta)
+	if people != null:                              # Claude, 2026-12-07: the towns' people and their watch
+		people.update(delta)
 	_update_see_through(delta)
 	_update_air(delta)
 	_update_edge(delta)
@@ -777,14 +785,50 @@ func _update_region(delta: float) -> void:
 				_region_t = 7.0
 
 
-func _kind_for(region: int, pick: int) -> String:
-	var table := {1: ["rat", "rat", "bat"], 2: ["shade", "rat", "bat"], 3: ["skel", "rat", "skel"], 4: ["bat", "knight", "skel"],
-		5: ["cultist", "skel", "skel"], 6: ["rat", "ratking", "bat"], 7: ["knight", "skel", "shade"], 8: ["cultist", "shade", "warden"],
-		9: ["bat", "skel", "knight"], 10: ["skel", "shade", "bat"]}
-	var row: Array = table.get(region, ["rat"])
+## Claude, 2026-12-07: which monster lives at a spawn spot - by region, and by night the night's kin come out
+## (vampires, werewolves, ghouls, zombies, banshees); werewolves and liches are rare (one spot in four / six)
+func _kind_for(region: int, pick: int, night := false) -> String:
+	var table := {1: ["rat", "wolf", "bat"], 2: ["spider", "ghoul", "shade"], 3: ["skel", "rat", "gargoyle"], 4: ["wolf", "knight", "gargoyle"],
+		5: ["cultist", "skel", "spider"], 6: ["wolf", "spider", "ratking"], 7: ["knight", "skel", "gargoyle"], 8: ["cultist", "shade", "warden"],
+		9: ["bat", "gargoyle", "knight"], 10: ["skel", "shade", "bat"]}
+	var nights := {1: ["wolf", "zombie", "bat"], 2: ["ghoul", "banshee", "zombie"], 3: ["skel", "banshee", "ghoul"], 4: ["werewolf", "wolf", "gargoyle"],
+		5: ["cultist", "ghoul", "zombie"], 6: ["werewolf", "wolf", "spider"], 7: ["vampire", "zombie", "banshee"], 8: ["cultist", "shade", "lich"],
+		9: ["banshee", "gargoyle", "vampire"], 10: ["banshee", "ghoul", "zombie"]}
+	var row: Array = (nights if night else table).get(region, ["rat"])
 	if region == 8 and pick % 50 != 0:
-		row = ["cultist", "shade"]
-	return row[pick % row.size()]
+		row = ["cultist", "shade"] if not night or pick % 7 != 0 else ["lich"]
+	var k: String = row[pick % row.size()]
+	var rare := (pick / 3) % 6
+	if k == "werewolf" and rare % 4 != 0:
+		k = "wolf"
+	if k == "lich" and rare != 0:
+		k = "zombie"
+	return k
+
+
+func is_night() -> bool:
+	var h := day_t * 24.0
+	return h >= 20.5 or h < 5.5
+
+
+func is_elite_kind(k: String) -> bool:
+	return str(Critter.KINDS.get(k, {}).get("rank", "")) != ""
+
+
+## Claude, 2026-12-07: for critter.gd outdoors (a lich, a Summoner or a Splitting elite): the dead answer its call
+func summon(at: Vector2, n: int, lv: int) -> Array:
+	var out: Array = []
+	for k in n:
+		var a := TAU * float(k) / float(maxi(1, n)) + randf()
+		var p := at + Vector2(cos(a), sin(a) * 0.7) * 56.0
+		if world.is_blocked(p):
+			p = at
+		var cr = _spawn_enemy("zombie" if k % 2 == 0 else "skel", p, lv)
+		cr.engage()
+		combat.bloom(cr.global_position + Vector2(0, -20), 40.0, Color(0.8, 0.3, 1.0), 0.4)
+		_critters["s%d" % cr.get_instance_id()] = cr
+		out.append(cr)
+	return out
 
 
 func _update_critters(delta: float) -> void:
@@ -807,6 +851,10 @@ func _update_critters(delta: float) -> void:
 		if not keep.has_point(n.position) and n.state in ["wander", "return"]:
 			n.queue_free()
 			_critters.erase(key)
+		elif n.state == "wander" and bool(n.get_meta("night", false)) != is_night() and not n.has_meta("pack_of") \
+				and not Rect2(c - view * 0.55, view * 1.1).has_point(n.position):
+			n.queue_free()                            # Claude, 2026-12-07: dusk or dawn: the spot's dweller changes
+			_critters.erase(key)
 	if cam.zoom.x < 0.9:
 		return
 	var area := Rect2(c - view * 0.8, view * 1.6)
@@ -819,8 +867,19 @@ func _update_critters(delta: float) -> void:
 		var pos := Vector2(sp[0], sp[1])
 		if pos.distance_to(hero.global_position) < 200.0 or world.is_blocked(pos):
 			continue
-		_critters[key] = _spawn_enemy(_kind_for(_region_at(pos), int(sp[4]) if sp.size() > 4 else 0),
-			pos, int(sp[2]) if sp.size() > 2 else 1)
+		var nt := is_night()
+		var kk := _kind_for(_region_at(pos), int(sp[4]) if sp.size() > 4 else 0, nt)
+		var lv0 := int(sp[2]) if sp.size() > 2 else 1
+		_critters[key] = _spawn_enemy(kk, pos, lv0)
+		_critters[key].set_meta("night", nt)
+		if Critter.KINDS.get(kk, {}).get("pack", false):   # Claude, 2026-12-07: wolves run in threes
+			for j in 2:
+				var pp := pos + Vector2(randf_range(-50, 50), randf_range(-36, 36))
+				if not world.is_blocked(pp):
+					var w = _spawn_enemy(kk, pp, lv0)
+					w.set_meta("night", nt)
+					w.set_meta("pack_of", key)
+					_critters[key + "#%d" % j] = w
 
 
 # ------------------------------------------------------------------------------------------------ the dragons
@@ -899,6 +958,7 @@ func _spawn_enemy(kind: String, pos: Vector2, lv: int) -> Node2D:
 	cr.level = maxi(1, lv)
 	cr.home = pos
 	cr.position = pos
+	cr.host = self                                  # Claude, 2026-12-07: answers its summon() outdoors
 	world._entities.add_child(cr)
 	cr.setup(_sheet, _meta)
 	return cr
@@ -1448,6 +1508,31 @@ func _film_setup() -> void:
 			["Wick's End", 2.0, 0.60, Vector2.ZERO, "the party: who walks with you", {"inside": "tavern", "soc": "party", "wait": 400}],
 			["Wick's End", 2.0, 0.60, Vector2.ZERO, "the journal: your rank, guilds and party", {"inside": "tavern", "soc": "journal", "wait": 400}],
 		]
+	if a.size() > 2 and a[2] == "folk":
+		# Claude, 2026-12-07: the night's kin and the wild's (each caught in its warning), the towns' people, the watch at
+		# work, the underworld by night, and the throne room's royal guards and king
+		_film_list = [
+			["Last Bell", 2.0, 0.90, Vector2.ZERO, "a vampire steps out of the mist beside you", {"pack": ["vampire"], "watch": true, "idle": true, "wait": 300}],
+			["Briarhome", 2.0, 0.88, Vector2.ZERO, "a werewolf: three bites in a row", {"pack": ["werewolf"], "watch": true, "idle": true, "wait": 300}],
+			["Ashford Mill", 2.0, 0.45, Vector2.ZERO, "a wolf pack: one howl wakes them all", {"pack": ["wolf", "wolf", "wolf"], "watch": true, "idle": true}],
+			["Lanternmoss", 2.0, 0.86, Vector2.ZERO, "ghouls: the pounce's landing painted first", {"pack": ["ghoul", "ghoul"], "watch": true, "idle": true}],
+			["Wick's End", 2.0, 0.88, Vector2.ZERO, "a zombie falls - strike it before it rises", {"pack": ["zombie"], "down": true, "wait": 320}],
+			["Lanternmoss", 2.0, 0.90, Vector2.ZERO, "a banshee's wail rings out around her", {"pack": ["banshee"], "watch": true, "idle": true}],
+			["Kingsgate Castle", 2.0, 0.55, Vector2.ZERO, "a gargoyle dives from the air", {"pack": ["gargoyle"], "watch": true, "idle": true}],
+			["Glasshaven", 2.0, 0.50, Vector2.ZERO, "spiders spit webs that slow you", {"pack": ["spider", "spider"], "watch": true, "idle": true}],
+			["Sun's Core Rim", 2.0, 0.92, Vector2.ZERO, "the Bone Lich: a fan of bolts, and the dead answer it", {"pack": ["lich"], "watch": true, "idle": true, "wait": 320}],
+			["Gallowsport", 2.0, 0.90, Vector2.ZERO, "cutthroats and a Silent Knife in the dark streets", {"pack": ["cutthroat", "cutthroat", "assassin"], "watch": true, "idle": true}],
+			["Wick's End", 1.4, 0.45, Vector2.ZERO, "Wick's End by day: townsfolk and the watch in the streets", {"people": "look", "wait": 260}],
+			["Last Bell", 1.0, 0.46, Vector2.ZERO, "Last Bell: guards on their rounds, a lady and her royal guards", {"people": "noble", "wait": 260}],
+			["Last Bell", 1.4, 0.47, Vector2.ZERO, "two guards at every gate", {"people": "gate", "wait": 260}],
+			["Last Bell", 1.4, 0.48, Vector2.ZERO, "monsters wander in - the watch meets them", {"people": "raid", "wait": 330}],
+			["Ashford Mill", 2.0, 0.44, Vector2.ZERO, "the farmer: his purpose and his work for you", {"people": "talk", "role": "farmer", "wait": 220}],
+			["Wick's End", 2.0, 0.46, Vector2.ZERO, "the crier and the WANTED poster", {"people": "talk", "role": "crier", "wait": 220}],
+			["Wick's End", 2.0, 0.47, Vector2.ZERO, "the beggar: a coin for a whisper", {"people": "talk", "role": "beggar", "wait": 220}],
+			["Wick's End", 2.0, 0.90, Vector2.ZERO, "by night, where the street ends: a Gloam Hand", {"people": "talk", "role": "thief", "wait": 240}],
+			["Gallowsport", 2.0, 0.92, Vector2.ZERO, "a Black Lantern smuggler by the docks", {"people": "talk", "role": "smuggler", "wait": 240}],
+			["Last Bell", 2.0, 0.55, Vector2.ZERO, "the throne room: royal guards and King Corvin", {"inside": "keep", "use": "king", "soc": "king", "wait": 400}],
+		]
 	if a.size() > 2 and a[2] == "towns":
 		# Claude, 2026-12-07: the settlements laid out along streets: squares, walls and gates, a castle's bailey, fields
 		_film_list = [
@@ -1580,6 +1665,8 @@ func _film_step(_delta: float) -> void:
 		_leave_dungeon()
 	play.film("close")
 	events.film_reset()
+	if people != null:                              # Claude, 2026-12-07
+		people.film_reset()
 	_film_t = 0
 	_film_phase = 0
 	if _film_i >= _film_list.size():
@@ -1652,6 +1739,11 @@ func _film_step(_delta: float) -> void:
 	elif s.size() > 5 and s[5].has("play"):
 		_film_wait = int(s[5].get("wait", 200))
 		play.film_setup(s[5])
+	elif s.size() > 5 and s[5].has("people"):        # Claude, 2026-12-07: the towns' people
+		_film_wait = int(s[5].get("wait", 220))
+		combat.level = 14
+		combat.hp_max = 400.0
+		combat.hp = 400.0
 	elif s.size() > 5:
 		var f: Dictionary = s[5]
 		_film_wait = int(f.get("wait", 150))
@@ -1818,6 +1910,17 @@ func _film_fight(f: Dictionary) -> bool:
 		return false
 	if f.has("play"):
 		return play.film_frame(f)
+	if f.has("people"):                             # Claude, 2026-12-07
+		hero.set_move_input(Vector2.ZERO)
+		if _film_wait == int(f.get("wait", 220)) - 60 and people != null:
+			people.film(f)
+			cam.position = hero.global_position
+			cam.reset_smoothing()
+		return false
+	if f.get("down", false):                        # Claude, 2026-12-07: the moment a zombie lies still
+		for e in combat.enemies:
+			if is_instance_valid(e) and not e.dead and e.state == "down" and e._st > 0.02:
+				return true
 	var foe = null
 	var bd := 1e9
 	for e in combat.enemies:
@@ -2093,9 +2196,11 @@ func _enter(d: Array) -> void:
 	r.setup()
 	if society != null:                              # Claude, 2026-12-07: locals, guild agents, companions waiting
 		for g in society.guests(str(info["room"]), d[0]):
-			if g[0] == "comp":
+			if g[0] == "comp" or g[0] == "main":       # Claude, 2026-12-07: "main": the king, royal guards (game sheet)
+				if not _meta.has(g[1]):
+					continue
 				var mr: Array = _meta[g[1]]
-				r.add_guest("", _sheet, Rect2(mr[0], mr[1], mr[2], mr[3]), g[2], g[3], Color.WHITE)
+				r.add_guest("", _sheet, Rect2(mr[0], mr[1], mr[2], mr[3]), g[2], g[3], Color.WHITE, "lord" if g[0] == "main" else "")
 			else:
 				var tint := Color(1, 1, 1)
 				if g[0] == "agent":

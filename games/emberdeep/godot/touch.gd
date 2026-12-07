@@ -175,6 +175,8 @@ func _press(id: String) -> void:
 			_builder().touch_do(id.substr(2))
 		_:
 			if main._room == null:
+				if id == "charge" and main.people != null and main.people.talk_near():   # Claude, 2026-12-07: talk first
+					return
 				hero.want_skill(id, _aim())
 
 

@@ -11,7 +11,7 @@ ARGS = sys.argv[1:]
 BRANCH = ARGS[ARGS.index("--branch") + 1] if "--branch" in ARGS else "ccr-96a7f16a-rihpd8"
 RAW = "https://raw.githubusercontent.com/juan310/chaos-world/%s/games/emberdeep/" % BRANCH
 PROJ = os.path.join(HERE, "godot")
-GAME = ["project.godot", "main.tscn", "main.gd", "hero.gd", "follower.gd", "critter.gd", "combat.gd", "dragon.gd", "interior.gd", "play.gd", "dungeon.gd", "events.gd", "touch.gd", "loot.gd", "base.gd", "build.gd", "walls.gd", "society.gd", "assets/sprites.png", "assets/dragon_hoarwing.png",
+GAME = ["project.godot", "main.tscn", "main.gd", "hero.gd", "follower.gd", "critter.gd", "combat.gd", "dragon.gd", "interior.gd", "play.gd", "dungeon.gd", "events.gd", "touch.gd", "loot.gd", "base.gd", "build.gd", "walls.gd", "society.gd", "people.gd", "assets/sprites.png", "assets/dragon_hoarwing.png",
         "assets/sprites.json", "assets/interior.png", "assets/interior.json", "assets/buildings.json", "README.md"]
 TOOLS = ["continent.py", "build_world.py", "towns.py", "setup_godot.py", "interiors.py", "audit_world.py"]
 SF = os.path.join(os.environ["LOCALAPPDATA"], "ClaudeEyesStudio", "app", "eyeslib", "sprite", "godot")

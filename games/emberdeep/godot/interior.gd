@@ -412,12 +412,24 @@ func _place_keeper(name: String, use: String) -> void:
 
 ## Claude, 2026-12-07: someone else in the room (society.gd): a local at the inn, a guild's agent, a companion waiting
 ## on their terms. Either a picture from the room's own sheet (name) or any texture and region (a companion).
-func add_guest(name: String, tex: Texture2D, region: Rect2, use: String, label: String, tint: Color) -> void:
+func add_guest(name: String, tex: Texture2D, region: Rect2, use: String, label: String, tint: Color, near := "") -> void:
 	var s := Vector2i(-1, -1)
-	for where in ["around", "center", "side", "corner"]:
-		s = _find(where, 1, 1)
-		if s.x >= 0:
-			break
+	if near != "":                               # Claude, 2026-12-07: royal guards and the king stand by the throne
+		for u in uses:
+			if u[1] == near and u[3] is Node2D:
+				var n: Node2D = u[3]
+				var t := Vector2i(int(n.position.x / T), int(n.position.y / T))
+				for dd in [Vector2i(-2, 0), Vector2i(2, 0), Vector2i(-2, 1), Vector2i(2, 1), Vector2i(-3, 1), Vector2i(3, 1), Vector2i(-1, 2), Vector2i(1, 2)]:
+					var c: Vector2i = t + dd
+					if is_floor(c.x, c.y) and not _used[c.x][c.y]:
+						s = c
+						break
+				break
+	if s.x < 0:
+		for where in ["around", "center", "side", "corner"]:
+			s = _find(where, 1, 1)
+			if s.x >= 0:
+				break
 	if s.x < 0:
 		return
 	_take(s.x, s.y, 1, 1)
@@ -439,7 +451,8 @@ func add_guest(name: String, tex: Texture2D, region: Rect2, use: String, label: 
 	spr.set_meta("keeper", true)
 	actors.add_child(spr)
 	_box(Rect2(spr.position.x - 8.0, spr.position.y - 10.0, 16.0, 10.0))
-	uses.append([spr.position + Vector2(0, 22.0), use, label, spr])
+	if use != "":
+		uses.append([spr.position + Vector2(0, 22.0), use, label, spr])
 
 
 # ------------------------------------------------------------------------------------------------ drawing
