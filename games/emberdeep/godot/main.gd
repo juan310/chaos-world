@@ -1069,8 +1069,8 @@ func _update_hud() -> void:
 	minimap.size = Vector2(s, s)
 	minimap.position = Vector2(vp.x - s - 14, 14) if not _big_map else (vp - Vector2(s, s)) * 0.5
 	_note.position = Vector2(18, vp.y - 160)
-	_hint.position = Vector2(vp.x * 0.5 - 300.0, vp.y - 150.0)
-	_hint.size = Vector2(600.0, 30.0)
+	_hint.position = Vector2(vp.x * 0.5 - 450.0, vp.y - 200.0)   # Claude, 2026-12-07: above the messages, not on them
+	_hint.size = Vector2(900.0, 30.0)
 	minimap.visible = not indoors()
 	_labels.visible = not indoors()                  # Claude, 2026-12-07: the world's place names stay outside
 	_bars.queue_redraw()
@@ -2487,8 +2487,9 @@ func _film_deep(dn, what: String) -> bool:
 		"traps":
 			var fl = null
 			var sp = null
+			var hall: Rect2 = Rect2(Vector2(dn.rooms[1].position), Vector2(dn.rooms[1].size)).grow(2.0)
 			for t in dn.traps:
-				if t["k"] == "flame" and fl == null:
+				if t["k"] == "flame" and fl == null and not hall.has_point(Vector2(t["c"])):
 					fl = t
 				if t["k"] == "spikes" and sp == null:
 					sp = t

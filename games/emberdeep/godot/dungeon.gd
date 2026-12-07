@@ -784,8 +784,8 @@ func _draw_gates() -> void:
 			n.draw_rect(Rect2(o + Vector2(0, -14), Vector2(T, 5)), Color(0.16, 0.14, 0.15))
 			for k in 4:
 				var x := o.x + 4.0 + k * 8.0
-				n.draw_rect(Rect2(Vector2(x, o.y - 10.0), Vector2(3, T + 6.0)), Color(0.28, 0.26, 0.28))
-				n.draw_line(Vector2(x + 0.5, o.y - 10.0), Vector2(x + 0.5, o.y + T - 5.0), Color(0.62, 0.58, 0.54), 1.0)
+				n.draw_rect(Rect2(Vector2(x, o.y - 10.0), Vector2(4, T + 6.0)), Color(0.36, 0.33, 0.35))
+				n.draw_line(Vector2(x + 0.5, o.y - 10.0), Vector2(x + 0.5, o.y + T - 5.0), Color(0.8, 0.74, 0.66), 1.0)
 			n.draw_rect(Rect2(o + Vector2(0, T * 0.42), Vector2(T, 3)), Color(0.2, 0.18, 0.19))
 		if nm == "boss" and not cells.is_empty():            # the lock the key opens
 			var mid: Vector2 = (Vector2(cells[cells.size() / 2]) + Vector2(0.5, 0.45)) * T
@@ -802,8 +802,15 @@ func _shrine() -> void:
 			cands.append(i)
 	if cands.is_empty():
 		return
-	var ri: int = cands[_rng.randi() % cands.size()]
-	var c := _spot(ri, "back")
+	var c := Vector2i(-1, -1)                         # a back wall if one is free, else a side, else any room's corner
+	var first: int = _rng.randi() % cands.size()
+	for where in ["back", "side", "corner"]:
+		for k in cands.size():
+			c = _spot(cands[(first + k) % cands.size()], where)
+			if c.x >= 0:
+				break
+		if c.x >= 0:
+			break
 	if c.x < 0:
 		return
 	_take(c)
@@ -920,10 +927,11 @@ func _draw_fire() -> void:
 		var y := 0.0
 		while y < ln:
 			var f := y / ln
-			var sz := T * (0.75 + 0.55 * f) * (0.85 + 0.15 * sin(_clock * 31.0 + y * 0.3)) * w
+			var sz := T * (1.3 + 0.9 * f) * (0.85 + 0.15 * sin(_clock * 31.0 + y * 0.3)) * w
 			var p := top + Vector2(sin(_clock * 23.0 + y * 0.2) * 3.0, y)
-			n.draw_texture_rect(_glow, Rect2(p - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1.0, 0.4 + 0.25 * (1.0 - f), 0.15, 0.6))
-			n.draw_texture_rect(_glow, Rect2(p - Vector2(sz, sz) * 0.25, Vector2(sz, sz) * 0.5), false, Color(1.0, 0.9, 0.6, 0.55))
+			n.draw_texture_rect(_glow, Rect2(p - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color(1.0, 0.36 + 0.25 * (1.0 - f), 0.12, 0.75))
+			n.draw_texture_rect(_glow, Rect2(p - Vector2(sz, sz) * 0.3, Vector2(sz, sz) * 0.6), false, Color(1.0, 0.75, 0.35, 0.7))
+			n.draw_texture_rect(_glow, Rect2(p - Vector2(sz, sz) * 0.14, Vector2(sz, sz) * 0.28), false, Color(1.0, 0.97, 0.8, 0.8))
 			y += 8.0
 
 
