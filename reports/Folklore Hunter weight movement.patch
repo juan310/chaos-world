@@ -508,10 +508,10 @@ index fef5235..c783bdb 100644
          IEnumerator CrouchJumpChecks(Vector3 o)
 diff --git a/FolkloreHunter-RPG-Framework/Assets/Framework/Game/WeightDemo.cs b/FolkloreHunter-RPG-Framework/Assets/Framework/Game/WeightDemo.cs
 new file mode 100644
-index 0000000..362e73c
+index 0000000..c0ad364
 --- /dev/null
 +++ b/FolkloreHunter-RPG-Framework/Assets/Framework/Game/WeightDemo.cs
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,111 @@
 +using System.Collections;
 +using System.IO;
 +using UnityEngine;
@@ -542,6 +542,7 @@ index 0000000..362e73c
 +            yield return new WaitForSecondsRealtime(1.5f);
 +            if (S.ProvingRig && S.ProvingRig.TestBodyAvailable) S.ProvingRig.UseTestBody(true);
 +            yield return new WaitForSecondsRealtime(1f);
++            if (S.Hound) S.Hound.gameObject.SetActive(false);   // the hound stays out of the shot (it followed into frame)
 +            if (!GetComponent<MotionTrack>()) gameObject.AddComponent<MotionTrack>().Path = Path.Combine(dir, "weight_track.jsonl");
 +            origin = S.World.ProvingOrigin + new Vector3(-20, 0, -20);
 +            Time.captureFramerate = Fps;
@@ -600,7 +601,7 @@ index 0000000..362e73c
 +            Pad(PadButton.None);
 +            S.Hunter.Teleport(S.SafeGround(origin), yaw);
 +            S.Hunter.Stamina.Current = S.Hunter.Stamina.Max;
-+            S.CameraRig.Yaw = 0; S.CameraRig.Pitch = 20; S.CameraRig.Distance = 9;
++            S.CameraRig.Yaw = 0; S.CameraRig.Pitch = 14; S.CameraRig.Distance = 5.5f;   // close enough that the lean and the feet read
 +            S.CameraRig.Snap();
 +        }
 +

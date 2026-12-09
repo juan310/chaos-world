@@ -150,3 +150,33 @@ Film the Unity build doing the same seven seconds: turn, run, roll left, roll ri
 - [ ] The finisher throws the foe 3–4 m into a ragdoll.
 - [ ] The cape swings after the body on turns and rolls.
 - [ ] Feel check: it still feels responsive. Each press acts within the buffer, and the recovery can always be cancelled by a roll.
+
+## 5. Built into Claude's Folklore Hunter framework (2026-12-09)
+
+The weight is now in the Unity framework's hunt combat (the Proving Grounds and the Training Range). The valley's classic movement is unchanged. The full diff is `reports/Folklore Hunter weight movement.patch`.
+
+| Part | What it does now | Values |
+|---|---|---|
+| Momentum | Speed builds and fades instead of snapping | Speeds up at 15 m/s² to the jog and 6 m/s² into the sprint; brakes at 13 m/s² |
+| Letting go | Slides a step or two, still facing the way it ran, the stride playing out, then stands | 0.48 m from the jog (checked 0.25–1 m) |
+| Turns | Arcs, with the turn rate dropping as speed rises; it barely speeds up while facing away from where it is going | 780 / 540 / 320 °/s (still / jog / sprint) |
+| Pivot | Stick thrown back from a run: a skid with the body leaning back, then a turn and off the other way | Over 125° at above 60% of the jog; brakes at 18 m/s²; skid 0.34 m |
+| Lean | The spine leans into turns, forward when speeding up and back on a pivot. Hair and the bow string follow after it. | Up to ±10° roll; −9° to 6° pitch |
+| Roll | Bursts out and fades, then runs on into the jog without a stop | 10.3 m/s at the start, 4.0 at the end; 2.5 m/s carried; 3.1 m |
+| Camera | Trails the hunter slightly and leads toward where it is running (no lead while aiming or locked on) | 0.16 s trail; lead 0.22 × speed, at most 1 m |
+| Finisher | The killing blow freezes longer, then throws the monster back | Freeze at least 0.12 s; shake 0.4; the troll is thrown 0.9 m |
+
+**Tested in the real player through the pad controls (Proving Grounds):** 241 checks, 9 failures.
+
+- All 6 new checks pass: 5 for weight and 1 for the troll finisher.
+- The 9 failures are older problems. I built the original code and ran it the same way: it fails the same 9, plus one flaky check.
+  - Shield-bash topple
+  - The hound hopping clear
+  - The two sprint foot-slide checks
+  - The lance charge against a downed monster
+  - The bow string pulling back to the nock
+  - The 30 m aimed shot
+  - The wound scar
+  - Unravel
+
+**Film:** `--tour-weight` records the five moves from the side (momentum, turns, reversal, sprint slide, roll) at 30 fps into `Captures/WeightDemo`.
