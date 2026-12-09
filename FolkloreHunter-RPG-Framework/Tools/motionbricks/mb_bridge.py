@@ -31,6 +31,10 @@ MB_CLIPS = ['SnS_Rush_1', 'SnS_Rush_2', 'SnS_Leap_Slash', 'SnS_Shield_Crash', 'S
             'Sneak_Walk', 'Crouch_Walk',
             'Jump_Up', 'Jump_Forward']
 LOOPS = {'2H_Melee_Idle', 'Lance_Charge', 'Bow_Aim_Walk', 'Ride_Idle', 'Bow_Draw'}   # their last key pose is their first: they stay seamless
+# the gaits keep the generated motion's own track (its feet's place across the body), not the body's rest stance: a body
+# made standing wide (the Tripo hunters) sneaked with its feet 65 cm apart (Claude, 2026-12-09; retarget.Source.pose)
+TRACKED = {'Gait_Walk', 'Gait_Jog', 'Gait_Sprint', 'Walking_Backwards', 'Running_Strafe_Left', 'Running_Strafe_Right',
+           'Sneak_Walk', 'Crouch_Walk', 'Lance_Charge', 'Bow_Aim_Walk'}
 MIN_GAP = .25                                   # key poses closer than this are merged into one target
 
 
@@ -245,7 +249,8 @@ def load(rig, soma, path, pins=()):
     for c in data['clips']:
         old = bpy.data.actions.get(c['name'])
         if old: bpy.data.actions.remove(old)
-        made.append(src.clip(rig, c['name'], c['name'], loop=c['name'] in LOOPS or c.get('loop', False), pin=c['name'] in pins))
+        made.append(src.clip(rig, c['name'], c['name'], loop=c['name'] in LOOPS or c.get('loop', False), pin=c['name'] in pins,
+                             track=c['name'] in TRACKED))
         print('MB_CLIP', c['name'], flush=True)
     for a in [a for a in bpy.data.actions if a.name.startswith('mb:')]: bpy.data.actions.remove(a)
     bpy.data.objects.remove(arm)
