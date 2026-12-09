@@ -2113,6 +2113,20 @@ namespace FH.Game
             Hold(PadButton.RT, new Vector2(0, 1));
             yield return Wait(.5f);
             Check("RT sprints while sheathed", F.Sprinting && (H.Anim.Current.Contains(H.SprintClip) || H.Anim.Current.Contains("Running")), H.Anim.Current);
+            {
+                // Claude, 2026-12-09: the owner saw the legs open out to the sides when running. Seen from behind, the feet
+                // land under the hips: their distance across the body over a second of sprinting (it was 46 cm)
+                var fl = WorldKit.Find(H.Visual, "foot.l"); var fr = WorldKit.Find(H.Visual, "foot.r");
+                float sum = 0, widest = 0; int n = 0;
+                for (float t = 0; t < 1f; t += Time.deltaTime)
+                {
+                    if (fl && fr) { float w = Mathf.Abs(Vector3.Dot(fl.position - fr.position, H.transform.right)); sum += w; widest = Mathf.Max(widest, w); n++; }
+                    yield return null;
+                }
+                float mean = n > 0 ? sum / n : 99;
+                Check("sprinting, the feet land under the hips, not out to the sides (seen from behind, under 30 cm apart)", fl && fr && mean < .3f && widest < .38f,
+                      "feet " + (mean * 100).ToString("0") + " cm apart on average, " + (widest * 100).ToString("0") + " cm at the widest (" + H.Anim.Current + ")");
+            }
             Release();
             yield return Wait(.3f);
 

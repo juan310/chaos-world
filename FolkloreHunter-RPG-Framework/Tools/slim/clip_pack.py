@@ -80,7 +80,10 @@ elif cmd == 'wear':
     # the same rest pose: a clip sets each bone's local turn and place, which only means the same pose on the same rest
     shared = [n for n in b if n in a]
     dt = {n: (arm.data.bones[n].matrix_local.translation - parm.data.bones[n].matrix_local.translation).length for n in shared}
-    dr = {n: arm.data.bones[n].matrix_local.to_quaternion().rotation_difference(parm.data.bones[n].matrix_local.to_quaternion()).angle * 57.2958 for n in shared}
+    def turn(n):      # degrees between the two rests (q and -q are the same turn)
+        a = arm.data.bones[n].matrix_local.to_quaternion().rotation_difference(parm.data.bones[n].matrix_local.to_quaternion()).angle * 57.2958
+        return min(a, 360 - a)
+    dr = {n: turn(n) for n in shared}
     nt, nr = max(dt, key=dt.get), max(dr, key=dr.get)
     print('PACK_REST rest poses apart at most %.4f m (%s) and %.2f deg (%s)' % (dt[nt], nt, dr[nr], nr), flush=True)
     for n, pa in pacts.items():

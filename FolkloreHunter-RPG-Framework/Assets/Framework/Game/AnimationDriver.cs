@@ -12,17 +12,24 @@ namespace FH.Game
         public string Current = "";
         readonly Dictionary<string, float> peakCache = new Dictionary<string, float>();
         readonly Dictionary<string, float> strideCache = new Dictionary<string, float>();
+        static readonly HashSet<string> Logged = new HashSet<string>();
 
         public AnimationDriver(Transform visual, string resource)
         {
             Anim = visual.GetComponentInChildren<Animation>();
             if (!Anim) Anim = visual.gameObject.AddComponent<Animation>();
-            foreach (var clip in Resources.LoadAll<AnimationClip>("Models/" + resource))
-            {
-                if (clip.name.StartsWith("__preview")) continue;
-                clip.legacy = true;
-                if (Anim.GetClip(clip.name) == null) Anim.AddClip(clip, clip.name);
-            }
+            // Claude, 2026-12-09: the model's clip pack (Models/<model>_Clips: skeleton and clips only, Tools/slim/clip_pack.py)
+            // goes in first, so its clips replace the model's own of the same name (the hunters' fixed run, without
+            // rebuilding the body)
+            int packed = 0;
+            foreach (var res in new[] { "Models/" + resource + "_Clips", "Models/" + resource })
+                foreach (var clip in Resources.LoadAll<AnimationClip>(res))
+                {
+                    if (clip.name.StartsWith("__preview")) continue;
+                    clip.legacy = true;
+                    if (Anim.GetClip(clip.name) == null) { Anim.AddClip(clip, clip.name); if (res.EndsWith("_Clips")) packed++; }
+                }
+            if (packed > 0 && Logged.Add(resource)) Debug.Log("FH_CLIPPACK " + resource + ": " + packed + " clip(s) from its pack");
             Anim.cullingType = AnimationCullingType.AlwaysAnimate;
         }
 
