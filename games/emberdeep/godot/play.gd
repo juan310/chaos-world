@@ -13,6 +13,7 @@ extends Node2D
 ##   * the game saves itself (every minute, at doors, on bounties and levels) and picks up where you left off
 
 const Loot = preload("res://loot.gd")   # Claude, 2026-12-07: gear to find, wear and trade
+const CharScreen = preload("res://charscreen.gd")   # Claude, 2026-12-09: the hero, the bag and the help, on one screen
 const DungeonS = preload("res://dungeon.gd")   # Claude, 2026-12-07: the dread list
 const POTION_COST := 20
 const ROOM_COST := 10
@@ -55,6 +56,7 @@ var cleared := {}                  # Claude, 2026-12-07: dungeon or crypt name -
 var dun_open := {}                 # "place#chest" -> true: chests found down in the dungeons
 var rifts := 0                     # Claude, 2026-12-07: Gloam rifts sealed (events.gd)
 var loot                           # Claude, 2026-12-07: the bag, worn gear, the markets (loot.gd)
+var sheet                          # Claude, 2026-12-09: the character screen (charscreen.gd)
 var soc_data = null                # Claude, 2026-12-07: ranks, guilds, companions from the save (society.gd reads it)
 var story_data = null              # Claude, 2026-12-07: the main story from the save (story.gd reads it)
 var _places: Array = []            # [name, kind, pos px, radius px, region]
@@ -96,6 +98,8 @@ func setup(m) -> void:
 	_glow = _soft_dot(12)
 	loot = Loot.new()
 	loot.setup(self)
+	sheet = CharScreen.new()
+	sheet.setup(self)
 	for p in m.ed.get("places", []):
 		var kind := str(p["kind"])
 		var reg := int(p.get("region", 1))
@@ -150,7 +154,7 @@ func _say(t: String) -> void:
 
 
 func menu_open() -> bool:
-	return _menu_open or _journal
+	return _menu_open or _journal or (sheet != null and sheet.open)
 
 
 # ------------------------------------------------------------------------------------------------ every frame
@@ -736,7 +740,16 @@ func travel_menu() -> void:
 
 
 ## Claude, 2026-12-07: stat points - spend them one at a time; the menu stays open
+## Claude, 2026-12-09: P and I open the character screen (charscreen.gd); the old list is kept below it
 func stats_menu() -> void:
+	sheet.show("hero")
+
+
+func bag_screen() -> void:
+	sheet.show("bag")
+
+
+func stats_list() -> void:
 	var opts: Array = []
 	for k in combat.STATS:
 		var info: Array = combat.STAT_INFO[k]
@@ -930,7 +943,7 @@ func _choose(i: int) -> void:
 			if combat.spend_point(str(o[4])):
 				combat.ring(hero.global_position + Vector2(0, -20), 60.0, Color(1.0, 0.85, 0.4), 0.4, 3.0)
 				_say("%s %d." % [combat.STAT_INFO[o[4]][0], combat.stats[o[4]]])
-			stats_menu()
+			stats_list()
 			_menu_i = i
 		"sail":
 			main.combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 1.2)
@@ -970,6 +983,12 @@ func _choose(i: int) -> void:
 
 ## keys and buttons: menus and the journal take them first; H drinks, Tab opens the journal. True when used here.
 func handle_input(e: InputEvent) -> bool:
+	if sheet != null and sheet.open and not _menu_open:   # Claude, 2026-12-09: the character screen takes it all
+		var was := true
+		var used: bool = sheet.handle_input(e)
+		if was and not sheet.open:
+			save_game()
+		return used
 	if _menu_open:
 		var n := _menu.size()
 		if e is InputEventKey and e.pressed:
@@ -1032,8 +1051,11 @@ func handle_input(e: InputEvent) -> bool:
 		if e.keycode == KEY_P:
 			stats_menu()
 			return true
-		if e.keycode == KEY_I:
-			loot.bag_menu()
+		if e.keycode == KEY_I or e.keycode == KEY_B:
+			bag_screen()
+			return true
+		if e.keycode == KEY_F1:
+			sheet.show("help")
 			return true
 		if e.keycode == KEY_O and main.society != null:   # Claude, 2026-12-07: who walks with you
 			main.society.party_menu()
@@ -1052,7 +1074,7 @@ func handle_input(e: InputEvent) -> bool:
 			stats_menu()
 			return true
 		if e.button_index == JOY_BUTTON_DPAD_RIGHT:
-			loot.bag_menu()
+			bag_screen()
 			return true
 	return false
 
@@ -1079,7 +1101,7 @@ func _draw_hud() -> void:
 		c.draw_string(f, Vector2(x, y + 40), "blade +%d   armour +%d" % [blade, armour], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.82, 0.8))
 	if combat.points > 0:                            # Claude, 2026-12-07: points waiting to be spent
 		var pa := 0.65 + 0.35 * sin(Time.get_ticks_msec() / 180.0)
-		c.draw_string(f, Vector2(x, y + 58), "+%d stat points   P" % combat.points, HORIZONTAL_ALIGNMENT_LEFT, -1, 15,
+		c.draw_string(f, Vector2(x, y + 58), "+%d stat points   press P" % combat.points, HORIZONTAL_ALIGNMENT_LEFT, -1, 15,
 			Color(1.0, 0.85, 0.35, pa))
 	# the bounty tracker, under the map
 	var tx := vp.x - 330.0
@@ -1102,7 +1124,7 @@ func _draw_hud() -> void:
 		ty += 17.0 if tight else 20.0
 		c.draw_string(f, Vector2(tx, ty), _progress(b), HORIZONTAL_ALIGNMENT_RIGHT, 316, 13 if tight else 15, Color(0.8, 0.85, 0.95))
 		ty += 21.0 if tight else 26.0
-	c.draw_string(f, Vector2(tx, ty), "Tab journal    T travel    O party", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
+	c.draw_string(f, Vector2(tx, ty), "I bag   P hero   O party   Tab journal   T travel   F1 help", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
 	if not main.indoors():
 		_draw_arrow(c, f, vp)
 	if _banner_t > 0.0:
@@ -1113,6 +1135,8 @@ func _draw_hud() -> void:
 		_draw_menu(c, f, vp)
 	elif _journal:
 		_draw_journal(c, f, vp)
+	elif sheet != null and sheet.open:
+		sheet.draw(c, f, vp)
 
 
 func _progress(b: Dictionary) -> String:

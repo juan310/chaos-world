@@ -12,7 +12,12 @@ extends RefCounted
 const RARITY := ["Common", "Magic", "Rare", "Epic", "Legendary"]
 const RCOL := [Color(0.9, 0.88, 0.84), Color(0.45, 0.68, 1.0), Color(1.0, 0.85, 0.3), Color(0.82, 0.45, 1.0), Color(1.0, 0.55, 0.15)]
 const RMULT := [1.0, 1.3, 1.65, 2.1, 2.7]
-const BAG_MAX := 24
+const BAG_MAX := 40                   # Claude, 2026-12-09: places in the bag (8 x 5); what you can carry is by WEIGHT
+## Claude, 2026-12-09: every piece weighs something; the bag holds CARRY_BASE, +10 for each point of Pack, +1 for each
+## point of Might. Worn pieces weigh nothing. A piece too heavy to pick up is sold on the spot, as a full bag did.
+const CARRY_BASE := 60.0
+const WEIGHT := {"weapon": 4.0, "armour": 6.0, "charm": 1.0}
+const HEAVY := {"mace": 2.0, "glaive": 2.0, "axe": 1.0, "warpick": 1.0, "plate": 3.0, "cuirass": 2.0, "hauberk": 1.0}
 const SLOTS := ["weapon", "armour", "charm"]
 const MAIN := {"weapon": "dmg", "armour": "hp", "charm": "crit"}
 const EXTRA := ["critx", "harm", "ember", "gold", "dmg", "crit", "hp"]
@@ -130,11 +135,37 @@ func describe(it: Dictionary) -> String:
 
 
 func label(it: Dictionary) -> String:
-	return "%s  Lv %d  -  %s" % [it["name"], int(it["lv"]), describe(it)]
+	return "%s  Lv %d  -  %s  (wt %d)" % [it["name"], int(it["lv"]), describe(it), int(weight(it))]
 
 
 func colour(it: Dictionary) -> Color:
 	return RCOL[clampi(int(it.get("r", 0)), 0, 4)]
+
+
+# ------------------------------------------------------------------------------------------------ weight
+func weight(it: Dictionary) -> float:
+	var w: float = WEIGHT.get(str(it.get("slot", "")), 2.0)
+	var n := str(it.get("name", "")).to_lower()
+	for k in HEAVY:
+		if n.find(k) >= 0:
+			w += float(HEAVY[k])
+			break
+	return w
+
+
+func carried() -> float:
+	var w := 0.5 * float(play.potions) if play != null else 0.0
+	for it in bag:
+		w += weight(it)
+	return w
+
+
+func carry_max() -> float:
+	return CARRY_BASE + 10.0 * float(combat.stats.get("pack", 0)) + float(combat.stats.get("might", 0))
+
+
+func fits(it: Dictionary) -> bool:
+	return bag.size() < BAG_MAX and carried() + weight(it) <= carry_max() + 0.001
 
 
 # ------------------------------------------------------------------------------------------------ finding them
@@ -158,16 +189,16 @@ func give(it: Dictionary, at: Vector2) -> void:
 	if int(it["r"]) >= 3:
 		combat.trauma = minf(1.0, combat.trauma + 0.2)
 	found += 1
-	if bag.size() >= BAG_MAX:                       # a full bag sells its plainest piece on the spot
+	if not fits(it) and not bag.is_empty():         # too heavy (or no room): the plainest piece is sold on the spot
 		var low := 0
 		for i in bag.size():
 			if int(bag[i]["value"]) < int(bag[low]["value"]):
 				low = i
-		if int(bag[low]["value"]) < int(it["value"]):
+		if int(bag[low]["value"]) < int(it["value"]) and carried() - weight(bag[low]) + weight(it) <= carry_max() + 0.001:
 			var sold: Dictionary = bag[low]
 			bag.remove_at(low)
 			play.gold += int(sold["value"])
-			play._say("Bag full - left %s behind for %d gold." % [sold["name"], int(sold["value"])])
+			play._say("Too heavy to carry more - left %s behind for %d gold.   (Pack raises what you can carry: P)" % [sold["name"], int(sold["value"])])
 		else:
 			play.gold += int(it["value"])
 			combat.number(at + Vector2(0, -70), "%s (+%d gold)" % [it["name"], int(it["value"])], col, false)
@@ -229,7 +260,7 @@ func bag_menu(at_market := "") -> void:
 	if opts.is_empty():
 		opts.append(["empty - foes drop gear, and markets sell it", 0, false, "none", null])
 	opts.append(["Close", 0, true, "leave", null])
-	play._open("Bag  %d / %d%s" % [bag.size(), BAG_MAX, ("   ·   " + at_market) if at_market != "" else ""], opts)
+	play._open("Bag  -  carrying %d / %d%s" % [int(ceilf(carried())), int(carry_max()), ("   ·   " + at_market) if at_market != "" else ""], opts)
 
 
 func _compare(it: Dictionary) -> String:
@@ -303,7 +334,7 @@ func market_menu(market: String, lv: int) -> void:
 	opts.append(["Sell or look at what you carry...", 0, true, "call", bag_menu.bind(market)])
 	for it in _stock_for(market, lv):
 		var price := int(it["value"]) * 3
-		opts.append(["Buy  " + label(it), price, bag.size() < BAG_MAX, "call", _buy.bind(market, lv, it), null, colour(it)])
+		opts.append(["Buy  " + label(it), price, fits(it), "call", _buy.bind(market, lv, it), null, colour(it)])
 	opts.append(["Buy a healing potion", play.POTION_COST, play.potions < play.potion_max, "potion", null])
 	opts.append(["Leave", 0, true, "leave", null])
 	play._open("%s market   (gear of level %d)" % [market, lv], opts)

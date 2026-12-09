@@ -22,12 +22,13 @@ const SKILLS := {"cleave": [30.0, 3.5, "Cleave", "Q"], "charge": [25.0, 4.5, "Ch
 const SKILL_ORDER := ["cleave", "charge", "firebolt", "wave", "sunflare"]
 ## Claude, 2026-12-07: stat points. Every level brings POINTS_PER_LEVEL to spend (P, or Stats on a phone):
 const POINTS_PER_LEVEL := 3
-const STATS := ["might", "vigor", "agility", "spirit"]
+const STATS := ["might", "vigor", "agility", "spirit", "pack"]
 const STAT_INFO := {
 	"might": ["Might", "+3% damage, +2% critical damage"],
 	"vigor": ["Vigor", "+9 health, mend faster"],
 	"agility": ["Agility", "+0.6% critical chance, quicker dash"],
 	"spirit": ["Spirit", "+3% Ember, +2% skill damage, -1% cooldowns"],
+	"pack": ["Pack", "+10 carry weight (the bag holds more)"],     # Claude, 2026-12-09: Sir's weight limit
 }
 const CRIT_BASE := 0.05
 const CRITX_BASE := 1.6
@@ -65,7 +66,7 @@ var soc_xp := 1.0                     # Claude, 2026-12-07: guilds, meals, a nig
 var soc_dmg := 0.0
 var soc_harm := 1.0
 var soc_crit := 0.0
-var stats := {"might": 0, "vigor": 0, "agility": 0, "spirit": 0}
+var stats := {"might": 0, "vigor": 0, "agility": 0, "spirit": 0, "pack": 0}
 var points := 0                       # stat points not spent yet
 var xp_mult := 1.0                    # Claude, 2026-12-07: the Watchtower on your land (base.gd)
 var home_dmg := 0.0                   # Claude, 2026-12-07: the Hall of Trophies (base.gd)

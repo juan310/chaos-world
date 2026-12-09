@@ -61,6 +61,16 @@ static func kind_of(item_name: String) -> String:
 	return "sword"
 
 
+## the picture of a weapon (the bag draws it)
+static func icon(k: String, r: int) -> Texture2D:
+	var kk := k if k in KINDS else "sword"
+	var key := "%s%d" % [kk, clampi(r, 0, 4)]
+	if not _cache.has(key):
+		var res := _paint(kk, clampi(r, 0, 4))
+		_cache[key] = [ImageTexture.create_from_image(res[0]), float(res[1])]
+	return _cache[key][0]
+
+
 func set_look(k: String, r: int) -> void:
 	kind = k if k in KINDS else "sword"
 	rarity = clampi(r, 0, 4)

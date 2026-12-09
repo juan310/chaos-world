@@ -165,7 +165,7 @@ func _press(id: String) -> void:
 		"stats":
 			play.stats_menu()
 		"bag":
-			play.loot.bag_menu()
+			play.bag_screen()
 		"party":
 			if main.society != null:
 				main.society.party_menu()
