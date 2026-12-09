@@ -2,6 +2,28 @@
 
 Everything below is committed on `claude/new-session-xoe3g1`. On the PC, run `Tools\sync.ps1` first.
 
+## The SightForge wolf as the mount, the run's foot track, the animation kit (2026-12-09, evening)
+- The owner asked: replace the Briarhound with the wolf made in SightForge (as big, with the saddle and blade), fix the
+  hunter's run (legs open to the sides), and save the animations so other characters can use them.
+- Wolf: `Tools/rig_wolf_mount.py` (Blender) takes `SourceArt/Wolf/forge_rigged.blend` (copied from SightForge's Forge
+  job creature_Wolf_20261130_125859; SightForge's folder is not touched), keeps its rig and skin, renames the bones to
+  the hound's, adds `root` and `saddle`, fits tack (blanket, seat, girth, stirrups, saddlebags: `WolfTack`) and the
+  crescent blade in the jaws (`WolfBlade`), each with its own texture, bakes the mount clips from the kit and exports
+  `Models/Wolf.fbx` (not in git). Pictures: `Captures/Wolf`. In the game `HoundCompanion.Model` takes the wolf first,
+  2.27 m to the ear tips (as long as the Briarhound, 3.3 m), the Briarhound's Size for reach and collision; the name
+  stays "Briarhound". Proving checks its tack and blade textures, the blade at the head, the seat height.
+- Run: gaits keep a foot track (`moves.gait(track=)`, `retarget TRACK_MIN`, MotionBricks `TRACKED`). Measured from
+  behind: sprint feet 46 -> 20 cm apart, backwards walk 53 -> 26, strafe 41 -> 26. Installed as clip packs
+  (`Models/Hunter_*_Slim_Clips.fbx`: Hunt_Sprint, Gait_Sprint, Walking_Backwards, both strafes) because rebuilding the
+  hunters whole fails the body gate on the older 10/28 regressions (Katana_Iai, SnS_Rush_2); both hunters pass the gate
+  wearing the packs. Proving: "sprinting, the feet land under the hips" (mean under 30 cm).
+- Kit: `Docs/ANIMATION_KIT.md`; `Tools/anim_kit/quadruped.py` (four legs by bone roles), `Tools/slim/clip_pack.py`
+  (packs), `Tools/anim_kit/save_library.ps1` (writes `AnimLibrary/` and `Docs/Assets/anim-library.json`).
+- State when this was written: the wolf, packs and code are on the PC (synced to 675f9a2) and a Unity build was running
+  (first import of Wolf.fbx; FHModelImport version 5 re-imports the models). The PC then stopped answering, so the
+  build result, `save_library.ps1` and the Proving run are still to do. Next: `Tools\unity.ps1 FHBuild.Build build`,
+  look for `FH_CLIPPACK` and `FH_HOUND` in the log, `Tools\verify_proving.ps1`, look at the wolf in the close-ups.
+
 ## Body weight from the owner's knight clip (2026-12-09)
 - In the hunt combat the hunter has momentum, slides to a stop, turns in arcs, pivots with a skid, leans into turns,
   rolls with a burst that fades and runs on, the camera trails and leads, and a finishing blow throws the monster back.
