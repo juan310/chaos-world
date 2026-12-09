@@ -164,6 +164,8 @@ The weight is now in the Unity framework's hunt combat (the Proving Grounds and 
 | Lean | The spine leans into turns, forward when speeding up and back on a pivot. Hair and the bow string follow after it. | Up to ±10° roll; −9° to 6° pitch |
 | Roll | Bursts out and fades, then runs on into the jog without a stop | 10.3 m/s at the start, 4.0 at the end; 2.5 m/s carried; 3.1 m |
 | Roll animation | Plays the clip's crouch, dive, shoulder tumble and rise. Before, the 0.42 s roll ended inside the clip's run-up and never tumbled; the original code did this too. | Plays 36% to 86% of the 3D roll clip, fitted into the roll's 0.42 s |
+| Only rolls tumble | Added later the same day. The first version also gave the lance's forward hop and the bow's forward sidestep the roll's dive and tumble. Now they step again. | A forward lance hop starts its clip at 0.00 (checked) |
+| Side and back rolls | Measured in the game, not changed. The side-roll clips are 0.53 s side jumps that play whole in the 0.42 s roll; the back clip's dip is in the part played. | Side roll played 0.00 to 1.03 of its clip, still facing the target (checked) |
 | Camera | Trails the hunter slightly and leads toward where it is running (no lead while aiming or locked on) | 0.16 s trail; lead 0.22 × speed, at most 1 m |
 | Finisher | The killing blow freezes longer, then throws the monster back | Freeze at least 0.12 s; shake 0.4; the troll is thrown 0.9 m |
 
@@ -184,7 +186,15 @@ The weight is now in the Unity framework's hunt combat (the Proving Grounds and 
 
 **What I looked at:** the frames of each move and the snaps m01 (an arc turn leaning in), m02 (the pivot leaning back) and m03 (the roll mid-tumble). The pivot plants, leans back, turns and runs off. The roll now crouches, dives, tumbles over the shoulder and comes up running.
 
+**Side and back rolls (later the same day):** I had the game sample the hips' height through each roll clip.
+- The side clips never go down: their lowest is 82–86% of standing height, then they rise to 148% in a jump. They are 0.53 s long, so the roll already plays all of each one.
+- The back clip (0.97 s) dips to 70% about a quarter of the way in, which is inside the part played.
+- The same rule can't place the forward roll's launch. The hips rise to 129% in the dive before dropping to 19% in the tumble, so the rule found 0.56 where I picked 0.36 by eye. The forward roll keeps the by-eye window, and the measuring code was taken out again.
+- In the side-roll pictures, the hunter crouches and pushes off sideways, then lands to the right, still facing the monster.
+- Final Proving run: 244 checks, 9 failures. These are the 8 older ones plus the flaky tracer arrows (5 of 6 hit). Both new checks pass. Pushed as 6726d6a.
+
 **Still to do:**
-- The side rolls and the back-step use their own clips, which I haven't measured.
 - In the side-view film, the camera's 0.16 s trail lets the hunter reach the screen edge at the roll's top speed.
-- Pushed to the framework branch `claude/new-session-xoe3g1` as commit fbca2e6, with notes in WEAPONS.md, CHECKLIST.md and RESUME.md. On the PC the source clone still holds the same changes uncommitted, so discard them before `Tools\sync.ps1`.
+- The attacks' wind-up and step-in, taken from the clip.
+
+**Where it is:** the framework branch `claude/new-session-xoe3g1`, commits fbca2e6 (the weight) and 6726d6a (only rolls tumble, the side and back rolls measured), with notes in WEAPONS.md, CHECKLIST.md and RESUME.md. The PC is synced to 6726d6a.
