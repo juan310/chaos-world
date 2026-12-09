@@ -116,7 +116,7 @@ index 157d86d..5e8b0b7 100644
              GamePad.Rumble(rumble * .7f, rumble, stop + .08f);
          }
 diff --git a/FolkloreHunter-RPG-Framework/Assets/Framework/Game/HunterController.cs b/FolkloreHunter-RPG-Framework/Assets/Framework/Game/HunterController.cs
-index a6173fa..91f3fcc 100644
+index a6173fa..ebc27bc 100644
 --- a/FolkloreHunter-RPG-Framework/Assets/Framework/Game/HunterController.cs
 +++ b/FolkloreHunter-RPG-Framework/Assets/Framework/Game/HunterController.cs
 @@ -85,6 +85,27 @@ namespace FH.Game
@@ -330,7 +330,33 @@ index a6173fa..91f3fcc 100644
              CancelActions(); knock = Vector3.zero;
              dodgeDir = dir.sqrMagnitude > .1f ? dir.normalized : (keepFacing ? -transform.forward : transform.forward);
              string clip = "Dodge_Forward";
-@@ -889,6 +1004,7 @@ namespace FH.Game
+@@ -547,10 +662,24 @@ namespace FH.Game
+             evadeStartAt = Time.time;
+             invulnFrom = Time.time + .03f;
+             invulnUntil = invulnFrom + (iframes >= 0 ? iframes : Stats[Stat.DodgeWindow]);
+-            Anim.Play(clipOverride != null && Anim.Has(clipOverride) ? clipOverride : clip, false, clipSpeed, true, .05f);
++            string play = clipOverride != null && Anim.Has(clipOverride) ? clipOverride : clip;
++            // Claude, 2026-12-09: the hunters' forward roll clip runs up for over a third of its length before it dives, so
++            // the hunt's short roll ended in the run-up and never tumbled. Play it from the crouch before the launch to the
++            // rise, fitted into the roll's time: load, dive, tumble, up (the knight clip's roll).
++            var rs = HuntStyle && play == "Dodge_Forward" ? Anim.State(play) : null;
++            if (rs != null && rs.length > 1f)
++            {
++                Anim.Play(play, false, Mathf.Clamp(rs.length * (RollClipTo - RollClipFrom) / time, .5f, 4f), true, .05f);
++                rs.time = rs.length * RollClipFrom;
++            }
++            else Anim.Play(play, false, clipSpeed, true, .05f);
+             return true;
+         }
+ 
++        /// <summary>The part of the forward roll clip the hunt's roll plays (normalized): from the crouch before the
++        /// launch to the hunter back on its feet (Claude Eyes pose frames of the Tripo hunters' roll, 2026-12-09).</summary>
++        public const float RollClipFrom = .36f, RollClipTo = .86f;
++
+         bool Begin(AttackDef a)
+         {
+             if (!Stamina.TrySpend(a.staminaCost)) { session.Hud?.Flash("Too tired to swing."); return false; }
+@@ -889,6 +1018,7 @@ namespace FH.Game
              transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0));
              Body.enabled = true;
              vertical = 0; LockTarget = null;
@@ -390,7 +416,7 @@ index e067d3a..35418c3 100644
          {
              if (!Ready) return;
 diff --git a/FolkloreHunter-RPG-Framework/Assets/Framework/Game/ProvingVerifier.cs b/FolkloreHunter-RPG-Framework/Assets/Framework/Game/ProvingVerifier.cs
-index fef5235..c783bdb 100644
+index fef5235..d8dc9a7 100644
 --- a/FolkloreHunter-RPG-Framework/Assets/Framework/Game/ProvingVerifier.cs
 +++ b/FolkloreHunter-RPG-Framework/Assets/Framework/Game/ProvingVerifier.cs
 @@ -645,6 +645,8 @@ namespace FH.Game
@@ -419,7 +445,7 @@ index fef5235..c783bdb 100644
              float drawn = Vector3.Distance(Flat(d0), Flat(H.transform.position)) / 1f;
              Check("weapon drawn, full stick still jogs (about 85 % pace for the sword)", drawn > HunterController.JogSpeed * .7f, drawn.ToString("0.00") + " m/s");
              yield return Wait(.3f);
-@@ -1212,6 +1218,86 @@ namespace FH.Game
+@@ -1212,6 +1218,98 @@ namespace FH.Game
              yield return UntilNeutral();
          }
  
@@ -491,13 +517,25 @@ index fef5235..c783bdb 100644
 +            Pad(PadButton.A, new Vector2(0, 1)); yield return Frames(2);
 +            float firstFrame = H.Velocity.magnitude;
 +            Hold(PadButton.None, new Vector2(0, 1));
-+            float lastRoll = 0;
-+            while (H.Dodging) { lastRoll = H.Velocity.magnitude; yield return null; }
++            float lastRoll = 0, clipFrom = -1, clipTo = -1; bool rollShot = false; float rollT0 = Time.time;
++            var rollState = H.Anim.State("Dodge_Forward");
++            while (H.Dodging)
++            {
++                lastRoll = H.Velocity.magnitude;
++                if (rollState != null && H.Anim.Current == rollState.name) { float nt = rollState.time / Mathf.Max(.01f, rollState.length); if (clipFrom < 0) clipFrom = nt; clipTo = nt; }
++                if (!rollShot && Time.time - rollT0 >= .2f) { rollShot = true; yield return Snap("m03-weight-roll"); }
++                yield return null;
++            }
 +            float after = H.LocoVelocity.magnitude;
 +            float rolled = Vector3.Distance(Flat(pr), Flat(H.transform.position));
 +            Check("weight: a roll bursts out and fades (fast first, slow last), then runs on into the jog without stopping",
 +                  F.LastEvade == EvadeKind.Roll && firstFrame > lastRoll * 1.6f && after > 1.5f && rolled > 2.4f,
 +                  F.LastEvade + ", " + firstFrame.ToString("0.0", ci) + " m/s at the start, " + lastRoll.ToString("0.0", ci) + " at the end, " + after.ToString("0.0", ci) + " m/s carried, " + rolled.ToString("0.00", ci) + " m");
++            // the roll is seen to roll: its clip goes from before the launch, through the dive and the tumble (about 0.45 to
++            // 0.75 of the hunters' clip, Claude Eyes pose frames) while the hunter is rolling
++            Check("weight: the roll shows its dive and tumble (the roll clip passes its launch and its tumble while rolling)",
++                  rollState != null && clipFrom >= 0 && clipFrom <= .45f && clipTo >= .75f,
++                  rollState == null ? "no Dodge_Forward clip" : "clip " + rollState.length.ToString("0.00", ci) + " s, played " + clipFrom.ToString("0.00", ci) + " to " + clipTo.ToString("0.00", ci) + " of it");
 +            Release(); yield return Wait(.8f);
 +            Note("weight: accel " + HunterController.JogAccel + "/" + HunterController.SprintAccel + " m/s2, braking " + HunterController.StopDecel + " (pivot " + HunterController.PivotDecel
 +                 + "), turn " + HunterController.TurnRate(0).ToString("0") + "/" + HunterController.TurnRate(jog).ToString("0") + "/" + HunterController.TurnRate(HunterController.SprintSpeed).ToString("0") + " deg/s (still/jog/sprint), camera trail " + CameraRig.HuntLag + " s");

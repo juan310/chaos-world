@@ -163,6 +163,7 @@ The weight is now in the Unity framework's hunt combat (the Proving Grounds and 
 | Pivot | Stick thrown back from a run: a skid with the body leaning back, then a turn and off the other way | Over 125° at above 60% of the jog; brakes at 18 m/s²; skid 0.34 m |
 | Lean | The spine leans into turns, forward when speeding up and back on a pivot. Hair and the bow string follow after it. | Up to ±10° roll; −9° to 6° pitch |
 | Roll | Bursts out and fades, then runs on into the jog without a stop | 10.3 m/s at the start, 4.0 at the end; 2.5 m/s carried; 3.1 m |
+| Roll animation | Plays the clip's crouch, dive, shoulder tumble and rise. Before, the 0.42 s roll ended inside the clip's run-up and never tumbled; the original code did this too. | Plays 36% to 86% of the 3D roll clip, fitted into the roll's 0.42 s |
 | Camera | Trails the hunter slightly and leads toward where it is running (no lead while aiming or locked on) | 0.16 s trail; lead 0.22 × speed, at most 1 m |
 | Finisher | The killing blow freezes longer, then throws the monster back | Freeze at least 0.12 s; shake 0.4; the troll is thrown 0.9 m |
 
