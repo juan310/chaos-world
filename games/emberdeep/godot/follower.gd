@@ -11,6 +11,9 @@ var world: Node
 var sprite_name := "pip"
 var side := -1.0                      # -1 keeps to the hero's left, 1 to the right
 var _spr: Sprite2D
+const Walk = preload("res://walk.gd")     # Claude, 2026-12-09: real walk frames
+var _stand: AtlasTexture
+var _wf: Array = []                   # [contact, step, contact, step, standing]
 var _stuck_t := 0.0
 var _path := PackedVector2Array()
 var _pi := 0
@@ -31,7 +34,7 @@ func _init() -> void:
 	accel_time = 0.09
 	decel_time = 0.07
 	foot_radius = 6.0
-	stride = 28.0
+	stride = 66.0                         # Claude, 2026-12-09: a walk cycle every 66 px (it was 28: a flurry of hops)
 
 
 func _ready() -> void:
@@ -55,6 +58,8 @@ func _ready() -> void:
 	_spr.texture = at
 	_spr.centered = false
 	visual.add_child(_spr)
+	_stand = at
+	_wf = Walk.frames(at.atlas, Rect2i(r[0], r[1], r[2], r[3]), Walk.mode_for(sprite_name))
 
 
 ## Claude, 2026-12-07: a companion from society.gd takes this slot: their face and their way of fighting
@@ -66,7 +71,8 @@ func set_companion(id: String, how: String) -> void:
 	if _spr == null or _meta.is_empty() or not _meta.has(id):
 		return
 	var r: Array = _meta[id]
-	(_spr.texture as AtlasTexture).region = Rect2(r[0], r[1], r[2], r[3])
+	_stand.region = Rect2(r[0], r[1], r[2], r[3])
+	_wf = Walk.frames(_stand.atlas, Rect2i(r[0], r[1], r[2], r[3]), Walk.mode_for(id))
 	_foe = null
 
 
@@ -207,8 +213,9 @@ func _jump_to(spot: Vector2) -> void:
 func _draw_pose() -> void:
 	if _spr == null:
 		return
-	var sz := _spr.texture.get_size()
-	var bob := -2.0 if moving and (anim_frame == 1 or anim_frame == 3) else 0.0
+	var sz := _stand.get_size()
+	var bob := 0.0                               # Claude, 2026-12-09: the feet step instead of the whole body hopping
+	_spr.texture = _wf[anim_frame % 4] if moving and _wf.size() >= 4 else _stand
 	_spr.flip_h = facing >= 3 and facing <= 5
 	var lunge := Vector2.ZERO
 	if _swing_t > 0.0:

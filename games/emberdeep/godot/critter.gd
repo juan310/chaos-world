@@ -58,6 +58,10 @@ var world: Node
 var hero: Node2D
 var combat
 var kind := "rat"
+const Walk = preload("res://walk.gd")
+var _stand: Texture2D
+var _wf: Array = []
+var _step_rate := 7.0
 var skin := ""                       # Claude, 2026-12-07: another picture for a named foe (story.gd: Morrow, the Regent)
 var level := 1
 var home := Vector2.ZERO
@@ -153,6 +157,10 @@ func setup(sheet: Texture2D, meta: Dictionary) -> void:
 	_spr.texture = at
 	_spr.centered = false
 	_spr.position = Vector2(-r[2] * 0.5, -r[3] + 2.0 - (22.0 if _fly else 0.0)).round()
+	_stand = at                                  # Claude, 2026-12-09: walk frames (flyers keep their drift)
+	if not _fly:
+		_wf = Walk.frames(sheet, Rect2i(r[0], r[1], r[2], r[3]), Walk.mode_for(kind))
+		_step_rate = clampf(float(K.get("speed", 60)) / 9.0, 5.0, 10.0)
 	var sha := Shader.new()
 	sha.code = FLASH_SHADER
 	_mat = ShaderMaterial.new()
@@ -808,8 +816,11 @@ func _pose() -> void:
 	oy -= _hop
 	if _fly:
 		oy += -22.0 + sin(_t * 6.0) * 3.0
-	elif walking:
-		oy += -2.0 if fmod(_t * 8.0, 2.0) < 1.0 else 0.0
+	var tex: Texture2D = _stand                  # Claude, 2026-12-09: walking is stepping feet, not a hop
+	if walking and not _fly and _wf.size() >= 4:
+		tex = _wf[int(_t * _step_rate * (1.0 if state == "chase" else 0.7)) % 4]
+	if _spr.texture != tex:
+		_spr.texture = tex
 	var sx := 1.0
 	var sy := 1.0
 	var ox := 0.0

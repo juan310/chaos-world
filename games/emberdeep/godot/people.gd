@@ -763,7 +763,10 @@ class Person extends Node2D:
 	var speed := 30.0
 	var down := false
 	var foe = null
+	const Walk = preload("res://walk.gd")
 	var _spr: Sprite2D
+	var _stand: Texture2D
+	var _wf: Array = []
 	var _tag: Label
 	var _flash := 0.0
 	var _down_t := 0.0
@@ -796,6 +799,8 @@ class Person extends Node2D:
 		_spr.centered = false
 		_spr.position = Vector2(-r[2] * 0.5, -r[3] + 2.0).round()
 		add_child(_spr)
+		_stand = at                                # Claude, 2026-12-09: walk frames, so townsfolk and guards step
+		_wf = Walk.frames(sheet, Rect2i(r[0], r[1], r[2], r[3]), "fb")
 		_tag = Label.new()
 		_tag.text = str(P.ROLES[role][0]) if P.ROLES.has(role) else ("Royal guard" if role == "royal" else "Guard")
 		_tag.add_theme_font_size_override("font_size", 22)
@@ -973,6 +978,9 @@ class Person extends Node2D:
 
 	func _pose() -> void:
 		var oy := -_h + 2.0
-		if _moving:
-			oy += -2.0 if fmod(_t * 7.0, 2.0) < 1.0 else 0.0
+		var tex: Texture2D = _stand                # Claude, 2026-12-09: stepping feet instead of a hop
+		if _moving and not down and _wf.size() >= 4:
+			tex = _wf[int(_t * clampf(speed / 6.0, 4.0, 9.0)) % 4]
+		if _spr.texture != tex:
+			_spr.texture = tex
 		_spr.position = Vector2(-_spr.texture.get_size().x * 0.5, oy).round()

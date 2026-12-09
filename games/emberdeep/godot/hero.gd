@@ -18,6 +18,8 @@ extends "res://sf_mover.gd"
 signal dashed
 
 const SHEET := "res://assets/sprites.png"
+const Walk = preload("res://walk.gd")     # Claude, 2026-12-09: real walk frames (the feet step; nobody hops)
+const Blade = preload("res://blade.gd")   # Claude, 2026-12-09: the weapon in the hand
 const DASH_SPEED := 560.0
 const DASH_TIME := 0.2
 const DASH_IFRAMES := 0.7
@@ -58,6 +60,7 @@ var lantern := true
 var freeze_t := 0.0                   # hit-stop: the hero holds still for a few frames when a blow lands
 var autopilot := false                # film: a script presses the buttons
 var _frames := {}
+var _walk := {}                       # Claude, 2026-12-09: view -> [contact, step, contact, step, standing]
 var _spr: Sprite2D
 var _shadow: Polygon2D
 var _dash_t := 0.0
@@ -94,6 +97,11 @@ var _red_t := 0.0
 var _sweep := 1.0
 var _no_ember_t := 0.0
 var chill_t := 0.0                    # chilled (a frost gust): slower for a while
+var _blade                            # Claude, 2026-12-09: the weapon in the hand (blade.gd)
+var _blade_ang := 0.92
+var _blade_hand := Vector2(-9, -19)
+var _dt := 0.016
+var _show_off := Vector2.ZERO
 
 
 func _init() -> void:
@@ -102,8 +110,8 @@ func _init() -> void:
 	accel_time = 0.07
 	decel_time = 0.055
 	foot_radius = 7.0
-	stride = 30.0
-	cycle_frames = 4
+	stride = 74.0                         # Claude, 2026-12-09: one walk cycle (two steps) every 74 px: about 2 a second,
+	cycle_frames = 4                      # 3 at a run (it was 30: eleven hops a second)
 
 
 func _ready() -> void:
@@ -116,6 +124,7 @@ func _ready() -> void:
 		at.atlas = tex
 		at.region = Rect2(r[0], r[1], r[2], r[3])
 		_frames[k] = at
+		_walk[k] = Walk.frames(tex, Rect2i(r[0], r[1], r[2], r[3]), "side" if k == "hero_side" else "fb")
 	_shadow = Polygon2D.new()
 	var pts := PackedVector2Array()
 	for i in 20:
@@ -127,7 +136,19 @@ func _ready() -> void:
 	_spr = Sprite2D.new()
 	_spr.centered = false
 	visual.add_child(_spr)
+	_blade = Blade.new()
+	visual.add_child(_blade)
 	_show()
+
+
+## Claude, 2026-12-09: the weapon the hero wears (loot.gd calls this): its shape and its rarity's colour
+func set_weapon(it: Dictionary) -> void:
+	if _blade == null:
+		return
+	if it.is_empty():
+		_blade.set_look("sword", 0)
+	else:
+		_blade.set_look(Blade.kind_of(str(it.get("name", ""))), int(it.get("r", 0)))
 
 
 # ------------------------------------------------------------------------------------------------ the buttons
@@ -192,6 +213,7 @@ func hurt(from: Vector2) -> void:
 
 # ------------------------------------------------------------------------------------------------ every frame
 func step(delta: float) -> void:
+	_dt = delta
 	_red_t = maxf(0.0, _red_t - delta)
 	chill_t = maxf(0.0, chill_t - delta)
 	_no_ember_t = maxf(0.0, _no_ember_t - delta)
@@ -329,10 +351,13 @@ func _begin(id: String, aim: Vector2) -> void:
 		invulnerable = true
 		combat.bloom(global_position + Vector2(0, -26), 70.0, Color(1.0, 0.85, 0.4), _s)
 		combat.burst(global_position + Vector2(0, -10), Color(1.0, 0.8, 0.35), 26, 40.0, true)
+		combat.rays(global_position + Vector2(0, -40), 9, 60.0, Color(1.0, 0.85, 0.4), _s)        # Claude, 2026-12-09: gathering
 	elif id == "wave":
 		combat.bloom(global_position + Vector2(0, -24), 40.0, FIRE, _s + 0.1)
+		combat.sparks(global_position + Vector2(0, -50), Vector2.UP, FIRE, 10, 0.7)               # Claude, 2026-12-09
 	elif id == "firebolt":
 		combat.bloom(global_position + Vector2(0, -26) + _aim * 14.0, 18.0, FIRE, _s + 0.05)
+		combat.sparks(global_position + Vector2(0, -26) + _aim * 30.0, _aim, Color(1.0, 0.8, 0.4), 6, 0.6)   # Claude, 2026-12-09
 
 
 func _end_act() -> void:
@@ -433,9 +458,15 @@ func _on_blow(center: Vector2) -> void:
 			combat.slash(center, _aim, reach * 0.4, reach, 350.0, BLADE, 0.3, _sweep)
 			combat.slash(center, -_aim, reach * 0.55, reach * 0.85, 300.0, Color(1.0, 0.8, 0.5, 0.7), 0.22, -_sweep)
 			combat.ring(global_position, reach, Color(1.0, 0.92, 0.75), 0.28, 4.0, 0.4)
+			combat.ring(global_position, reach * 1.25, Color(0.75, 0.7, 0.62, 0.7), 0.45, 9.0, 0.5)   # Claude, 2026-12-09: dust thrown wide
+			for i in 4:
+				var av := _aim.rotated(TAU * i / 4.0 + 0.4)
+				combat.sparks(center + Vector2(av.x, av.y * 0.62) * reach * 0.9, av, Color(1.0, 0.9, 0.6), 5, 0.8)
 		"charge":
 			combat.bloom(center, 40.0, Color(0.7, 0.9, 1.0), 0.3)
 			combat.sparks(global_position, -_aim, Color(0.8, 0.9, 1.0), 12, 1.2)
+			combat.streaks(global_position, _aim, 90.0, Color(0.7, 0.9, 1.0), 9)                    # Claude, 2026-12-09
+			combat.ring(global_position, 46.0, Color(0.7, 0.9, 1.0), 0.25, 5.0, 0.3)
 		"firebolt":
 			combat.bolt(center + _aim * 16.0, _aim, 520.0, 0.0, true, FIRE, {"mult": _ad["m"], "kb": _ad["kb"], "stop": _ad["stop"],
 				"burn": 0.3, "fire": true, "poise": POISE["firebolt"], "skill": true})
@@ -445,6 +476,10 @@ func _on_blow(center: Vector2) -> void:
 			combat.ring(global_position, reach * 0.8, Color(1.0, 0.85, 0.45), 0.32, 5.0, 0.15)
 			combat.burst(global_position, FIRE, 30, reach * 0.5, true)
 			combat.trauma = minf(1.0, combat.trauma + 0.2)
+			combat.flames(global_position, reach, 18, FIRE, 0.5)                                   # Claude, 2026-12-09: a wall of
+			combat.flames(global_position, reach * 0.6, 10, Color(1.0, 0.8, 0.35), 0.38, 0.1)      # fire rolling out, the
+			combat.scorch(global_position, reach * 0.8, 3.0)                                       # ground left burnt
+			combat.bloom(global_position + Vector2(0, -6), reach * 0.9, Color(1.0, 0.45, 0.12), 0.35)
 		"sunflare":
 			combat.melt(global_position, reach)
 			combat.screen_flash(Color(1.0, 0.85, 0.55, 0.28), 0.35)
@@ -453,6 +488,11 @@ func _on_blow(center: Vector2) -> void:
 			combat.bloom(global_position + Vector2(0, -20), reach * 0.7, Color(0.75, 0.5, 0.2), 0.5)
 			combat.burst(global_position, Color(1.0, 0.85, 0.4), 60, reach * 0.7, true)
 			combat._world_stop(0.17)
+			combat.pillar(global_position, 70.0, 420.0, Color(1.0, 0.85, 0.45), 0.9)                # Claude, 2026-12-09: the sun
+			combat.rays(global_position + Vector2(0, -20), 16, reach * 1.15, Color(1.0, 0.8, 0.35), 0.9)   # comes down
+			combat.flames(global_position, reach * 0.9, 22, Color(1.0, 0.75, 0.3), 0.7)
+			combat.ring(global_position, reach * 1.3, Color(1.0, 0.6, 0.25, 0.8), 0.8, 6.0, 0.2)
+			combat.scorch(global_position, reach * 0.6, 4.0)
 
 
 func _charge_glow(delta: float) -> void:
@@ -519,7 +559,8 @@ func _show() -> void:
 		return
 	var k := _pick()
 	var t: AtlasTexture = _frames[k]
-	_spr.texture = t
+	var stepping := moving and _dash_t <= 0.0 and act == "" and _hurt_t <= 0.0
+	_spr.texture = _walk[k][anim_frame % 4] if stepping else t   # Claude, 2026-12-09: the feet step
 	_spr.flip_h = facing == 4 or facing == 3 or facing == 5
 	if k == "hero_side":
 		_spr.flip_h = facing == 4
@@ -528,10 +569,6 @@ func _show() -> void:
 	var squash := 1.0
 	var off := Vector2.ZERO
 	var rot := 0.0
-	if moving and _dash_t <= 0.0 and act == "":
-		var f := anim_frame
-		bob = -2.0 if (f == 1 or f == 3) else 0.0
-		squash = 1.03 if (f == 1 or f == 3) else 0.98
 	if _dash_t > 0.0:
 		squash = 0.92
 	var side := signf(_aim.x) if absf(_aim.x) > 0.2 else 0.0
@@ -558,6 +595,7 @@ func _show() -> void:
 		off = Vector2(randf_range(-1, 1), 0) * (1.0 if heavy_t >= HEAVY_T2 else 0.0)
 	if _hurt_t > 0.0:
 		off += Vector2(randf_range(-2, 2), 0)
+	_show_off = off
 	_spr.scale = Vector2(1.0 / squash, squash)
 	_spr.position = (Vector2(-sz.x * 0.5 / squash, -sz.y * squash + 2.0 + bob) + off).round()
 	_spr.rotation = rot if act != "" else (deg_to_rad(_lean * 3.0) if moving else 0.0)
@@ -572,6 +610,108 @@ func _show() -> void:
 		_spr.modulate = Color(1.0 + 0.45 * g, 1.0 + 0.2 * g, 1.0, 1.0)
 	else:
 		_spr.modulate = Color.WHITE
+	_pose_blade(k)
+
+
+## Claude, 2026-12-09: the weapon follows every move. At rest it hangs in the hand; a blow cocks it back in the
+## wind-up, sweeps it through the same arc the slash paints, and lets it follow through; a thrust drives it along
+## the aim; a spell is cast through it (raised, then driven into the ground for the Flame Wave).
+func _pose_blade(view: String) -> void:
+	if _blade == null:
+		return
+	var c := Vector2(0, -24)
+	var ang := 0.0
+	var hand := c
+	var snap := true
+	var flare_col := Color.WHITE
+	var flare := 0.0
+	var aa := _aim.angle()
+	if act != "":
+		var a: float = _ad["a"]
+		var half := deg_to_rad(minf(float(_ad["arc"]), 360.0)) * 0.5
+		var us := clampf(act_t / maxf(_s, 0.001), 0.0, 1.0)
+		var ua := clampf((act_t - _s) / maxf(a, 0.001), 0.0, 1.0)
+		var ur := clampf((act_t - _s - a) / maxf(float(_ad["r"]), 0.001), 0.0, 1.0)
+		match act:
+			"da", "charge":                          # a thrust
+				ang = aa
+				hand = c + _aim * (-5.0 * us if act_t < _s else lerpf(12.0, 16.0, ua) * (1.0 - 0.5 * ur))
+				if act == "charge":
+					flare_col = Color(0.7, 0.9, 1.0)
+					flare = 0.9 * (1.0 - ur)
+			"firebolt":                              # cast along the blade
+				ang = aa
+				hand = c + _aim * (4.0 + 6.0 * us - 3.0 * ur)
+				flare_col = FIRE
+				flare = us * (1.0 - ur)
+			"wave":                                  # raised, then driven into the ground
+				if act_t < _s:
+					ang = -PI * 0.5 + 0.15 * sin(act_t * 40.0)
+					hand = c + Vector2(0, -8.0 - 6.0 * us)
+				else:
+					ang = PI * 0.5
+					hand = c + Vector2(6.0 * (1.0 if _aim.x >= 0.0 else -1.0), 2.0)
+				flare_col = FIRE
+				flare = maxf(us, 1.0 - ur)
+			"sunflare":                              # held high
+				ang = -PI * 0.5 + (0.1 * sin(act_t * 46.0) if act_t < _s else 0.0)
+				hand = c + Vector2(0, -10.0 - 8.0 * us)
+				flare_col = Color(1.0, 0.9, 0.5)
+				flare = 0.4 + us
+			_:                                       # a swing through the slash's own arc
+				var back := -_sweep * (half + 0.5)
+				var fore := _sweep * half
+				var rel := 0.0
+				if act_t < _s:
+					rel = lerpf(-_sweep * half, back, us)
+				elif act_t < _s + a:                    # the blow lands with the blade on its mark (hit-stop holds this
+					rel = lerpf(-_sweep * half * 0.15, fore, 1.0 - (1.0 - ua) * (1.0 - ua))   # pose), then it carries through
+				else:
+					rel = fore + _sweep * 0.3 * (1.0 - (1.0 - ur) * (1.0 - ur))
+				ang = aa + rel
+				hand = c + Vector2.from_angle(ang) * (6.0 if act_t < _s else lerpf(11.0, 7.0, ur))
+				if act in ["h1", "h2", "a3"]:
+					flare_col = Color(1.0, 0.7, 0.35)
+					flare = (0.8 if act != "a3" else 0.45) * (1.0 - ur)
+	elif heavy_held:                                 # a charging blow: drawn back over the shoulder, glowing
+		var g := clampf(heavy_t / HEAVY_T2, 0.0, 1.0)
+		var av := _heavy_aim if _heavy_aim.length() > 0.1 else _facing_vec()
+		ang = av.angle() + _sweep * (PI * 0.6 + 0.35 * g) + (randf_range(-0.06, 0.06) if g >= 1.0 else 0.0)
+		hand = c + Vector2.from_angle(ang) * 6.0
+		flare_col = Color(1.0, 0.75, 0.4) if g < 1.0 else Color(1.0, 0.5, 0.2)
+		flare = 0.25 + 0.9 * g if heavy_t >= 0.12 else 0.0
+		snap = false
+	elif _dash_t > 0.0:                              # trailing behind the dash
+		ang = (-_dash_dir).angle() + 0.5 * (1.0 if _dash_dir.x >= 0.0 else -1.0)
+		hand = c - _dash_dir * 5.0
+	else:                                            # at rest, in the hand
+		snap = false
+		var flip := _spr.flip_h
+		if view == "hero_side":
+			var d := -1.0 if facing == 4 else 1.0
+			hand = Vector2(5.0 * d, -19.0)
+			ang = 0.62 if d > 0.0 else PI - 0.62
+		else:
+			var d := 1.0 if flip else -1.0             # the sword hand
+			if view == "hero_up":
+				d = -d
+			hand = Vector2(9.0 * d, -20.0)
+			ang = 0.92 if d > 0.0 else PI - 0.92
+		if moving:
+			ang += sin(phase * TAU) * 0.14
+			hand.y += 1.0 if (anim_frame == 0 or anim_frame == 2) else 0.0
+	if snap:
+		_blade_ang = ang
+		_blade_hand = hand
+	else:                                            # ease into the resting hold (no pop when a blow ends)
+		var k := 1.0 - exp(-20.0 * _dt)
+		_blade_ang = lerp_angle(_blade_ang, ang, k)
+		_blade_hand = _blade_hand.lerp(hand, k)
+	var tipy := sin(_blade_ang)
+	var behind := tipy < -0.3 or (act == "" and not heavy_held and _dash_t <= 0.0 and view == "hero_up")
+	_blade.pose(_blade_hand + _show_off, _blade_ang, behind)
+	_blade.flare(flare_col, flare)
+	_blade.modulate = _spr.modulate
 
 
 func _ghost() -> void:

@@ -29,6 +29,10 @@ const DREAD := {"The Rat Warrens": 18, "Rotfen Hollow": 38, "The Ice Caves": 40,
 	"Sorrowmere Crypts": 50, "The Spiral Stair": 58}
 const AFFIXES := ["Swift", "Hulking", "Vampiric", "Frenzied", "Summoner", "Ironclad", "Splitting"]
 
+## Claude, 2026-12-09: the dungeons the story names a boss for: place -> [kind, name, hp x, dmg x]. The Emberdeep is
+## the first act's end ("The Warden Falls"), so its chief is the Gloam Warden, cut down to a first boss's size.
+const STORY_BOSS := {"Emberdeep": ["warden", "The Gloam Warden", 0.5, 0.62]}
+
 var T := 32.0
 var seed_n := 1
 var place_name := ""
@@ -612,7 +616,15 @@ func _monsters() -> void:
 			bk = "warden"
 		elif kind == "dungeon" and region in [1, 2, 6]:
 			bk = "ratking"
+		var story_boss: bool = STORY_BOSS.has(place_name)   # Claude, 2026-12-09: the story names who waits here
+		if story_boss:
+			bk = str(STORY_BOSS[place_name][0])
 		boss = _foe(bk, Vector2((rb.position.x + rb.size.x * 0.5) * T, (rb.position.y + 4) * T), level + 2, true)
+		if story_boss:
+			boss.display_name = str(STORY_BOSS[place_name][1])
+			boss.hp_max = roundf(boss.hp_max * float(STORY_BOSS[place_name][2]))
+			boss.hp = boss.hp_max
+			boss.dmg *= float(STORY_BOSS[place_name][3])
 		if dread:                                    # Claude, 2026-12-07: a dread boss is a wall to climb
 			boss.hp_max *= 1.6
 			boss.hp = boss.hp_max

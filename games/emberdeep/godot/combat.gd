@@ -470,6 +470,134 @@ func ring(center: Vector2, radius: float, col: Color, sec: float, width := 6.0, 
 	tw.chain().tween_callback(l.queue_free)
 
 
+## Claude, 2026-12-09: richer spells (Sir: "spells look blunt").
+## tongues of flame thrown outward along the ground from a spot (Flame Wave, a firebolt bursting)
+func flames(center: Vector2, radius: float, n: int, col: Color, sec: float, from := 0.2) -> void:
+	for i in n:
+		var a := TAU * (i + randf() * 0.6) / n
+		var dir := Vector2(cos(a), sin(a) * 0.62)
+		var s := Sprite2D.new()
+		s.texture = _glow
+		s.material = _add
+		s.modulate = col.lerp(Color(1.0, 0.95, 0.6), randf() * 0.5)
+		s.position = center + dir * radius * from
+		s.rotation = dir.angle()
+		s.scale = Vector2(2.3, 1.0) * (0.7 + randf() * 0.6)
+		_fx(s, 43)
+		var life := sec * (0.75 + randf() * 0.5)
+		var tw := s.create_tween().set_parallel(true)
+		tw.tween_property(s, "position", center + dir * radius * (0.85 + randf() * 0.25) + Vector2(0, -10.0 - randf() * 14.0), life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(s, "scale", Vector2(0.7, 2.0) * (0.8 + randf() * 0.5), life)
+		tw.tween_property(s, "rotation", -PI * 0.5, life).set_ease(Tween.EASE_IN)
+		tw.tween_property(s, "modulate", Color(0.9, 0.2, 0.05, 0.0), life).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(s.queue_free)
+
+
+## rays of light bursting from a spot and turning slowly (Sunflare, a level gained)
+func rays(center: Vector2, n: int, length: float, col: Color, sec: float) -> void:
+	var root := Node2D.new()
+	root.position = center
+	root.material = _add
+	for i in n:
+		var a := TAU * i / n + randf() * 0.25
+		var w := 0.035 + randf() * 0.045
+		var l := length * (0.6 + randf() * 0.5)
+		var poly := Polygon2D.new()
+		poly.polygon = PackedVector2Array([Vector2.ZERO, Vector2(cos(a - w), sin(a - w) * 0.8) * l, Vector2(cos(a + w), sin(a + w) * 0.8) * l])
+		poly.vertex_colors = PackedColorArray([Color(1, 1, 1, 0.95), Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.0)])
+		poly.color = col
+		poly.use_parent_material = true
+		root.add_child(poly)
+	_fx(root, 43)
+	root.scale = Vector2(0.2, 0.2)
+	var tw := root.create_tween().set_parallel(true)
+	tw.tween_property(root, "scale", Vector2.ONE, sec * 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
+	tw.tween_property(root, "rotation", 0.5, sec)
+	tw.tween_property(root, "modulate:a", 0.0, sec).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(root.queue_free)
+
+
+## a pillar of light standing on a spot (Sunflare)
+func pillar(center: Vector2, width: float, height: float, col: Color, sec: float) -> void:
+	var root := Node2D.new()
+	root.position = center
+	root.material = _add
+	for layer in 2:
+		var w := width * (1.0 if layer == 0 else 0.4)
+		var poly := Polygon2D.new()
+		poly.polygon = PackedVector2Array([Vector2(-w * 0.5, 0), Vector2(w * 0.5, 0), Vector2(w * 0.32, -height), Vector2(-w * 0.32, -height)])
+		var c := col if layer == 0 else Color(1, 1, 0.92)
+		poly.vertex_colors = PackedColorArray([Color(c.r, c.g, c.b, 0.85), Color(c.r, c.g, c.b, 0.85), Color(c.r, c.g, c.b, 0.0), Color(c.r, c.g, c.b, 0.0)])
+		poly.use_parent_material = true
+		root.add_child(poly)
+	_fx(root, 43)
+	root.scale = Vector2(0.15, 1.0)
+	var tw := root.create_tween()
+	tw.tween_property(root, "scale", Vector2(1.0, 1.0), sec * 0.2).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "scale", Vector2(0.0, 1.15), sec * 0.8).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(root, "modulate:a", 0.0, sec * 0.8).set_ease(Tween.EASE_IN)
+	tw.tween_callback(root.queue_free)
+
+
+## a burnt mark left on the ground, its edge still glowing for a while
+func scorch(center: Vector2, radius: float, sec: float) -> void:
+	var root := Node2D.new()
+	root.position = center
+	var pts := PackedVector2Array()
+	for i in 24:
+		var a := TAU * i / 24.0
+		pts.append(Vector2(cos(a), sin(a) * 0.62) * radius * (0.86 + randf() * 0.2))
+	var poly := Polygon2D.new()
+	poly.polygon = pts
+	poly.color = Color(0.05, 0.03, 0.03, 0.34)
+	root.add_child(poly)
+	var edge := Line2D.new()
+	edge.points = pts
+	edge.closed = true
+	edge.width = 2.0
+	edge.default_color = Color(1.0, 0.45, 0.12, 0.8)
+	edge.material = _add
+	root.add_child(edge)
+	_fx(root, -7)                                # on the ground, under everyone
+	var tw := root.create_tween().set_parallel(true)
+	tw.tween_property(edge, "modulate:a", 0.0, sec * 0.5)
+	tw.tween_property(root, "modulate:a", 0.0, sec).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(root.queue_free)
+
+
+## streaks of speed behind a rush (Charge, a dash attack)
+func streaks(from: Vector2, dir: Vector2, length: float, col: Color, n := 6) -> void:
+	var d := dir.normalized()
+	var side := d.orthogonal()
+	for i in n:
+		var l := Line2D.new()
+		var off := side * randf_range(-14.0, 14.0) + Vector2(0, randf_range(-26.0, 0.0))
+		var ln := length * (0.5 + randf() * 0.6)
+		l.points = PackedVector2Array([from + off, from + off - d * ln])
+		l.width = 1.0 + randf() * 2.0
+		l.default_color = col
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 0.95))
+		g.set_color(1, Color(col.r, col.g, col.b, 0.0))
+		l.gradient = g
+		l.material = _add
+		_fx(l, 43)
+		var tw := l.create_tween()
+		tw.tween_property(l, "modulate:a", 0.0, 0.18 + randf() * 0.12)
+		tw.tween_callback(l.queue_free)
+
+
+## a fireball bursting where it lands
+func explode(at: Vector2, col: Color, radius := 30.0) -> void:
+	bloom(at, radius * 1.5, col, 0.3)
+	bloom(at, radius * 0.7, Color(1.0, 0.95, 0.7), 0.18)
+	ring(at + Vector2(0, 16), radius, col, 0.3, 5.0, 0.2)
+	flames(at + Vector2(0, 14), radius * 0.9, 7, col, 0.4)
+	sparks(at, Vector2.UP, Color(1.0, 0.85, 0.4), 12, 0.9)
+	scorch(at + Vector2(0, 18), radius * 0.55, 2.2)
+	trauma = minf(1.0, trauma + 0.12)
+
+
 ## a soft glow that blooms and fades (impacts, casting)
 func bloom(center: Vector2, radius: float, col: Color, sec: float) -> void:
 	var s := Sprite2D.new()
@@ -706,6 +834,35 @@ func bolt(from: Vector2, dir: Vector2, speed: float, dmg: float, by_hero: bool, 
 	trail.use_parent_material = true
 	b.add_child(trail)
 	trail.emitting = true
+	if by_hero and opts.get("fire", false):      # Claude, 2026-12-09: the hero's firebolt is a ball of fire with a tail
+		b.rotation = dir.angle()
+		s.scale = Vector2(1.7, 1.7)
+		core.scale = Vector2(1.6, 1.6)
+		var tail := Sprite2D.new()
+		tail.texture = _glow
+		tail.modulate = Color(1.0, 0.4, 0.1, 0.9)
+		tail.position = Vector2(-16, 0)
+		tail.scale = Vector2(2.6, 0.75)
+		tail.use_parent_material = true
+		b.add_child(tail)
+		b.move_child(tail, 0)
+		trail.texture = _dot
+		trail.amount = 40
+		trail.lifetime = 0.45
+		trail.spread = 25.0
+		trail.direction = Vector2.LEFT
+		trail.initial_velocity_min = 20.0
+		trail.initial_velocity_max = 70.0
+		trail.gravity = Vector2(0, -50)
+		trail.scale_amount_min = 0.5
+		trail.scale_amount_max = 1.3
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(1.0, 0.95, 0.6, 1.0))
+		ramp.add_point(0.4, Color(1.0, 0.5, 0.12, 0.9))
+		ramp.set_color(ramp.get_point_count() - 1, Color(0.7, 0.1, 0.05, 0.0))
+		trail.color = Color.WHITE
+		trail.color_ramp = ramp
+		b.fireball = true
 	_fx(b, 43)
 
 
@@ -717,24 +874,36 @@ class Bolt extends Node2D:
 	var col := Color.WHITE
 	var opts := {}
 	var life := 1.4
+	var fireball := false
+	var _fl := 0.0
 
 	func _process(delta: float) -> void:
 		life -= delta
 		position += vel * delta
+		if fireball:                              # it flickers as it flies
+			_fl += delta
+			var k := 1.0 + 0.12 * sin(_fl * 38.0)
+			scale = Vector2(k, 2.0 - k)
 		if by_hero and opts.get("fire", false) and not combat.ice.is_empty():
 			combat.melt(position + Vector2(0, 22), 36.0)
 		if life <= 0.0:
 			queue_free()
 			return
 		if combat.hero != null and combat.hero.world != null and combat.hero.world.is_blocked(position + Vector2(0, 22)):
-			combat.bloom(position, 22.0, col, 0.25)
+			if fireball:
+				combat.explode(position, col, 24.0)
+			else:
+				combat.bloom(position, 22.0, col, 0.25)
 			queue_free()
 			return
 		if by_hero:
 			var o: Dictionary = opts.duplicate()
 			o["once"] = {}
 			if combat.hit_arc(position, vel.normalized(), 10.0, 360.0, o) > 0:
-				combat.bloom(position, 34.0, col, 0.3)
+				if fireball:
+					combat.explode(position, col)
+				else:
+					combat.bloom(position, 34.0, col, 0.3)
 				combat.burst(position, col, 10, 6.0)
 				queue_free()
 		else:

@@ -211,6 +211,8 @@ func apply() -> void:
 	combat.hp_max += hp - _hp_given
 	combat.hp = minf(combat.hp, combat.hp_max)
 	_hp_given = hp
+	if play != null and play.hero != null and play.hero.has_method("set_weapon"):   # Claude, 2026-12-09: it shows in the hand
+		play.hero.set_weapon(worn["weapon"])
 
 
 # ------------------------------------------------------------------------------------------------ the bag
