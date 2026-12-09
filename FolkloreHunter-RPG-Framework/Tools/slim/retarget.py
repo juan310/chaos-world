@@ -9,6 +9,7 @@ from mathutils import Vector, Quaternion
 import choreo
 
 M2M_FILES = ['human-base-animations.glb', 'human-addon-animations.glb', 'human-mocap-animations.glb']
+TRACK_MIN = .055      # metres (male size): a gait's ankle never nearer the body's midline than this (Claude, 2026-12-09)
 
 
 class Source:
@@ -59,7 +60,7 @@ class Source:
         M = arm.matrix_world
         return {b.name: M @ b.matrix for b in arm.pose.bones}
 
-    def pose(self, rig, arm, Wp, pin=False):
+    def pose(self, rig, arm, Wp, pin=False, track=False):
         rest, flip = self.rest[arm.name], self.flip[arm.name]
         fi = flip.inverted()
         N = lambda x: self.names.get(x, x)
@@ -80,11 +81,19 @@ class Source:
                       'blade' + S: tuple(thumbside.normalized()), 'edge' + S: tuple(fingers.normalized()),
                       'elbow' + S: tuple(el - (sh + wr) / 2)})
             hip, kn, an = pos('thigh_' + s), pos('calf_' + s), pos('foot_' + s)
-            P.update({'ankle' + S: tuple(rig.h0['foot.' + s] + (an - rpos('foot_' + s)) * sl - drift),
+            ankle = rig.h0['foot.' + s] + (an - rpos('foot_' + s)) * sl - drift
+            if track:
+                # Claude, 2026-12-09: a gait keeps the capture's own track, the ankle's place across the body (scaled), not
+                # the body's rest stance moved by the capture: the Tripo hunters were made standing wide (A-pose legs) and
+                # sprinted with their feet 47 cm apart, 12-15 cm outside the hips. Never closer than TRACK_MIN to the midline.
+                sign = 1 if s == 'l' else -1
+                x = sign * max(sign * (an.x - rpos('pelvis').x) * sl, TRACK_MIN * rig.k)
+                ankle = Vector((rig.h0['hips'].x + x - drift.x, ankle.y, ankle.z))
+            P.update({'ankle' + S: tuple(ankle),
                       'qfoot' + S: dq('foot_' + s), 'qtoes' + S: dq('ball_' + s), 'knee' + S: tuple(kn - (hip + an) / 2)})
         return P
 
-    def clip(self, rig, name, src, loop=False, start=0.0, end=None, speed=1.0, then=None, pin=False):
+    def clip(self, rig, name, src, loop=False, start=0.0, end=None, speed=1.0, then=None, pin=False, track=False):
         """A game clip from one capture (or two, `then` played after it: an attack and its recovery)."""
         parts = [src] + ([then] if then else [])
         segs = []
@@ -101,7 +110,7 @@ class Source:
             fr = t * choreo.FPS * speed
             for arm, act, a, b in segs:
                 if fr <= (b - a) or (arm, act, a, b) == segs[-1]:
-                    return self.pose(rig, arm, self.sample(arm, act, a + min(fr, b - a)), pin)
+                    return self.pose(rig, arm, self.sample(arm, act, a + min(fr, b - a)), pin, track)
                 fr -= (b - a)
         act = choreo.bake_fn(rig, name, fn, total, loop=loop)
         rig.arm.animation_data.action = None
@@ -121,10 +130,12 @@ class Source:
 # game clip <- capture (loop, options)
 MOCAP = [
     ('Idle', 'Idle_A', True, {}), ('Idle_Combat', 'Idle_Sword', True, {}), ('Idle_B', 'Idle_Sword', True, {}),
-    ('Gait_Walk', 'Walk', True, {}), ('Walking_A', 'Walk', True, {}),
-    ('Gait_Jog', 'Jog', True, {}), ('Running_A', 'Jog', True, {}), ('Hunt_Jog', 'Jog', True, {}),
-    ('Gait_Sprint', 'Sprint', True, {}), ('Hunt_Sprint', 'Sprint', True, {}),
-    ('Walking_Backwards', 'Walk_Backwards', True, {}), ('Running_Strafe_Left', 'Strafe_left', True, {}), ('Running_Strafe_Right', 'Strafe_right', True, {}),
+    # the gaits keep the capture's track (its feet's place across the body), not the body's rest stance (Claude, 2026-12-09)
+    ('Gait_Walk', 'Walk', True, {'track': True}), ('Walking_A', 'Walk', True, {'track': True}),
+    ('Gait_Jog', 'Jog', True, {'track': True}), ('Running_A', 'Jog', True, {'track': True}), ('Hunt_Jog', 'Jog', True, {'track': True}),
+    ('Gait_Sprint', 'Sprint', True, {'track': True}), ('Hunt_Sprint', 'Sprint', True, {'track': True}),
+    ('Walking_Backwards', 'Walk_Backwards', True, {'track': True}), ('Running_Strafe_Left', 'Strafe_left', True, {'track': True}),
+    ('Running_Strafe_Right', 'Strafe_right', True, {'track': True}),
     ('Dodge_Forward', 'Roll', False, {'pin': True}), ('Dodge_Backward', 'Dodge_back', False, {'pin': True}),
     ('Hit_A', 'Hit_Chest', False, {'pin': True}), ('Hit_B', 'Hit_Head', False, {'pin': True}), ('Death_A', 'Death_A', False, {}),
     ('Lie_StandUp', 'LayToIdle', False, {}), ('Use_Item', 'Consume', False, {}), ('Interact', 'Interact', False, {}),

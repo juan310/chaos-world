@@ -102,7 +102,7 @@ GAITS = {}      # every gait cycle baked: its period, duty, stride and direction
 
 
 def gait(rig, name, period, duty, stride, lift, kick, drop, bob, lean, hip_yaw, arm, elbow_up, direction=(0, 1), upper=None,
-         hands_low=0.0, hands_fwd=0.0, knees_out=0.1, hips_back=0.0, hands_at=None, lean_split=(.3, .5, .3)):
+         hands_low=0.0, hands_fwd=0.0, knees_out=0.1, hips_back=0.0, hands_at=None, lean_split=(.3, .5, .3), track=None):
     """A walk/jog/sprint cycle in place: each foot is planted for `duty` of the cycle, sliding `stride` metres the way
     the ground passes under the body (direction (0, 1) is walking forward: the feet slide back, +Y), then swings
     back to the front with its heel lifted `lift` and kicked back `kick`. Arms swing against the legs; the hips bob
@@ -112,7 +112,10 @@ def gait(rig, name, period, duty, stride, lift, kick, drop, bob, lean, hip_yaw, 
     sits the hips back behind the feet (`hips_back`) so the forward-tipped trunk balances over them. `hands_at`
     (forward, height) places the hands in the body's own space instead of the chest's: a trunk tipped far forward
     would otherwise swing them back behind the hips. `lean_split` shares the lean between hips, spine and chest: a
-    stealth crouch leans from the hips with a straight back (mostly hips), a run bends through the spine."""
+    stealth crouch leans from the hips with a straight back (mostly hips), a run bends through the spine. `track` (metres,
+    male size) sets how far each foot's ball steps from the body's midline, whatever the body's rest stance (Claude,
+    2026-12-09: the Tripo hunters were made standing wide, and a gait 1 cm off the rest feet ran with them splayed);
+    None keeps the rest stance."""
     dx, dy = direction
     GAITS[name] = {'period': period, 'duty': duty, 'stride': stride, 'direction': direction}
 
@@ -128,6 +131,11 @@ def gait(rig, name, period, duty, stride, lift, kick, drop, bob, lean, hip_yaw, 
         pitch = 26 * (1 - smooth(u / .4)) - 14 * smooth((u - .7) / .3)
         return d, z, pitch
 
+    if track is None: ox = (.01, -.01)
+    else:
+        mid = (rig.h0['upperleg.l'].x + rig.h0['upperleg.r'].x) / 2
+        ox = (track - (rig.h0['toes.l'].x - mid) / rig.k, -track - (rig.h0['toes.r'].x - mid) / rig.k)
+
     def pose(t):
         phi = t / period
         P = dict(RELAX)
@@ -135,8 +143,8 @@ def gait(rig, name, period, duty, stride, lift, kick, drop, bob, lean, hip_yaw, 
         dr, zr, pr = foot((phi + .5) % 1)
         side = abs(dx) > abs(dy)
         if side: pl, pr = pl * .3, pr * .3      # sideways: little heel-toe roll
-        P['footL'] = (.01 + dl * dx, dl * dy, zl, pl * (1 if dy >= 0 else -.5), 3)
-        P['footR'] = (-.01 + dr * dx, dr * dy, zr, pr * (1 if dy >= 0 else -.5), -3)
+        P['footL'] = (ox[0] + dl * dx, dl * dy, zl, pl * (1 if dy >= 0 else -.5), 3)
+        P['footR'] = (ox[1] + dr * dx, dr * dy, zr, pr * (1 if dy >= 0 else -.5), -3)
         P['kneeL'] = (knees_out, -1, .2); P['kneeR'] = (-knees_out, -1, .2)
         c = math.cos(4 * math.pi * (phi - duty * .5))
         P['hips'] = (0, hips_back, -drop + bob * c)
@@ -164,19 +172,19 @@ def gait(rig, name, period, duty, stride, lift, kick, drop, bob, lean, hip_yaw, 
 
 
 def walk(rig, name='Gait_Walk'):
-    return gait(rig, name, period=1.0, duty=.6, stride=.85, lift=.06, kick=.06, drop=.03, bob=.018, lean=3, hip_yaw=6, arm=.16, elbow_up=.1)
+    return gait(rig, name, period=1.0, duty=.6, stride=.85, lift=.06, kick=.06, drop=.03, bob=.018, lean=3, hip_yaw=6, arm=.16, elbow_up=.1, track=.085)
 
 
 def jog(rig, name='Gait_Jog'):
-    return gait(rig, name, period=.72, duty=.38, stride=.99, lift=.17, kick=.22, drop=.07, bob=-.035, lean=9, hip_yaw=8, arm=.2, elbow_up=1)
+    return gait(rig, name, period=.72, duty=.38, stride=.99, lift=.17, kick=.22, drop=.07, bob=-.035, lean=9, hip_yaw=8, arm=.2, elbow_up=1, track=.07)
 
 
 def sprint(rig, name='Gait_Sprint'):
-    return gait(rig, name, period=.62, duty=.3, stride=.97, lift=.26, kick=.36, drop=.09, bob=-.045, lean=16, hip_yaw=10, arm=.28, elbow_up=1.2)
+    return gait(rig, name, period=.62, duty=.3, stride=.97, lift=.26, kick=.36, drop=.09, bob=-.045, lean=16, hip_yaw=10, arm=.28, elbow_up=1.2, track=.065)
 
 
 def walk_back(rig, name='Walking_Backwards'):
-    return gait(rig, name, period=1.0, duty=.62, stride=.6, lift=.07, kick=0, drop=.05, bob=.012, lean=-3, hip_yaw=4, arm=.08, elbow_up=.2, direction=(0, -1))
+    return gait(rig, name, period=1.0, duty=.62, stride=.6, lift=.07, kick=0, drop=.05, bob=.012, lean=-3, hip_yaw=4, arm=.08, elbow_up=.2, direction=(0, -1), track=.09)
 
 
 def sneak(rig, name='Sneak_Walk'):
@@ -184,14 +192,14 @@ def sneak(rig, name='Sneak_Walk'):
     the hips with a straight back, head up, long quiet steps rolled heel to toe, arms bent near the waist. The hips stay
     over the feet: sitting them back reads as squatting."""
     return gait(rig, name, period=1.15, duty=.64, stride=.66, lift=.1, kick=.04, drop=.13, bob=.012, lean=32, hip_yaw=5,
-                arm=.06, elbow_up=.5, knees_out=.08, hips_back=0, hands_at=(.2, .86), lean_split=(.6, .25, .15))
+                arm=.06, elbow_up=.5, knees_out=.08, hips_back=0, hands_at=(.2, .86), lean_split=(.6, .25, .15), track=.1)
 
 
 def crouch_walk(rig, name='Crouch_Walk'):
     """the low stealth walk: knees well bent but the hips over the feet, the body tipped forward from the hips with a
     straight back (about 40 degrees), head up looking ahead, steady steps, arms bent and carried near the waist"""
     return gait(rig, name, period=1.1, duty=.64, stride=.58, lift=.1, kick=.03, drop=.24, bob=.01, lean=50, hip_yaw=4,
-                arm=.05, elbow_up=.6, knees_out=.1, hips_back=.02, hands_at=(.24, .74), lean_split=(.6, .25, .15))
+                arm=.05, elbow_up=.6, knees_out=.1, hips_back=.02, hands_at=(.24, .74), lean_split=(.6, .25, .15), track=.12)
 
 
 # the stealth crouch standing still: a staggered stance (left foot ahead, right heel lifted behind), the hips over the
@@ -214,18 +222,18 @@ def sneak_idle(rig, name='Sneak_Idle'):
 
 def strafe(rig, side, name):
     s = 1 if side == 'L' else -1      # moving to the character's left: the planted feet slide right (-X)
-    return gait(rig, name, period=.7, duty=.42, stride=.7, lift=.14, kick=.04, drop=.08, bob=-.025, lean=4, hip_yaw=3, arm=.06, elbow_up=.8, direction=(-s, 0))
+    return gait(rig, name, period=.7, duty=.42, stride=.7, lift=.14, kick=.04, drop=.08, bob=-.025, lean=4, hip_yaw=3, arm=.06, elbow_up=.8, direction=(-s, 0), track=.1)
 
 
 def bow_aim_walk(rig, name='Bow_Aim_Walk'):
     up = bow_pose(1.0)
-    return gait(rig, name, period=1.1, duty=.62, stride=.6, lift=.07, kick=.03, drop=.09, bob=.01, lean=2, hip_yaw=3, arm=0, elbow_up=0,
+    return gait(rig, name, period=1.1, duty=.62, stride=.6, lift=.07, kick=.03, drop=.09, bob=.01, lean=2, hip_yaw=3, arm=0, elbow_up=0, track=.1,
                 upper={k: v for k, v in up.items() if k not in ('hips', 'hipsR', 'footL', 'footR', 'kneeL', 'kneeR')})
 
 
 def lance_charge(rig, name='Lance_Charge'):
     up = merge(sword((-.2, -.18, 1.22), (.03, -1, -.03), (0, 0, 1), elbow=(-1, .9, 0)), shield((.12, -.32, 1.32)), {'spine': (12, 0, 4), 'chest': (4, 0, 2), 'head': (-14, 0, -4)})
-    return gait(rig, name, period=.66, duty=.36, stride=1.0, lift=.18, kick=.2, drop=.1, bob=-.035, lean=12, hip_yaw=4, arm=0, elbow_up=0, upper=up)
+    return gait(rig, name, period=.66, duty=.36, stride=1.0, lift=.18, kick=.2, drop=.1, bob=-.035, lean=12, hip_yaw=4, arm=0, elbow_up=0, upper=up, track=.075)
 
 
 # ---- sword and shield -------------------------------------------------------------------------------------------
