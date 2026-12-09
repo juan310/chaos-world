@@ -180,7 +180,7 @@ class Quadruped:
         cam = bpy.data.objects.new('PreviewCam', cd); scene.collection.objects.link(cam); scene.camera = cam
         c = centre_z
         views = {'side': ((6, 0, c), (math.radians(90), 0, math.radians(90))), 'front': ((0, -6, c), (math.radians(90), 0, 0)),
-                 'threequarter': ((4.2, -4.2, c + 1.7), (math.radians(64), 0, math.radians(45))), 'top': ((0, 0, 7), (0, 0, 0))}
+                 'threequarter': ((4.2, -4.2, c + 2.9), (math.radians(64), 0, math.radians(45))), 'top': ((0, 0, 7), (0, 0, 0))}
         shots = []
         for a in actions:
             self.arm.animation_data.action = a

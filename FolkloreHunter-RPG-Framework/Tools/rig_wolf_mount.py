@@ -212,7 +212,7 @@ parts = []
 parts.append(surface_mesh('Blanket', yb0, yb1, -80, 80, 16, 28, lambda u, v: .022, .012, BLANKET))
 def seat_off(u, v):
     across = max(0.0, 1 - (2 * v - 1) ** 2)
-    return .05 + across * (.11 * math.exp(-((u - .05) / .09) ** 2) + .085 * math.exp(-((u - .97) / .07) ** 2))
+    return .04 + across * (.08 * math.exp(-((u - .05) / .09) ** 2) + .06 * math.exp(-((u - .97) / .07) ** 2))
 parts.append(surface_mesh('Seat', seat_y - .24, seat_y + .27, -46, 46, 18, 18, seat_off, .028, LEATHER))
 gy = seat_y - .19
 parts.append(surface_mesh('Girth', gy - .035, gy + .035, -180, 180, 2, 48, lambda u, v: .014, .01, STRAP))
@@ -225,7 +225,7 @@ for sign in (1, -1):
     for th in range(46, 101, 6):
         t = math.radians(th) * sign; d = Vector((math.sin(t), 0, math.cos(t)))
         pts.append(ctr(y) + d * (ray_r(y, t) + .05))
-    end = pts[-1].copy(); low = Vector((end.x, y, bz - .1))
+    end = pts[-1].copy(); low = Vector((end.x, y, bz + .03))            # the irons hang at the belly line, by the rider's feet
     for f in (.33, .66, 1.0): pts.append(end.lerp(low, f))
     parts.append(tube('Stirrup_strap', pts, (.024, .006), STRAP))
     parts.append(torus('Stirrup', low + Vector((0, 0, -.06)), (0, 1, 0), .06, .012, IRON))
@@ -395,7 +395,7 @@ info = q.measure(actions)
 
 # ---------------- 5. pictures, save, export ----------------
 for f in preview.glob('*.png'): f.unlink()
-shots = q.preview(actions, str(preview))
+shots = q.preview(actions, str(preview), centre_z=1.15)
 bpy.ops.wm.save_as_mainfile(filepath=str(work / 'Wolf_rigged.blend'))
 for img in bpy.data.images:
     if img.name == 'Model_Retopo_Albedo': img.filepath_raw = str(mon / 'Wolf_basecolor.png'); img.file_format = 'PNG'; img.save()

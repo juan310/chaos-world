@@ -16,12 +16,16 @@ namespace FH.Game
     public class HoundCompanion : MonoBehaviour
     {
         public const string DisplayName = "Briarhound";
-        /// <summary>The generated Briarhound model when present, else the earlier hand-built hound.</summary>
-        public static string Model => Resources.Load<GameObject>("Models/Briarhound") ? "Briarhound" : "CuSith";
+        /// <summary>The owner's SightForge wolf (Tools/rig_wolf_mount.py) when present, else the generated Briarhound, else
+        /// the earlier hand-built hound. Claude, 2026-12-09: the wolf replaces the Briarhound's body, same name and moves.</summary>
+        public static string Model => Resources.Load<GameObject>("Models/Wolf") ? "Wolf" : Resources.Load<GameObject>("Models/Briarhound") ? "Briarhound" : "CuSith";
+        /// <summary>The wolf's height to the ear tips: as long as the Briarhound nose to tail (3.3 m).</summary>
+        public const float WolfHeight = 2.27f;
         /// <summary>Overall height to the ear tips. The Briarhound is a big mount: withers about the hunter's height.</summary>
-        public static float Height => Model == "Briarhound" ? 2.5f : 1.9f;
-        /// <summary>Size relative to the original 1.9 m hound (collision, reach and offsets scale with it).</summary>
-        public static float Size => Height / 1.9f;
+        public static float Height => Model == "Wolf" ? WolfHeight : Model == "Briarhound" ? 2.5f : 1.9f;
+        /// <summary>Size relative to the original 1.9 m hound (collision, reach and offsets scale with it); the wolf is
+        /// the Briarhound's size.</summary>
+        public static float Size => Model == "CuSith" ? 1f : 2.5f / 1.9f;
         bool moving;
         public HoundState State { get; private set; } = HoundState.Follow;
         public AnimationDriver Anim { get; private set; }

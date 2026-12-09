@@ -6,17 +6,17 @@ using UnityEngine;
 public class FHModelImport : AssetPostprocessor
 {
     // bumped when the import rules change, so Unity re-imports what they apply to
-    public override uint GetVersion() => 4;          // 4: Monster_* models import their clips (legacy) and full-size textures
+    public override uint GetVersion() => 5;          // 4: Monster_* models import their clips (legacy) and full-size textures; 5: Wolf.fbx (Claude, 2026-12-09)
 
     void OnPreprocessModel()
     {
         var m = (ModelImporter)assetImporter;
         m.materialImportMode = ModelImporterMaterialImportMode.ImportStandard; m.importCameras = false; m.importLights = false; m.isReadable = true;
         string p = assetPath;
-        if (p.EndsWith("Briarhound.fbx") || p.EndsWith("CuSith.fbx") || p.EndsWith("Thornback.fbx") || p.EndsWith("Mirejaw.fbx") || p.EndsWith("Hunter.fbx") || p.Contains("/Hunter_") || p.Contains("/Gravebound_") || p.Contains("/Skel_") || p.Contains("/Villager_") || p.Contains("/Monster_") || p.EndsWith("GraveWarden.fbx") || p.EndsWith("Gravebound.fbx") || p.EndsWith("Herbalist.fbx") || p.EndsWith("Smith.fbx") || p.EndsWith("Noble.fbx"))
+        if (p.EndsWith("Briarhound.fbx") || p.EndsWith("/Wolf.fbx") || p.EndsWith("CuSith.fbx") || p.EndsWith("Thornback.fbx") || p.EndsWith("Mirejaw.fbx") || p.EndsWith("Hunter.fbx") || p.Contains("/Hunter_") || p.Contains("/Gravebound_") || p.Contains("/Skel_") || p.Contains("/Villager_") || p.Contains("/Monster_") || p.EndsWith("GraveWarden.fbx") || p.EndsWith("Gravebound.fbx") || p.EndsWith("Herbalist.fbx") || p.EndsWith("Smith.fbx") || p.EndsWith("Noble.fbx"))
         {
             m.animationType = ModelImporterAnimationType.Legacy; m.importAnimation = true; m.animationCompression = ModelImporterAnimationCompression.Off;
-            if (p.EndsWith("Thornback.fbx") || p.EndsWith("Mirejaw.fbx") || p.EndsWith("Briarhound.fbx")) { m.skinWeights = ModelImporterSkinWeights.Custom; m.maxBonesPerVertex = 8; m.minBoneWeight = .001f; }
+            if (p.EndsWith("Thornback.fbx") || p.EndsWith("Mirejaw.fbx") || p.EndsWith("Briarhound.fbx") || p.EndsWith("/Wolf.fbx")) { m.skinWeights = ModelImporterSkinWeights.Custom; m.maxBonesPerVertex = 8; m.minBoneWeight = .001f; }
         }
         else m.importAnimation = false;
     }

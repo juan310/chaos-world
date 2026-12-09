@@ -2224,7 +2224,24 @@ namespace FH.Game
             if (hound)
             {
                 var coat = S.Hound.Visual.GetComponentsInChildren<SkinnedMeshRenderer>().Select(r => r.sharedMaterial ? r.sharedMaterial.shader.name : "-").FirstOrDefault();
-                Check("the Briarhound wears the repaired coat (fur over the smeared atlas)", CharacterFactory.BriarCoatOn && coat == "Folklore/BriarhoundFurRepair", "shader " + coat);
+                if (HoundCompanion.Model == "Briarhound")
+                    Check("the Briarhound wears the repaired coat (fur over the smeared atlas)", CharacterFactory.BriarCoatOn && coat == "Folklore/BriarhoundFurRepair", "shader " + coat);
+                if (HoundCompanion.Model == "Wolf")
+                {
+                    // Claude, 2026-12-09: the owner's SightForge wolf is the mount: its own saddle and blade, each with its own texture.
+                    var parts = S.Hound.Visual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                    var tack = parts.FirstOrDefault(r => r.name == "WolfTack"); var blade = parts.FirstOrDefault(r => r.name == "WolfBlade");
+                    string Tex(Renderer r) => r && r.sharedMaterial && r.sharedMaterial.mainTexture ? r.sharedMaterial.mainTexture.name : "none";
+                    Check("the hound is the SightForge wolf, saddled and carrying the blade (each piece with its own texture)",
+                        tack && blade && tack.enabled && blade.enabled && Tex(tack) == "WolfTack_texture" && Tex(blade) == "WolfBlade_texture",
+                        "tack " + (tack ? Tex(tack) : "missing") + ", blade " + (blade ? Tex(blade) : "missing"));
+                    var head = WorldKit.Find(S.Hound.Visual, "head");
+                    float bladeGap = blade && head ? Vector3.Distance(blade.bounds.center, head.position) : 99;
+                    Check("the wolf's blade is held in its jaws", bladeGap < .9f * HoundCompanion.Size, bladeGap.ToString("0.00") + " m from the head");
+                    float seat = S.Hound.Saddle ? S.Hound.Saddle.position.y - S.Hound.transform.position.y : 0;
+                    Check("the wolf's saddle is on its back (the seat high on the body)", seat > .65f * HoundCompanion.Height && seat < .95f * HoundCompanion.Height,
+                        "seat " + seat.ToString("0.00") + " m of " + HoundCompanion.Height.ToString("0.00") + " m");
+                }
                 S.Hound.enabled = false;
                 yield return Closeups(S.Hound.Visual, S.Hound.transform, S.Hound.Anim, HoundCompanion.Height * 1.4f, "Closeups", "briarhound",
                     new[] { ("Idle", 0f), ("Walk", .3f), ("Gallop", .4f), ("Bite", .45f), ("Spin", .5f) });

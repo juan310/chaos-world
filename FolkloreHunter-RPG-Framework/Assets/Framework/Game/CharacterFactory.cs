@@ -119,7 +119,9 @@ namespace FH.Game
             var material=Resources.Load<Material>("Monsters/"+resource);
             if(resource=="Briarhound")material=BriarCoat(model)??material;
             foreach(var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>()){
-                skin.sharedMaterials=Enumerable.Repeat(material,skin.sharedMaterials.Length).ToArray();skin.updateWhenOffscreen=true;
+                // Claude, 2026-12-09: a piece with a texture of its own (the wolf's tack and blade: Models/<piece>_texture) wears it.
+                var own=Resources.Load<Texture2D>("Models/"+skin.name+"_texture")?Atlas(skin.name):material;
+                skin.sharedMaterials=Enumerable.Repeat(own,skin.sharedMaterials.Length).ToArray();skin.updateWhenOffscreen=true;
             }
             var driver=new AnimationDriver(model.transform,resource);
             foreach(AnimationState state in driver.Anim){state.enabled=false;state.weight=0;}
