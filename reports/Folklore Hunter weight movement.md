@@ -187,4 +187,4 @@ The weight is now in the Unity framework's hunt combat (the Proving Grounds and 
 **Still to do:**
 - The side rolls and the back-step use their own clips, which I haven't measured.
 - In the side-view film, the camera's 0.16 s trail lets the hunter reach the screen edge at the roll's top speed.
-- The change is uncommitted in the framework's source clone, waiting for Sir's go-ahead to push to its branch.
+- Pushed to the framework branch `claude/new-session-xoe3g1` as commit fbca2e6, with notes in WEAPONS.md, CHECKLIST.md and RESUME.md. On the PC the source clone still holds the same changes uncommitted, so discard them before `Tools\sync.ps1`.
