@@ -17,11 +17,17 @@ namespace FH.Game
         float aimBlend, sightBlend;
         Vector3 target;
         float shake;
+        // Claude, 2026-12-09: in the hunt combat the camera trails the hunter a little (a heavy body pulls it along) and
+        // leads toward where the hunter is heading, instead of being bolted on.
+        Vector3 followVel, lead, leadVel;
+        /// <summary>Seconds the hunt camera trails behind the hunter (critically damped).</summary>
+        public const float HuntLag = .16f;
 
         public void Snap()
         {
             if (!Follow) return;
             target = Follow.position + Vector3.up * 1.2f;
+            followVel = lead = leadVel = Vector3.zero;
             Place(1);
         }
 
@@ -58,8 +64,20 @@ namespace FH.Game
             }
             // Hunt combat follows tightly (Monster Hunter's camera keeps up with a roll); the valley keeps its softer follow.
             bool tight = hunter && hunter.HuntStyle;
-            target = Vector3.Lerp(target, desired, 1 - Mathf.Exp(-Time.unscaledDeltaTime * (tight ? 18 : 8)));
-            Place(1 - Mathf.Exp(-Time.unscaledDeltaTime * (tight ? 24 : 10)));
+            float udt = Time.unscaledDeltaTime;
+            if (tight && udt > 0)
+            {
+                // Claude, 2026-12-09: lead along the travel (not while aiming or locked on), then a damped trail behind it.
+                bool free = !Aiming && !(hunter.LockTarget && hunter.LockTarget.Alive);
+                Vector3 v = hunter.Velocity; v.y = 0;
+                Vector3 want = free ? Vector3.ClampMagnitude(v * .22f, 1f) : Vector3.zero;
+                lead = Vector3.SmoothDamp(lead, want, ref leadVel, .35f, Mathf.Infinity, udt);
+                target = Vector3.SmoothDamp(target, desired + lead, ref followVel, HuntLag, Mathf.Infinity, udt);
+                Place(1 - Mathf.Exp(-udt * 24));
+                return;
+            }
+            target = Vector3.Lerp(target, desired, 1 - Mathf.Exp(-udt * (tight ? 18 : 8)));
+            Place(1 - Mathf.Exp(-udt * (tight ? 24 : 10)));
         }
 
         void Place(float blend)

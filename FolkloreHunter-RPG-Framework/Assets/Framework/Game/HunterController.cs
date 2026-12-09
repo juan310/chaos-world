@@ -85,6 +85,27 @@ namespace FH.Game
         const float GravityAccel = 24;
         public const float RunCost = 9;
 
+        // Claude, 2026-12-09: body weight in the hunt combat (Sir's knight clip). The hunter carries momentum: it takes a
+        // moment to reach full pace and slides a step or two to a stop; turns are capped by speed so a run bends in an arc;
+        // a hard reversal at pace plants the feet, skids, turns and sets off again (pivot); the upper body leans into turns,
+        // forward when setting off and back when braking. Rolls burst out and fade, and a forward roll runs on into the jog.
+        /// <summary>Seconds-free tuning: acceleration up to the jog, then on to the sprint; braking; braking in a pivot.</summary>
+        public const float JogAccel = 15, SprintAccel = 6, StopDecel = 13, PivotDecel = 18;
+        Vector3 locoVel;
+        bool pivoting, coasting, wasDodging, wasJumping, dodgeKeep, leanApplied;
+        float dodgeTime = .42f, lastYaw, lastLocoSpeed, leanRoll, leanPitch, leanRollVel, leanPitchVel;
+        Transform spineBone;
+        Quaternion spinePre;
+        /// <summary>The hunter's own travel velocity in the hunt combat (momentum; knockback is separate).</summary>
+        public Vector3 LocoVelocity => locoVel;
+        public bool Pivoting => pivoting;
+        public int Pivots { get; private set; }
+        /// <summary>Upper-body lean in degrees: roll into a turn (+ left), pitch forward (+) or back (-).</summary>
+        public float LeanRoll => leanRoll;
+        public float LeanPitch => leanPitch;
+        /// <summary>Turn rate (degrees a second) of the travel direction at a speed: quick on the spot, wide at a sprint.</summary>
+        public static float TurnRate(float v) => v < JogSpeed ? Mathf.Lerp(780, 540, v / JogSpeed) : Mathf.Lerp(540, 320, Mathf.InverseLerp(JogSpeed, SprintSpeed, v));
+
         public void Initialize(GameSession s)
         {
             session = s;
@@ -140,6 +161,7 @@ namespace FH.Game
             var swordR = WorldKit.Find(Visual, "1H_Sword"); skinnedSword = swordR && swordR.GetComponent<Renderer>() ? swordR.GetComponent<Renderer>().sharedMaterial : null;
             footL = WorldKit.Find(Visual, "foot.l");
             footR = WorldKit.Find(Visual, "foot.r");
+            spineBone = WorldKit.Find(Visual, "spine") ?? WorldKit.Find(Visual, "chest"); leanApplied = false;   // Claude, 2026-12-09
             sword = WorldKit.Find(Visual, "1H_Sword");
             if (sword)
             {
@@ -235,9 +257,10 @@ namespace FH.Game
         void Update()
         {
             if (!Ready) return;
+            UndoLean();
             // A fade or a window that does not pause time (dialogue, shop) holds the world: stand, don't run in place.
             if (!session.Simulating) { if (Anim.Current.EndsWith("Walking_A") || Anim.Current.EndsWith("Running_A") || Anim.Current.Contains("Gait_") || Anim.Current.Contains("Hunt_Jog") || Anim.Current.Contains("Hunt_Sprint") || Anim.Current.Contains("Sneak_Walk") || Anim.Current.Contains("Crouch_Walk")) Anim.Play(Crouched ? "Crouch_Idle" : "Idle"); return; }
-            if (Riding) { Crouched = false; if (!Anim.Current.EndsWith("Ride_Idle")) Anim.Play("Ride_Idle"); Stamina.Tick(Time.deltaTime); return; }
+            if (Riding) { Crouched = false; locoVel = Vector3.zero; leanRoll = leanPitch = 0; if (!Anim.Current.EndsWith("Ride_Idle")) Anim.Play("Ride_Idle"); Stamina.Tick(Time.deltaTime); return; }
             var mv = InputRouter.Move();
             var cam = session.CameraRig.Camera.transform;
             Vector3 fwd = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized, right = Vector3.Cross(Vector3.up, fwd);
@@ -314,6 +337,13 @@ namespace FH.Game
             if (Jumping && (Time.time >= jumpEnd || Attack.Running || Dodging || Time.time < hurtUntil)) { jumpEnd = -1; jumpLaunchAt = -1; }
             float speed = 0;
             Vector3 moveDir = Vector3.zero;
+            // Claude, 2026-12-09: a forward roll runs on into the jog (its speed fading), instead of stopping dead.
+            if (HuntStyle && wasDodging && !Dodging && !dodgeKeep && !locked && !Attack.Running) locoVel = dodgeDir * Mathf.Min(dodgeSpeed * .5f, 2.4f);
+            // ... and a running leap lands still running
+            if (HuntStyle && wasJumping && !Jumping && !locked && !Attack.Running && !Dodging) { locoVel = jumpCarry; locoVel.y = 0; locoVel = Vector3.ClampMagnitude(locoVel, SprintSpeed); }
+            if (!HuntStyle || locked || Jumping || Dodging || Attack.Running || Crouched) { locoVel = Vector3.zero; pivoting = false; }
+            wasDodging = Dodging; wasJumping = Jumping;
+            coasting = false;
             if (Jumping)
             {
                 // the leap keeps its run-up's speed; the stick steers it a little
@@ -321,7 +351,12 @@ namespace FH.Game
                     jumpCarry = Vector3.RotateTowards(jumpCarry, dir.normalized * jumpCarry.magnitude, dt * 1.5f, 0);
                 moveDir = jumpCarry.sqrMagnitude > 1e-4f ? jumpCarry.normalized : Vector3.zero; speed = jumpCarry.magnitude;
             }
-            else if (Dodging) { moveDir = dodgeDir; speed = dodgeSpeed; }
+            else if (Dodging)
+            {
+                moveDir = dodgeDir; speed = dodgeSpeed;
+                // Claude, 2026-12-09: hunt evasions burst out and fade (1.45x to 0.55x of the average: same distance, same time).
+                if (HuntStyle) speed *= Mathf.Lerp(1.45f, .55f, 1 - Mathf.Clamp01((dodgeUntil - Time.time) / Mathf.Max(.05f, dodgeTime)));
+            }
             else if (!locked && Crouched && dir.sqrMagnitude > .01f)
             {
                 // creeping: a light push stays low, a full one sneaks; the stride's own speed, played a little brisker
@@ -336,25 +371,34 @@ namespace FH.Game
                 if (stepClock <= 0) { stepClock = sneak ? .5f : .6f; WorldKit.Sound(transform.position, "step", .03f); }
             }
             else if (Attack.Running && Attack.Phase == AttackPhase.Recovery) { moveDir = dir; speed = WalkSpeed * .3f; }
-            else if (!locked && dir.sqrMagnitude > .01f && HuntStyle)
+            else if (!locked && HuntStyle && (dir.sqrMagnitude > .01f || locoVel.sqrMagnitude > .0025f))
             {
                 // Monster Hunter pace: a light push walks, full stick jogs, RT sprints (stamina); the weapon drawn slows it.
-                bool canRun = run && !Stamina.Exhausted && Stamina.Current > 1;
+                // Claude, 2026-12-09: with weight. The pace is reached and lost over a moment (momentum), the travel bends
+                // at a capped turn rate, and the stick thrown back at pace is a pivot (plant, skid, turn, go).
+                bool pushing = dir.sqrMagnitude > .01f;
+                bool canRun = pushing && run && !Stamina.Exhausted && Stamina.Current > 1;
                 bool jog = dir.magnitude >= .55f;
-                speed = (canRun ? SprintSpeed : jog ? JogSpeed : WalkSpeed) * Stats[Stat.MoveSpeed] * Hunt.SpeedScale;
+                float want = pushing ? (canRun ? SprintSpeed : jog ? JogSpeed : WalkSpeed) * Stats[Stat.MoveSpeed] * Hunt.SpeedScale : 0;
                 if (canRun) Stamina.Drain(RunCost, dt);
-                moveDir = dir.normalized;
-                blockedFor = actualSpeed < speed * .25f ? blockedFor + dt : 0;
-                if (blockedFor > .15f) Anim.Play("Idle");
-                else if (Hunt.LocomotionClip(dir, canRun, out var clip, out var natural2)) { Anim.Play(clip, true, natural2 > .1f ? Mathf.Clamp(speed / natural2, .5f, 2.5f) : 1); }
+                speed = Momentum(pushing ? dir.normalized : Vector3.zero, want, dt, out moveDir);
+                coasting = !pushing || pivoting;          // sliding to a stop or skidding: the body keeps its facing
+                // against a wall: stand (only once the body faces the way it is pushed; turning on the spot is not blocked)
+                blockedFor = pushing && actualSpeed < want * .25f && !pivoting && (Hunt.FacesTarget(out _) || Vector3.Dot(transform.forward, moveDir) > .7f) ? blockedFor + dt : 0;
+                if (blockedFor > .15f) { Anim.Play("Idle"); locoVel = Vector3.zero; }
+                else if (Hunt.LocomotionClip(pushing ? dir : moveDir, canRun, out var clip, out var natural2)) { Anim.Play(clip, true, natural2 > .1f ? Mathf.Clamp(speed / natural2, .5f, 2.5f) : 1); }
+                else if (!pushing && speed < 1.1f) Anim.Play("Idle", true, 1, false, .25f);      // the last of the slide settles into the stance
                 else
                 {
-                    string gait = canRun ? sprintClip : jog ? jogClip : walkClip;
-                    float natural = canRun ? sprintNatural : jog ? jogNatural : gait != "Walking_A" ? huntWalkNatural : walkNatural;
-                    if (!Anim.Has(gait)) { gait = jog || canRun ? "Running_A" : "Walking_A"; natural = jog || canRun ? runNatural : walkNatural; }
+                    // the stride follows the intent while pushing; coasting, it follows the speed that is left
+                    bool sprintGait = pushing ? canRun : speed > JogSpeed * 1.1f;
+                    bool jogGait = pushing ? jog : speed > 1.1f;          // a jog sliding to a stop keeps its stride, slowing
+                    string gait = sprintGait ? sprintClip : jogGait ? jogClip : walkClip;
+                    float natural = sprintGait ? sprintNatural : jogGait ? jogNatural : gait != "Walking_A" ? huntWalkNatural : walkNatural;
+                    if (!Anim.Has(gait)) { gait = jogGait || sprintGait ? "Running_A" : "Walking_A"; natural = jogGait || sprintGait ? runNatural : walkNatural; }
                     Anim.Play(gait, true, natural > .1f ? Mathf.Clamp(speed / natural, .5f, 3.6f) : 1, false, .08f);
                     stepClock -= dt;
-                    if (stepClock <= 0) { stepClock = canRun ? .2f : jog ? .26f : .36f; WorldKit.Sound(transform.position, "step", .08f); }
+                    if (stepClock <= 0) { stepClock = sprintGait ? .2f : jogGait ? .26f : .36f; WorldKit.Sound(transform.position, "step", pivoting ? .16f : .08f); }
                 }
             }
             else if (!locked && dir.sqrMagnitude > .01f)
@@ -381,10 +425,80 @@ namespace FH.Game
 
             if (HuntStyle && Hunt.FacesTarget(out var faceDir))
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(faceDir), 1 - Mathf.Exp(-dt * 12));
+            else if (HuntStyle && locoVel.sqrMagnitude > 0 && !Dodging && !Attack.Running)
+            {
+                // Claude, 2026-12-09: the body turns with the travel at a capped rate (it never snaps round), and keeps its
+                // facing while it slides to a stop or skids in a pivot.
+                if (!coasting && moveDir.sqrMagnitude > .01f)
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(moveDir), TurnRate(speed) * 1.3f * dt);
+            }
             else if (moveDir.sqrMagnitude > .01f && !Attack.Committed && !(LockTarget && Attack.Running) && !(HuntStyle && Dodging && (Hunt.KeepFacing || Hunt.StepDodging)))
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(moveDir), 1 - Mathf.Exp(-dt * (HuntStyle ? 22 : 15)));
             Move(moveDir * speed, dt);
             Gravity(dt);
+            if (HuntStyle) UpdateLean(speed, dt);
+        }
+
+        /// <summary>Claude, 2026-12-09. Momentum for the hunt combat: the travel velocity moves toward the stick's wish at
+        /// limited acceleration and turn rate. Returns the speed; <paramref name="heading"/> is the travel direction.</summary>
+        float Momentum(Vector3 wish, float want, float dt, out Vector3 heading)
+        {
+            float cur = locoVel.magnitude;
+            heading = cur > .05f ? locoVel / cur : wish.sqrMagnitude > .01f ? wish : transform.forward;
+            bool strafing = Hunt.FacesTarget(out _);        // locked on or aiming: the body faces the target, travel follows the stick
+            if (wish.sqrMagnitude > .01f)
+            {
+                float ang = Vector3.Angle(heading, wish);
+                if (!pivoting && !strafing && cur > JogSpeed * .6f && ang > 125) { pivoting = true; Pivots++; WorldKit.Sound(transform.position, "step", .2f); }
+                if (pivoting && (cur < .05f || ang < 60)) pivoting = false;   // skidded to a stop: turn and go
+                if (pivoting) want = 0;                                   // plant and skid along the old line
+                else if (cur < .6f || strafing) heading = cur < .6f ? wish : Vector3.RotateTowards(heading, wish, TurnRate(cur) * 2 * Mathf.Deg2Rad * dt, 0);
+                else heading = Vector3.RotateTowards(heading, wish, TurnRate(cur) * Mathf.Deg2Rad * dt, 0);
+            }
+            else pivoting = false;
+            float rate = want > cur ? (cur < JogSpeed ? JogAccel : SprintAccel) : pivoting ? PivotDecel : StopDecel;
+            // setting off the way the body does not face: it turns first (no running backwards), then goes
+            if (want > cur && !strafing) rate *= Mathf.Lerp(.05f, 1, Mathf.InverseLerp(0, .85f, Vector3.Dot(transform.forward, heading)));
+            cur = Mathf.MoveTowards(cur, want, rate * dt);
+            locoVel = heading * cur;
+            return cur;
+        }
+
+        /// <summary>Claude, 2026-12-09. Upper-body lean from the hunt movement: into the turn, forward setting off, back braking.</summary>
+        void UpdateLean(float speed, float dt)
+        {
+            if (dt <= 0) return;
+            float yaw = transform.eulerAngles.y;
+            float yawRate = Mathf.DeltaAngle(lastYaw, yaw) / dt; lastYaw = yaw;
+            float accel = (speed - lastLocoSpeed) / dt; lastLocoSpeed = speed;
+            bool moving = locoVel.sqrMagnitude > .04f && !Dodging && !Attack.Running && !Jumping;
+            float rollT = 0, pitchT = 0;
+            if (moving)
+            {
+                float pace = Mathf.Clamp01(speed / JogSpeed);
+                rollT = Mathf.Clamp(-yawRate / 360f * 10f * pace, -10, 10);
+                pitchT = pivoting ? -10 : Mathf.Clamp(accel / JogAccel * 6f, -9, 6);
+            }
+            leanRoll = Mathf.SmoothDamp(leanRoll, rollT, ref leanRollVel, .12f, Mathf.Infinity, dt);
+            leanPitch = Mathf.SmoothDamp(leanPitch, pitchT, ref leanPitchVel, .1f, Mathf.Infinity, dt);
+        }
+
+        /// <summary>Claude, 2026-12-09. Bends the spine by the lean after the animation has posed it (the hunt weapon layer
+        /// calls this from its LateUpdate, before it keeps a long blade off the ground).</summary>
+        public void ApplyLean()
+        {
+            if (!spineBone || Riding || Dead || (Mathf.Abs(leanRoll) < .05f && Mathf.Abs(leanPitch) < .05f)) return;
+            spinePre = spineBone.localRotation;
+            spineBone.rotation = Quaternion.AngleAxis(leanRoll, transform.forward) * Quaternion.AngleAxis(leanPitch, transform.right) * spineBone.rotation;
+            leanApplied = true;
+        }
+
+        /// <summary>Puts the spine back before the next pose, so a clip that does not key the spine never piles leans up.</summary>
+        void UndoLean()
+        {
+            if (!leanApplied) return;
+            leanApplied = false;
+            if (spineBone) spineBone.localRotation = spinePre;
         }
 
         /// <summary>Moves that carry the hunter during their active window (lance dash attack, guard dash): forward at the
@@ -534,6 +648,7 @@ namespace FH.Game
             if (Dead || Dodging) return false;
             if (!Stamina.TrySpend(stamina)) { session.Hud?.Flash("Too tired to roll."); return false; }
             dodgeSpeed = distance / Mathf.Max(.05f, time);
+            dodgeTime = time; dodgeKeep = keepFacing; locoVel = Vector3.zero; pivoting = false;   // Claude, 2026-12-09
             CancelActions(); knock = Vector3.zero;
             dodgeDir = dir.sqrMagnitude > .1f ? dir.normalized : (keepFacing ? -transform.forward : transform.forward);
             string clip = "Dodge_Forward";
@@ -547,9 +662,23 @@ namespace FH.Game
             evadeStartAt = Time.time;
             invulnFrom = Time.time + .03f;
             invulnUntil = invulnFrom + (iframes >= 0 ? iframes : Stats[Stat.DodgeWindow]);
-            Anim.Play(clipOverride != null && Anim.Has(clipOverride) ? clipOverride : clip, false, clipSpeed, true, .05f);
+            string play = clipOverride != null && Anim.Has(clipOverride) ? clipOverride : clip;
+            // Claude, 2026-12-09: the hunters' forward roll clip runs up for over a third of its length before it dives, so
+            // the hunt's short roll ended in the run-up and never tumbled. Play it from the crouch before the launch to the
+            // rise, fitted into the roll's time: load, dive, tumble, up (the knight clip's roll).
+            var rs = HuntStyle && play == "Dodge_Forward" ? Anim.State(play) : null;
+            if (rs != null && rs.length > 1f)
+            {
+                Anim.Play(play, false, Mathf.Clamp(rs.length * (RollClipTo - RollClipFrom) / time, .5f, 4f), true, .05f);
+                rs.time = rs.length * RollClipFrom;
+            }
+            else Anim.Play(play, false, clipSpeed, true, .05f);
             return true;
         }
+
+        /// <summary>The part of the forward roll clip the hunt's roll plays (normalized): from the crouch before the
+        /// launch to the hunter back on its feet (Claude Eyes pose frames of the Tripo hunters' roll, 2026-12-09).</summary>
+        public const float RollClipFrom = .36f, RollClipTo = .86f;
 
         bool Begin(AttackDef a)
         {
@@ -889,6 +1018,7 @@ namespace FH.Game
             transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0));
             Body.enabled = true;
             vertical = 0; LockTarget = null;
+            locoVel = Vector3.zero; pivoting = false; lastYaw = yaw; lastLocoSpeed = 0; leanRoll = leanPitch = leanRollVel = leanPitchVel = 0;   // Claude, 2026-12-09
         }
 
         public void InterruptForMenu()

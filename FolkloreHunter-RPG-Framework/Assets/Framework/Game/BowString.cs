@@ -5,6 +5,7 @@ namespace FH.Game
     /// <summary>A bow's string drawn live: from one limb tip to the other, straight at rest, and back to the nocked arrow's
     /// nock while the hunter draws (the rigid bow mesh cannot bend its string). The string's own part is taken out of the
     /// bow's mesh (its last submesh) and its two ends kept, in the bow's space.</summary>
+    [DefaultExecutionOrder(100)]   // Claude, 2026-12-09: after the hunter's lean bends the spine (HuntFighter.LateUpdate)
     public class BowString : MonoBehaviour
     {
         public Vector3 EndA, EndB;            // the string's ends on the limb tips, in the bow's space

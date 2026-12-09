@@ -74,6 +74,7 @@ namespace FH.Game
             if (args.Contains("--verify-rpg")) gameObject.AddComponent<GameVerifier>();
             if (args.Contains("--verify-proving")) gameObject.AddComponent<ProvingVerifier>();
             if (args.Contains("--tour-rpg")) gameObject.AddComponent<GameTour>();
+            if (args.Contains("--tour-weight")) gameObject.AddComponent<WeightDemo>();   // Claude, 2026-12-09: the body-weight film
             if (args.Contains("--verify-creatures") || args.Contains("--show-hunts")) gameObject.AddComponent<CreatureReview>();
             if (args.Contains("--input-log")) gameObject.AddComponent<InputLogger>();
             if (args.Contains("--test-body")) StartCoroutine(StartInTestBody());

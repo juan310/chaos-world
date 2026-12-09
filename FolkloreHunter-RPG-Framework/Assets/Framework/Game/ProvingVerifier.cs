@@ -645,6 +645,8 @@ namespace FH.Game
             }
             yield return Wait(1.6f);
             Check("Barrow Troll: struck down, it falls with its death", !m.Alive && Clip().EndsWith("Death_A"), Clip());
+            if (m.HuntRules) Check("Barrow Troll: the finishing blow throws it back (a longer freeze, then it slides and drops)", m.Flung > .3f && F.Finishers > 0,
+                  m.Flung.ToString("0.00", ci) + " m thrown, finishers " + F.Finishers);   // Claude, 2026-12-09
             yield return Snap("s13-troll-fallen");
             yield return UntilNeutral();
             if (H.LockTarget) yield return Tap(PadButton.RightStick);
@@ -1189,11 +1191,15 @@ namespace FH.Game
                       ballSlide.ToString("0.00") + " vs " + bodyV.ToString("0.00") + " m/s over " + grounded.Count + " grounded foot-frames");
                 H.Teleport(S.SafeGround(o), 45); LookAlong(45); yield return Frames(2);
             }
+            yield return WeightChecks(o);
+            H.Teleport(S.SafeGround(o), 45); LookAlong(45); yield return Frames(2);
             yield return CrouchJumpChecks(o);
             // Drawn weapon: a slower jog, not the old shuffle.
             F.SetSheathed(false); yield return Frames(2);
+            // Claude, 2026-12-09: the hunter now carries weight (turns, then builds to pace): measure the pace after a run-up.
+            Hold(PadButton.None, new Vector2(0, 1)); yield return Wait(.5f);
             Vector3 d0 = H.transform.position;
-            Hold(PadButton.None, new Vector2(0, 1)); yield return Wait(1f); Release();
+            yield return Wait(1f); Release();
             float drawn = Vector3.Distance(Flat(d0), Flat(H.transform.position)) / 1f;
             Check("weapon drawn, full stick still jogs (about 85 % pace for the sword)", drawn > HunterController.JogSpeed * .7f, drawn.ToString("0.00") + " m/s");
             yield return Wait(.3f);
@@ -1210,6 +1216,98 @@ namespace FH.Game
             GamePad.Inject(PadButton.None); yield return Until(() => CurrentId == "shield_bash", .3f);
             Check("Y then B a moment later still becomes Y+B (shield bash)", CurrentId == "shield_bash", CurrentId + ", " + F.LastEvent);
             yield return UntilNeutral();
+        }
+
+        /// <summary>Claude, 2026-12-09. Body weight (Sir's knight clip), through the controls: the pace builds and fades,
+        /// a turn bends in an arc with the body leaning into it, the stick thrown back is a pivot, a roll runs on.</summary>
+        IEnumerator WeightChecks(Vector3 o)
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            float jog = HunterController.JogSpeed;
+            H.Teleport(S.SafeGround(o), 45); LookAlong(45); yield return Frames(3);
+            H.Stamina.Current = H.Stamina.Max;
+            // setting off: the pace builds over a moment, then holds
+            Hold(PadButton.None, new Vector2(0, 1));
+            float t0 = Time.time; yield return Frames(2);
+            float early = H.LocoVelocity.magnitude, earlyAt = Time.time - t0;
+            yield return Wait(.6f);
+            float full = H.LocoVelocity.magnitude;
+            Check("weight: setting off builds to the jog over a moment (not at once)", early > .02f && early < jog * .75f && full > jog * .9f,
+                  early.ToString("0.00", ci) + " m/s after " + earlyAt.ToString("0.000", ci) + " s, " + full.ToString("0.00", ci) + " m/s after the run-up");
+            // letting go at the jog: a step or two of slide, the facing kept, the stride still going, then the stance
+            Vector3 p0 = H.transform.position, f0 = H.transform.forward;
+            Release(); yield return null;
+            bool strideOn = H.Anim.Current.Contains(H.JogClip) || H.Anim.Current.Contains("Running") || H.Anim.Current.Contains("Walk");
+            yield return Until(() => H.LocoVelocity.sqrMagnitude < 1e-4f, 1.5f);
+            float slide = Vector3.Dot(Flat(H.transform.position - p0), f0), kept = Vector3.Angle(f0, H.transform.forward);
+            yield return Wait(.35f);
+            Check("weight: letting go at the jog slides a step or two to a stop (0.25 to 1 m), still facing the way it ran, then stands",
+                  slide > .25f && slide < 1f && kept < 5 && strideOn && H.Anim.Current.Contains("Idle"),
+                  slide.ToString("0.00", ci) + " m, turned " + kept.ToString("0", ci) + " deg, stride while sliding " + strideOn + ", now " + H.Anim.Current);
+            // a right-angle turn at the jog bends in an arc, the body leaning into it
+            Hold(PadButton.None, new Vector2(0, 1)); yield return Wait(.6f);
+            Vector3 fa = H.transform.forward;
+            Hold(PadButton.None, new Vector2(1, 0));
+            float ts = Time.time, at05 = -1, maxRoll = 0;
+            for (float t = 0; t < .55f; t += Time.unscaledDeltaTime)
+            {
+                yield return null;
+                if (at05 < 0 && Time.time - ts >= .05f) at05 = Vector3.Angle(fa, H.transform.forward);
+                maxRoll = Mathf.Max(maxRoll, Mathf.Abs(H.LeanRoll));
+            }
+            float turned = Vector3.Angle(fa, H.transform.forward);
+            yield return Snap("m01-weight-turn");
+            Check("weight: a right-angle turn at the jog bends in an arc (not a snap) and the body leans into it",
+                  at05 >= 0 && at05 < 45 && turned > 75 && maxRoll > 3,
+                  at05.ToString("0", ci) + " deg after 0.05 s, " + turned.ToString("0", ci) + " deg after 0.55 s, lean " + maxRoll.ToString("0.0", ci) + " deg");
+            // the stick thrown back at the jog: a pivot (plant, skid on, turn, run back)
+            yield return Wait(.3f);
+            Vector3 fb = H.transform.forward, pb = H.transform.position; int piv0 = H.Pivots;
+            float speedIn = H.LocoVelocity.magnitude;
+            Hold(PadButton.None, new Vector2(-1, 0));
+            float skid = 0, minPitch = 0; bool shot = false;
+            for (float t = 0; t < 1.2f; t += Time.unscaledDeltaTime)
+            {
+                yield return null;
+                skid = Mathf.Max(skid, Vector3.Dot(Flat(H.transform.position - pb), fb));
+                minPitch = Mathf.Min(minPitch, H.LeanPitch);
+                if (!shot && t >= .12f) { shot = true; yield return Snap("m02-weight-pivot"); }
+            }
+            float facingBack = Vector3.Angle(H.transform.forward, -fb), backSpeed = Vector3.Dot(H.LocoVelocity, -fb);
+            Check("weight: the stick thrown back at the jog is a pivot: it skids on (0.15 to 0.8 m) leaning back, turns and runs the other way",
+                  H.Pivots == piv0 + 1 && skid > .15f && skid < .8f && minPitch < -3 && facingBack < 20 && backSpeed > 2,
+                  "pivots " + (H.Pivots - piv0) + ", in at " + speedIn.ToString("0.0", ci) + " m/s, skid " + skid.ToString("0.00", ci) + " m, lean " + minPitch.ToString("0.0", ci)
+                  + " deg, facing " + facingBack.ToString("0", ci) + " deg off the new way, " + backSpeed.ToString("0.0", ci) + " m/s back");
+            Release(); yield return Wait(.6f);
+            // a forward roll runs on into the jog: the roll bursts out and fades, then the hunter keeps going
+            H.Stamina.Current = H.Stamina.Max;
+            Hold(PadButton.None, new Vector2(0, 1)); yield return Wait(.5f);
+            Vector3 pr = H.transform.position;
+            Pad(PadButton.A, new Vector2(0, 1)); yield return Frames(2);
+            float firstFrame = H.Velocity.magnitude;
+            Hold(PadButton.None, new Vector2(0, 1));
+            float lastRoll = 0, clipFrom = -1, clipTo = -1; bool rollShot = false; float rollT0 = Time.time;
+            var rollState = H.Anim.State("Dodge_Forward");
+            while (H.Dodging)
+            {
+                lastRoll = H.Velocity.magnitude;
+                if (rollState != null && H.Anim.Current == rollState.name) { float nt = rollState.time / Mathf.Max(.01f, rollState.length); if (clipFrom < 0) clipFrom = nt; clipTo = nt; }
+                if (!rollShot && Time.time - rollT0 >= .2f) { rollShot = true; yield return Snap("m03-weight-roll"); }
+                yield return null;
+            }
+            float after = H.LocoVelocity.magnitude;
+            float rolled = Vector3.Distance(Flat(pr), Flat(H.transform.position));
+            Check("weight: a roll bursts out and fades (fast first, slow last), then runs on into the jog without stopping",
+                  F.LastEvade == EvadeKind.Roll && firstFrame > lastRoll * 1.6f && after > 1.5f && rolled > 2.4f,
+                  F.LastEvade + ", " + firstFrame.ToString("0.0", ci) + " m/s at the start, " + lastRoll.ToString("0.0", ci) + " at the end, " + after.ToString("0.0", ci) + " m/s carried, " + rolled.ToString("0.00", ci) + " m");
+            // the roll is seen to roll: its clip goes from before the launch, through the dive and the tumble (about 0.45 to
+            // 0.75 of the hunters' clip, Claude Eyes pose frames) while the hunter is rolling
+            Check("weight: the roll shows its dive and tumble (the roll clip passes its launch and its tumble while rolling)",
+                  rollState != null && clipFrom >= 0 && clipFrom <= .45f && clipTo >= .75f,
+                  rollState == null ? "no Dodge_Forward clip" : "clip " + rollState.length.ToString("0.00", ci) + " s, played " + clipFrom.ToString("0.00", ci) + " to " + clipTo.ToString("0.00", ci) + " of it");
+            Release(); yield return Wait(.8f);
+            Note("weight: accel " + HunterController.JogAccel + "/" + HunterController.SprintAccel + " m/s2, braking " + HunterController.StopDecel + " (pivot " + HunterController.PivotDecel
+                 + "), turn " + HunterController.TurnRate(0).ToString("0") + "/" + HunterController.TurnRate(jog).ToString("0") + "/" + HunterController.TurnRate(HunterController.SprintSpeed).ToString("0") + " deg/s (still/jog/sprint), camera trail " + CameraRig.HuntLag + " s");
         }
 
         /// <summary>Crouch and sneak (L3) and the jumps (the Jump action), through the controls: the clips play, the feet hold

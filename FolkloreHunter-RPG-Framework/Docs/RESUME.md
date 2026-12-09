@@ -2,6 +2,20 @@
 
 Everything below is committed on `claude/new-session-xoe3g1`. On the PC, run `Tools\sync.ps1` first.
 
+## Body weight from the owner's knight clip (2026-12-09)
+- In the hunt combat the hunter has momentum, slides to a stop, turns in arcs, pivots with a skid, leans into turns,
+  rolls with a burst that fades and runs on, the camera trails and leads, and a finishing blow throws the monster back.
+  Details and values: `WEAPONS.md` "Body weight".
+- The forward roll now plays its dive and tumble: the Tripo clip is 2.7 s and the 0.42 s roll used to end in its run-up.
+- Proving run in the player (pad driven): 242 checks, 8 failures, all older ones. A run of the code before this change
+  failed the same 8 plus two flaky ones (the hound hopping clear, the tracer arrow). The 8: shield-bash topple, the two
+  sprint foot-slide checks, the lance charge into a downed monster, the bow string drawn live, the 30 m aimed shot, the
+  wound scar, Unravel.
+- Film: `FolkloreHunterProving.exe --tour-weight` (Captures/WeightDemo; the owner was sent it).
+- On the PC the source clone held these changes uncommitted (identical to this commit): discard them
+  (`git checkout -- . ; git clean -f`) before `Tools\sync.ps1`, or sync refuses.
+- Next: fit the side rolls and the back-step the same way; the attacks' wind-up and step-in from the clip.
+
 
 ## The Barrow Troll built from math (2026-10-28, evening)
 - `Tools/slim/troll_math.py` (Blender) makes the troll with no generated mesh. The body is an implicit surface:

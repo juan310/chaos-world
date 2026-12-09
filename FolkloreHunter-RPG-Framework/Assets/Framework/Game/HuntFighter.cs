@@ -34,6 +34,8 @@ namespace FH.Game
         public string LastMove { get; private set; } = "";
         public string LastEvent { get; private set; } = "";
         public float LastHitstop { get; private set; }
+        /// <summary>Killing blows landed (each throws the body back; Claude, 2026-12-09).</summary>
+        public int Finishers { get; private set; }
         public int SelectedItem { get; private set; }
         public float SincePerfectGuard => Time.time - lastPerfectGuard;
         public float ChargeHeld => Charging ? Time.time - chargeStart : 0;
@@ -991,6 +993,7 @@ namespace FH.Game
 
         void LateUpdate()
         {
+            H.ApplyLean();                 // Claude, 2026-12-09: the body's lean first, then the blade is kept off the ground
             KeepBladeOffGround();
             // Getting up after a knockdown that was not rolled out of: invulnerable while standing up.
             if (downUntil > 0 && Time.time >= downUntil && !H.Dead && !H.Dodging)
@@ -1067,10 +1070,13 @@ namespace FH.Game
             }
             float stop = move != null ? move.hitstop : .04f;
             if (monster.LastHitZone >= 1.3f || hit.WeakPoint) stop *= 1.25f;
+            // Claude, 2026-12-09: the finishing blow lands hardest: a longer freeze, a bigger shake, and the body is thrown.
+            bool finisher = !monster.Alive;
+            if (finisher) { stop = Mathf.Max(stop * 1.6f, .12f); monster.Fling(H.transform.position, move != null && move.hitstop >= .08f ? 1.25f : 1f); Finishers++; }
             H.HitstopUntil = Time.time + stop;
             monster.HitstopUntil = Time.time + stop;
             LastHitstop = stop;
-            S.CameraRig.Shake(move != null ? move.shake : .12f);
+            S.CameraRig.Shake(finisher ? .4f : move != null ? move.shake : .12f);
             float rumble = move != null ? move.rumble : .2f;
             GamePad.Rumble(rumble * .7f, rumble, stop + .08f);
         }

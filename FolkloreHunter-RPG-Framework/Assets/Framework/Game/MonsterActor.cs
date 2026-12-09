@@ -278,6 +278,7 @@ namespace FH.Game
         {
             if (Brain.Mode == MonsterMode.Dead)
             {
+                FlingTick(dt);
                 if (deathTime > 0 && Time.time - deathTime > 12) gameObject.SetActive(false);
                 return;
             }
@@ -560,6 +561,38 @@ namespace FH.Game
             if (cc) cc.enabled = false;
             foreach (var h in hurtboxes) h.gameObject.SetActive(false);
             deathTime = Time.time;
+        }
+
+        // Claude, 2026-12-09: the finishing blow throws the body back (hunt rules): it slides away from the hunter with a
+        // short hop while it falls, less the bigger it is, and stops short of walls.
+        Vector3 flingVel; float flingT = -1, flingHop;
+        const float FlingTime = .55f;
+        /// <summary>Metres the last finishing blow threw this body (for the verifier).</summary>
+        public float Flung { get; private set; }
+
+        public void Fling(Vector3 from, float strength)
+        {
+            if (!HuntRules) return;
+            var away = transform.position - from; away.y = 0;
+            if (away.sqrMagnitude < .01f) away = -transform.forward;
+            float k = Mathf.Clamp(1.8f / Mathf.Max(.5f, Def.height), .2f, 1f) * strength;
+            flingVel = away.normalized * 4.5f * k; flingHop = .45f * k; flingT = 0; Flung = 0;
+        }
+
+        void FlingTick(float dt)
+        {
+            if (flingT < 0 || dt <= 0) return;
+            flingT += dt;
+            float u = Mathf.Clamp01(flingT / FlingTime);
+            Vector3 step = flingVel * (1 - u) * dt;            // fades to rest: about speed x time / 2 in all
+            Vector3 p = transform.position;
+            if (step.sqrMagnitude > 1e-8f && Physics.SphereCast(p + Vector3.up * .7f, .3f, step.normalized, out _, step.magnitude + .35f, Layers.WorldMask, QueryTriggerInteraction.Ignore))
+                flingVel = Vector3.zero;                       // up against a wall or a rock: it drops where it is
+            else { p += step; Flung += step.magnitude; }
+            float ground = Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out var g, 6f, Layers.WorldMask, QueryTriggerInteraction.Ignore) ? g.point.y : p.y;
+            p.y = ground + flingHop * 4 * u * (1 - u);
+            transform.position = p;
+            if (u >= 1) flingT = -1;
         }
 
         public void ResetToHome()

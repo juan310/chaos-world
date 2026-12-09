@@ -141,6 +141,30 @@ Now, in the Proving Grounds and the Training Range (the valley's classic movemen
 - Turning is quicker (22/s vs 15/s) and the camera follows tightly in the hunt combat.
 - The Briarhound's ridden gallop stays well above the hunter's sprint (7.4 vs 5.2 m/s).
 
+## Body weight (2026-12-09, from the owner's armoured-knight clip)
+The owner's reference was a heavy knight who never starts, stops or turns at once. In the hunt combat (Proving Grounds and
+Training Range; the valley's classic movement is unchanged) the hunter now carries its weight:
+- **Momentum** (`HunterController.Momentum`): the speed builds at 15 m/s² to the jog and 6 m/s² into the sprint, and brakes
+  at 13 m/s². Letting go slides a step or two (0.48 m from the jog), still facing the way it ran, the stride playing out,
+  then it stands. Facing away from where it is going, it barely speeds up until it has turned.
+- **Turns** arc: 780 / 540 / 320 °/s still / jogging / sprinting (`TurnRate`), the body turning at 1.3× that.
+- **Pivot**: the stick thrown back (over 125°) above 60 % of the jog plants and skids (18 m/s², about 0.35 m) leaning
+  back, then turns and runs the other way (`Pivoting`, `Pivots`).
+- **Lean** (`UpdateLean`, `ApplyLean` after the pose in `HuntFighter.LateUpdate`): the spine rolls into turns (up to
+  ±10°) and pitches forward when speeding up and back on a pivot (−9° to 6°). Hair and the bow string run after it
+  (`[DefaultExecutionOrder(100)]`).
+- **Roll**: bursts out and fades (1.45× to 0.55× of its speed), then runs on into the jog (up to 2.4 m/s carried). The
+  Tripo hunters' forward roll clip is 2.7 s and runs up for over a third of it; the 0.42 s roll used to end inside that
+  run-up and never tumble. It now plays 36 % to 86 % of the clip (crouch, dive, shoulder tumble, rise) in the roll's time
+  (`RollClipFrom`, `RollClipTo`).
+- **Camera** trails 0.16 s (critically damped) and leads up to 1 m toward where the hunter runs (not while aiming or
+  locked on).
+- **Finisher**: the killing blow freezes longer (at least 0.12 s, shake 0.4) and throws the monster back
+  (`MonsterActor.Fling`; the Barrow Troll is thrown about 0.9 m).
+- Checked in the player through the pad: six `weight:` checks and the troll's finishing throw (`ProvingVerifier.WeightChecks`).
+  Film: `FolkloreHunterProving.exe --tour-weight` writes `Captures/WeightDemo` (30 fps frames, a SightForge track).
+- Not yet: the side rolls (`Dodge_Left/Right`) and the back-step (`Dodge_Backward`) still play from their clips' start.
+
 ## Claude Eyes: what it caught, what was fixed
 The inspector now reviews the hunter too (`Tools/review_hunter_sightforge.py`): 20 clips with the weapon in hand
 (bow, katana, jog and sprint, evasions), rendered by the real player, plus the hunter's and the hound's movement tracks.
