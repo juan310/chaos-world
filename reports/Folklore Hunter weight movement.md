@@ -167,10 +167,10 @@ The weight is now in the Unity framework's hunt combat (the Proving Grounds and 
 | Camera | Trails the hunter slightly and leads toward where it is running (no lead while aiming or locked on) | 0.16 s trail; lead 0.22 × speed, at most 1 m |
 | Finisher | The killing blow freezes longer, then throws the monster back | Freeze at least 0.12 s; shake 0.4; the troll is thrown 0.9 m |
 
-**Tested in the real player through the pad controls (Proving Grounds):** 241 checks, 9 failures.
+**Tested in the real player through the pad controls (Proving Grounds):** 242 checks, 8 failures (the final build).
 
-- All 6 new checks pass: 5 for weight and 1 for the troll finisher.
-- The 9 failures are older problems. I built the original code and ran it the same way: it fails the same 9, plus one flaky check.
+- All 7 new checks pass: 6 for weight and 1 for the troll finisher. The roll check measured 36% to 85% of the 2.7 s roll clip played during the roll.
+- The 8 failures are older problems. I built the original code and ran it the same way. It failed 10 checks: these same 8, the hound hopping clear (it passed on the final run), and a tracer-arrow check that fails only sometimes.
   - Shield-bash topple
   - The hound hopping clear
   - The two sprint foot-slide checks
@@ -180,4 +180,11 @@ The weight is now in the Unity framework's hunt combat (the Proving Grounds and 
   - The wound scar
   - Unravel
 
-**Film:** `--tour-weight` records the five moves from the side (momentum, turns, reversal, sprint slide, roll) at 30 fps into `Captures/WeightDemo`.
+**Film:** `--tour-weight` films the five moves from the side at 30 fps into `Captures/WeightDemo`: momentum, turns, reversal, sprint slide and roll. The hound is kept out of the shot. The film is sent to Sir as a GIF; the MP4 is `Captures\WeightDemo\weight_demo.mp4` on his PC.
+
+**What I looked at:** the frames of each move and the snaps m01 (an arc turn leaning in), m02 (the pivot leaning back) and m03 (the roll mid-tumble). The pivot plants, leans back, turns and runs off. The roll now crouches, dives, tumbles over the shoulder and comes up running.
+
+**Still to do:**
+- The side rolls and the back-step use their own clips, which I haven't measured.
+- In the side-view film, the camera's 0.16 s trail lets the hunter reach the screen edge at the roll's top speed.
+- The change is uncommitted in the framework's source clone, waiting for Sir's go-ahead to push to its branch.
