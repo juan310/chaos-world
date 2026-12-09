@@ -384,7 +384,7 @@ namespace FH.Game
             float clipSpeed = kind == EvadeKind.Dive ? Mathf.Clamp(H.Anim.Length("Jump_Full_Short") / (spec.Time + .1f), .6f, 2.5f)
                 : kind == EvadeKind.SideSlide && dash.StartsWith("Hunt_") ? Mathf.Clamp(H.Anim.Length(dash) / spec.Time, .8f, 2.5f)     // the whole hop in the dash's time
                 : spec.ClipSpeed;
-            if (!H.Roll(dir, keep, spec.Distance, spec.Time, spec.Stamina, spec.Invulnerable, clipSpeed, clip)) return;
+            if (!H.Roll(dir, keep, spec.Distance, spec.Time, spec.Stamina, spec.Invulnerable, clipSpeed, clip, kind == EvadeKind.Roll)) return;   // Claude, 2026-12-09: only rolls tumble
             if (kind != EvadeKind.Roll) dodgeEndAt = now + spec.Time;    // steps and the dive: the stick does not turn the hunter
             lastRollEnd = now + spec.Time; buffered = HuntInput.None; Guarding = false; CounterStance = false; IaiStance = false;
             LastEvade = kind; Evades++;

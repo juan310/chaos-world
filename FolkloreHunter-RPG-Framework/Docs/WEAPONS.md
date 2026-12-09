@@ -163,7 +163,14 @@ Training Range; the valley's classic movement is unchanged) the hunter now carri
   (`MonsterActor.Fling`; the Barrow Troll is thrown about 0.9 m).
 - Checked in the player through the pad: six `weight:` checks and the troll's finishing throw (`ProvingVerifier.WeightChecks`).
   Film: `FolkloreHunterProving.exe --tour-weight` writes `Captures/WeightDemo` (30 fps frames, a SightForge track).
-- Not yet: the side rolls (`Dodge_Left/Right`) and the back-step (`Dodge_Backward`) still play from their clips' start.
+- **Only rolls tumble** (`Roll(..., tumble)`): the first version also gave the lance's forward hop and the bow's forward
+  sidestep the roll's dive and tumble; they play their step from the clip's start again (verifier: a forward lance hop).
+- **Side and back rolls** (locked on, weapon out) need no window. Measured in the game by sampling the hips through each
+  clip: the side clips (`Dodge_Left/Right`) are 0.53 s side jumps that never go down (lowest 82–86 % of standing height,
+  then up to 148 % in the jump) and play whole in the 0.42 s roll; the back clip (0.97 s) dips to 70 % at about a
+  quarter of the way, inside the part played. A hips-height rule cannot place the forward roll's launch (its hips rise
+  to 129 % in the dive at 47 %, then drop to 19 % in the tumble at 70 %; the rule found 0.56, by eye 0.36), so the
+  forward window stays as picked by eye.
 
 ## Claude Eyes: what it caught, what was fixed
 The inspector now reviews the hunter too (`Tools/review_hunter_sightforge.py`): 20 clips with the weapon in hand

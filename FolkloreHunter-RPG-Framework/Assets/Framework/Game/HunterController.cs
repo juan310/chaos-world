@@ -639,11 +639,12 @@ namespace FH.Game
 
         /// <summary>Hunt roll: in the stick direction; locked on it keeps facing the target and uses the matching
         /// directional roll (left, right, back). Cancels a move once the move allows it (checked by the caller).</summary>
-        public bool Roll(Vector3 dir, bool keepFacing) => Roll(dir, keepFacing, 7.2f * .42f, .42f, 25, -1, 1.35f);
+        public bool Roll(Vector3 dir, bool keepFacing) => Roll(dir, keepFacing, 7.2f * .42f, .42f, 25, -1, 1.35f, null, true);
 
         /// <summary>Roll, lance hop or bow sidestep: <paramref name="distance"/> over <paramref name="time"/>, with
-        /// <paramref name="iframes"/> seconds of invulnerability (negative: the hunter's dodge stat).</summary>
-        public bool Roll(Vector3 dir, bool keepFacing, float distance, float time, float stamina, float iframes, float clipSpeed, string clipOverride = null)
+        /// <paramref name="iframes"/> seconds of invulnerability (negative: the hunter's dodge stat). <paramref name="tumble"/>:
+        /// a real roll (not a hop, a sidestep or a step): the forward roll plays its dive and tumble.</summary>
+        public bool Roll(Vector3 dir, bool keepFacing, float distance, float time, float stamina, float iframes, float clipSpeed, string clipOverride = null, bool tumble = false)
         {
             if (Dead || Dodging) return false;
             if (!Stamina.TrySpend(stamina)) { session.Hud?.Flash("Too tired to roll."); return false; }
@@ -665,8 +666,10 @@ namespace FH.Game
             string play = clipOverride != null && Anim.Has(clipOverride) ? clipOverride : clip;
             // Claude, 2026-12-09: the hunters' forward roll clip runs up for over a third of its length before it dives, so
             // the hunt's short roll ended in the run-up and never tumbled. Play it from the crouch before the launch to the
-            // rise, fitted into the roll's time: load, dive, tumble, up (the knight clip's roll).
-            var rs = HuntStyle && play == "Dodge_Forward" ? Anim.State(play) : null;
+            // rise, fitted into the roll's time: load, dive, tumble, up (the knight clip's roll). Only a roll: a lance hop or a
+            // bow sidestep forward plays its step from the clip's start. The side rolls' clips are 0.53 s side jumps and play
+            // whole in the roll's time; the back clip (0.97 s) has its crouch and push in the part played.
+            var rs = HuntStyle && tumble && play == "Dodge_Forward" ? Anim.State(play) : null;
             if (rs != null && rs.length > 1f)
             {
                 Anim.Play(play, false, Mathf.Clamp(rs.length * (RollClipTo - RollClipFrom) / time, .5f, 4f), true, .05f);

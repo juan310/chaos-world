@@ -15,7 +15,7 @@ Details, moves and limits: `WEAPONS.md` (top sections).
 | Movement at MH pace: jog 3.6 / sprint 5.2 m/s on stride clips, attacks on the press, tighter camera | Done | verifier movement checks |
 | Body weight (owner's knight clip): momentum, slide to a stop, arcs, pivot skid, spine lean, roll burst and run-on, trailing camera, finisher throw | Done (2026-12-09) | verifier `weight:` checks (6) and the troll's finishing throw; `--tour-weight` film; `WEAPONS.md` "Body weight" |
 | The forward roll shows its dive and tumble (it ended in the clip's run-up) | Done (2026-12-09) | verifier: 0.36 to 0.85 of the 2.7 s clip played while rolling |
-| Side rolls and back-step start part-way into their clips | Missing | measure `Dodge_Left/Right/Backward` like the forward roll |
+| Side rolls and back-step show their action | Done (2026-12-09) | measured: the side clips are 0.53 s side jumps and play whole (verifier: a locked-on diagonal roll); the back clip's dip is in the part played; forward lance hops play their step, not the tumble (verifier) |
 | Foot slide at hunt pace (stock chibi run cycle) | Known limit | measured ~70 % of body speed; reported in verification.txt; a run cycle authored for these speeds is the fix |
 | Monster hurtboxes: parts with a height are capsules | Done | (a couched lance passed under the "legs" sphere) |
 | Katana tip out of the ground (Claude Eyes found it 0.27 m under the soles in the overhead chop) | Done | `HuntFighter.KeepBladeOffGround`; verifier measures the tip at 0.00 m over the ground |

@@ -1445,6 +1445,19 @@ namespace FH.Game
             Check("the third hop is the long one, and a fourth is refused until a pause", dists[2] > dists[0] * 1.3f && dists[3] < .3f, string.Join(", ", dists.Select(d => d.ToString("0.00"))));
             Check("hopping back keeps the lance facing the monster", Vector3.Angle(facing0, H.transform.forward) < 10, Vector3.Angle(facing0, H.transform.forward).ToString("0") + " degrees turned");
             yield return Wait(.6f);
+            // Claude, 2026-12-09: a hop forward is a step, not a roll: its clip plays from the start (only rolls tumble).
+            H.Stamina.Current = H.Stamina.Max;
+            {
+                var cf = Flat(S.CameraRig.Camera.transform.forward).normalized; var cr = Vector3.Cross(Vector3.up, cf);
+                var fwd = new Vector2(Vector3.Dot(H.transform.forward, cr), Vector3.Dot(H.transform.forward, cf));
+                Pad(PadButton.A, fwd); yield return Until(() => H.Dodging, .3f); yield return null;
+                var hs = H.Anim.State("Dodge_Forward");
+                float hopAt = hs != null && H.Anim.Current == hs.name ? hs.time / Mathf.Max(.01f, hs.length) : -1;
+                Release(); yield return Until(() => !H.Dodging, .8f);
+                Check("a forward hop is a step, not the roll's tumble (its clip plays from the start)", F.LastEvade == EvadeKind.Hop && hopAt >= 0 && hopAt < .1f,
+                      F.LastEvade + ", " + H.Anim.Current + ", clip at " + hopAt.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " a frame in");
+                yield return Wait(.6f);
+            }
 
             // Guard: the tower shield against the Warden.
             S.ProvingRig.ClearMonsters();
@@ -2067,6 +2080,30 @@ namespace FH.Game
             Check("while strafing the hunter keeps facing the target", Vector3.Angle(H.transform.forward, toM) < 30, Vector3.Angle(H.transform.forward, toM).ToString("0"));
             yield return Snap("p04-strafe-lock");
             Release();
+            // Claude, 2026-12-09: locked on with the weapon out, a stick a little more to the side than to the front rolls
+            // that way keeping the target in front: the side roll clip (the hunters' is a 0.53 s side jump), played whole.
+            yield return Wait(.4f);
+            H.Stamina.Current = H.Stamina.Max;
+            {
+                var cf = Flat(S.CameraRig.Camera.transform.forward).normalized; var cr = Vector3.Cross(Vector3.up, cf);
+                var want = Quaternion.AngleAxis(47.5f, Vector3.up) * H.transform.forward;
+                var stick = new Vector2(Vector3.Dot(want, cr), Vector3.Dot(want, cf));
+                Pad(PadButton.A, stick); yield return Frames(2);
+                Hold(PadButton.None, stick);
+                var sideState = H.Anim.State("Dodge_Right"); float sFrom = -1, sTo = -1, sT0 = Time.time; int shots = 0;
+                bool sideClip = sideState != null && H.Anim.Current == sideState.name;
+                while (H.Dodging)
+                {
+                    if (sideState != null && H.Anim.Current == sideState.name) { float nt = sideState.time / Mathf.Max(.01f, sideState.length); if (sFrom < 0) sFrom = nt; sTo = nt; }
+                    if (shots < 2 && Time.time - sT0 >= .12f + shots * .14f) { shots++; yield return Snap("p04-side-roll-" + shots); }
+                    yield return null;
+                }
+                var ci2 = System.Globalization.CultureInfo.InvariantCulture;
+                Check("locked on, a diagonal roll is the side roll: it keeps facing the target and its clip (a short side jump) plays whole",
+                      F.LastEvade == EvadeKind.Roll && sideClip && H.LockTarget == m && sFrom >= 0 && sFrom <= .05f && sTo >= .9f,
+                      F.LastEvade + ", " + (sideState != null ? sideState.name + " " + sideState.length.ToString("0.00", ci2) + " s" : "no Dodge_Right") + ", played " + sFrom.ToString("0.00", ci2) + " to " + sTo.ToString("0.00", ci2));
+                Release(); yield return Wait(.4f);
+            }
             yield return Tap(PadButton.RightStick);
 
             // Sheathe and sprint.

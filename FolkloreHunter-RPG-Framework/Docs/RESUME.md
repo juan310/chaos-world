@@ -14,7 +14,12 @@ Everything below is committed on `claude/new-session-xoe3g1`. On the PC, run `To
 - Film: `FolkloreHunterProving.exe --tour-weight` (Captures/WeightDemo; the owner was sent it).
 - On the PC the source clone held these changes uncommitted (identical to this commit): discard them
   (`git checkout -- . ; git clean -f`) before `Tools\sync.ps1`, or sync refuses.
-- Next: fit the side rolls and the back-step the same way; the attacks' wind-up and step-in from the clip.
+- Side and back rolls (later the same day): measured in the game, they need no window. The side clips are 0.53 s side
+  jumps and play whole (verifier: a locked-on diagonal roll, 0.00 to 1.03 of `Dodge_Right`); the back clip's dip is in
+  the part played. Fixed on the way: the first version gave the lance's forward hop and the bow's forward sidestep the
+  roll's tumble; now only rolls tumble (`Roll(..., tumble)`; verifier: a forward lance hop starts its clip at 0.00).
+  Proving: 244 checks, 9 failures: the 8 above plus the flaky tracer arrows (5 of 6 hit).
+- Next: the attacks' wind-up and step-in from the clip.
 
 
 ## The Barrow Troll built from math (2026-10-28, evening)
