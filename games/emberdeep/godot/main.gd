@@ -2843,6 +2843,8 @@ func _leave() -> void:
 
 
 func _air_visible(on: bool) -> void:
+	if _in_city:                                     # Claude, 2026-12-10: the coast's ash and rain stay out of Solmere and its rooms
+		on = false
 	for n in _air:
 		var p = _air[n]
 		if is_instance_valid(p):

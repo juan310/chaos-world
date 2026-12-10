@@ -888,7 +888,7 @@ func guests(h: String, fl: String) -> Array:
 			out.append(["recruit", "c", "npc:tam", "Talk to Recruit Tam", ""])
 			out.append(["sunguard", "c", "sol:soldier", "Talk to the soldier", ""])
 		"guild/hall":
-			var look := {"lamp": ["k_villager", "i"], "bell": ["k_priest", "i"], "blades": ["k_smith", "i"], "tide": ["captain", "s"], "thorn": ["warden", "s"]}   # Claude, 2026-12-10: each agent their own face
+			var look := {"lamp": ["k_villager", "i"], "bell": ["k_priest", "i"], "blades": ["k_smith", "i"], "tide": ["sailor", "c"], "thorn": ["gardener", "c"]}   # Claude, 2026-12-10: each agent their own face
 			for g in society.GUILD_ORDER:
 				var lk: Array = look.get(g, ["k_villager", "i"])
 				out.append([lk[0], lk[1], "guild:" + g, "Talk to the %s (%s)" % [str(society.GUILDS[g]["agent"]).to_lower(), society.GUILDS[g]["name"]], ""])
