@@ -1724,7 +1724,7 @@ func _film_step(_delta: float) -> void:
 		return
 	var s: Array = _film_list[_film_i]
 	var p: Dictionary = world.place(s[0])
-	if s.size() > 5 and s[5].has("at"):             # Claude, 2026-12-07: a spot on the map, not a named place
+	if s.size() > 5 and s[5].get("at") is Array:    # Claude, 2026-12-07: a spot on the map, not a named place ("at" as a number is a fight film's frame)
 		p = {"x": float(s[5]["at"][0]), "y": float(s[5]["at"][1])}
 	if p.is_empty():
 		_film_out.append({"name": s[0], "missing": true})
