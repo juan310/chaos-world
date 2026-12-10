@@ -16,7 +16,7 @@ const TINT := {"clear": Color(0, 0, 0, 0), "rain": Color(0.10, 0.14, 0.24, 0.20)
 	"fog": Color(0.62, 0.64, 0.68, 0.26), "storm": Color(0.05, 0.07, 0.16, 0.34)}
 const SIGHT := {"clear": 1.0, "rain": 0.75, "ash": 1.0, "fog": 0.55, "storm": 0.75}
 const BOLT_R := 62.0
-const TOWN_KINDS := ["town", "city", "port", "village", "start", "homestead"]
+const TOWN_KINDS := ["town", "city", "port", "village", "start", "homestead", "castle", "keep", "camp"]
 
 var play
 var combat

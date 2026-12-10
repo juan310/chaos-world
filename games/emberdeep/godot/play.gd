@@ -809,7 +809,7 @@ func travel_menu() -> void:
 	spots.sort_custom(func(a, b): return a[0] < b[0])
 	var opts: Array = []
 	# Claude, 2026-12-10: the Ember Pit is always a step away
-	opts.append(["The Ember Pit: waves for gold and gear  (best: wave %d%s)" % [pit_best, (", " + pit_title()) if pit_rank > 0 else ""], 0, true, "call", pit_menu])
+	opts.append(["The Ember Pit: waves for gold and gear  (best: wave %d)" % pit_best, 0, true, "call", pit_menu])
 	for sp in spots:
 		var p: Array = sp[1]
 		var label := ("Beacon: " if p[1] == "beacon" else "") + str(p[0])
@@ -1495,12 +1495,13 @@ func pit_menu() -> void:
 	var safe_w := maxi(3, int(pit_best * 0.6))
 	var bold_w := maxi(5, pit_best + 1)
 	opts.append(["Go down", 0, true, "call", _pit_go.bind(0, 0, 0)])
-	opts.append(["Go down on a wager: beat wave %d and it pays %d gold" % [safe_w, int(stake * 1.5)], stake, true, "call", _pit_go.bind(stake, safe_w, int(stake * 1.5))])
-	opts.append(["Go down on a bold wager: beat wave %d and it pays %d gold" % [bold_w, stake * 3], stake, true, "call", _pit_go.bind(stake, bold_w, stake * 3)])
+	opts.append(["Wager: beat wave %d, win %d gold" % [safe_w, int(stake * 1.5)], stake, true, "call", _pit_go.bind(stake, safe_w, int(stake * 1.5))])
+	opts.append(["Bold wager: beat wave %d, win %d gold" % [bold_w, stake * 3], stake, true, "call", _pit_go.bind(stake, bold_w, stake * 3)])
+	opts.append(["Your rank: %s" % pit_title(), 0, false, "none", null])
 	if pit_rank < PIT_RANKS.size():
 		opts.append(["Next rank: %s, at wave %d" % [PIT_RANKS[pit_rank][1], int(PIT_RANKS[pit_rank][0])], 0, false, "none", null])
 	opts.append(["Not now", 0, true, "leave", null])
-	_open("The Ember Pit      best: wave %d   ·   %s" % [pit_best, pit_title()], opts)
+	_open("The Ember Pit      best: wave %d" % pit_best, opts)
 
 
 func _pit_go(stake: int, wave: int, pay: int) -> void:
