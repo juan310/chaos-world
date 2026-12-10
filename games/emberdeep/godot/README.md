@@ -19,6 +19,10 @@ The open world for Emberdeep, built with SightForge Studio on the studio PC. The
 | `loot.gd` | Gear: rarities, affixes, uniques, drops, the bag, comparing, and the town markets (sell, buy) |
 | `base.gd` | Your land at the Homestead: claimed on your first visit, staked plots that keep clear of the houses, water and roads, and nine buildings to put on them (Cabin, Well, Market Stall, Stash Tent, Forge, Windmill, Watchtower, Chapel, Hall of Trophies), each with a use |
 | `events.gd`, `touch.gd` | Gloam rifts at night; phone controls |
+| `walk.gd` | Walk frames made from each standing picture (feet lift in turn, side legs scissor, four-legged beasts stride), so the hero, companions, townsfolk and monsters walk instead of hopping |
+| `blade.gd` | The weapon in the hero's hand: a pixel sword, axe, mace, glaive, falchion or warpick in its rarity colour, posed through every attack and spell |
+| `charscreen.gd` | The character screen: Hero page (level points with + buttons), Bag page (a grid with pictures, compare, wear, drop, the weight bar) and Help pages |
+| `tutor.gd` | Teaching: the opening story card, the First Steps list, and a tip the first time each thing in the game comes up |
 | `assets/sprites.png` | The HD hero, companions and monsters from the browser game |
 | `assets/dragon_hoarwing.png` | Hoarwing, drawn by SightForge (about 3.8 times the hero's height) |
 | `assets/interior.png`, `interior.json`, `buildings.json` | Furniture, keepers, floors and walls drawn by SightForge, and each building's floor plan and door (made by `../world/interiors.py`) |
@@ -77,8 +81,19 @@ godot --path godot -- film <folder> loot                       # gear drops, the
 | Lantern | L | |
 | Use / talk (inside) | E or left click | X |
 | Healing potion | H | D-pad up |
+| Bag | I or B | D-pad right |
+| Hero page (level points) | P | |
+| Help pages | F1 | |
 | Journal | Tab | Back |
 | Travel | T | D-pad down |
 | Menus | W/S or arrows, E to take, Esc to leave, or click | D-pad, A, B |
 | Skip time | F4 | |
 | Info | F3 | |
+
+## Carry weight (2026-12-09)
+
+Gear has weight (weapon 4, armour 6, charm 1, heavier for maces, glaives and plate; a potion is half). The limit is 60 + 10 for each point in **Pack** + 1 for each point in Might. When the pack is full, a new find is sold where it falls. Pack is the fifth stat on the Hero page.
+
+## New games (2026-12-09)
+
+A new game starts alone: Pip waits in the tavern at Wick's End. The Emberdeep's boss is the Gloam Warden (it used to be whichever boss the dungeon rolled, though the story said "the Warden fell"). Design notes for classes and more action are in `../design/classes_and_action.md`.
