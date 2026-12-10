@@ -1737,6 +1737,7 @@ func _parry(from: Vector2, by) -> void:
 	var hp: Vector2 = hero.global_position
 	var d: Vector2 = (from - hp).normalized()
 	_say("PARRY!", Color(1.0, 0.9, 0.5))
+	combat.sfx("parry")
 	combat.ring(hp + Vector2(0, -24) + d * 16.0, 36.0, Color(1.0, 0.95, 0.7), 0.25, 4.0, 0.2)
 	combat.sparks(hp + Vector2(0, -24) + d * 16.0, -d, Color(1.0, 0.95, 0.7), 18, 1.4)
 	combat.ember = minf(100.0, combat.ember + 15.0)
@@ -1806,6 +1807,7 @@ func dodged(_from: Vector2, _by) -> void:
 		return
 	_dodge_cd = 1.2
 	_say("PERFECT DODGE", Color(0.7, 0.92, 1.0))
+	combat.sfx("parry", 1.5, -6.0)
 	buff("surecrit", 2.5)
 	combat.ember = minf(100.0, combat.ember + 10.0)
 	combat.ring(hero.global_position, 60.0, Color(0.7, 0.92, 1.0), 0.4, 3.0, 0.3)

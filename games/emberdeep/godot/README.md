@@ -162,3 +162,20 @@ Waves grow (3 foes up to 9, levels rise every third wave), draw their foes from 
 - Camp (Y, outdoors, no foe on you): brew a potion (3 herbs), hone the blade (2 ore, +25% damage 5 min), cook a stew (2 hides + 1 herb, health returns for 5 min), draw an ash ward (3 ash, a fifth less harm 5 min).
 - Treasure maps: a foe now and then carries one (elites often). The line under the clock gives distance and direction; an X marks the spot; walking onto it pays gold, xp and two pieces of gear. One map at a time.
 - Saved under `"forage"` in the save. Tips: `forage`, `tmap`, `pit` in `tutor.gd`.
+
+## Sound (2026-12-10): `sfx.gd`
+
+The game had no sound at all. `sfx.gd` builds sixteen short sounds from sines and filtered noise when the game
+starts (no sound files, nothing to license) and plays them through a pool of ten players:
+
+| sound | when |
+|---|---|
+| swing, cast, dash | a blow begins, a skill begins, a dash |
+| hit, crit | a blow lands (an ally's is quieter) |
+| hurt, parry | the hero is hit; a parry (and, higher, a perfect dodge) |
+| kill, gong | a foe falls; a lord falls, a banner shows |
+| boom | a bomb, a blast (`combat.explode`) |
+| coin, pickup, potion, level, menu, warn | gold, loot and herbs, a real heal, a level, a menu opens, an elite winds up |
+
+`combat.sfx(name, pitch, db)` is the one call. **F2** turns sound off and on; the choice is kept in the save.
+There is no music yet. The sounds were checked by their numbers (length, loudness, pitch), not by ear.

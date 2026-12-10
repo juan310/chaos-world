@@ -186,6 +186,7 @@ func drop_from(e) -> void:
 
 func give(it: Dictionary, at: Vector2) -> void:
 	var col := colour(it)
+	combat.sfx("pickup", 1.0 + 0.12 * int(it["r"]))     # Claude, 2026-12-10: rarer rings higher
 	combat.ring(at + Vector2(0, -6), 34.0, col, 0.6, 4.0, 0.2)
 	combat.bloom(at + Vector2(0, -40), 46.0 + 10.0 * int(it["r"]), col, 0.9)
 	combat.burst(at, col, 10 + 4 * int(it["r"]), 12.0, true)

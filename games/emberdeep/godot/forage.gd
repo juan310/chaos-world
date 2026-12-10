@@ -125,6 +125,7 @@ func _gather(key: String, n: Node2D) -> void:
 	var what: String = n.what
 	var got := 1 + absi(hash(key + str(main.day_n))) % 3
 	mats[what] += got
+	play.combat.sfx("pickup")
 	_taken[key] = int(main.day_n)
 	_nodes.erase(key)
 	combat.number(n.global_position + Vector2(0, -26), "+%d %s" % [got, NAMES[what]], Color(0.6, 1.0, 0.6) if what == "herb" else Color(0.8, 0.85, 1.0), false)

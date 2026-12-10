@@ -315,6 +315,7 @@ func _update_coins(delta: float) -> void:
 
 func add_gold(n: int) -> void:
 	gold += n
+	combat.sfx("coin")
 	combat.number(hero.global_position + Vector2(0, -60), "+%d gold" % n, GOLD, false)
 
 
@@ -666,6 +667,7 @@ func _complete(b: Dictionary) -> void:
 
 
 func _banner(a: String, b: String) -> void:
+	combat.sfx("gong", 1.0, -3.0)
 	_banner_a = a
 	_banner_b = b
 	_banner_t = 4.0
@@ -741,6 +743,7 @@ func armour_cost() -> int:
 
 
 func _open(title: String, opts: Array) -> void:
+	combat.sfx("menu")
 	_menu_title = title
 	_menu = opts
 	_menu_i = maxi(0, _menu_step(-1, 1))
@@ -896,7 +899,8 @@ func save_game(force := false) -> void:
 		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
 		"society": main.society.save_state() if main.society != null else {},
 		"story": main.story.save_state() if main.story != null else {},
-		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "forage": forage.save_state()}
+		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "forage": forage.save_state(),
+		"sound": combat.snd.on}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -966,6 +970,7 @@ func load_game(force := false) -> bool:
 	tutor.load_state(d.get("tips"))                 # Claude, 2026-12-09: what the game has already taught
 	pit_best = int(d.get("pit", 0))
 	forage.load_state(d.get("forage"))
+	combat.snd.on = bool(d.get("sound", true))
 	calling.load_state(d.get("calling"))            # Claude, 2026-12-10: a save from before the callings is asked to choose
 	main._dragon_done = str(d.get("dragon", ""))
 	_dragon_paid = main._dragon_done != ""
@@ -1139,6 +1144,12 @@ func handle_input(e: InputEvent) -> bool:
 			return true
 		if e.keycode == KEY_F1:
 			sheet.show("help")
+			return true
+		if e.keycode == KEY_F2:                      # Claude, 2026-12-10: sound off and on (sfx.gd)
+			combat.snd.on = not combat.snd.on
+			_say("Sound on." if combat.snd.on else "Sound off.")
+			combat.sfx("coin")
+			save_game()
 			return true
 		if e.keycode == KEY_Y:                       # Claude, 2026-12-10: make camp (forage.gd)
 			forage.camp_menu()

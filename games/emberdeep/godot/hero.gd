@@ -308,6 +308,8 @@ func step(delta: float) -> void:
 		_dash_dir = move_input.normalized() if move_input.length() > 0.2 else _facing_vec()
 		_dash_t = DASH_TIME
 		dashed.emit()
+		if combat != null:
+			combat.sfx("dash")
 		if combat != null and combat.calling != null:   # Claude, 2026-12-10: a dash begun as the blow falls is a perfect dodge
 			combat.calling.dash_began()
 	if _buf != "" and _dash_t <= 0.0 and _can_start(_buf):
@@ -426,6 +428,11 @@ func _finisher_at(aim: Vector2) -> bool:
 
 func _begin(id: String, aim: Vector2) -> void:
 	act = id
+	if combat != null and id != "guard":            # Claude, 2026-12-10: the blade through the air, or a skill's breath
+		if id in PLAIN:
+			combat.sfx("swing", 0.75 if id in ["h1", "h2", "fin"] else 1.0 + 0.08 * _combo)
+		else:
+			combat.sfx("cast")
 	act_t = 0.0
 	_ad = _act_def(id)
 	_tick_t = 0.0

@@ -536,6 +536,8 @@ func _begin_tell(to_h: Vector2) -> void:
 	_face = _dir
 	_spr.flip_h = _dir.x < 0.0
 	_to_state("tell")
+	if (elite or boss) and combat != null:
+		combat.sfx("warn", 0.7 if boss else 1.0, -4.0)
 	var t := _tell_time()
 	var atk: String = K["atk"]
 	if boss:

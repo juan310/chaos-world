@@ -49,6 +49,7 @@ const HELP := [
 		["T", "travel to any beacon you have lit - and down into the Ember Pit: waves of foes for gold and gear"],
 		["Y", "make camp outdoors: brew potions from herbs, hone the blade with ore, cook a stew, draw an ash ward"],
 		["M   L   + / -", "the big map, your lantern on or off, zoom"],
+		["F2", "sound off and on"],
 		["Esc", "save and leave. The game also saves by itself, often."],
 	]],
 	["Towns and people", [
