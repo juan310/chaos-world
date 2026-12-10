@@ -180,6 +180,33 @@ starts (no sound files, nothing to license) and plays them through a pool of ten
 `combat.sfx(name, pitch, db)` is the one call. **F2** turns sound off and on; the choice is kept in the save.
 The sounds were checked by their numbers (length, loudness, pitch), not by ear.
 
+## Title screen and save pages (title.gd)
+
+Claude, 2026-12-10. The game now opens on a title: EMBERDEEP, and three pages. Each page is a save of its own.
+
+| Page | File (in the game's user folder) |
+|---|---|
+| I | `emberdeep_save.json` - the save there has always been; nothing was moved or renamed |
+| II | `emberdeep_save_2.json` |
+| III | `emberdeep_save_3.json` |
+
+A written page shows the level and calling, the day, gold, foes felled and when it was last played; an empty one
+starts a new journey. The cursor starts on the page last played (`emberdeep_slot.txt`).
+**W/S or the arrows** choose, **Enter / Space / J** plays, **Delete** erases (it asks first; Delete again erases, any
+other key keeps), **Esc** quits. Mouse and touch: tap a page to choose it, tap it again to play; "erase" is at the
+right of a written page and brings up Erase / Keep buttons. A pad: up/down, A plays, X erases.
+Erasing renames the file to `<file>.erased` (one copy kept) instead of destroying it, so a slip can be undone by
+renaming it back. A file that cannot be read shows as a damaged page and will not start until erased.
+main.gd waits for the page before it builds the world, and hands play.gd that page's file.
+
+Checked: a test with a display (title_test: 29 checks - the three files, reading a written, an empty and a damaged
+page, the cursor, keys, the question and both answers, the set-aside file still holding the save, taps for choose /
+erase / keep / play, the page last played remembered, nothing choosable or erasable while a film looks), six
+pictures looked at; on the PC `film title` (the real title with the real page I, read only) and `film boot` (the
+title lets go by itself and the world is built after it).
+Not checked: a real key press on the PC's title, and a game played on page II or III - films keep to their own save
+file, so the line that hands play.gd the chosen page's file has only been read, not run.
+
 ## Music (music.gd)
 
 Claude, 2026-12-10. Five loops, made in code the same way as the sounds (no files, nothing to license), each
@@ -203,7 +230,9 @@ Checked: a headless test (every loop's length, loudness, that it is not clipped 
 bigger a step than any inside it; the mood picker for day, night, town, dungeon, one foe, two foes, a boss, a far
 boss, the hero down, the hold after a fight; both off switches; the loop built off the main thread, the fade up,
 the cross-fade, the fade out), and the notes of each loop read back from the rendered wave (the battle loop bar
-by bar) match what was written.
+by bar) match what was written. On the PC, `film music` (sound driver off, so nothing came from the speakers): no
+script errors, and the four pictures show town, day, night and battle each built, playing and fading up where they
+should.
 Not checked: **nobody has heard it.** It was made and checked by numbers only, so whether it is pleasant, and
 whether -17 dB sits right under the sounds, is for a listener to say. There is no music switch on the touch
 controls yet (a phone has no F5).

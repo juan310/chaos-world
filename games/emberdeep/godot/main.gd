@@ -210,6 +210,7 @@ var roamer                             # Claude, 2026-12-10: the lord that walks
 var hunt                               # Claude, 2026-12-10: hunts by tracks (hunt.gd)
 var siege                              # Claude, 2026-12-10: night sieges (siege.gd)
 var music                              # Claude, 2026-12-10: the music (music.gd); F5 turns it off and on
+var save_slot := 1                     # Claude, 2026-12-10: the page chosen on the title (title.gd): 1, 2 or 3
 var walls                         # Claude, 2026-12-07: the castle and city walls (walls.gd)
 var society                       # Claude, 2026-12-07: ranks, lords, guilds, companions, inns (society.gd)
 var people                        # Claude, 2026-12-07: the towns' people and soldiers (people.gd)
@@ -248,6 +249,18 @@ func _ready() -> void:
 	if a.size() >= 1 and a[0] == "film":
 		_film = true
 		_shots_dir = a[1] if a.size() > 1 else OS.get_user_data_dir()
+	# Claude, 2026-12-10: the title and its three pages come first; the world is built once a page is chosen (title.gd)
+	if _film and a.size() > 2 and a[2] == "title":
+		var tf = load("res://title.gd").new()
+		add_child(tf)
+		tf.film(_shots_dir)
+		return
+	if not _film or (a.size() > 2 and a[2] == "boot"):  # ("film boot": the title picks page I by itself, then the world is built as ever)
+		var ti = load("res://title.gd").new()
+		add_child(ti)
+		if _film:
+			ti.film_pick(_shots_dir)
+		save_slot = await ti.chosen
 	ed = JSON.parse_string(FileAccess.get_file_as_string(DIR + "emberdeep_world.json"))
 	_sheet = load("res://assets/sprites.png")
 	_meta = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites.json"))
@@ -278,6 +291,8 @@ func _ready() -> void:
 	base.setup(self)
 	play = Play.new()
 	add_child(play)
+	if not _film:                                    # Claude, 2026-12-10: the page chosen on the title (films keep their own file)
+		play._save_path = load("res://title.gd").path(save_slot)
 	play.setup(self)
 	hero.aim_now = _aim_now                          # Claude, 2026-12-10: a held skill turns with the aim
 	society = Society.new()                          # Claude, 2026-12-07: after the save is read
@@ -1852,6 +1867,9 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the beast asleep at the trail's end", {"hunt": "beast", "wait": 70}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the ambush", {"hunt": "ambush", "wait": 200}],
 		]
+	if a.size() > 2 and a[2] == "boot":
+		# Claude, 2026-12-10: the start by way of the title (title.gd): one look at the world that is built after it
+		_film_list = [["Wick's End", 1.6, 0.45, Vector2.ZERO, "the world, built after the title let go", {"music": "town", "wait": 120}]]
 	if a.size() > 2 and a[2] == "music":
 		# Claude, 2026-12-10: the music (music.gd): each loop where it belongs; its name and loudness are written top left
 		_film_list = [
