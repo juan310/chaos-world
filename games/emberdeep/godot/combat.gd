@@ -73,6 +73,10 @@ var home_dmg := 0.0                   # Claude, 2026-12-07: the Hall of Trophies
 var on_blow: Callable                 # Claude, 2026-12-07: the hero's blows strike trees and rocks too (build.gd)
 var gear := {"dmg": 0.0, "crit": 0.0, "critx": 0.0, "ember": 0.0, "harm": 0.0, "gold": 0.0}   # what the hero wears (loot.gd)
 var crits := 0
+var calling                           # Claude, 2026-12-10: the hero's calling and its skills (calling.gd)
+var hidden_t := 0.0                   # the hero is in the dark: foes cannot see them
+var streak := 0                       # blows landed in a row (a few seconds apart at most)
+var streak_t := 0.0
 
 
 func _ready() -> void:
@@ -114,6 +118,11 @@ func _make_dot(r: int, soft: bool) -> Texture2D:
 func _process(delta: float) -> void:
 	_clock += delta
 	_iframes = maxf(0.0, _iframes - delta)
+	hidden_t = maxf(0.0, hidden_t - delta)
+	if streak_t > 0.0:
+		streak_t -= delta
+		if streak_t <= 0.0:
+			streak = 0
 	honed_t = maxf(0.0, honed_t - delta)
 	ward_t = maxf(0.0, ward_t - delta)
 	for k in cooldowns:
@@ -204,7 +213,7 @@ func hero_damage() -> float:
 
 
 func crit_chance() -> float:
-	return CRIT_BASE + 0.006 * stats["agility"] + float(gear["crit"]) + soc_crit
+	return CRIT_BASE + 0.006 * stats["agility"] + float(gear["crit"]) + soc_crit + (calling.crit_plus() if calling != null else 0.0)
 
 
 func crit_mult() -> float:
@@ -247,8 +256,14 @@ func hit_arc(origin: Vector2, dir: Vector2, reach: float, arc_deg: float, opts: 
 	if n > 0 and opts.get("ally", false):          # Pip's and Ione's blows: no stop for the hero, a little Ember
 		last_fight = _clock
 		ember = minf(100.0, ember + 1.0 * n)
+	elif n > 0 and opts.get("quiet", false):       # Claude, 2026-12-10: a zone's or a pet's harm: no stop, no shake
+		last_fight = _clock
 	elif n > 0:
 		hits += n
+		streak += n                                # Claude, 2026-12-10: blows in a row
+		streak_t = 3.0
+		if calling != null:
+			calling.on_streak(streak, n)
 		last_fight = _clock
 		ember = minf(100.0, ember + (5.0 + 2.0 * float(opts.get("stop", 3)) / 3.0) * (1.0 if n == 1 else 1.4)
 			* (1.0 + 0.03 * stats["spirit"] + float(gear["ember"])))
@@ -264,6 +279,18 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 	# Claude, 2026-12-07: critical hits from Agility (heavy blows and finishers crit more often), sized by Might;
 	# skills grow with Spirit; a foe whose guard is broken takes half again
 	var crit := randf() < crit_chance() + float(opts.get("crit", 0.0))
+	if calling != null:                            # Claude, 2026-12-10: the calling's hand in every blow
+		if not opts.get("ally", false) and calling.sure_crit(e, opts):
+			crit = true
+		dmg *= calling.dmg_mult(e, opts)
+	if e.has_method("has_cond"):
+		if e.has_cond("mark"):
+			dmg *= 1.0 + float(e.cond_pow.get("mark", 0.4))
+		if e.has_cond("frozen") and float(opts.get("kb", 0.0)) >= 280.0:   # a heavy blow shatters the frozen
+			dmg *= 2.0
+			e.clear_cond("frozen")
+			burst(e.global_position + Vector2(0, -e.body_h * 0.5), Color(0.8, 0.93, 1.0), 22, 26.0, true)
+			number(e.global_position + Vector2(0, -e.body_h - 26), "SHATTERED", Color(0.8, 0.93, 1.0), true)
 	if crit:
 		dmg *= crit_mult()
 		crits += 1
@@ -281,6 +308,15 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 	var killed: bool = e.take_hit(dmg, dir, float(opts.get("kb", 60.0)) * (1.25 if crit else 1.0), bool(opts.get("stagger", true)), stop / 60.0)
 	if opts.get("burn", 0.0) > 0.0 and not killed:
 		e.burn(hero_damage() * float(opts["burn"]), 1.5)
+	if not killed and opts.has("cond") and e.has_method("afflict"):   # Claude, 2026-12-10: {name: [seconds, power]}
+		var cd: Dictionary = opts["cond"]
+		for k in cd:
+			var pw := float(cd[k][1]) if (cd[k] as Array).size() > 1 else 0.0
+			if k in ["bleed", "poison"]:
+				pw *= hero_damage()                    # harm a second, as a share of a blow
+			e.afflict(k, float(cd[k][0]), pw)
+	if calling != null and not opts.get("ally", false):
+		calling.on_hit(e, dmg, opts, killed, crit, dir)
 	var col := Color(1.0, 0.62, 0.2) if opts.get("fire", false) else Color(1.0, 0.95, 0.8)
 	var p: Vector2 = e.global_position + Vector2(0, -e.body_h * 0.5)
 	sparks(p, dir, col, 14 if crit else 6, 1.5 if crit else 1.0)
@@ -308,6 +344,8 @@ func heal(amount: float) -> void:
 	if hp <= 0.0 or hp >= hp_max:
 		return
 	hp = minf(hp_max, hp + amount)
+	if calling != null:
+		calling.on_heal(amount)
 	number(hero.global_position + Vector2(0, -74), "+%d" % int(amount), Color(0.55, 1.0, 0.6), false)
 	bloom(hero.global_position + Vector2(0, -24), 34.0, Color(0.7, 1.0, 0.75), 0.5)
 	burst(hero.global_position, Color(0.75, 1.0, 0.8), 10, 14.0, true)
@@ -322,6 +360,8 @@ func _killed(e) -> void:
 	var gain: int = (6 + 3 * e.level) * (15 if e.boss else 3 if e.elite else 1)
 	number(e.global_position + Vector2(0, -e.body_h - 18), "+%d xp" % gain, Color(0.75, 0.9, 1.0), false)
 	give_xp(gain)
+	if calling != null:
+		calling.on_kill(e)
 	killed.emit(e)
 
 
@@ -333,6 +373,8 @@ func give_xp(gain: int) -> void:
 		xp -= xp_need()
 		level += 1
 		points += POINTS_PER_LEVEL
+		if calling != null:
+			calling.sp += 1                        # Claude, 2026-12-10: a skill point a level
 		hp_max += 10.0
 		hp = hp_max
 		ring(hero.global_position + Vector2(0, -20), 90.0, Color(1.0, 0.85, 0.4), 0.6, 4.0)
@@ -345,11 +387,23 @@ func xp_need() -> int:
 
 
 # ------------------------------------------------------------------------------------------------ the hero is hit
-func hurt_hero(dmg: float, from: Vector2) -> void:
-	if hero == null or hero.invulnerable or _iframes > 0.0 or hp <= 0.0:
+## by: who struck (a monster, or a bolt in flight), when known
+func hurt_hero(dmg: float, from: Vector2, by = null) -> void:
+	if hero == null or hp <= 0.0:
+		return
+	if hero.invulnerable or _iframes > 0.0:
+		if calling != null and hero.invulnerable and hero.dashing():
+			calling.dodged(from, by)               # Claude, 2026-12-10: dashed through it at the last moment
 		return
 	dmg = roundf(dmg * randf_range(0.92, 1.08) * (0.8 if ward_t > 0.0 else 1.0) * harm_mult * soc_harm * (1.0 - float(gear["harm"])))
+	if calling != null:                            # Claude, 2026-12-10: guard and parry, shields, wards
+		dmg = roundf(calling.on_hurt(dmg, from, by))
+		if dmg <= 0.0:
+			return
 	hp -= dmg
+	if hp <= 0.0 and calling != null and calling.cheat_death():
+		hp = 1.0
+	streak = 0
 	hurt_taken += dmg
 	last_fight = _clock
 	_iframes = 0.6
@@ -385,6 +439,8 @@ func revive() -> void:
 
 # ------------------------------------------------------------------------------------------------ skills
 func can_use(id: String) -> bool:
+	if calling != null:
+		return calling.can_use(id)
 	var s: Array = SKILLS[id]
 	if cooldowns[id] > 0.0:
 		return false
@@ -394,6 +450,9 @@ func can_use(id: String) -> bool:
 
 
 func spend(id: String) -> void:
+	if calling != null:
+		calling.spend(id)
+		return
 	var s: Array = SKILLS[id]
 	cooldowns[id] = s[1] * maxf(0.6, 1.0 - 0.01 * stats["spirit"])
 	if id == "sunflare":
@@ -537,6 +596,32 @@ func pillar(center: Vector2, width: float, height: float, col: Color, sec: float
 	tw.tween_property(root, "scale", Vector2(1.0, 1.0), sec * 0.2).set_ease(Tween.EASE_OUT)
 	tw.tween_property(root, "scale", Vector2(0.0, 1.15), sec * 0.8).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(root, "modulate:a", 0.0, sec * 0.8).set_ease(Tween.EASE_IN)
+	tw.tween_callback(root.queue_free)
+
+
+## Claude, 2026-12-10: a cone of light thrown forward (the Lampwright's Beam): bright at the hand, fading far off
+func beam(from: Vector2, dir: Vector2, length: float, arc_deg: float, col: Color, sec: float) -> void:
+	var root := Node2D.new()
+	root.position = from
+	root.material = _add
+	var a0 := dir.angle()
+	var half := deg_to_rad(arc_deg) * 0.5
+	for layer in 2:
+		var h := half * (1.0 if layer == 0 else 0.35)
+		var pts := PackedVector2Array([Vector2.ZERO])
+		var cols := PackedColorArray([Color(1, 1, 0.95, 0.75 if layer == 0 else 0.9)])
+		for i in 9:
+			var v := Vector2.from_angle(a0 - h + 2.0 * h * i / 8.0) * length
+			pts.append(Vector2(v.x, v.y * 0.62))
+			cols.append(Color(col.r, col.g, col.b, 0.0))
+		var poly := Polygon2D.new()
+		poly.polygon = pts
+		poly.vertex_colors = cols
+		poly.use_parent_material = true
+		root.add_child(poly)
+	_fx(root, 43)
+	var tw := root.create_tween()
+	tw.tween_property(root, "modulate:a", 0.0, sec).set_ease(Tween.EASE_IN)
 	tw.tween_callback(root.queue_free)
 
 
@@ -811,6 +896,10 @@ func bolt(from: Vector2, dir: Vector2, speed: float, dmg: float, by_hero: bool, 
 	b.by_hero = by_hero
 	b.col = col
 	b.opts = opts
+	b.life = float(opts.get("life", 1.4))
+	b.pierce = bool(opts.get("pierce", false))
+	if not by_hero:
+		b.add_to_group("foe_bolts")
 	b.material = _add
 	var s := Sprite2D.new()
 	s.texture = _glow
@@ -864,6 +953,12 @@ func bolt(from: Vector2, dir: Vector2, speed: float, dmg: float, by_hero: bool, 
 		trail.color = Color.WHITE
 		trail.color_ramp = ramp
 		b.fireball = true
+	if opts.get("arrow", false):                 # Claude, 2026-12-10: an arrow: a thin bright shaft
+		b.rotation = dir.angle()
+		s.scale = Vector2(1.5, 0.28)
+		core.scale = Vector2(2.6, 0.5)
+		trail.amount = 10
+		trail.lifetime = 0.18
 	_fx(b, 43)
 
 
@@ -877,6 +972,8 @@ class Bolt extends Node2D:
 	var life := 1.4
 	var fireball := false
 	var _fl := 0.0
+	var pierce := false                        # Claude, 2026-12-10: flies on through what it hits
+	var _once := {}
 
 	func _process(delta: float) -> void:
 		life -= delta
@@ -899,14 +996,19 @@ class Bolt extends Node2D:
 			return
 		if by_hero:
 			var o: Dictionary = opts.duplicate()
-			o["once"] = {}
-			if combat.hit_arc(position, vel.normalized(), 10.0, 360.0, o) > 0:
+			o["once"] = _once if pierce else {}
+			if combat.calling != null:
+				o["mult"] = float(o.get("mult", 1.0)) * combat.calling.range_mult(self)
+			if combat.hit_arc(position, vel.normalized(), float(opts.get("size", 10.0)), 360.0, o) > 0:
 				if fireball:
 					combat.explode(position, col)
 				else:
 					combat.bloom(position, 34.0, col, 0.3)
 				combat.burst(position, col, 10, 6.0)
-				queue_free()
+				if opts.has("on_hit"):
+					(opts["on_hit"] as Callable).call(position, vel.normalized())
+				if not pierce:
+					queue_free()
 		else:
 			var f = opts.get("foe")                      # Claude, 2026-12-07: a monster's bolt at a town guard
 			if f != null and is_instance_valid(f) and not f.down:
@@ -917,8 +1019,11 @@ class Bolt extends Node2D:
 					return
 			var h: Vector2 = combat.hero.global_position + Vector2(0, -24)
 			if position.distance_to(h) < 16.0:
-				combat.hurt_hero(dmg, position - vel)
-				if opts.has("chill"):                    # Claude, 2026-12-07: a spider's web slows
+				var hp0: float = combat.hp
+				combat.hurt_hero(dmg, position - vel, self)
+				if by_hero:                              # Claude, 2026-12-10: parried: it flies back at its sender
+					return
+				if opts.has("chill") and combat.hp < hp0:   # Claude, 2026-12-07: a spider's web slows
 					combat.shove_hero(Vector2.ZERO, float(opts["chill"]))
 				combat.bloom(position, 28.0, col, 0.25)
 				queue_free()

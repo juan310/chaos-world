@@ -24,9 +24,10 @@ const CARD := [
 		["Space", "dash. Nothing can hurt you for most of it."],
 		["J  or  left click", "attack. Three in a row is a combo."],
 		["K  or  right click", "hold, then let go: a heavy blow."],
-		["Q  E  R  F", "skills. They cost Ember, the orange bar."],
+		["Q  E  R  F", "your calling's skills. They cost Ember, the orange bar."],
+		["G", "guard. Just as a blow lands, it is a parry."],
 		["H", "drink a healing potion."],
-		["I   P   F1", "your bag,   your hero,   help."],
+		["I   P   N   F1", "your bag,   your hero,   your skills,   help."],
 		"The gold arrow at the edge of the screen points to your goal. The game saves by itself.",
 	]],
 ]
@@ -47,7 +48,7 @@ const STEPS := [
 	["dash", "Dash", "Space", "Dash"],
 	["combo", "Hit three times in a row", "J or left click", "Attack, three taps"],
 	["heavy", "Land a heavy blow", "hold K or right click", "hold Attack"],
-	["skill", "Use Cleave", "Q", "the first skill button"],
+	["skill", "Use a skill", "Q", "the first skill button"],
 	["bag", "Open your bag", "I", "Bag"],
 	["hero", "Open your hero page", "P", "Stats"],
 	["town", "Walk to Wick's End", "follow the gold arrow", "follow the gold arrow"],
@@ -65,7 +66,9 @@ const TIPS := {
 	"heavy": ["Your pack is nearly full", "When it is full, new finds are sold where they fall. Sell at a market, drop what you do not need, or put points in Pack.", ""],
 	"hurt": ["You are hurt", "Press H to drink a potion. Inns and shops sell more.", "Tap Potion to drink one. Inns and shops sell more."],
 	"dry": ["No potions left", "Buy more at an inn or an apothecary in any town. A night's sleep at an inn heals you too.", ""],
-	"sun": ["The Sun bar is full", "Press C for Sunflare: a pillar of light that burns everything near you.", "Tap the Sun button for Sunflare: a pillar of light that burns everything near you."],
+	"sun": ["The Sun bar is full", "Press C for your calling's ultimate: its greatest skill, and it costs the whole bar.", "Tap the Sun button for your calling's ultimate: its greatest skill."],
+	"skillpoint": ["A skill point", "Every level brings one. Press N: learn a new skill, or make one you have stronger. At rank 3 a skill takes a twist.",
+		"Every level brings one. Tap Skills: learn a new skill, or make one you have stronger. At rank 3 a skill takes a twist."],
 	"ember": ["Out of Ember", "Skills cost Ember. Every blow you land brings some back, and every foe that falls brings more.", ""],
 	"night": ["Night falls", "The dark is more dangerous: Gloam rifts open and worse things walk. L turns your lantern. An inn's bed passes the night.",
 		"The dark is more dangerous: Gloam rifts open and worse things walk. An inn's bed passes the night."],
@@ -194,7 +197,7 @@ func update(delta: float) -> void:
 		_step("dash", hero._dash_t > 0.0)
 		_step("combo", hero.act == "a3")
 		_step("heavy", hero.act in ["h1", "h2"] and hero._fired)
-		_step("skill", hero.act == "cleave")
+		_step("skill", hero.act != "" and not (hero.act in hero.PLAIN))   # Claude, 2026-12-10: any skill of the calling
 		_step("bag", play.sheet.open and play.sheet.tab == "bag")
 		_step("hero", play.sheet.open and play.sheet.tab == "hero")
 		_step("town", play.visited.has("Wick's End"))
@@ -212,6 +215,7 @@ func update(delta: float) -> void:
 	var c = play.combat
 	_try("new", old_save)
 	_try("points", c.points > 0)
+	_try("skillpoint", play.get("calling") != null and play.calling.id != "" and play.calling.sp > 0 and c.level > 1)   # Claude, 2026-12-10
 	_try("loot", not play.loot.bag.is_empty())
 	_try("heavy", play.loot.carried() > 0.85 * play.loot.carry_max())
 	_try("hurt", c.hp > 0.0 and c.hp < c.hp_max * 0.4 and play.potions > 0)

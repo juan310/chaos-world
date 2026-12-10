@@ -122,6 +122,15 @@ var _blink_cd := 2.0
 var _combo_n := 0
 var _risen := false
 var stolen := 0
+## Claude, 2026-12-10: what ails it (calling.gd's skills, weapons): name -> seconds left, and how strong.
+##   slow / chill (walks slower), root (cannot walk), stun / frozen (cannot act), bleed / poison (harm over time),
+##   shock (blows jump to a neighbour), mark (takes more), weak (hits softer), blind (misses half its blows)
+var cond := {}
+var cond_pow := {}
+var _cond_tick := 0.0
+const COND_COL := {"slow": Color(0.7, 0.75, 0.8), "chill": Color(0.6, 0.85, 1.0), "root": Color(0.55, 0.75, 0.4), "stun": Color(1.0, 0.92, 0.5),
+	"frozen": Color(0.75, 0.92, 1.0), "bleed": Color(0.9, 0.2, 0.2), "poison": Color(0.5, 0.95, 0.35), "shock": Color(0.75, 0.75, 1.0),
+	"mark": Color(1.0, 0.4, 0.8), "weak": Color(0.7, 0.6, 0.9), "blind": Color(0.4, 0.4, 0.45)}
 
 
 func setup(sheet: Texture2D, meta: Dictionary) -> void:
@@ -235,6 +244,8 @@ func _process(delta: float) -> void:
 				combat.burst(global_position + Vector2(0, -body_h * 0.5), Color(1.0, 0.5, 0.15), 4, 6.0, true)
 			if dead:
 				return
+	if not cond.is_empty() and _run_cond(delta):
+		return
 	if freeze_t > 0.0:                        # hit-stop: frozen, shaking a little
 		freeze_t -= delta
 		_spr.offset = Vector2(randf_range(-1.5, 1.5), 0)
@@ -272,6 +283,15 @@ func _process(delta: float) -> void:
 		foe = null                              # the hero, close by, comes first
 	var tgt: Node2D = foe if foe != null else hero
 	var ok: bool = tgt != null and combat != null and (foe != null or combat.hp > 0.0)
+	if ok and foe == null and combat.hidden_t > 0.0:   # Claude, 2026-12-10: the hero is in the dark: it has lost them
+		if state in ["tell", "attack", "recover"]:
+			pass                                  # a blow already thrown still lands where it was aimed
+		elif boss or has_meta("chief"):
+			_cd = maxf(_cd, 0.6)                  # a lord does not go home: it stands and searches
+			_pose()
+			return
+		else:
+			ok = false
 	var to_h: Vector2 = tgt.global_position - position if tgt != null else Vector2.ZERO
 	var dist := to_h.length()
 	match state:
@@ -330,7 +350,8 @@ func _process(delta: float) -> void:
 				_to_state("chase")
 		"return":
 			var to := home - position
-			hp = minf(hp_max, hp + hp_max * 0.25 * delta)
+			if not cond.has("poison"):
+				hp = minf(hp_max, hp + hp_max * 0.25 * delta)
 			if to.length() < 8.0:
 				_to_state("wander")
 			else:
@@ -364,7 +385,7 @@ func _wander(delta: float) -> void:
 
 
 func _chase(delta: float, to_h: Vector2, dist: float) -> void:
-	var spd: float = float(K["speed"]) * spd_mul
+	var spd: float = float(K["speed"]) * spd_mul * move_mul()
 	var dir := to_h / maxf(dist, 0.01)
 	if K.get("blink", false) and _blink_cd <= 0.0 and dist > 110.0 and dist < SIGHT * 1.6:
 		_blink(to_h)                             # Claude, 2026-12-07: the vampire steps out of the mist beside you
@@ -687,6 +708,95 @@ func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float
 	return false
 
 
+# ------------------------------------------------------------------------------------------------ conditions
+## Claude, 2026-12-10: lay a condition on it. Lords shrug off stuns and roots (a short falter instead); elites halve them.
+func afflict(what: String, sec: float, power := 0.0) -> void:
+	if dead or sec <= 0.0:
+		return
+	if what in ["stun", "root", "frozen"]:
+		if boss:
+			if what != "root":
+				_cd = maxf(_cd, 0.8)
+			return
+		if elite or has_meta("chief"):
+			sec *= 0.5
+	if what == "chill" and cond.has("chill") and not boss:   # chilled twice: frozen solid
+		cond.erase("chill")
+		afflict("frozen", 1.6 if not elite else 0.9)
+		return
+	cond[what] = maxf(float(cond.get(what, 0.0)), sec)
+	if power != 0.0:
+		cond_pow[what] = maxf(float(cond_pow.get(what, 0.0)), power)
+	bar_t = maxf(bar_t, sec)
+	if what in ["stun", "frozen"]:
+		_drop_tel()
+		if combat != null:
+			combat.release_token(self)
+			combat.number(global_position + Vector2(0, -body_h - 16), "FROZEN" if what == "frozen" else "STUNNED", COND_COL[what], false)
+		if state in ["tell", "attack", "recover", "wander", "return"]:
+			_to_state("chase")
+		_cd = maxf(_cd, 0.4)
+
+
+func has_cond(what: String) -> bool:
+	return cond.has(what)
+
+
+func clear_cond(what: String) -> void:
+	cond.erase(what)
+	cond_pow.erase(what)
+
+
+## how fast it may walk (slowed, chilled, rooted)
+func move_mul() -> float:
+	if cond.is_empty():
+		return 1.0
+	if cond.has("root"):
+		return 0.0
+	var m := 1.0
+	if cond.has("slow"):
+		m *= clampf(1.0 - float(cond_pow.get("slow", 0.4)), 0.2, 1.0)
+	if cond.has("chill"):
+		m *= 0.6
+	return m
+
+
+## the conditions' clocks and their harm; true when it cannot act this frame (stunned, frozen)
+func _run_cond(delta: float) -> bool:
+	_cond_tick -= delta
+	var tick := _cond_tick <= 0.0
+	if tick:
+		_cond_tick = 0.5
+	for k in cond.keys():
+		cond[k] = float(cond[k]) - delta
+		if float(cond[k]) <= 0.0:
+			cond.erase(k)
+			cond_pow.erase(k)
+			if k == "mark" and combat != null and combat.calling != null:
+				combat.calling.mark_ended(self, false)
+			continue
+		if tick and k in ["bleed", "poison"] and combat != null:
+			var dps := float(cond_pow.get(k, 1.0))
+			if k == "bleed" and state == "chase":
+				dps *= 1.5                              # a wound opens when it runs
+			combat.dot(self, maxf(1.0, dps * 0.5), COND_COL[k])
+			if dead:
+				return true
+	if cond.has("stun") or cond.has("frozen"):
+		_spr.offset = Vector2.ZERO
+		_mat.set_shader_parameter("tint", Color(0.7, 0.9, 1.3, 1.0) if cond.has("frozen") else Color(1.0, 0.95, 0.7, 1.0))
+		if not cond.has("frozen"):
+			_spr.rotation = sin(_t * 9.0) * 0.08
+		if _kb.length() > 2.0:
+			_try_move(_kb * delta)
+			_kb = _kb.lerp(Vector2.ZERO, 1.0 - exp(-7.0 * delta))
+		_pose()
+		return true
+	if _spr.rotation != 0.0 and broken_t <= 0.0 and state != "down":
+		_spr.rotation = 0.0
+	return false
+
+
 ## Claude, 2026-12-07: an elite's affix: Swift, Hulking, Vampiric, Frenzied, Summoner, Ironclad, Splitting
 func add_affix(a: String) -> void:
 	affixes.append(a)
@@ -715,7 +825,12 @@ func _hurt(amount: float, from: Vector2) -> void:
 		foe.take_blow(amount, from, self)
 		return
 	var before: float = combat.hp
-	combat.hurt_hero(amount, from)
+	if cond.has("blind") and randf() < 0.5:        # Claude, 2026-12-10
+		combat.number(global_position + Vector2(0, -body_h - 14), "miss", Color(0.7, 0.7, 0.75), false)
+		return
+	if cond.has("weak"):
+		amount *= 0.7
+	combat.hurt_hero(amount, from, self)
 	if vamp > 0.0 and combat.hp < before:
 		var gain := (before - float(combat.hp)) * vamp
 		hp = minf(hp_max, hp + gain)
@@ -847,7 +962,7 @@ class Bar extends Node2D:
 	func _draw() -> void:
 		if e == null or e.dead or e.boss:
 			return
-		if e.bar_t <= 0.0 and e.hp >= e.hp_max and not e.elite:
+		if e.bar_t <= 0.0 and e.hp >= e.hp_max and not e.elite and e.cond.is_empty():
 			return
 		if e.state in ["wander", "return"] and e.bar_t <= 0.0:
 			return
@@ -859,6 +974,11 @@ class Bar extends Node2D:
 		if not e.affixes.is_empty() or e.has_meta("chief"):       # Claude, 2026-12-07: its name and affixes
 			draw_string(ThemeDB.fallback_font, Vector2(-100, y - 5), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 200, 11,
 				Color(1.0, 0.72, 0.4))
+		var ci := 0                              # Claude, 2026-12-10: a pip for each thing that ails it
+		for k in e.cond:
+			draw_rect(Rect2(-w * 0.5 + ci * 6.0, y - 7.0, 5.0, 4.0), Color(0.05, 0.03, 0.05, 0.9))
+			draw_rect(Rect2(-w * 0.5 + ci * 6.0 + 1.0, y - 6.0, 3.0, 2.0), e.COND_COL.get(k, Color.WHITE))
+			ci += 1
 		var cap: float = e.poise_cap()
 		if cap > 0.0:                            # Claude, 2026-12-07: the guard, under the health
 			var g: float = 1.0 if e.broken_t > 0.0 else clampf(e.poise / cap, 0.0, 1.0)

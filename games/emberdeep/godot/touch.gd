@@ -63,14 +63,14 @@ func _layout() -> void:
 		return
 	_buttons = [["attack", a, 64.0 * k, "Attack"]]
 	var angs := [180.0, 214.0, 248.0, 282.0, 316.0]
-	for i in Combat.SKILL_ORDER.size():
-		var id: String = Combat.SKILL_ORDER[i]
+	for i in 5:                                      # Claude, 2026-12-10: the calling's bar (four skills and the ultimate)
 		var r := deg_to_rad(angs[i])
-		_buttons.append([id, a + Vector2(cos(r), sin(r)) * 150.0 * k, 36.0 * k, ""])
+		_buttons.append(["slot%d" % i, a + Vector2(cos(r), sin(r)) * 150.0 * k, 36.0 * k, ""])
 	_buttons.append(["dash", a + Vector2(cos(deg_to_rad(146.0)), sin(deg_to_rad(146.0))) * 150.0 * k, 40.0 * k, "Dash"])
+	_buttons.append(["guard", a + Vector2(cos(deg_to_rad(112.0)), sin(deg_to_rad(112.0))) * 132.0 * k, 34.0 * k, "Guard"])
 	_buttons.append(["potion", a + Vector2(-290.0 * k, 96.0 * k), 34.0 * k, "Potion"])
-	var top := ["map", "journal", "travel", "lantern", "stats", "bag", "party"]   # Claude, 2026-12-07: + party
-	var names := ["Map", "Journal", "Travel", "Light", "Stats", "Bag", "Party"]
+	var top := ["map", "journal", "travel", "lantern", "stats", "skills", "bag", "party"]   # Claude, 2026-12-07: + party; 12-10: + skills
+	var names := ["Map", "Journal", "Travel", "Light", "Stats", "Skills", "Bag", "Party"]
 	if bd != null and bd.can_build_here():
 		top.append("build")
 		names.append("Build")
@@ -166,6 +166,11 @@ func _press(id: String) -> void:
 			play.stats_menu()
 		"bag":
 			play.bag_screen()
+		"skills":
+			play.sheet.show("skills")
+		"guard":
+			if main._room == null:
+				hero.want_guard(_aim())
 		"party":
 			if main.society != null:
 				main.society.party_menu()
@@ -174,10 +179,11 @@ func _press(id: String) -> void:
 		"b_place", "b_remove", "b_flip", "b_prev", "b_next", "b_group", "b_done":
 			_builder().touch_do(id.substr(2))
 		_:
-			if main._room == null:
-				if id == "charge" and main.people != null and main.people.talk_near():   # Claude, 2026-12-07: talk first
+			if main._room == null and id.begins_with("slot"):
+				var n := int(id.substr(4))
+				if n == 1 and main.people != null and main.people.talk_near():   # Claude, 2026-12-07: talk first
 					return
-				hero.want_skill(id, _aim())
+				main._slot(n, _aim())
 
 
 func _release(id: String) -> void:
@@ -231,19 +237,22 @@ func _draw_ui() -> void:
 		var on: bool = pressed.has(id)
 		var lit := true
 		var cd := 0.0
-		if Combat.SKILLS.has(id):
-			lit = combat.can_use(id)
-			cd = float(combat.cooldowns[id]) / float(Combat.SKILLS[id][1])
+		var sk := ""                                   # Claude, 2026-12-10: the skill on this button, if it is one of the bar's
+		var is_slot := id.begins_with("slot")
+		if is_slot:
+			sk = str(play.calling.bar()[int(id.substr(4))])
+			lit = sk != "" and combat.can_use(sk)
+			cd = play.calling.cd_left(sk) / play.calling.cd_full(sk) if sk != "" else 0.0
 		c.draw_circle(at, r, Color(0.06, 0.04, 0.06, 0.62 if on else 0.42))
-		var edge := Color(1.0, 0.82, 0.45) if id in ["attack", "sunflare"] else Color(0.9, 0.78, 0.7)
+		var edge := Color(1.0, 0.82, 0.45) if id in ["attack", "slot4"] else Color(0.9, 0.78, 0.7)
 		if id == "potion":
 			edge = Color(1.0, 0.45, 0.45)
 		c.draw_arc(at, r, 0.0, TAU, 36, Color(edge.r, edge.g, edge.b, 0.95 if on else 0.7), 2.5 * k)
-		if Combat.SKILLS.has(id):
-			main._skill_icon(c, id, at, lit)
+		if is_slot:
+			play.calling.icon(c, sk, at, lit)
 			if cd > 0.0:
 				c.draw_arc(at, r - 4.0 * k, -PI * 0.5, -PI * 0.5 + TAU * cd, 30, Color(0, 0, 0, 0.7), 6.0 * k)
-		if id == "stats" and combat.points > 0:            # Claude, 2026-12-07: points waiting
+		if (id == "stats" and combat.points > 0) or (id == "skills" and play.calling.sp > 0):   # Claude, 2026-12-07: points waiting
 			c.draw_circle(at + Vector2(r * 0.7, -r * 0.7), 7.0 * k, Color(1.0, 0.8, 0.3))
 		var text: String = b[3]
 		if id == "attack" and main._room != null:
@@ -251,7 +260,7 @@ func _draw_ui() -> void:
 		elif id == "potion":
 			text = "Potion %d" % play.potions
 		var fs := int((15.0 if r > 50.0 else 12.0) * k)
-		var ty := at.y + (5.0 * k if not Combat.SKILLS.has(id) else r + 14.0 * k)
+		var ty := at.y + (5.0 * k if not is_slot else r + 14.0 * k)
 		c.draw_string(f, Vector2(at.x - r - 20.0 * k, ty), text, HORIZONTAL_ALIGNMENT_CENTER, (r + 20.0 * k) * 2.0, fs,
 			Color(1.0, 0.95, 0.85, 0.95 if lit else 0.5))
 	if _heavy:

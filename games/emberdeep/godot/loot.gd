@@ -161,7 +161,8 @@ func carried() -> float:
 
 
 func carry_max() -> float:
-	return CARRY_BASE + 10.0 * float(combat.stats.get("pack", 0)) + float(combat.stats.get("might", 0))
+	var cl = combat.calling                          # Claude, 2026-12-10: a Sellsword and an Ashbow carry more
+	return CARRY_BASE + 10.0 * float(combat.stats.get("pack", 0)) + float(combat.stats.get("might", 0)) + (cl.carry_plus() if cl != null else 0.0)
 
 
 func fits(it: Dictionary) -> bool:

@@ -15,6 +15,7 @@ extends Node2D
 const Loot = preload("res://loot.gd")   # Claude, 2026-12-07: gear to find, wear and trade
 const CharScreen = preload("res://charscreen.gd")
 const Tutor = preload("res://tutor.gd")     # Claude, 2026-12-09: the opening card, first steps, first-time tips   # Claude, 2026-12-09: the hero, the bag and the help, on one screen
+const Calling = preload("res://calling.gd")   # Claude, 2026-12-10: the five callings, their skills (calling.gd)
 const DungeonS = preload("res://dungeon.gd")   # Claude, 2026-12-07: the dread list
 const POTION_COST := 20
 const ROOM_COST := 10
@@ -60,6 +61,7 @@ var rifts := 0                     # Claude, 2026-12-07: Gloam rifts sealed (eve
 var loot                           # Claude, 2026-12-07: the bag, worn gear, the markets (loot.gd)
 var sheet                          # Claude, 2026-12-09: the character screen (charscreen.gd)
 var tutor                          # Claude, 2026-12-09: the tutorial (tutor.gd)
+var calling                        # Claude, 2026-12-10: the hero's calling and skills (calling.gd)
 var soc_data = null                # Claude, 2026-12-07: ranks, guilds, companions from the save (society.gd reads it)
 var story_data = null              # Claude, 2026-12-07: the main story from the save (story.gd reads it)
 var _places: Array = []            # [name, kind, pos px, radius px, region]
@@ -101,6 +103,9 @@ func setup(m) -> void:
 	_glow = _soft_dot(12)
 	loot = Loot.new()
 	loot.setup(self)
+	calling = Calling.new()                          # Claude, 2026-12-10 (before the save is read: it holds the calling)
+	add_child(calling)
+	calling.setup(self)
 	sheet = CharScreen.new()
 	sheet.setup(self)
 	tutor = Tutor.new()
@@ -177,6 +182,16 @@ func _process(delta: float) -> void:
 	_update_coins(delta)
 	if tutor != null:
 		tutor.update(delta)
+	# Claude, 2026-12-10: no calling yet (a new game once the opening card is read, or a save from before the callings):
+	# the choice comes up by itself, and stays up until one is taken
+	if calling.id == "" and not main._film and not menu_open() and combat.hp > 0.0 and main._fallen <= 0.0 \
+			and not main.indoors() and (main.cut == null or not main.cut.playing) and not hero.busy():
+		var calm := true
+		for e in combat.enemies:
+			if is_instance_valid(e) and not e.dead and e.state in ["chase", "tell", "act", "recover"]:
+				calm = false
+		if calm:
+			sheet.pick_calling(true)
 	_save_t -= delta
 	if _save_t <= 0.0:
 		save_game()
@@ -307,7 +322,8 @@ func drink() -> void:
 		return
 	potions -= 1
 	_drink_cd = 1.0
-	combat.heal(combat.hp_max * (main.society.potion_heal() if main.society != null else 0.45))
+	combat.heal(combat.hp_max * (main.society.potion_heal() if main.society != null else 0.45) * calling.potion_mul())
+	calling.on_potion()
 
 
 func _on_killed(e) -> void:
@@ -675,8 +691,36 @@ func shop(who: String, at: Vector2) -> void:
 				["Buy a healing potion", int(round(POTION_COST * pm)), potions < potion_max, "potion", null]]
 			if main.society != null:                 # Claude, 2026-12-07: every priest speaks for the Bell Order
 				po.append(["The Bell Order ...", 0, true, "call", func(): main.society.guild_menu("bell", at)])
+			if calling.id != "":                     # Claude, 2026-12-10: a calling is for good - unless you pay to be made anew
+				po.append(["Take another calling  (%d gold; your skill points come back)" % recall_cost(), 0, true, "recall", null])
 			po.append(["Leave", 0, true, "leave", null])
 			_open("The priest", po)
+
+
+## Claude, 2026-12-10: what a priest asks to unmake your calling so that you may take another
+func recall_cost() -> int:
+	return 100 + 40 * int(combat.level)
+
+
+## the Ashbow's hawk (its second twist) finds the nearest chest nobody has opened
+func nearest_chest() -> void:
+	var best := ""
+	var bd := 1.0e12
+	var at := Vector2.ZERO
+	for p in _places:
+		if not (p[1] in CHEST_KINDS) or chests_open.has(p[0]):
+			continue
+		var d: float = hero.global_position.distance_squared_to(p[2])
+		if d < bd:
+			bd = d
+			best = str(p[0])
+			at = p[2]
+	if best == "":
+		_say("The hawk circles and comes back: no chest left unopened in these lands.")
+		return
+	var to: Vector2 = at - hero.global_position
+	var names := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+	_say("The hawk circles over %s: a chest, %d paces to the %s." % [best, int(to.length() / T), names[posmod(int(roundf(to.angle() / (PI / 4.0))), 8)]])
 
 
 func blade_cost() -> int:
@@ -844,7 +888,7 @@ func save_game(force := false) -> void:
 		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
 		"society": main.society.save_state() if main.society != null else {},
 		"story": main.story.save_state() if main.story != null else {},
-		"tips": tutor.save_state()}
+		"tips": tutor.save_state(), "calling": calling.save_state()}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -912,6 +956,7 @@ func load_game(force := false) -> bool:
 	soc_data = d.get("society")
 	story_data = d.get("story")                     # Claude, 2026-12-07
 	tutor.load_state(d.get("tips"))                 # Claude, 2026-12-09: what the game has already taught
+	calling.load_state(d.get("calling"))            # Claude, 2026-12-10: a save from before the callings is asked to choose
 	main._dragon_done = str(d.get("dragon", ""))
 	_dragon_paid = main._dragon_done != ""
 	for k in d.get("used", []):
@@ -989,6 +1034,8 @@ func _choose(i: int) -> void:
 			combat.hp = combat.hp_max
 			combat.harm_mult = maxf(0.6, 1.0 - 0.05 * armour)
 			_banner("ARMOUR +%d" % armour, "+%d health, %d%% less harm" % [12 * armour, int(round((1.0 - combat.harm_mult) * 100.0))])
+		"recall":                                    # Claude, 2026-12-10
+			sheet.pick_calling(false)
 		"hone":
 			combat.honed_t = 300.0
 			combat.sparks(hero.global_position + Vector2(0, -30), Vector2.UP, Color(1.0, 0.7, 0.3), 14, 0.8)
@@ -1079,6 +1126,9 @@ func handle_input(e: InputEvent) -> bool:
 			return true
 		if e.keycode == KEY_F1:
 			sheet.show("help")
+			return true
+		if e.keycode == KEY_N:                       # Claude, 2026-12-10: the Skills page
+			sheet.show("skills")
 			return true
 		if e.keycode == KEY_O and main.society != null:   # Claude, 2026-12-07: who walks with you
 			main.society.party_menu()

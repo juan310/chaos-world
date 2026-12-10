@@ -23,6 +23,7 @@ The open world for Emberdeep, built with SightForge Studio on the studio PC. The
 | `blade.gd` | The weapon in the hero's hand: a pixel sword, axe, mace, glaive, falchion or warpick in its rarity colour, posed through every attack and spell |
 | `charscreen.gd` | The character screen: Hero page (level points with + buttons), Bag page (a grid with pictures, compare, wear, drop, the weight bar) and Help pages |
 | `tutor.gd` | Teaching: the opening story card, the First Steps list, and a tip the first time each thing in the game comes up |
+| `calling.gd` | The five callings (Sellsword, Emberkin, Lampwright, Nightwick, Ashbow): eight skills and an ultimate each, ranks and twists, six gifts that wake by level, the conditions they lay on foes, guard and parry, zones on the ground, the hound and the hawk |
 | `boss.gd` | The lords: 20 named bosses for the dungeons, caves and crypts and 10 lords of the lands, with 14 attacks, three phases, called kin and a doom strike with safe spots |
 | `assets/sprites.png` | The HD hero, companions and monsters from the browser game |
 | `assets/dragon_hoarwing.png` | Hoarwing, drawn by SightForge (about 3.8 times the hero's height) |
@@ -71,11 +72,10 @@ godot --path godot -- film <folder> loot                       # gear drops, the
 | Dash | Space | A |
 | Attack (3-hit combo) | Left click or J | X |
 | Heavy blow (hold to charge) | Right click or K | Y |
-| Cleave | Q | LB |
-| Charge | E | LT |
-| Firebolt | R | B |
-| Flame Wave | F | RT |
-| Sunflare (when the Sun meter is full) | C | Right stick click |
+| The calling's four skills | Q, E, R, F | LB, LT, B, RT |
+| The ultimate (when the Sun meter is full) | C | Right stick click |
+| Guard / parry | G | Left stick click |
+| Skills page | N | (from the Hero page: LB / RB) |
 | Aim | Mouse | Right stick |
 | Zoom | Mouse wheel or +/- | |
 | Map | M | |
@@ -105,3 +105,27 @@ A new game starts alone: Pip waits in the tavern at Wick's End. The Emberdeep's 
 - Each of the ten lands has a lord (`LORDS`) that keeps the last lair of that land. It comes out when you come near ("DOMAIN OF ..."), heals if you run, and once slain stays slain. The journal counts them: lords of the lands n / 10.
 - Every attack shows its mark on the ground first. Blue rings during a doom strike are the safe places to stand.
 - Film check: `--film ... lord` shows three land lords; `dungeon` shows two deep lords.
+
+## Callings (2026-12-10)
+
+Sir chose five callings as hard classes. A hero is one of them for good (a priest will unmake it for gold).
+
+- **Choosing.** A new game asks once the opening card is read. A save from before the callings is asked the first
+  time it is loaded, and gets a skill point for every level it already has.
+- **Skills page (N).** Eight skills and an ultimate. One skill point a level. Enter learns a skill or ranks it up
+  (five ranks, 12% stronger each; rank 5 is ready a fifth sooner). At rank 3 a skill takes one of two twists.
+  Q, E, R, F on the page put the skill on that key. The ultimate is always on C.
+- **Gifts.** Six passives per calling wake by themselves at levels 3, 6, 10, 15, 20 and 25.
+- **Weapons.** The Emberkin carries a lantern-staff and throws embers with the attack button; the Ashbow shoots
+  arrows; the Lampwright swings a mace; the Nightwick a dagger; the Sellsword whatever the loot gives. Gear stats
+  count for every calling.
+- **Guard (G).** Held for a moment: blows hurt far less. Pressed just as a blow lands it is a parry: no harm, the foe
+  staggered, the next blow a sure critical.
+- **Finisher.** Attack a foe whose guard is broken and the blow is a finisher.
+- **Perfect dodge.** Dash through a blow at the last moment: time slows for a breath and the next blow is a sure
+  critical.
+- **Conditions.** Bleed, poison, burn, slow, chill (twice is frozen; a heavy blow shatters), stun, root, weak,
+  blind, mark. Shown as small pips over a foe's bar. Bosses cannot be stunned, rooted or frozen.
+
+Checks: `film calling` takes seven pictures (the choice, the Skills page, one skill of each calling). The save
+gains a `calling` entry; older saves load as before.

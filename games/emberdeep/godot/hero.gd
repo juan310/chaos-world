@@ -43,11 +43,15 @@ const ACTS := {
 	"firebolt": {"s": 0.12, "a": 0.02, "r": 0.16, "m": 1.3, "reach": 0.0, "arc": 0.0, "kb": 90.0, "stop": 3, "lunge": 0.0},
 	"wave": {"s": 0.18, "a": 0.35, "r": 0.20, "m": 1.1, "reach": 150.0, "arc": 360.0, "kb": 220.0, "stop": 4, "lunge": 0.0, "fin": true},
 	"sunflare": {"s": 0.45, "a": 0.10, "r": 0.40, "m": 4.0, "reach": 230.0, "arc": 360.0, "kb": 420.0, "stop": 10, "lunge": 0.0, "fin": true},
+	# Claude, 2026-12-10: the finisher on a foe whose guard is broken, and the block (G: a blow in its first moment is parried)
+	"fin": {"s": 0.12, "a": 0.10, "r": 0.34, "m": 4.0, "reach": 78.0, "arc": 130.0, "kb": 320.0, "stop": 14, "lunge": 200.0, "fin": true},
+	"guard": {"s": 0.0, "a": 0.8, "r": 0.12, "m": 0.0, "reach": 0.0, "arc": 0.0, "kb": 0.0, "stop": 0, "lunge": 0.0, "pose": "guard"},
 }
+const PLAIN := ["a1", "a2", "a3", "h1", "h2", "da", "fin", "guard"]   # the blows every hero has; the rest are skills
 ## Claude, 2026-12-07: how hard each blow wears down a guard (elites, chiefs, bosses), and extra critical chance
 const POISE := {"a1": 8.0, "a2": 8.0, "a3": 18.0, "h1": 34.0, "h2": 52.0, "da": 12.0, "cleave": 14.0, "charge": 22.0,
-	"firebolt": 6.0, "wave": 10.0, "sunflare": 70.0}
-const CRIT_PLUS := {"a3": 0.10, "h1": 0.15, "h2": 0.30, "da": 0.05}
+	"firebolt": 6.0, "wave": 10.0, "sunflare": 70.0, "fin": 0.0}
+const CRIT_PLUS := {"a3": 0.10, "h1": 0.15, "h2": 0.30, "da": 0.05, "fin": 1.0}
 const BLADE := Color(1.0, 0.93, 0.78, 0.9)
 const FIRE := Color(1.0, 0.55, 0.18, 0.95)
 
@@ -102,6 +106,15 @@ var _blade_ang := 0.92
 var _blade_hand := Vector2(-9, -19)
 var _dt := 0.016
 var _show_off := Vector2.ZERO
+# Claude, 2026-12-10: the callings' skills (calling.gd): held skills that fire in beats, leaps, re-aiming
+var aim_now: Callable                  # main.gd: where the player is aiming this frame (ZERO: where the hero faces)
+var _tick_t := 0.0
+var _done_a := false
+var _hop := 0.0
+var _leap_from := Vector2.ZERO
+var _leap_to := Vector2.ZERO
+var _guard_fx := 0.0
+var _fin_aim := Vector2.ZERO
 
 
 func _init() -> void:
@@ -145,10 +158,57 @@ func _ready() -> void:
 func set_weapon(it: Dictionary) -> void:
 	if _blade == null:
 		return
-	if it.is_empty():
-		_blade.set_look("sword", 0)
-	else:
-		_blade.set_look(Blade.kind_of(str(it.get("name", ""))), int(it.get("r", 0)))
+	var kind := "sword" if it.is_empty() else Blade.kind_of(str(it.get("name", "")))
+	if combat != null and combat.calling != null:      # Claude, 2026-12-10: a calling's own weapon (staff, bow, dagger, mace)
+		kind = combat.calling.weapon_look(kind)
+	_blade.set_look(kind, 0 if it.is_empty() else int(it.get("r", 0)))
+
+
+func weapon_kind() -> String:
+	return _blade.kind if _blade != null else "sword"
+
+
+## Claude, 2026-12-10: G raises the guard
+func want_guard(aim := Vector2.ZERO) -> void:
+	_queue("guard", aim)
+
+
+func dashing() -> bool:
+	return _dash_t > 0.0
+
+
+## the live part of the act under way (after the wind-up, before the recovery)
+func in_active() -> bool:
+	return act != "" and act_t >= _s and act_t < _s + float(_ad["a"])
+
+
+## moved at once to a spot (a Blink, a Shadowstep)
+func warp(to: Vector2) -> void:
+	global_position = to
+	velocity = Vector2.ZERO
+
+
+func face(d: Vector2) -> void:
+	if d.length() > 0.1:
+		_aim = d.normalized()
+		facing = posmod(int(roundf(_aim.angle() / (PI / 4.0))), 8)
+
+
+## a parry lands: the guard ends at once, free to strike back
+func parried() -> void:
+	if act == "guard":
+		act_t = _s + float(_ad["a"]) + float(_ad["r"]) * 0.5
+	_guard_fx = 0.25
+
+
+func _act_def(id: String) -> Dictionary:
+	var cl = combat.calling if combat != null else null
+	if cl != null:
+		if cl.DEF.has(id):
+			return cl.act(id)
+		if ACTS.has(id) and id != "guard":
+			return cl.basic_act(id, ACTS[id])
+	return ACTS[id]
 
 
 # ------------------------------------------------------------------------------------------------ the buttons
@@ -207,6 +267,8 @@ func hurt(from: Vector2) -> void:
 	_red_t = 0.25
 	if act != "" or _dash_t > 0.0 or heavy_held:
 		return
+	if combat != null and combat.calling != null and combat.calling.buffs.has("ironwill"):
+		return                                     # Claude, 2026-12-10: Iron Will: nothing staggers
 	_hurt_t = 0.12
 	_hurt_v = (global_position - from).normalized() * 220.0
 
@@ -217,9 +279,10 @@ func step(delta: float) -> void:
 	_red_t = maxf(0.0, _red_t - delta)
 	chill_t = maxf(0.0, chill_t - delta)
 	_no_ember_t = maxf(0.0, _no_ember_t - delta)
+	_guard_fx = maxf(0.0, _guard_fx - delta)
 	if freeze_t > 0.0:                         # hit-stop: nothing moves, the pose holds
 		freeze_t -= delta
-		velocity = Vector2.ZERO if act != "charge" else velocity
+		velocity = Vector2.ZERO if not (act != "" and _ad.get("rush", false)) else velocity
 		_show()
 		return
 	_dash_cd = maxf(0.0, _dash_cd - delta)
@@ -252,7 +315,7 @@ func step(delta: float) -> void:
 		_start(b, _buf_aim)
 	_terrain()
 	if heavy_held:
-		heavy_t += delta
+		heavy_t += delta * (combat.calling.heavy_rate() if combat != null and combat.calling != null else 1.0)
 		max_speed *= 0.4
 		_charge_glow(delta)
 	if _dash_t > 0.0:
@@ -269,7 +332,8 @@ func step(delta: float) -> void:
 			_ghost_t = 0.035
 			_ghost()
 		if _dash_t <= 0.0:
-			_dash_cd = DASH_COOLDOWN * maxf(0.6, 1.0 - 0.01 * float(combat.stats["agility"]))
+			_dash_cd = DASH_COOLDOWN * maxf(0.6, 1.0 - 0.01 * float(combat.stats["agility"])) \
+				* (combat.calling.dash_cd_mul() if combat.calling != null else 1.0)
 			velocity = _dash_dir * max_speed
 			invulnerable = false
 			_since_dash = 0.0
@@ -288,8 +352,10 @@ func step(delta: float) -> void:
 func _dash_can_cancel() -> bool:
 	if act == "":
 		return true
-	if act == "charge" or act == "sunflare":
+	if _ad.get("rush", false) or _ad.get("inv", false) or _ad.has("leap") or act == "sunflare":
 		return false
+	if _ad.has("tick"):
+		return true                                # a held skill may always be dashed out of
 	if act_t < _s:
 		return not _ad.get("fin", false)
 	return act_t >= _s + float(_ad["a"])
@@ -297,6 +363,8 @@ func _dash_can_cancel() -> bool:
 
 func _can_start(b: String) -> bool:
 	if heavy_held and b == "attack":
+		return false
+	if b == "guard" and (act == "guard" or (combat != null and combat.calling != null and not combat.calling.can_guard())):
 		return false
 	if act == "":
 		return true
@@ -313,6 +381,9 @@ func _start(b: String, aim: Vector2) -> void:
 	if b == "attack":
 		if _since_dash < DASH_ATTACK_WINDOW + 0.02 and act == "":
 			id = "da"
+		elif _finisher_at(aim):                 # Claude, 2026-12-10: a foe with its guard broken, in reach
+			id = "fin"
+			_combo = 0
 		else:
 			if _combo_t <= 0.0:
 				_combo = 0
@@ -323,26 +394,65 @@ func _start(b: String, aim: Vector2) -> void:
 		if combat == null or not combat.can_use(id):
 			if combat != null and _no_ember_t <= 0.0:
 				_no_ember_t = 0.8
-				var why := "Not ready" if combat.cooldowns[id] > 0.0 else ("Sun not full" if id == "sunflare" else "No Ember")
+				var why := "Not ready"
+				if combat.calling != null:
+					why = combat.calling.why_not(id)
+				elif combat.cooldowns.get(id, 0.0) <= 0.0:
+					why = "Sun not full" if id == "sunflare" else "No Ember"
 				combat.number(global_position + Vector2(0, -78), why, Color(0.8, 0.75, 0.9), false)
 			return
 		combat.spend(id)
+	elif b == "guard" and combat != null and combat.calling != null:
+		combat.calling.guard_used()
 	_begin(id, aim)
+
+
+## is there a foe to finish: its guard broken, close by and in front
+func _finisher_at(aim: Vector2) -> bool:
+	if combat == null:
+		return false
+	var d := _aim_dir(aim)
+	for e in combat.enemies:
+		if not is_instance_valid(e) or e.dead or not e.has_method("is_broken") or not e.is_broken():
+			continue
+		var to: Vector2 = e.global_position - global_position
+		if to.length() < 84.0 + e.radius and (to.length() < 30.0 or absf(rad_to_deg(d.angle_to(to))) < 75.0):
+			_fin_aim = to.normalized()
+			return true
+	return false
 
 
 func _begin(id: String, aim: Vector2) -> void:
 	act = id
 	act_t = 0.0
-	_ad = ACTS[id]
+	_ad = _act_def(id)
+	_tick_t = 0.0
+	_done_a = false
+	_hop = 0.0
 	_s = float(_ad["s"])
 	if id == "h1" and heavy_t < HEAVY_MIN:
 		_s += HEAVY_MIN - heavy_t               # a barely held heavy still takes its full wind-up
 	_hit_once = {}
 	_fired = false
-	_aim = _aim_dir(aim)
+	_aim = _aim_dir(aim if id != "fin" else _fin_aim)
 	facing = posmod(int(roundf(_aim.angle() / (PI / 4.0))), 8)
 	velocity *= 0.25
 	_sweep = -_sweep
+	if _ad.has("leap"):                            # Claude, 2026-12-10: where the jump comes down (never inside a wall)
+		_leap_from = global_position
+		var far: float = _ad["leap"]
+		_leap_to = global_position
+		while far > 20.0:
+			if world == null or not world.is_blocked(global_position + _aim * far):
+				_leap_to = global_position + _aim * far
+				break
+			far -= 20.0
+	if _ad.get("inv", false):
+		invulnerable = true
+	if combat != null and combat.calling != null and not (id in PLAIN):
+		combat.calling.begin(id)
+	if id == "fin":
+		combat.bloom(global_position + Vector2(0, -26), 36.0, Color(1.0, 0.85, 0.4), _s + 0.1)
 	if id in ["a1", "a2", "a3", "da"]:
 		_combo_t = _s + float(_ad["a"]) + float(_ad["r"]) + COMBO_WINDOW
 		if id == "a3" or id == "da":
@@ -361,8 +471,9 @@ func _begin(id: String, aim: Vector2) -> void:
 
 
 func _end_act() -> void:
-	if act == "sunflare" or act == "charge":
+	if act != "" and (act == "sunflare" or _ad.get("rush", false) or _ad.get("inv", false) or _ad.has("leap")):
 		invulnerable = false
+	_hop = 0.0
 	act = ""
 	act_t = 0.0
 
@@ -399,9 +510,11 @@ func _run_act(delta: float) -> void:
 	var a: float = _ad["a"]
 	var r: float = _ad["r"]
 	var center := global_position + Vector2(0, -24)
+	var live := act_t >= _s and act_t < _s + a
+	var cl = combat.calling if combat != null else null
 	# the body: feet planted in the wind-up, a lunge on the blow, a glide to a stop after
-	if act == "charge":
-		if act_t >= _s and act_t < _s + a:
+	if _ad.get("rush", false):                   # Claude, 2026-12-10: a rush nothing can hurt (Charge, Shield Bash, Flurry, a roll)
+		if live:
 			invulnerable = true
 			velocity = _aim * float(_ad["lunge"])
 			_ghost_t -= delta
@@ -411,6 +524,19 @@ func _run_act(delta: float) -> void:
 		else:
 			invulnerable = false
 			velocity = velocity.move_toward(Vector2.ZERO, 2600.0 * delta)
+	elif _ad.has("leap"):                        # up, over, and down
+		if live:
+			var u := clampf((act_t - _s) / a, 0.0, 1.0)
+			invulnerable = true
+			global_position = _leap_from.lerp(_leap_to, u * u * (3.0 - 2.0 * u))
+			_hop = sin(u * PI) * 46.0
+		else:
+			_hop = 0.0
+			invulnerable = false
+		velocity = Vector2.ZERO
+	elif _ad.has("free") and live:               # a held skill: the hero may walk (slowly) while it runs
+		var want := move_input.normalized() * _base_speed * float(_ad["free"]) if move_input.length() > 0.2 else Vector2.ZERO
+		velocity = velocity.move_toward(want, 1800.0 * delta)
 	elif act_t < _s:
 		velocity = velocity.move_toward(Vector2.ZERO, 1600.0 * delta)
 	elif not _fired:
@@ -421,17 +547,44 @@ func _run_act(delta: float) -> void:
 	if act_t >= _s and not _fired:
 		_fired = true
 		_on_blow(center)
+	var hit: Dictionary = _ad.get("hit", {})
+	if live and _ad.has("tick") and cl != null:   # a held skill fires in beats; it may be re-aimed between them
+		_tick_t -= delta
+		if _tick_t <= 0.0:
+			_tick_t += float(_ad["tick"])
+			if not _ad.get("rush", false):
+				var na: Vector2 = aim_now.call() if aim_now.is_valid() else Vector2.ZERO
+				if na.length() > 0.1:
+					_aim = na.normalized()
+				elif move_input.length() > 0.2 and not _ad.has("free"):
+					_aim = move_input.normalized()
+				facing = posmod(int(roundf(_aim.angle() / (PI / 4.0))), 8)
+			if not cl.tick(act, center, _aim):
+				act_t = _s + a                       # it ran dry: straight to the recovery
 	# the blow lands on everything in reach while it is live (each foe once)
-	if _fired and act_t < _s + a + delta * 0.5 and act != "firebolt":
+	elif _fired and act_t < _s + a + delta * 0.5 and float(_ad["reach"]) > 0.0:
 		var reach: float = _ad["reach"]
 		var at := center
 		if act == "wave":
 			reach = lerpf(24.0, reach, clampf((act_t - _s) / a, 0.0, 1.0))
-		elif act == "charge":
+		elif _ad.get("rush", false):
 			at = global_position + Vector2(0, -18)
-		combat.hit_arc(at, _aim, reach, float(_ad["arc"]), {"mult": _ad["m"], "kb": _ad["kb"], "stop": _ad["stop"],
-			"once": _hit_once, "poise": POISE.get(act, 8.0), "crit": CRIT_PLUS.get(act, 0.0), "skill": combat.SKILLS.has(act), "fire": act in ["wave", "sunflare"], "burn": 0.25 if act == "wave" else 0.0,
-			"shake": 0.6 if act == "sunflare" else (0.25 if _ad.get("fin", false) else 0.1)})
+		var o := {"mult": _ad["m"], "kb": _ad["kb"], "stop": _ad["stop"],
+			"once": _hit_once, "poise": POISE.get(act, 8.0), "crit": CRIT_PLUS.get(act, 0.0), "skill": not (act in PLAIN),
+			"shake": 0.6 if act == "sunflare" else (0.25 if _ad.get("fin", false) else 0.1), "id": act}
+		for k in hit:
+			o[k] = hit[k]
+		var n: int = combat.hit_arc(at, _aim, reach, float(_ad["arc"]), o)
+		if act == "fin" and n > 0 and not _done_a:  # the finisher lands: a breath of slow time, a little health back
+			_done_a = true
+			combat.number(global_position + Vector2(0, -90), "FINISHER", Color(1.0, 0.85, 0.4), true)
+			combat.heal(combat.hp_max * 0.06)
+			combat._world_stop(0.14)
+			combat.ring(center + _aim * 40.0, 70.0, Color(1.0, 0.85, 0.4), 0.4, 7.0, 0.2)
+	if act_t >= _s + a and not _done_a and act != "fin":
+		_done_a = true
+		if cl != null and not (act in PLAIN):
+			cl.landed(act, center, _aim)
 	if act_t >= _s + a + r:
 		_end_act()
 
@@ -439,9 +592,18 @@ func _run_act(delta: float) -> void:
 ## what each blow looks like the moment it lands
 func _on_blow(center: Vector2) -> void:
 	var reach: float = _ad["reach"]
+	if _ad.get("shot", false) and combat.calling != null:   # Claude, 2026-12-10: a staff's ember, a bow's arrow
+		combat.calling.basic_shot(act, center, _aim)
+		return
 	match act:
+		"fin":
+			combat.slash(center, _aim, reach * 0.3, reach + 10.0, 150.0, Color(1.0, 0.85, 0.4, 0.95), 0.3, _sweep)
+			combat.slash(center, _aim, reach * 0.5, reach + 2.0, 110.0, Color(1.0, 1.0, 0.85, 0.9), 0.22, -_sweep)
+			combat.streaks(center, _aim, reach, Color(1.0, 0.85, 0.4), 8)
+		"guard":
+			combat.ring(center + _aim * 14.0, 22.0, Color(0.9, 0.92, 1.0), 0.2, 3.0, 0.4)
 		"a1", "a2":
-			combat.slash(center, _aim, reach * 0.42, reach, 120.0, BLADE, 0.17, _sweep)
+			combat.slash(center, _aim, reach * 0.42, reach, float(_ad["arc"]) + 10.0, BLADE, 0.17, _sweep)
 		"a3":
 			combat.slash(center, _aim, reach * 0.36, reach + 6.0, 165.0, Color(1.0, 0.82, 0.45, 0.95), 0.24, _sweep)
 			combat.sparks(center + _aim * reach * 0.8, _aim, Color(1.0, 0.85, 0.5), 8, 1.1)
@@ -468,8 +630,9 @@ func _on_blow(center: Vector2) -> void:
 			combat.streaks(global_position, _aim, 90.0, Color(0.7, 0.9, 1.0), 9)                    # Claude, 2026-12-09
 			combat.ring(global_position, 46.0, Color(0.7, 0.9, 1.0), 0.25, 5.0, 0.3)
 		"firebolt":
-			combat.bolt(center + _aim * 16.0, _aim, 520.0, 0.0, true, FIRE, {"mult": _ad["m"], "kb": _ad["kb"], "stop": _ad["stop"],
-				"burn": 0.3, "fire": true, "poise": POISE["firebolt"], "skill": true})
+			if combat.calling == null:
+				combat.bolt(center + _aim * 16.0, _aim, 520.0, 0.0, true, FIRE, {"mult": _ad["m"], "kb": _ad["kb"], "stop": _ad["stop"],
+					"burn": 0.3, "fire": true, "poise": POISE["firebolt"], "skill": true})
 		"wave":
 			combat.melt(global_position, reach)
 			combat.ring(global_position, reach, FIRE, 0.4, 12.0, 0.15)
@@ -493,6 +656,8 @@ func _on_blow(center: Vector2) -> void:
 			combat.flames(global_position, reach * 0.9, 22, Color(1.0, 0.75, 0.3), 0.7)
 			combat.ring(global_position, reach * 1.3, Color(1.0, 0.6, 0.25, 0.8), 0.8, 6.0, 0.2)
 			combat.scorch(global_position, reach * 0.6, 4.0)
+	if combat.calling != null and not (act in PLAIN):       # Claude, 2026-12-10: what the skill itself does
+		combat.calling.fire(act, center, _aim)
 
 
 func _charge_glow(delta: float) -> void:
@@ -529,6 +694,8 @@ func _terrain() -> void:
 		max_speed *= 0.93
 	if chill_t > 0.0:
 		max_speed *= 0.8
+	if combat != null and combat.calling != null:
+		max_speed *= combat.calling.move_mul(world.on_road(p))
 	if combat != null and not combat.ice.is_empty() and combat.on_ice(p):
 		accel_time = 0.6
 		decel_time = 0.9
@@ -595,6 +762,7 @@ func _show() -> void:
 		off = Vector2(randf_range(-1, 1), 0) * (1.0 if heavy_t >= HEAVY_T2 else 0.0)
 	if _hurt_t > 0.0:
 		off += Vector2(randf_range(-2, 2), 0)
+	off.y -= _hop                                  # Claude, 2026-12-10: a leap
 	_show_off = off
 	_spr.scale = Vector2(1.0 / squash, squash)
 	_spr.position = (Vector2(-sz.x * 0.5 / squash, -sz.y * squash + 2.0 + bob) + off).round()
@@ -632,13 +800,49 @@ func _pose_blade(view: String) -> void:
 		var us := clampf(act_t / maxf(_s, 0.001), 0.0, 1.0)
 		var ua := clampf((act_t - _s) / maxf(a, 0.001), 0.0, 1.0)
 		var ur := clampf((act_t - _s - a) / maxf(float(_ad["r"]), 0.001), 0.0, 1.0)
-		match act:
-			"da", "charge":                          # a thrust
+		var pose: String = _ad.get("pose", act)
+		var scol: Color = FIRE
+		if combat != null and combat.calling != null and combat.calling.DEF.has(act):
+			scol = combat.calling.DEF[act]["ic"][1]
+		if _ad.get("shot", false):
+			pose = "cast"
+			scol = Color(1.0, 0.9, 0.7)
+		match pose:
+			"da", "charge", "thrust":                # a thrust
 				ang = aa
 				hand = c + _aim * (-5.0 * us if act_t < _s else lerpf(12.0, 16.0, ua) * (1.0 - 0.5 * ur))
-				if act == "charge":
-					flare_col = Color(0.7, 0.9, 1.0)
+				if act != "da":
+					flare_col = Color(0.7, 0.9, 1.0) if act == "charge" else scol
 					flare = 0.9 * (1.0 - ur)
+			"guard":                                 # held across the body
+				ang = aa + PI * 0.5 * _sweep
+				hand = c + _aim * 9.0
+				flare_col = Color(0.9, 0.95, 1.0)
+				flare = 0.5 + 2.0 * _guard_fx
+			"spin":                                  # whirling
+				ang = act_t * 24.0
+				hand = c + Vector2.from_angle(ang) * 8.0
+				flare_col = scol
+				flare = 0.5
+			"cast":
+				ang = aa
+				hand = c + _aim * (4.0 + 6.0 * us - 3.0 * ur)
+				flare_col = scol
+				flare = us * (1.0 - ur)
+			"plant":
+				if act_t < _s:
+					ang = -PI * 0.5 + 0.15 * sin(act_t * 40.0)
+					hand = c + Vector2(0, -8.0 - 6.0 * us)
+				else:
+					ang = PI * 0.5
+					hand = c + Vector2(6.0 * (1.0 if _aim.x >= 0.0 else -1.0), 2.0)
+				flare_col = scol
+				flare = maxf(us, 1.0 - ur)
+			"raise":
+				ang = -PI * 0.5 + (0.1 * sin(act_t * 46.0) if act_t < _s else 0.0)
+				hand = c + Vector2(0, -10.0 - 8.0 * us)
+				flare_col = scol
+				flare = 0.4 + us
 			"firebolt":                              # cast along the blade
 				ang = aa
 				hand = c + _aim * (4.0 + 6.0 * us - 3.0 * ur)
@@ -670,7 +874,7 @@ func _pose_blade(view: String) -> void:
 					rel = fore + _sweep * 0.3 * (1.0 - (1.0 - ur) * (1.0 - ur))
 				ang = aa + rel
 				hand = c + Vector2.from_angle(ang) * (6.0 if act_t < _s else lerpf(11.0, 7.0, ur))
-				if act in ["h1", "h2", "a3"]:
+				if act in ["h1", "h2", "a3", "fin"]:
 					flare_col = Color(1.0, 0.7, 0.35)
 					flare = (0.8 if act != "a3" else 0.45) * (1.0 - ur)
 	elif heavy_held:                                 # a charging blow: drawn back over the shoulder, glowing
@@ -723,7 +927,7 @@ func _ghost() -> void:
 	g.flip_h = _spr.flip_h
 	g.scale = _spr.scale
 	g.global_position = _spr.global_position
-	g.modulate = Color(0.55, 0.85, 1.0, 0.55) if act != "charge" else Color(1.0, 0.85, 0.55, 0.6)
+	g.modulate = Color(0.55, 0.85, 1.0, 0.55) if act == "" else Color(1.0, 0.85, 0.55, 0.6)
 	g.z_index = -1
 	get_parent().add_child(g)
 	var tw := g.create_tween()

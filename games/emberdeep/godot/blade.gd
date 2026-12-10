@@ -6,6 +6,7 @@ extends Node2D
 
 const RCOL := [Color(0.9, 0.88, 0.84), Color(0.45, 0.68, 1.0), Color(1.0, 0.85, 0.3), Color(0.82, 0.45, 1.0), Color(1.0, 0.55, 0.15)]
 const KINDS := ["sword", "axe", "mace", "glaive", "falchion", "warpick"]
+const LOOKS := ["sword", "axe", "mace", "glaive", "falchion", "warpick", "staff", "bow", "dagger"]   # Claude, 2026-12-10: + the callings' own
 const W := 62
 const H := 17
 const GX := 6                          # the grip: where the hand holds it
@@ -63,7 +64,7 @@ static func kind_of(item_name: String) -> String:
 
 ## the picture of a weapon (the bag draws it)
 static func icon(k: String, r: int) -> Texture2D:
-	var kk := k if k in KINDS else "sword"
+	var kk := k if k in LOOKS else "sword"
 	var key := "%s%d" % [kk, clampi(r, 0, 4)]
 	if not _cache.has(key):
 		var res := _paint(kk, clampi(r, 0, 4))
@@ -72,7 +73,7 @@ static func icon(k: String, r: int) -> Texture2D:
 
 
 func set_look(k: String, r: int) -> void:
-	kind = k if k in KINDS else "sword"
+	kind = k if k in LOOKS else "sword"
 	rarity = clampi(r, 0, 4)
 	if _spr == null:
 		return
@@ -211,6 +212,34 @@ static func _paint(k: String, r: int) -> Array:
 			_run(img, 44, 50, GY - 4, STEEL_L)
 			_run(img, 59, 59, GY, STEEL_L)
 			tip = 59
+		"staff":                                               # Claude, 2026-12-10: an Emberkin's lantern-staff
+			_haft(img, 44)
+			for y in H:
+				for x in range(42, 56):
+					var d := Vector2(x - 49, y - GY).length()
+					if d <= 5.0 and d >= 3.2:
+						img.set_pixel(x, y, GOLD if y <= GY else GOLD.darkened(0.3))
+					elif d < 3.2:
+						img.set_pixel(x, y, Color(1.0, 0.62, 0.2) if d > 1.6 else Color(1.0, 0.92, 0.6))
+			tip = 54
+		"bow":                                                 # an Ashbow's bow, held at its middle
+			for y in H:
+				var u := (y - GY) / 8.0
+				var bx := 8 + int(round(9.0 * (1.0 - u * u)))
+				_run(img, bx, bx + 1, y, WOOD if y < GY else WOOD_D)
+				img.set_pixel(8, y, Color(0.85, 0.85, 0.8))
+			_run(img, 16, 18, GY, GOLD)
+			tip = 24
+		"dagger":                                              # a Nightwick's knife
+			_run(img, 1, 2, GY, GOLD)
+			_run(img, 3, 7, GY - 1, WOOD)
+			_run(img, 3, 7, GY, WOOD_D)
+			for y in range(GY - 3, GY + 3):
+				_run(img, 8, 9, y, GOLD.darkened(0.2))
+			_run(img, 10, 22, GY - 1, STEEL_L)
+			_run(img, 10, 24, GY, STEEL)
+			_run(img, 10, 21, GY + 1, STEEL_D)
+			tip = 25
 		"warpick":
 			_haft(img, 36)
 			for y in range(1, GY + 5):                           # the beak, curving forward to a point

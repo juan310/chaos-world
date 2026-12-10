@@ -5,11 +5,13 @@ extends RefCounted
 ##   Hero (P)  the hero's picture, level and gear; the five stats, each with a big + button; what the numbers come to
 ##   Bag  (I)  what you wear and what you carry as a grid of pictures in their rarity's colours; the piece under the
 ##             cursor with its powers, how it compares with what you wear, its weight; Wear and Drop; the carry bar
+##   Skills (N) Claude, 2026-12-10: the calling's eight skills and its ultimate - learn them, rank them up (a point a
+##             level), choose a twist at rank 3, put four on Q E R F; and the choice of a calling itself (five panels)
 ##   Help (F1) the keys, how every activity in the game works, and the story so far
 ## Owned by play.gd (play.sheet); play draws it and hands it the input while it is open.
 
 const Blade = preload("res://blade.gd")
-const TABS := [["hero", "Hero", "P"], ["bag", "Bag", "I"], ["help", "Help", "F1"]]
+const TABS := [["hero", "Hero", "P"], ["skills", "Skills", "N"], ["bag", "Bag", "I"], ["help", "Help", "F1"]]
 const COLS := 8
 const ROWS := 5
 const CELL := 62.0
@@ -29,14 +31,17 @@ const HELP := [
 		["J / left click", "attack. Three in a row is a combo; the third hits hardest."],
 		["K / hold right click", "a heavy blow. Hold longer for a full circle. It breaks a foe's guard."],
 		["Space, then J", "a dash attack: a thrust right out of the dash"],
-		["Q   E   R   F", "Cleave, Charge, Firebolt, Flame Wave. They cost Ember (the orange bar)."],
+		["Q   E   R   F", "the four skills of your calling. They cost Ember (the orange bar)."],
 		["", "Ember comes back with every blow you land and every foe that falls."],
-		["C", "Sunflare, when the Sun bar (yellow) is full. Fights fill it."],
+		["C", "your calling's ultimate, when the Sun bar (yellow) is full. Fights fill it."],
+		["G", "guard: blows hurt far less. Press it just as a blow lands and you parry it."],
+		["A foe with its guard broken", "attack it for a finisher: a great blow that cannot miss"],
 		["H", "drink a healing potion"],
 		["Red marks on the ground", "a foe's blow is coming there: step or dash out before it fills"],
 	]],
 	["Your hero", [
 		["P", "this screen's Hero page: spend stat points (3 for every level)"],
+		["N", "Skills: a point for every level. Learn, rank up, and choose what sits on Q E R F."],
 		["I", "the Bag: wear what you find, drop what you do not want"],
 		["Carry weight", "every piece weighs something. Pack (a stat) raises what you can carry."],
 		["O", "your party: who walks with you (two at a time)"],
@@ -90,6 +95,13 @@ var _hit: Array = []                   # [Rect2, what, arg]: everything that can
 var _drop_arm := -1
 var _spent_t := 0.0
 var _spent_k := ""
+# Claude, 2026-12-10: the Skills page and the choice of a calling
+var srow := 0                          # the skill under the cursor (0..7 the skills, 8 the ultimate)
+var pick := false                      # the five callings are up, to choose from
+var pick_must := false                 # ... and the screen stays until one is taken
+var pick_i := 0
+var _pick_arm := -1
+var _learn_t := 0.0
 
 
 func setup(p) -> void:
@@ -103,10 +115,94 @@ func show(t := "hero") -> void:
 	open = true
 	tab = t
 	_drop_arm = -1
+	if t == "skills" and play.calling.id == "":
+		pick_calling(true)
 
 
 func close() -> void:
+	if pick and pick_must:
+		return                               # a calling must be taken
+	pick = false
 	open = false
+
+
+## the five callings, to choose one. must: nothing else until it is done (a new hero, an old save); else it is the
+## priest's unmaking, paid for when the choice is made
+func pick_calling(must: bool) -> void:
+	open = true
+	tab = "skills"
+	pick = true
+	pick_must = must
+	_pick_arm = -1
+	pick_i = maxi(0, play.calling.ORDER.find(play.calling.id))
+
+
+func _take_calling() -> void:
+	var cl = play.calling
+	var which: String = cl.ORDER[pick_i]
+	if _pick_arm != pick_i:                  # asked twice: it is for good
+		_pick_arm = pick_i
+		return
+	if not pick_must:
+		if which == cl.id:
+			pick = false
+			return
+		if play.gold < play.recall_cost():
+			play._say("The priest asks %d gold for that - you have %d." % [play.recall_cost(), play.gold])
+			pick = false
+			return
+		play.gold -= play.recall_cost()
+	cl.choose(which)
+	pick = false
+	pick_must = false
+	srow = 0
+	var hp: Vector2 = play.hero.global_position
+	combat.bloom(hp + Vector2(0, -24), 90.0, cl.CALLINGS[which]["col"], 0.9)
+	combat.ring(hp, 120.0, cl.CALLINGS[which]["col"], 0.6, 6.0)
+	play._banner(str(cl.CALLINGS[which]["n"]).to_upper(), "your calling, of %s" % str(cl.CALLINGS[which]["of"]))
+	play._say("You are a %s. %s" % [cl.title(), ("You have %d skill points to spend here." % cl.sp) if cl.sp > 0
+		else "Q and E are your first two skills. Every level brings a skill point (N)."])
+	play.save_game()
+
+
+func _skill_list() -> Array:
+	var cl = play.calling
+	if cl.id == "":
+		return []
+	var l: Array = (cl.CALLINGS[cl.id]["skills"] as Array).duplicate()
+	l.append(cl.ult)
+	return l
+
+
+func _learn() -> void:
+	var cl = play.calling
+	var l := _skill_list()
+	if srow >= l.size():
+		return
+	var sk: String = l[srow]
+	if cl.DEF[sk].get("ult", false):
+		play._say("%s is your ultimate: it is yours already. C, when the Sun bar is full." % str(cl.DEF[sk]["n"]))
+		return
+	if cl.learn(sk):
+		_learn_t = 0.5
+		combat.ring(play.hero.global_position + Vector2(0, -20), 60.0, cl.CALLINGS[cl.id]["col"], 0.4, 3.0)
+	else:
+		play._say(cl.can_learn(sk) + ".")
+
+
+func _assign(i: int) -> void:
+	var cl = play.calling
+	var l := _skill_list()
+	if srow >= l.size():
+		return
+	var sk: String = l[srow]
+	if not cl.assign(sk, i):
+		if cl.R(sk) <= 0:
+			play._say("Learn it first (Enter).")
+		elif cl.DEF[sk].get("passive", false):
+			play._say("%s is always on - it needs no key." % str(cl.DEF[sk]["n"]))
+		elif cl.DEF[sk].get("ult", false):
+			play._say("The ultimate sits on C.")
 
 
 # ------------------------------------------------------------------------------------------------ what is in the bag
@@ -169,6 +265,8 @@ func _move(dx: int, dy: int) -> void:
 	_drop_arm = -1
 	if tab == "hero":
 		row = clampi(row + dy, 0, combat.STATS.size() - 1)
+	elif tab == "skills":
+		srow = clampi(srow + dy, 0, 8)
 	elif tab == "help":
 		page = posmod(page + dx + dy, HELP.size())
 	else:
@@ -192,17 +290,112 @@ func _move(dx: int, dy: int) -> void:
 func _confirm() -> void:
 	if tab == "hero":
 		_spend(combat.STATS[row])
+	elif tab == "skills":
+		_learn()
 	elif tab == "bag":
 		_wear()
 	else:
 		page = posmod(page + 1, HELP.size())
 
 
+func _pick_input(e: InputEvent) -> bool:
+	var n: int = play.calling.ORDER.size()
+	if e is InputEventKey:
+		if not e.pressed or e.echo:
+			return true
+		match e.keycode:
+			KEY_A, KEY_LEFT:
+				pick_i = posmod(pick_i - 1, n)
+				_pick_arm = -1
+			KEY_D, KEY_RIGHT:
+				pick_i = posmod(pick_i + 1, n)
+				_pick_arm = -1
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E, KEY_J:
+				_take_calling()
+			KEY_ESCAPE, KEY_BACKSPACE:
+				if _pick_arm >= 0:
+					_pick_arm = -1
+				else:
+					close()
+			_:
+				var k: int = e.keycode - KEY_1
+				if k >= 0 and k < n:
+					pick_i = k
+					_pick_arm = -1
+		return true
+	if e is InputEventJoypadButton:
+		if not e.pressed:
+			return true
+		match e.button_index:
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_SHOULDER:
+				pick_i = posmod(pick_i - 1, n)
+				_pick_arm = -1
+			JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_RIGHT_SHOULDER:
+				pick_i = posmod(pick_i + 1, n)
+				_pick_arm = -1
+			JOY_BUTTON_A, JOY_BUTTON_X:
+				_take_calling()
+			JOY_BUTTON_B, JOY_BUTTON_BACK:
+				if _pick_arm >= 0:
+					_pick_arm = -1
+				else:
+					close()
+		return true
+	if e is InputEventMouseMotion or e is InputEventMouseButton:
+		var click: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT
+		if click:
+			for h in _hit:
+				if not (h[0] as Rect2).has_point(e.position):
+					continue
+				if str(h[1]) == "take":
+					pick_i = int(h[2])
+					_pick_arm = pick_i if _pick_arm != pick_i else _pick_arm
+					if _pick_arm == pick_i:
+						_take_calling()
+				elif str(h[1]) == "pick":
+					if pick_i != int(h[2]):
+						pick_i = int(h[2])
+						_pick_arm = -1
+				elif str(h[1]) == "close":
+					close()
+				break
+		return e is InputEventMouseButton
+	return false
+
+
 func handle_input(e: InputEvent) -> bool:
+	if pick:
+		return _pick_input(e)
 	if e is InputEventKey:
 		if not e.pressed:
 			return true
+		var cl = play.calling
+		if tab == "skills" and not e.echo:           # Claude, 2026-12-10: the Skills page's own keys
+			var took := true
+			match e.keycode:
+				KEY_Q:
+					_assign(0)
+				KEY_E:
+					_assign(1)
+				KEY_R:
+					_assign(2)
+				KEY_F:
+					_assign(3)
+				KEY_1, KEY_2:
+					if cl.ask_twist != "":
+						cl.pick_twist(1 if e.keycode == KEY_1 else 2)
+						_learn_t = 0.5
+					else:
+						took = false
+				KEY_N:
+					close()
+				_:
+					took = false
+			if took:
+				return true
 		match e.keycode:
+			KEY_N:
+				show("skills")
 			KEY_ESCAPE, KEY_BACKSPACE:
 				close()
 			KEY_P:
@@ -225,8 +418,10 @@ func handle_input(e: InputEvent) -> bool:
 			KEY_1:
 				tab = "hero"
 			KEY_2:
-				tab = "bag"
+				show("skills")
 			KEY_3:
+				tab = "bag"
+			KEY_4:
 				tab = "help"
 			KEY_W, KEY_UP:
 				_move(0, -1)
@@ -235,7 +430,7 @@ func handle_input(e: InputEvent) -> bool:
 			KEY_A, KEY_LEFT:
 				_move(-1, 0)
 			KEY_D, KEY_RIGHT:
-				if tab == "hero":
+				if tab == "hero" or tab == "skills":
 					_confirm()
 				else:
 					_move(1, 0)
@@ -263,6 +458,13 @@ func handle_input(e: InputEvent) -> bool:
 			JOY_BUTTON_X:
 				if tab == "bag":
 					_drop()
+				elif tab == "skills":                # the pad puts the skill on the next key round
+					var sl := _skill_list()
+					if srow < sl.size():
+						_assign(posmod(play.calling.slots.find(sl[srow]) + 1, 4))
+			JOY_BUTTON_Y:
+				if tab == "skills" and play.calling.ask_twist != "":
+					play.calling.pick_twist(2)
 			JOY_BUTTON_B, JOY_BUTTON_BACK, JOY_BUTTON_START:
 				close()
 			JOY_BUTTON_LEFT_SHOULDER:
@@ -291,8 +493,19 @@ func handle_input(e: InputEvent) -> bool:
 						_spend(combat.STATS[row])
 				"tab":
 					if click:
-						tab = str(h[2])
-						_drop_arm = -1
+						show(str(h[2]))
+				"srow":
+					srow = int(h[2])
+				"learn":
+					if click:
+						_learn()
+				"slot":
+					if click:
+						_assign(int(h[2]))
+				"twist":
+					if click and play.calling.ask_twist != "":
+						play.calling.pick_twist(int(h[2]))
+						_learn_t = 0.5
 				"wear":
 					if click:
 						_wear()
@@ -383,11 +596,15 @@ func _cell_box(c: Control, f: Font, r: Rect2, it: Dictionary, idx: int, label :=
 func draw(c: Control, f: Font, vp: Vector2) -> void:
 	_hit.clear()
 	_spent_t = maxf(0.0, _spent_t - 0.016)
-	c.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.0, 0.0, 0.0, 0.55))
+	_learn_t = maxf(0.0, _learn_t - 0.016)
+	c.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.0, 0.0, 0.0, 0.55 if not pick else 0.78))
 	var w := minf(1180.0, vp.x - 40.0)
 	var h := minf(690.0, vp.y - 40.0)
 	var r := Rect2((vp - Vector2(w, h)) * 0.5, Vector2(w, h))
 	play._panel(c, r)
+	if pick:
+		_draw_pick(c, f, r)
+		return
 	var x := r.position.x
 	var y := r.position.y
 	# the pages along the top
@@ -397,6 +614,8 @@ func draw(c: Control, f: Font, vp: Vector2) -> void:
 		var label := "%s   (%s)" % [t[1], t[2]]
 		if t[0] == "hero" and combat.points > 0:
 			label = "%s  +%d   (%s)" % [t[1], combat.points, t[2]]
+		elif t[0] == "skills" and play.calling.sp > 0:
+			label = "%s  +%d   (%s)" % [t[1], play.calling.sp, t[2]]
 		_button(c, f, tr, label, true, "tab", t[0], 19, tab == t[0])
 		tx += 180.0
 	_button(c, f, Rect2(r.end.x - 130.0, y + 14.0, 110.0, 42.0), "Close  (Esc)", true, "close", null, 15)
@@ -405,11 +624,14 @@ func draw(c: Control, f: Font, vp: Vector2) -> void:
 	match tab:
 		"hero":
 			_draw_hero(c, f, body)
+		"skills":
+			_draw_skills(c, f, body)
 		"bag":
 			_draw_bag(c, f, body)
 		_:
 			_draw_help(c, f, body)
 	var foot := {"hero": "W / S choose a stat      E or D spend a point      Tab next page",
+		"skills": "W / S choose a skill      Enter learn or rank up      Q E R F put it on that key      Tab next page",
 		"bag": "W A S D move      E wear      X drop      Tab next page",
 		"help": "A / D turn the page      Tab next page"}
 	c.draw_string(f, Vector2(x, r.end.y - 13.0), str(foot[tab]) + "      or click anything", HORIZONTAL_ALIGNMENT_CENTER, w, 14, DIM)
@@ -428,7 +650,7 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 	c.draw_rect(box, EDGE.darkened(0.45), false, 1.0)
 	c.draw_texture_rect_region(main._sheet, Rect2(x + (250.0 - pw) * 0.5, y + 14.0, pw, ph), Rect2(pr[0], pr[1], pr[2], pr[3]))
 	var ly := y + ph + 44.0
-	c.draw_string(f, Vector2(x, ly), "Level %d" % combat.level, HORIZONTAL_ALIGNMENT_CENTER, 250.0, 26, GOLD)
+	c.draw_string(f, Vector2(x, ly), "Level %d   %s" % [combat.level, play.calling.title()], HORIZONTAL_ALIGNMENT_CENTER, 250.0, 24, GOLD)
 	_bar(c, Rect2(x + 24.0, ly + 12.0, 202.0, 8.0), float(combat.xp) / float(combat.xp_need()), Color(0.55, 0.75, 1.0))
 	c.draw_string(f, Vector2(x, ly + 38.0), "%d / %d to the next level" % [combat.xp, combat.xp_need()], HORIZONTAL_ALIGNMENT_CENTER, 250.0, 13, DIM)
 	ly += 70.0
@@ -584,3 +806,206 @@ func _draw_help(c: Control, f: Font, b: Rect2) -> void:
 		var sl: Array = main.story.hud_lines()
 		if sl.size() == 2:
 			c.draw_string(f, Vector2(tx, ly + 14.0), "Now:  " + str(sl[1]), HORIZONTAL_ALIGNMENT_LEFT, tw, 19, Color(1.0, 0.72, 0.35))
+
+
+# ------------------------------------------------------------------------------------------------ Claude, 2026-12-10: skills
+func _draw_skills(c: Control, f: Font, b: Rect2) -> void:
+	var cl = play.calling
+	if cl.id == "":
+		return
+	var cal: Dictionary = cl.CALLINGS[cl.id]
+	var ccol: Color = cal["col"]
+	var x := b.position.x
+	var y := b.position.y
+	var l := _skill_list()
+	srow = clampi(srow, 0, l.size() - 1)
+	var lw := 500.0
+	var pulse := 0.7 + 0.3 * sin(Time.get_ticks_msec() / 160.0)
+	c.draw_string(f, Vector2(x, y + 24.0), str(cal["n"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, ccol)
+	c.draw_string(f, Vector2(x + 190.0, y + 24.0), "of %s" % str(cal["of"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, DIM)
+	c.draw_string(f, Vector2(x, y + 24.0), "%d skill point%s" % [cl.sp, "" if cl.sp == 1 else "s"] if cl.sp > 0 else "no skill points",
+		HORIZONTAL_ALIGNMENT_RIGHT, lw, 20 if cl.sp > 0 else 15, Color(1.0, 0.85, 0.35, pulse) if cl.sp > 0 else DIM)
+	var ry := y + 40.0
+	var rh := minf(56.0, (b.size.y - 44.0) / float(l.size()))
+	for i in l.size():
+		var sk: String = l[i]
+		var d: Dictionary = cl.DEF[sk]
+		var rr := Rect2(x, ry + i * rh, lw, rh - 6.0)
+		var rk: int = cl.R(sk)
+		var is_ult: bool = d.get("ult", false)
+		var passive: bool = d.get("passive", false)
+		var can: bool = cl.can_learn(sk) == "" and not is_ult
+		c.draw_rect(rr, Color(0.07, 0.05, 0.06, 0.95))
+		if srow == i:
+			c.draw_rect(rr, Color(ccol.r, ccol.g, ccol.b, 0.14))
+			c.draw_rect(rr, Color(ccol.r, ccol.g, ccol.b, 0.9), false, 2.0)
+		else:
+			c.draw_rect(rr, Color(0.3, 0.25, 0.22), false, 1.0)
+		cl.icon(c, sk, rr.position + Vector2(30.0, rr.size.y * 0.5), rk > 0, 0.95)
+		c.draw_string(f, rr.position + Vector2(62.0, 22.0), str(d["n"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK if rk > 0 else DIM)
+		var sub := ""
+		var scol := DIM
+		if is_ult:
+			sub = "the ultimate  ·  C, when the Sun is full"
+			scol = GOLD
+		elif rk <= 0 and int(combat.level) < int(d["lv"]):
+			sub = "at level %d" % int(d["lv"])
+			scol = Color(0.85, 0.5, 0.45)
+		elif rk <= 0:
+			sub = "can be learnt" if cl.sp > 0 else "needs a skill point"
+			scol = Color(0.6, 1.0, 0.6) if cl.sp > 0 else DIM
+		elif passive:
+			sub = "always on"
+		else:
+			sub = "%d Ember  ·  %.1f s" % [int(d["cost"]), cl.cd_full(sk)]
+		c.draw_string(f, rr.position + Vector2(62.0, rr.size.y - 8.0), sub, HORIZONTAL_ALIGNMENT_LEFT, 250.0, 13, scol)
+		if not is_ult:                                  # the five ranks
+			for k in 5:
+				var pr := Rect2(rr.end.x - 150.0 + k * 17.0, rr.position.y + rr.size.y * 0.5 - 6.0, 13.0, 12.0)
+				c.draw_rect(pr, ccol if k < rk else Color(0.16, 0.13, 0.13))
+				c.draw_rect(pr, Color(0.05, 0.04, 0.05), false, 1.0)
+			if can:
+				c.draw_string(f, Vector2(rr.end.x - 172.0, rr.position.y + rr.size.y * 0.5 + 7.0), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, 22,
+					Color(1.0, 0.85, 0.35, pulse))
+		var key := "C" if is_ult else ""
+		var at: int = cl.slots.find(sk)
+		if at >= 0:
+			key = str(cl.KEYS[at])
+		if key != "":
+			var kr := Rect2(rr.end.x - 46.0, rr.position.y + rr.size.y * 0.5 - 15.0, 32.0, 30.0)
+			c.draw_rect(kr, Color(0.2, 0.13, 0.09))
+			c.draw_rect(kr, GOLD, false, 2.0)
+			c.draw_string(f, kr.position + Vector2(0, 22.0), key, HORIZONTAL_ALIGNMENT_CENTER, 32.0, 18, INK)
+		_hit.append([rr, "srow", i])
+	# the skill under the cursor
+	var dx := x + lw + 20.0
+	var dw := b.end.x - dx
+	var box := Rect2(dx, y, dw, b.size.y)
+	c.draw_rect(box, Color(0.05, 0.035, 0.045, 0.9))
+	c.draw_rect(box, EDGE.darkened(0.45), false, 1.0)
+	var s: String = l[srow]
+	var sd: Dictionary = cl.DEF[s]
+	var r: int = cl.R(s)
+	var ult: bool = sd.get("ult", false)
+	var pas: bool = sd.get("passive", false)
+	cl.icon(c, s, Vector2(dx + 46.0, y + 44.0), true, 1.7)
+	c.draw_string(f, Vector2(dx + 96.0, y + 36.0), str(sd["n"]), HORIZONTAL_ALIGNMENT_LEFT, dw - 110.0, 24 + int(6.0 * _learn_t), ccol)
+	var line := ""
+	if ult:
+		line = "Ultimate   ·   C   ·   costs a full Sun bar"
+	elif pas:
+		line = ("Rank %d / 5" % r if r > 0 else "Not learnt") + "   ·   passive: always on"
+	else:
+		line = ("Rank %d / 5" % r if r > 0 else "Not learnt") + "   ·   %d Ember   ·   ready every %.1f s" % [int(sd["cost"]), cl.cd_full(s)]
+	c.draw_string(f, Vector2(dx + 96.0, y + 60.0), line, HORIZONTAL_ALIGNMENT_LEFT, dw - 110.0, 14, DIM)
+	c.draw_multiline_string(f, Vector2(dx + 20.0, y + 104.0), str(sd["d"]), HORIZONTAL_ALIGNMENT_LEFT, dw - 40.0, 18, 2, INK)
+	if not ult:
+		c.draw_string(f, Vector2(dx + 20.0, y + 158.0), "Each rank: 12% stronger.  Rank 3: a twist.  Rank 5: ready a fifth sooner.",
+			HORIZONTAL_ALIGNMENT_LEFT, dw - 40.0, 13, DIM)
+	# the two twists
+	var ty := y + 172.0
+	if sd.has("tw"):
+		var asking: bool = cl.ask_twist == s
+		var have: int = cl.tw(s)
+		c.draw_string(f, Vector2(dx + 20.0, ty + 14.0), "CHOOSE A TWIST  (1 or 2)" if asking else ("Twist" if have > 0 else "At rank 3, one of two twists:"),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.85, 0.35, pulse) if asking else GOLD)
+		var bw := (dw - 52.0) * 0.5
+		for k in 2:
+			var tr := Rect2(dx + 20.0 + k * (bw + 12.0), ty + 24.0, bw, 92.0)
+			var mine := have == k + 1
+			c.draw_rect(tr, Color(0.2, 0.13, 0.09, 0.95) if (mine or asking) else Color(0.08, 0.06, 0.07, 0.9))
+			c.draw_rect(tr, (Color(1.0, 0.85, 0.35, pulse) if asking else GOLD) if (mine or asking) else Color(0.3, 0.26, 0.24), false, 2.0)
+			var tcol := INK if (mine or asking or have == 0) else Color(0.45, 0.42, 0.4)
+			c.draw_string(f, tr.position + Vector2(12.0, 24.0), ("%d   " % (k + 1) if asking else "") + str(sd["tw"][k][0]), HORIZONTAL_ALIGNMENT_LEFT,
+				bw - 20.0, 17, tcol if not mine else GOLD)
+			c.draw_multiline_string(f, tr.position + Vector2(12.0, 46.0), str(sd["tw"][k][1]), HORIZONTAL_ALIGNMENT_LEFT, bw - 24.0, 14, 3, tcol)
+			if asking:
+				_hit.append([tr, "twist", k + 1])
+	# learn, and the four keys
+	var by := y + 316.0
+	if not ult:
+		var why: String = cl.can_learn(s)
+		_button(c, f, Rect2(dx + 20.0, by, 210.0, 48.0), ("Learn" if r <= 0 else ("Rank up" if r < 5 else "Highest rank")) + ("  (Enter)" if r < 5 else ""),
+			why == "", "learn", null, 18, why == "")
+		if why != "" and r < 5:
+			c.draw_string(f, Vector2(dx + 20.0, by + 68.0), why, HORIZONTAL_ALIGNMENT_LEFT, 300.0, 13, Color(0.85, 0.6, 0.5))
+		if not pas:
+			c.draw_string(f, Vector2(dx + 252.0, by - 6.0), "On key:", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, DIM)
+			for k in 4:
+				_button(c, f, Rect2(dx + 250.0 + k * 58.0, by, 50.0, 48.0), str(cl.KEYS[k]), r > 0, "slot", k, 20, r > 0 and cl.slots[k] == s)
+	# the calling's own gifts, by level
+	var gy := y + 398.0
+	c.draw_line(Vector2(dx + 14.0, gy - 14.0), Vector2(box.end.x - 14.0, gy - 14.0), EDGE.darkened(0.4), 1.0)
+	c.draw_string(f, Vector2(dx + 20.0, gy + 6.0), "Gifts of the %s  (they wake by themselves)" % str(cal["n"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GOLD)
+	var gh := minf(24.0, (box.end.y - gy - 16.0) / 6.0)
+	for k in 6:
+		var on: bool = int(combat.level) >= int(cl.PASSIVE_LV[k])
+		var gl := gy + 28.0 + k * gh
+		c.draw_string(f, Vector2(dx + 20.0, gl), "Lv %d" % int(cl.PASSIVE_LV[k]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ccol if on else Color(0.45, 0.42, 0.4))
+		c.draw_string(f, Vector2(dx + 70.0, gl), str(cal["pas"][k][0]), HORIZONTAL_ALIGNMENT_LEFT, 130.0, 14, INK if on else Color(0.5, 0.47, 0.45))
+		c.draw_string(f, Vector2(dx + 200.0, gl), str(cal["pas"][k][1]), HORIZONTAL_ALIGNMENT_LEFT, dw - 214.0, 13, DIM if on else Color(0.42, 0.4, 0.38))
+
+
+## the five callings side by side
+func _draw_pick(c: Control, f: Font, r: Rect2) -> void:
+	var cl = play.calling
+	var x := r.position.x
+	var y := r.position.y
+	var w := r.size.x
+	var pulse := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 150.0)
+	c.draw_string(f, Vector2(x, y + 44.0), "CHOOSE YOUR CALLING", HORIZONTAL_ALIGNMENT_CENTER, w, 30, GOLD)
+	c.draw_string(f, Vector2(x, y + 68.0), "It is how you will fight from here on. Each has eight skills and an ultimate of its own." if pick_must
+		else "The priest unmakes what you were, for %d gold. Your skill points come back to spend." % play.recall_cost(),
+		HORIZONTAL_ALIGNMENT_CENTER, w, 15, DIM)
+	if not pick_must:
+		_button(c, f, Rect2(r.end.x - 130.0, y + 14.0, 110.0, 42.0), "Close  (Esc)", true, "close", null, 15)
+	var n: int = cl.ORDER.size()
+	var gap := 12.0
+	var pw := (w - 40.0 - gap * (n - 1)) / n
+	var top := y + 86.0
+	var ph := r.size.y - 86.0 - 44.0
+	for i in n:
+		var id: String = cl.ORDER[i]
+		var cal: Dictionary = cl.CALLINGS[id]
+		var col: Color = cal["col"]
+		var pr := Rect2(x + 20.0 + i * (pw + gap), top, pw, ph)
+		var here := pick_i == i
+		c.draw_rect(pr, Color(0.06, 0.045, 0.055, 0.96))
+		c.draw_rect(Rect2(pr.position, Vector2(pw, 6.0)), col)
+		if here:
+			c.draw_rect(pr, Color(col.r, col.g, col.b, 0.1))
+			c.draw_rect(pr.grow(2.0), Color(col.r, col.g, col.b, pulse), false, 3.0)
+		else:
+			c.draw_rect(pr, Color(0.3, 0.26, 0.24), false, 1.0)
+		# its weapon
+		var kind := str(cal["weapon"]) if str(cal["weapon"]) != "" else "sword"
+		var tex: Texture2D = Blade.icon(kind, 2 if here else 0)
+		var mid := pr.position + Vector2(pw * 0.5, 62.0)
+		c.draw_circle(mid, 40.0, Color(col.r, col.g, col.b, 0.12 if not here else 0.22))
+		c.draw_set_transform(mid, -PI * 0.25, Vector2(2.2, 2.2))
+		c.draw_texture(tex, Vector2(-14.0 if kind == "bow" else -20.0, -8.5))
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		c.draw_string(f, pr.position + Vector2(0, 132.0), str(cal["n"]), HORIZONTAL_ALIGNMENT_CENTER, pw, 24, col)
+		c.draw_string(f, pr.position + Vector2(0, 152.0), "of %s" % str(cal["of"]), HORIZONTAL_ALIGNMENT_CENTER, pw, 14, DIM)
+		c.draw_multiline_string(f, pr.position + Vector2(12.0, 182.0), str(cal["d"]), HORIZONTAL_ALIGNMENT_LEFT, pw - 24.0, 14, 5, INK)
+		var ly := pr.position.y + 286.0
+		c.draw_string(f, Vector2(pr.position.x + 12.0, ly), {"melee": "Fights up close", "bolt": "Fights from afar: embers",
+			"arrow": "Fights from afar: arrows"}[str(cal["basic"])], HORIZONTAL_ALIGNMENT_LEFT, pw - 24.0, 13, DIM)
+		c.draw_string(f, Vector2(pr.position.x + 12.0, ly + 18.0), "Leans on " + str(cal["lean"]), HORIZONTAL_ALIGNMENT_LEFT, pw - 24.0, 13, DIM)
+		ly += 46.0
+		c.draw_string(f, Vector2(pr.position.x + 12.0, ly), "Skills", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, GOLD)
+		var names: Array = []
+		for sk in cal["skills"]:
+			names.append(str(cl.DEF[sk]["n"]))
+		c.draw_multiline_string(f, Vector2(pr.position.x + 12.0, ly + 18.0), ", ".join(names), HORIZONTAL_ALIGNMENT_LEFT, pw - 24.0, 13, 4,
+			Color(0.86, 0.83, 0.8))
+		ly += 92.0
+		c.draw_string(f, Vector2(pr.position.x + 12.0, ly), "Ultimate", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, GOLD)
+		c.draw_string(f, Vector2(pr.position.x + 12.0, ly + 18.0), str(cl.DEF[cal["ult"]]["n"]), HORIZONTAL_ALIGNMENT_LEFT, pw - 24.0, 15, col)
+		_hit.append([Rect2(pr.position, Vector2(pw, ph - 60.0)), "pick", i])
+		var label := "%d" % (i + 1)
+		if here:
+			label = "Sure?  Enter again" if _pick_arm == i else ("Yours now" if (not pick_must and id == cl.id) else "Choose  (Enter)")
+		_button(c, f, Rect2(pr.position.x + 12.0, pr.end.y - 54.0, pw - 24.0, 42.0), label, true, "take", i, 16, here)
+	c.draw_string(f, Vector2(x, r.end.y - 13.0), "A / D look      Enter take it (asked twice)      or click" + ("" if pick_must else "      Esc keep what you are"),
+		HORIZONTAL_ALIGNMENT_CENTER, w, 14, DIM)

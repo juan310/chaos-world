@@ -273,6 +273,7 @@ func _ready() -> void:
 	play = Play.new()
 	add_child(play)
 	play.setup(self)
+	hero.aim_now = _aim_now                          # Claude, 2026-12-10: a held skill turns with the aim
 	society = Society.new()                          # Claude, 2026-12-07: after the save is read
 	add_child(society)
 	society.setup(self)
@@ -553,17 +554,19 @@ func _unhandled_input(e: InputEvent) -> void:
 				hero.want_dash()
 			KEY_J:
 				hero.want_attack(_key_aim())
-			KEY_Q:
-				hero.want_skill("cleave", _key_aim())
-			KEY_E:                                 # Claude, 2026-12-07: E talks to someone close by, else charges
+			KEY_Q:                                 # Claude, 2026-12-10: the calling's bar - Q E R F and the ultimate on C
+				_slot(0, _key_aim())
+			KEY_E:                                 # Claude, 2026-12-07: E talks to someone close by, else the skill there
 				if people == null or not people.talk_near():
-					hero.want_skill("charge", _key_aim())
+					_slot(1, _key_aim())
 			KEY_R:
-				hero.want_skill("firebolt", _key_aim())
+				_slot(2, _key_aim())
 			KEY_F:
-				hero.want_skill("wave", _key_aim())
+				_slot(3, _key_aim())
 			KEY_C:
-				hero.want_skill("sunflare", _key_aim())
+				_slot(4, _key_aim())
+			KEY_G:                                 # Claude, 2026-12-10: guard; at the last moment it is a parry
+				hero.want_guard(_key_aim())
 			KEY_EQUAL, KEY_KP_ADD:
 				_zoom(1)
 			KEY_MINUS, KEY_KP_SUBTRACT:
@@ -592,17 +595,33 @@ func _unhandled_input(e: InputEvent) -> void:
 				JOY_BUTTON_X:
 					hero.want_attack(_pad_aim())
 				JOY_BUTTON_B:
-					hero.want_skill("firebolt", _pad_aim())
+					_slot(2, _pad_aim())
 				JOY_BUTTON_LEFT_SHOULDER:
-					hero.want_skill("cleave", _pad_aim())
+					_slot(0, _pad_aim())
+				JOY_BUTTON_LEFT_STICK:                 # Claude, 2026-12-10: guard / parry (RB is run)
+					hero.want_guard(_pad_aim())
 				JOY_BUTTON_RIGHT_STICK:
-					hero.want_skill("sunflare", _pad_aim())
+					_slot(4, _pad_aim())
 	elif e is InputEventJoypadMotion and (e.axis == JOY_AXIS_TRIGGER_LEFT or e.axis == JOY_AXIS_TRIGGER_RIGHT):
 		var i := 0 if e.axis == JOY_AXIS_TRIGGER_LEFT else 1
 		var down: bool = e.axis_value > 0.5
 		if down and not _trig[i] and _room == null:
-			hero.want_skill("charge" if i == 0 else "wave", _pad_aim())
+			_slot(1 if i == 0 else 3, _pad_aim())
 		_trig[i] = down
+
+
+## Claude, 2026-12-10: the skill on place i of the bar (0..3 = Q E R F, 4 = the ultimate on C)
+func _slot(i: int, aim: Vector2) -> void:
+	hero.want_skill(str(play.calling.bar()[i]), aim)
+
+
+## where the player aims this frame, for a skill that is held and turned (a beam, a barrage)
+func _aim_now() -> Vector2:
+	if touch != null and touch.active:
+		return touch._aim()
+	if _now() - _mouse_t < 2.5:
+		return _mouse_aim()
+	return Vector2.ZERO
 
 
 func _now() -> float:
@@ -1097,22 +1116,23 @@ func _draw_bars() -> void:
 	y += 15.0
 	_meter(c, Rect2(x, y, 290, 5), float(combat.xp) / float(combat.xp_need()), Color(0.55, 0.75, 1.0), "")
 	# skills, bottom middle (on a phone the touch buttons show them instead)
-	var n: int = Combat.SKILL_ORDER.size() if touch == null or not touch.active else 0
+	var cl = play.calling                        # Claude, 2026-12-10: the calling's bar
+	var bar: Array = cl.bar()
+	var n: int = bar.size() if touch == null or not touch.active else 0
 	var sz := 58.0
 	var gap := 10.0
 	var sx := (vp.x - (sz * n + gap * (n - 1))) * 0.5
 	var sy := vp.y - sz - 16.0
 	for i in n:
-		var id: String = Combat.SKILL_ORDER[i]
-		var sk: Array = Combat.SKILLS[id]
+		var id: String = bar[i]
 		var r := Rect2(sx + i * (sz + gap), sy, sz, sz)
-		var ult := id == "sunflare"
-		var lit: bool = combat.can_use(id)
+		var ult := i == 4
+		var lit: bool = id != "" and combat.can_use(id)
 		c.draw_rect(r, Color(0.07, 0.05, 0.07, 0.82))
-		_skill_icon(c, id, r.get_center(), lit)
-		var cd: float = combat.cooldowns[id]
+		cl.icon(c, id, r.get_center(), lit)
+		var cd: float = cl.cd_left(id) if id != "" else 0.0
 		if cd > 0.0:
-			_pie(c, r.get_center(), sz * 0.72, cd / float(sk[1]), Color(0, 0, 0, 0.62))
+			_pie(c, r.get_center(), sz * 0.72, cd / cl.cd_full(id), Color(0, 0, 0, 0.62))
 			c.draw_string(f, r.position + Vector2(0, sz * 0.62), "%.1f" % cd if cd < 10.0 else str(int(cd)), HORIZONTAL_ALIGNMENT_CENTER, sz, 16, Color.WHITE)
 		elif not lit:
 			c.draw_rect(r, Color(0, 0, 0, 0.45))
@@ -1120,10 +1140,20 @@ func _draw_bars() -> void:
 		if lit and ult:
 			edge = edge * (0.8 + 0.2 * sin(_now() * 6.0))
 		c.draw_rect(r, edge, false, 2.0)
-		c.draw_string(f, r.position + Vector2(4, 15), str(sk[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.95, 0.85))
-		if not ult:
-			c.draw_string(f, r.position + Vector2(0, sz - 4), str(int(sk[0])), HORIZONTAL_ALIGNMENT_RIGHT, sz - 4, 12, Color(1.0, 0.65, 0.3))
-		c.draw_string(f, r.position + Vector2(0, sz + 13), str(sk[2]), HORIZONTAL_ALIGNMENT_CENTER, sz, 11, Color(0.85, 0.82, 0.8))
+		c.draw_string(f, r.position + Vector2(4, 15), str(cl.KEYS[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.95, 0.85))
+		if id == "":
+			continue
+		if not ult and cl.cost(id) > 0.0:
+			c.draw_string(f, r.position + Vector2(0, sz - 4), str(int(cl.cost(id))), HORIZONTAL_ALIGNMENT_RIGHT, sz - 4, 12, Color(1.0, 0.65, 0.3))
+		c.draw_string(f, Vector2(r.position.x - 8.0, r.position.y + sz + 13), str(cl.DEF[id]["n"]), HORIZONTAL_ALIGNMENT_CENTER, sz + 16.0, 11, Color(0.85, 0.82, 0.8))
+	if n > 0 and cl.sp > 0 and cl.id != "":          # points waiting: say so beside the bar
+		c.draw_string(f, Vector2(sx + n * (sz + gap) + 6.0, sy + 24.0), "+%d skill point%s" % [cl.sp, "" if cl.sp == 1 else "s"],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.85, 0.35, 0.7 + 0.3 * sin(_now() * 5.0)))
+		c.draw_string(f, Vector2(sx + n * (sz + gap) + 6.0, sy + 42.0), "N - Skills", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.85, 0.82, 0.8))
+	if n > 0 and combat.streak >= 5:                 # a run of blows without being hit
+		var su := clampf(combat.streak_t / 3.0, 0.0, 1.0)
+		c.draw_string(f, Vector2(sx - 150.0, sy + 34.0), "%d hits" % combat.streak, HORIZONTAL_ALIGNMENT_RIGHT, 140.0,
+			22 + mini(10, combat.streak / 5), Color(1.0, 0.8, 0.35, 0.4 + 0.6 * su))
 	# a boss in the fight: its name and its bar across the top
 	var b = null
 	for e in combat.enemies:
@@ -1721,6 +1751,17 @@ func _film_setup() -> void:
 			["Wick's End", 1.4, 0.45, Vector2.ZERO, "a piece compared with what is worn", {"loot": "item", "wait": 110}],
 			["Last Bell", 1.4, 0.45, Vector2.ZERO, "Last Bell's market at a stall: sell, buy gear", {"loot": "market", "wait": 200}],
 		]
+	if a.size() > 2 and a[2] == "calling":
+		# Claude, 2026-12-10: the five callings: the choice, the Skills page, and each calling at work
+		_film_list = [
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "choose your calling", {"ui": "pick", "wait": 100}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Skills page (N): a Nightwick at level 14", {"ui": "skills", "wait": 100}],
+			["Wick's End", 2.0, 0.42, Vector2.ZERO, "Sellsword: Whirlwind", {"pack": ["skel", "skel", "rat", "rat", "wolf"], "calling": "sellsword", "skill": "whirlwind", "at": 80, "frames": 50}],
+			["Lanternmoss", 2.0, 0.86, Vector2.ZERO, "Emberkin: Meteor, at night", {"pack": ["shade", "skel", "rat", "bat"], "calling": "emberkin", "skill": "meteor", "at": 110, "frames": 80}],
+			["Thornwall Keep", 2.0, 0.58, Vector2.ZERO, "Lampwright: Dawnbreak", {"pack": ["knight", "skel", "shade"], "calling": "lampwright", "skill": "dawnbreak", "at": 80, "frames": 40}],
+			["Gallowsport", 2.0, 0.9, Vector2.ZERO, "Nightwick: Flurry of knives, at night", {"pack": ["cultist", "rat", "skel"], "calling": "nightwick", "skill": "flurry", "at": 80, "frames": 34}],
+			["Briarhome", 2.0, 0.50, Vector2.ZERO, "Ashbow: Barrage, the hound at heel", {"pack": ["rat", "rat", "skel", "skel", "wolf"], "calling": "ashbow", "skill": "barrage", "pre": "hound", "at": 80, "frames": 46}],
+		]
 	if a.size() > 2 and a[2] == "teach":
 		# Claude, 2026-12-09: the opening card, the first steps, a tip, the help page
 		_film_list = [
@@ -1812,7 +1853,23 @@ func _film_step(_delta: float) -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	_film_pack.clear()
-	if s.size() > 5 and s[5].has("dragon"):
+	play.sheet.pick = false                          # Claude, 2026-12-10: the last shot's screen comes down
+	play.sheet.open = false
+	if s.size() > 5 and s[5].has("ui"):              # the calling's two screens
+		_film_wait = int(s[5].get("wait", 100))
+		combat.level = 14
+		if s[5]["ui"] == "pick":
+			play.calling.id = ""
+			play.sheet.pick_calling(true)
+			play.sheet.pick_i = 1
+		else:
+			play.calling.choose("nightwick")
+			for sk in ["shadowstep", "shadowstep", "shadowstep", "snuff", "hamstring", "hamstring", "caltrops"]:
+				play.calling.learn(sk)
+			play.calling.pick_twist(1)
+			play.sheet.show("skills")
+			play.sheet.srow = 0
+	elif s.size() > 5 and s[5].has("dragon"):
 		_film_dragon_setup(s[5], pos)
 	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun") or s[5].has("lord")):
 		_film_wait = int(s[5].get("wait", 400))
@@ -1888,6 +1945,12 @@ func _film_step(_delta: float) -> void:
 		combat.hp = 400.0
 		combat.ember = 100.0
 		combat.sun = 100.0 if f.get("skill", "") == "sunflare" else 40.0
+		if f.has("calling"):                         # Claude, 2026-12-10: a calling at work, every skill learnt
+			combat.level = 30
+			play.calling.choose(str(f["calling"]))
+			for sk in play.calling.CALLINGS[f["calling"]]["skills"]:
+				play.calling.rank[sk] = 1
+			combat.sun = 100.0
 		for k in combat.cooldowns:
 			combat.cooldowns[k] = 0.0
 		var kinds: Array = f["pack"]
@@ -2014,7 +2077,7 @@ func _film_fight(f: Dictionary) -> bool:
 		return events.film_frame(f)
 	if f.has("lord"):
 		return _film_lord(f)
-	if f.has("look") or f.has("statmenu") or f.has("teach"):
+	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui"):
 		hero.set_move_input(Vector2.ZERO)
 		return false
 	if f.has("base"):                               # Claude, 2026-12-07: the land, once the houses around have streamed in
@@ -2119,8 +2182,12 @@ func _film_fight(f: Dictionary) -> bool:
 			hero.set_move_input(Vector2.ZERO)
 			if _film_wait % 14 == 0 and not f.get("heavy", false):
 				hero.want_attack()
+	if f.has("pre") and _film_wait == int(f["at"]) + 50:   # Claude, 2026-12-10: a skill cast first (the hound called)
+		hero.want_skill(str(f["pre"]))
 	if f.has("skill") and _film_wait == int(f["at"]):
 		hero.want_skill(str(f["skill"]))
+	if f.has("frames"):                              # the picture so many frames after the cast
+		return _film_wait == int(f["at"]) - int(f["frames"])
 	if f.get("heavy", false):
 		if _film_wait == 250:
 			hero.heavy_down()
