@@ -161,7 +161,7 @@ func _process(delta: float) -> void:
 			_spr.get_parent().remove_child(_spr)
 		par.add_child(_spr)
 		_spr.global_position = hero.global_position + Vector2(-30, 8)
-	var want: Vector2 = hero.global_position + Vector2(-34.0 if not hero_faces_left() else 34.0, 10.0)
+	var want: Vector2 = hero.global_position + Vector2(-46.0 if not hero_faces_left() else 46.0, 24.0)   # Claude, 2026-12-10: in front of the companions, not behind them
 	var d: Vector2 = want - _spr.global_position
 	var far := d.length()
 	if far > 420.0:

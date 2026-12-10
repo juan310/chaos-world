@@ -1389,6 +1389,8 @@ func _update_hud() -> void:
 	var txt := "%s   ·   Day %d   %02d:%02d  %s   ·   danger %d" % [reg, day_n, hours, mins, day_part(), int(zone.get("level", 0))]
 	if play != null and play.get("weather") != null and play.weather.word() != "" and not indoors():   # Claude, 2026-12-10
 		txt += "   ·   " + play.weather.word()
+	if _in_city:                                     # Claude, 2026-12-10: Solmere is no part of the coast it is reached from
+		txt = "Solmere, the Sunlit City   ·   Day %d   %02d:%02d  %s   ·   safe streets" % [day_n, hours, mins, day_part()]
 	if _show_info:
 		var st: Dictionary = world.stats()
 		txt += "\nFPS %d   zoom %.2f   land %s   %s\n%s" % [Engine.get_frames_per_second(), cam.zoom.x, hero.land, str(hero.global_position.round() / T), JSON.stringify(st)]
@@ -1634,7 +1636,7 @@ func _update_air(delta: float) -> void:
 		return
 	_air_t = 0.25
 	var view := get_viewport().get_visible_rect().size / cam.zoom
-	var want: Array = AIR.get(_region, []) if cam.zoom.x >= 0.5 else []
+	var want: Array = AIR.get(_region, []) if cam.zoom.x >= 0.5 and not indoors() else []   # Claude, 2026-12-10: no ash or rain under a roof, or in Solmere
 	var night: float = _sky()[1]
 	for n in want:
 		if not _air.has(n):
