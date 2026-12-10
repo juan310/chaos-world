@@ -295,3 +295,23 @@ and in each piece (`gems`, `sock`).
 Checked headless (`gems_test.gd` in the scratch project): socket counts by rarity, set / refuse when full or none
 held, powers and health follow, tempering keeps them, a save and load keeps them, fuse, prise (ore cost), a sold
 piece returns its gem, drop rates (300 bosses: 300 gems; 2000 plain foes: 49).
+
+Checked on the PC (film `forage`, shots 5 and 6, no script errors): the Gems page at the anvil shows the worn
+pieces, their sockets, "Set a gem", "Prise its gems out" and the Fuse line; long lines were cut at the box's edge,
+so `play._draw_menu` now widens the box to its longest line (every menu gains from that).
+
+## Fishing (2026-12-10): `fish.gd`
+
+Make camp (Y) within five tiles of water and the camp offers "Cast a line". The float goes out; it may twitch (a
+nibble: do nothing); when it plunges (a splash, a "!", a sound) strike with the attack key (J, E, Space, a click,
+the phone's Attack). Too soon and the fish is gone; later than the bite's window (0.45 to 0.75 s by the fish) and
+it has left. Walking, Esc, or being hurt pulls the line in. The catch (`CATCH`): Ash Minnow and Cinder Perch (1
+fish), Lantern Carp (2), Saltgrave Pike (2, and the inns pay gold for it), an old lockbox (gold and a piece of
+gear), and 2 casts in 100 the King of This Water (3 fish, xp, a gem). At night perch and carp are Gloam Eels; rain
+brings the bite sooner. A stretch of water (12 x 12 tiles) gives five catches a day. Fish are a fifth thing in
+`forage.mats`; at camp "Grill a fish" gives half your health back. The count and the heaviest fish are in the
+journal and the save (`fish`).
+
+Checked headless (`fish_test.gd` in the scratch project): no water / water near, a strike too soon, a bite left
+alone, 400 casts landed (shares by kind as set; gold, lockboxes, gems and xp paid), five catches then the water
+goes quiet until the next day, eels at night, a blow ends it, grilling heals, save and load.

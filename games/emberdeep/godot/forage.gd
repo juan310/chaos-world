@@ -9,14 +9,14 @@ extends Node
 ## play.gd owns it (setup, save, keys); main.gd is only asked where the hero is and whether a tile is free.
 
 const CELL := 9                        # tiles: one chance of a patch per 9x9 tiles
-const NAMES := {"herb": "herbs", "ore": "ore", "hide": "hides", "ash": "ash"}
+const NAMES := {"herb": "herbs", "ore": "ore", "hide": "hides", "ash": "ash", "fish": "fish"}
 const BEASTS := ["rat", "wolf", "bat", "spider", "werewolf", "ratking", "charger", "brood", "spiderling", "ghoul", "gargoyle"]
 
 var play
 var main
 var combat
 var hero
-var mats := {"herb": 0, "ore": 0, "hide": 0, "ash": 0}
+var mats := {"herb": 0, "ore": 0, "hide": 0, "ash": 0, "fish": 0}
 var map := {}                          # {"x", "y", "lv"}: the spot a treasure map names ({} = no map)
 var stew_t := 0.0                      # a hunter's stew: health comes back slowly
 var _taken := {}                       # patch key -> the day it was picked
@@ -213,12 +213,18 @@ func camp_menu() -> void:
 	opts.append(["Cook a hunter's stew   (2 hides, 1 herb)   health comes back for 5 minutes", 0,
 		mats["hide"] >= 2 and mats["herb"] >= 1, "call", func(): _make("stew")])
 	opts.append(["Draw an ash ward   (3 ash)   a fifth less harm for 5 minutes", 0, mats["ash"] >= 3, "call", func(): _make("ward")])
+	if play.get("fish") != null:                    # Claude, 2026-12-10: fishing (fish.gd)
+		var fl: Array = play.fish.camp_line()
+		opts.append([fl[0], 0, fl[1], "call", play.fish.cast])
+		opts.append(["Grill a fish   (1 fish)   half your health back", 0, mats["fish"] >= 1 and combat.hp < combat.hp_max, "call", func():
+			play.fish.grill()
+			camp_menu.call_deferred()])
 	opts.append(["The anvil: temper and reforge what you wear, break down what you carry", 0, true, "call", anvil_menu])
 	if not map.is_empty():
 		var to: Vector2 = Vector2(float(map["x"]), float(map["y"])) - hero.global_position
 		opts.append(["Read the treasure map:  %d tiles, %s" % [int(to.length() / main.T), main._dir_words(to)], 0, false, "leave", null])
 	opts.append(["Break camp", 0, true, "leave", null])
-	play._open("Camp      herbs %d   ore %d   hides %d   ash %d" % [mats["herb"], mats["ore"], mats["hide"], mats["ash"]], opts)
+	play._open("Camp      herbs %d   ore %d   hides %d   ash %d   fish %d" % [mats["herb"], mats["ore"], mats["hide"], mats["ash"], mats["fish"]], opts)
 
 
 # ------------------------------------------------------------------------------------------------ the anvil
@@ -400,12 +406,12 @@ func film(what: String) -> void:
 				main.world._entities.add_child(p)
 				_nodes["film%d" % i] = p
 		"camp":
-			mats = {"herb": 7, "ore": 3, "hide": 2, "ash": 1}
+			mats = {"herb": 7, "ore": 3, "hide": 2, "ash": 1, "fish": 2}
 			camp_menu()
 		"map":
 			map = {"x": hero.global_position.x + 130.0, "y": hero.global_position.y + 30.0, "lv": 6}
 		"anvil":
-			mats = {"herb": 2, "ore": 14, "hide": 0, "ash": 5}
+			mats = {"herb": 2, "ore": 14, "hide": 0, "ash": 5, "fish": 2}
 			var L = play.loot
 			L.worn["weapon"] = L.make(6, "foe", "weapon", 2)
 			L.worn["armour"] = L.make(6, "foe", "armour", 3)
@@ -414,7 +420,7 @@ func film(what: String) -> void:
 			temper(L.worn["weapon"])
 			anvil_menu()
 		"gems":                                      # Claude, 2026-12-10: sockets and gems (gems.gd)
-			mats = {"herb": 2, "ore": 9, "hide": 0, "ash": 5}
+			mats = {"herb": 2, "ore": 9, "hide": 0, "ash": 5, "fish": 2}
 			var L = play.loot
 			var G = play.gems
 			L.worn["weapon"] = L.make(8, "foe", "weapon", 3)

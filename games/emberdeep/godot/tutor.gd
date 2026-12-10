@@ -75,6 +75,7 @@ const TIPS := {
 	"anvil": ["Ore for the anvil", "You carry ore. Press Y to make camp: at the anvil it tempers what you wear, +1 to +5. Gear you do not want breaks down into more.", ""],
 	"storm": ["A storm", "Lightning falls where a circle shows on the ground: step out of it - or lead a foe into it. Rain hides you a little; fog hides you more; falling ash feeds your Ember.", ""],
 	"orders": ["Orders", "You are not alone now. U gives the next order: fight freely, strike what I strike, stay by me, or hold. Z calls \"Together!\": for six seconds they hit twice as fast and twice as hard.", ""],
+	"fish": ["Water", "There are fish in it. Make camp (Y) and cast a line: wait for the float to plunge, then strike with J. Fish grill at camp for half your health; now and then the hook brings up gold, or a gem.", ""],
 	"gem": ["Gems", "You hold a gem. Gear of Magic rarity and better has sockets: at camp's anvil (Y) set the gem in a piece you wear. Gems come back out whole for 1 ore, and three of a kind fuse into a better one.", ""],
 	"tracks": ["Tracks", "A great beast has crossed your path. Step on the churned ground, then follow the prints from sign to sign before the trail goes cold. At its end the beast sleeps: strike first and the blow is an ambush - three times the harm.", ""],
 	"siege": ["A siege", "The bells ring: the night comes for this town in three waves at one gate. Hold with the watch. Break all three and the town pays in gold, gear and full flasks. Leave, and only the reward is lost.", ""],
@@ -241,6 +242,7 @@ func update(delta: float) -> void:
 	_try("cask", near_cask)
 	var rm = play.main.get("roamer") if play.get("main") != null else null
 	_try("roamer", rm != null and not rm.lord.is_empty())
+	_try("fish", play.get("fish") != null and play.fish.near)      # Claude, 2026-12-10
 	_try("gem", play.get("gems") != null and play.gems.count() > 0)
 	var hn = play.main.get("hunt") if play.get("main") != null else null      # Claude, 2026-12-10
 	_try("tracks", hn != null and not hn.hunt.is_empty())

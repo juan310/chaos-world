@@ -75,6 +75,7 @@ var tutor                          # Claude, 2026-12-09: the tutorial (tutor.gd)
 var forage
 var weather                           # Claude, 2026-12-10: the sky (weather.gd)
 var gems                              # Claude, 2026-12-10: sockets and gems (gems.gd)
+var fish                              # Claude, 2026-12-10: fishing (fish.gd)
 var calling                        # Claude, 2026-12-10: the hero's calling and skills (calling.gd)
 var soc_data = null                # Claude, 2026-12-07: ranks, guilds, companions from the save (society.gd reads it)
 var story_data = null              # Claude, 2026-12-07: the main story from the save (story.gd reads it)
@@ -125,6 +126,9 @@ func setup(m) -> void:
 	forage = Forage.new()
 	add_child(forage)
 	forage.setup(self)
+	fish = load("res://fish.gd").new()             # Claude, 2026-12-10: fishing
+	add_child(fish)
+	fish.setup(self)
 	weather = load("res://weather.gd").new()       # Claude, 2026-12-10
 	add_child(weather)
 	weather.setup(self)
@@ -916,7 +920,7 @@ func save_game(force := false) -> void:
 		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
 		"society": main.society.save_state() if main.society != null else {},
 		"story": main.story.save_state() if main.story != null else {},
-		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "roamed": lords_felled, "hunts": hunts, "sieges": sieges, "gems": gems.save_state(), "roamday": lord_day, "order": combat.party_order, "forage": forage.save_state(),
+		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "roamed": lords_felled, "hunts": hunts, "sieges": sieges, "gems": gems.save_state(), "fish": fish.save_state(), "roamday": lord_day, "order": combat.party_order, "forage": forage.save_state(),
 		"sound": combat.snd.on}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
@@ -995,6 +999,7 @@ func load_game(force := false) -> bool:
 	if str(d.get("order", "free")) in combat.ORDERS:
 		combat.party_order = str(d.get("order", "free"))
 	forage.load_state(d.get("forage"))
+	fish.load_state(d.get("fish"))                 # Claude, 2026-12-10
 	combat.snd.on = bool(d.get("sound", true))
 	calling.load_state(d.get("calling"))            # Claude, 2026-12-10: a save from before the callings is asked to choose
 	main._dragon_done = str(d.get("dragon", ""))
@@ -1096,6 +1101,8 @@ func _choose(i: int) -> void:
 func handle_input(e: InputEvent) -> bool:
 	if tutor != null and tutor.card_open:            # Claude, 2026-12-09: the opening card
 		return tutor.handle_input(e)
+	if fish != null and fish.active:                 # Claude, 2026-12-10: a line is out (fish.gd)
+		return fish.handle_input(e)
 	if sheet != null and sheet.open and not _menu_open:   # Claude, 2026-12-09: the character screen takes it all
 		var was := true
 		var used: bool = sheet.handle_input(e)
@@ -1350,7 +1357,11 @@ func _panel(c: Control, r: Rect2) -> void:
 
 
 func _draw_menu(c: Control, f: Font, vp: Vector2) -> void:
-	var w := minf(640.0, vp.x - 40.0)
+	var w := 640.0
+	for o in _menu:                                  # Claude, 2026-12-10: the box grows to its longest line (gear with gems)
+		w = maxf(w, f.get_string_size("0   " + str(o[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + (190.0 if int(o[1]) > 0 else 80.0))
+	w = maxf(w, f.get_string_size(_menu_title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 330.0)
+	w = minf(w, vp.x - 40.0)
 	var lh := 36.0
 	var shown := mini(_menu.size(), ROWS)
 	if _menu_i < _menu_top:
@@ -1427,6 +1438,7 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	lines.append(["   Gloam rifts sealed %d   (they open on dark nights)" % rifts, Color(1.0, 0.95, 0.85)])
 	var hr: String = main.hunt.rank() if main.get("hunt") != null else ""         # Claude, 2026-12-10
 	lines.append(["   beasts hunted      %d%s   (tracks turn up in the wild)" % [hunts, ("   -   " + hr) if hr != "" else ""], Color(1.0, 0.95, 0.85)])
+	lines.append(["   fish landed        %d%s   (make camp by water: Y)" % [fish.caught, ("   -   heaviest: %s, %.1f lb" % [fish.best_name, fish.best]) if fish.best > 0.0 else ""], Color(1.0, 0.95, 0.85)])
 	lines.append(["   sieges broken      %d   (the bells ring when you are in a town by night)" % sieges, Color(1.0, 0.95, 0.85)])
 	lines.append(["   dragons            %d / 8" % dragons, Color(1.0, 0.95, 0.85)])
 	lines.append(["   lords of the lands %d / 10" % lords.size(), Color(1.0, 0.95, 0.85)])

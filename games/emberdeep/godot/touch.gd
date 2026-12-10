@@ -146,6 +146,8 @@ func _press(id: String) -> void:
 		"attack":
 			if main._room != null:
 				main._use()
+			elif main.play != null and main.play.get("fish") != null and main.play.fish.active:   # Claude, 2026-12-10
+				main.play.fish.strike()
 			else:
 				hero.want_attack(_aim())
 				_atk_t = 0.0
