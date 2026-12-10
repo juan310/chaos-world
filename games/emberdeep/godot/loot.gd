@@ -287,6 +287,8 @@ func item_menu(it: Dictionary, at_market: String, is_worn: bool) -> void:
 	if at_market != "":
 		opts.append(["Sell it for %d gold" % int(it["value"]), 0, true, "call", _do.bind("sell", it, at_market)])
 	elif not is_worn:
+		if play.get("forage") != null:               # Claude, 2026-12-10: ore for the anvil (forage.gd)
+			opts.append(["Break it down for %d ore" % play.forage.break_ore(it), 0, true, "call", _do.bind("break", it, at_market)])
 		opts.append(["Drop it", 0, true, "call", _do.bind("drop", it, at_market)])
 	opts.append(["Back", 0, true, "call", bag_menu.bind(at_market)])
 	play._open("%s  (%s %s)" % [it["name"], RARITY[int(it["r"])], it["slot"]], opts)
@@ -300,6 +302,9 @@ func _do(what: String, it: Dictionary, at_market: String) -> void:
 			sell(it)
 		"drop":
 			bag.erase(it)
+		"break":
+			play._say("Broken down: %d ore." % play.forage.break_down(it))
+			combat.sfx("parry", 0.8)
 	bag_menu(at_market)
 
 
@@ -382,4 +387,6 @@ func _fix(it: Dictionary) -> Dictionary:                  # JSON gives floats ba
 	it["lv"] = int(it.get("lv", 1))
 	it["r"] = int(it.get("r", 0))
 	it["value"] = int(it.get("value", 1))
+	if it.has("plus"):
+		it["plus"] = int(it["plus"])
 	return it

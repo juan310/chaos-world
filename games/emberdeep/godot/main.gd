@@ -1807,6 +1807,7 @@ func _film_setup() -> void:
 			["Wick's End", 2.0, 0.45, Vector2.ZERO, "herb patches and ore veins: walk over them", {"forage": "patches", "wait": 60}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the camp (Y): brew, hone, cook, ward", {"forage": "camp", "wait": 60}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "a treasure map: the line under the clock, the X on the ground", {"forage": "map", "wait": 60}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the anvil at camp: temper, reforge, break down", {"forage": "anvil", "wait": 60}],
 		]
 	if a.size() > 2 and a[2] == "pit":
 		# Claude, 2026-12-10: the Ember Pit (dungeon.gd): the travel menu's first line, a wave, the breath after it

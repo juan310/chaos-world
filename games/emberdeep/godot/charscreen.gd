@@ -47,7 +47,7 @@ const HELP := [
 		["O", "your party: who walks with you (two at a time)"],
 		["Tab", "the journal: bounties, places found, the story's scenes again"],
 		["T", "travel to any beacon you have lit - and down into the Ember Pit: waves of foes for gold and gear"],
-		["Y", "make camp outdoors: brew potions from herbs, hone the blade with ore, cook a stew, draw an ash ward"],
+		["Y", "make camp outdoors: brew potions, hone the blade, cook a stew, draw a ward - and the anvil: temper and reforge your gear with ore"],
 		["M   L   + / -", "the big map, your lantern on or off, zoom"],
 		["F2", "sound off and on"],
 		["Esc", "save and leave. The game also saves by itself, often."],

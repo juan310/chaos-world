@@ -211,11 +211,153 @@ func camp_menu() -> void:
 	opts.append(["Cook a hunter's stew   (2 hides, 1 herb)   health comes back for 5 minutes", 0,
 		mats["hide"] >= 2 and mats["herb"] >= 1, "call", func(): _make("stew")])
 	opts.append(["Draw an ash ward   (3 ash)   a fifth less harm for 5 minutes", 0, mats["ash"] >= 3, "call", func(): _make("ward")])
+	opts.append(["The anvil: temper and reforge what you wear, break down what you carry", 0, true, "call", anvil_menu])
 	if not map.is_empty():
 		var to: Vector2 = Vector2(float(map["x"]), float(map["y"])) - hero.global_position
 		opts.append(["Read the treasure map:  %d tiles, %s" % [int(to.length() / main.T), main._dir_words(to)], 0, false, "leave", null])
 	opts.append(["Break camp", 0, true, "leave", null])
 	play._open("Camp      herbs %d   ore %d   hides %d   ash %d" % [mats["herb"], mats["ore"], mats["hide"], mats["ash"]], opts)
+
+
+# ------------------------------------------------------------------------------------------------ the anvil
+## Claude, 2026-12-10: ore has a second use. At camp's anvil a worn piece is TEMPERED (+1 to +5: every power it has
+## grows 8% a step), a Magic, Rare or Epic piece is REFORGED (its lesser powers are rolled anew), and pieces in the
+## bag are BROKEN DOWN into ore (the bag's own menu offers that too).
+const TEMPER_MAX := 5
+const TEMPER_STEP := 0.08
+
+
+func temper_cost(it: Dictionary) -> int:
+	return 3 + 2 * int(it.get("plus", 0))
+
+
+func break_ore(it: Dictionary) -> int:
+	return 1 + 2 * int(it["r"]) + int(it.get("plus", 0))
+
+
+func _scale(it: Dictionary) -> void:
+	var base: Dictionary = it["base"]
+	var m := 1.0 + TEMPER_STEP * int(it.get("plus", 0))
+	var aff := {}
+	for k in base:
+		aff[k] = roundf(float(base[k]) * m) if k == "hp" else float(base[k]) * m
+	it["aff"] = aff
+
+
+func temper(it: Dictionary) -> bool:
+	var n := int(it.get("plus", 0))
+	if n >= TEMPER_MAX or mats["ore"] < temper_cost(it):
+		return false
+	mats["ore"] -= temper_cost(it)
+	if not it.has("base"):
+		it["base"] = (it["aff"] as Dictionary).duplicate()
+	var nm := str(it["name"])
+	if n > 0 and nm.ends_with(" +%d" % n):
+		nm = nm.substr(0, nm.length() - (" +%d" % n).length())
+	it["plus"] = n + 1
+	it["name"] = "%s +%d" % [nm, n + 1]
+	it["value"] = int(int(it["value"]) * 1.15)
+	_scale(it)
+	play.loot.apply()
+	return true
+
+
+func reforge(it: Dictionary) -> bool:
+	var r := int(it["r"])
+	if r < 1 or r > 3 or mats["ore"] < 2 or mats["ash"] < 3:
+		return false
+	mats["ore"] -= 2
+	mats["ash"] -= 3
+	var L = play.loot
+	var main_key: String = L.MAIN[it["slot"]]
+	var old: Dictionary = it["base"] if it.has("base") else it["aff"]
+	var base := {main_key: old[main_key]}
+	var keys: Array = L.EXTRA.duplicate()
+	keys.erase(main_key)
+	keys.shuffle()
+	for i in mini(r, 3):
+		base[keys[i]] = L._amount(keys[i], int(it["lv"]), r) * 0.8
+	it["base"] = base
+	var words: Array = str(it["name"]).split(" ")
+	if words.size() > 1 and words[0] in L.WORD.values():
+		words[0] = L.WORD[keys[0]]
+		it["name"] = " ".join(words)
+	_scale(it)
+	L.apply()
+	return true
+
+
+func break_down(it: Dictionary) -> int:
+	var got := break_ore(it)
+	play.loot.bag.erase(it)
+	mats["ore"] += got
+	return got
+
+
+func _anvil_fx(words: String) -> void:
+	play._say(words)
+	combat.sfx("parry", 0.8)
+	combat.sparks(hero.global_position + Vector2(0, -20), Vector2.UP, Color(1.0, 0.8, 0.4), 12, 1.0)
+	play.save_game()
+
+
+func anvil_menu() -> void:
+	var L = play.loot
+	var opts: Array = []
+	for s in L.SLOTS:
+		var it: Dictionary = L.worn[s]
+		if it.is_empty():
+			continue
+		var n := int(it.get("plus", 0))
+		opts.append([L.label(it), 0, false, "none", null, null, L.colour(it)])
+		if n >= TEMPER_MAX:
+			opts.append(["    tempered as far as steel goes", 0, false, "none", null])
+		else:
+			opts.append(["    Temper it to +%d   (%d ore)   every power it has grows" % [n + 1, temper_cost(it)], 0,
+				mats["ore"] >= temper_cost(it), "call", func():
+					if temper(it):
+						_anvil_fx("The hammer rings. %s." % it["name"])
+					anvil_menu.call_deferred()])
+		if int(it["r"]) >= 1 and int(it["r"]) <= 3:
+			opts.append(["    Reforge it   (2 ore, 3 ash)   its lesser powers are rolled anew", 0,
+				mats["ore"] >= 2 and mats["ash"] >= 3, "call", func():
+					if reforge(it):
+						_anvil_fx("Reforged: %s." % L.describe(it))
+					anvil_menu.call_deferred()])
+	if opts.is_empty():
+		opts.append(["You wear nothing to work on. Foes drop gear, and markets sell it.", 0, false, "none", null])
+	opts.append(["Break down what you carry   (%d pieces)" % L.bag.size(), 0, not L.bag.is_empty(), "call", breakdown_menu])
+	opts.append(["Back to the fire", 0, true, "call", camp_menu])
+	play._open("The anvil      ore %d   ash %d" % [mats["ore"], mats["ash"]], opts)
+
+
+func breakdown_menu() -> void:
+	var L = play.loot
+	var opts: Array = []
+	var plain := 0
+	var plain_ore := 0
+	for it in L.bag:
+		if int(it["r"]) == 0:
+			plain += 1
+			plain_ore += break_ore(it)
+	if plain > 1:
+		opts.append(["Every Common piece   (%d pieces  ->  %d ore)" % [plain, plain_ore], 0, true, "call", func():
+			var got := 0
+			for it in L.bag.duplicate():
+				if int(it["r"]) == 0:
+					got += break_down(it)
+			_anvil_fx("Broken down: %d ore." % got)
+			breakdown_menu.call_deferred()])
+	var sorted: Array = L.bag.duplicate()
+	sorted.sort_custom(func(a, b): return int(a["r"]) * 1000 + int(a["lv"]) < int(b["r"]) * 1000 + int(b["lv"]))
+	for it in sorted:
+		opts.append(["%s   ->  %d ore" % [L.label(it), break_ore(it)], 0, true, "call", func():
+			_anvil_fx("Broken down: %d ore." % break_down(it))
+			breakdown_menu.call_deferred(), null, L.colour(it)])
+	if sorted.is_empty():
+		opts.append(["Nothing left in the bag.", 0, false, "none", null])
+	opts.append(["Back to the anvil", 0, true, "call", anvil_menu])
+	play._open("Break down for ore      ore %d" % mats["ore"], opts)
 
 
 func _make(what: String) -> void:
@@ -257,6 +399,15 @@ func film(what: String) -> void:
 			camp_menu()
 		"map":
 			map = {"x": hero.global_position.x + 130.0, "y": hero.global_position.y + 30.0, "lv": 6}
+		"anvil":
+			mats = {"herb": 2, "ore": 14, "hide": 0, "ash": 5}
+			var L = play.loot
+			L.worn["weapon"] = L.make(6, "foe", "weapon", 2)
+			L.worn["armour"] = L.make(6, "foe", "armour", 3)
+			L.bag.append(L.make(5, "foe", "", 0))
+			L.apply()
+			temper(L.worn["weapon"])
+			anvil_menu()
 
 
 # ------------------------------------------------------------------------------------------------ what they look like

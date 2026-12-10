@@ -187,3 +187,11 @@ Ember Pit's hall each wave. A blow, a bolt or any blast lights it; the ground sh
 then it bursts: half the life of each plain foe in reach (22% of an elite's, 8% of a lord's), a short stun, and
 22% of the hero's life if they stay. One cask lights the next; a sapper's bomb lights them too.
 `combat.props` holds the casks; `combat.hit_arc` and `combat.explode` find them there.
+
+## The anvil (2026-12-10): in `forage.gd`
+
+Camp (Y) has an anvil. Ore **tempers** a worn piece from +1 to +5 (3, 5, 7, 9, 11 ore; every power it has grows
+8% a step, and the name shows it: "Keen Sword +2"). Ore and ash **reforge** a Magic, Rare or Epic piece: its
+lesser powers are rolled anew, its main power stays. Pieces in the bag **break down** into ore (1 for a Common,
++2 a rarity; the bag's own menu offers it too, and one line breaks every Common piece at once).
+A tempered piece keeps its untempered powers under `base` and its step under `plus`; both go through the save.
