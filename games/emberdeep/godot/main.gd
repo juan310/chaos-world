@@ -1817,8 +1817,8 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "rain", {"weather": "rain", "wait": 90}],
 			["Briarhome", 1.6, 0.45, Vector2.ZERO, "ashfall", {"weather": "ash", "wait": 90}],
 			["Gallowsport", 1.6, 0.45, Vector2.ZERO, "fog", {"weather": "fog", "wait": 90}],
-			["Thornwall Keep", 1.6, 0.6, Vector2.ZERO, "a storm: the circle, then the bolt", {"weather": "storm", "wait": 100}],
-			["Thornwall Keep", 1.6, 0.6, Vector2.ZERO, "the bolt lands", {"weather": "bolt", "wait": 66}],
+			["Thornwall Keep", 1.6, 0.6, Vector2.ZERO, "a storm", {"weather": "storm", "wait": 100}],
+			["Thornwall Keep", 1.6, 0.6, Vector2.ZERO, "the circle, then the bolt (in the wild they fall by themselves)", {"weather": "bolt", "wait": 66}],
 		]
 	if a.size() > 2 and a[2] == "pit":
 		# Claude, 2026-12-10: the Ember Pit (dungeon.gd): the travel menu's first line, a wave, the breath after it

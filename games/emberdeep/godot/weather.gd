@@ -5,7 +5,7 @@ extends Node
 ##   ash     ash falls: Ember comes back by itself
 ##   fog     foes see barely half as far
 ##   storm   rain, and lightning: a circle on the ground, a second later the bolt - it harms whatever stands in it,
-##           foe or hero, and lights ember casks
+##           foe or hero, and lights ember casks. None falls over a town.
 ## Indoors and underground there is no weather (the time still passes). The clock line names it (main.gd).
 ## Drawn on its own layer, under the HUD: streaks, flakes, drifting bands, a tint. play.gd owns it (play.weather).
 
@@ -16,6 +16,7 @@ const TINT := {"clear": Color(0, 0, 0, 0), "rain": Color(0.10, 0.14, 0.24, 0.20)
 	"fog": Color(0.62, 0.64, 0.68, 0.26), "storm": Color(0.05, 0.07, 0.16, 0.34)}
 const SIGHT := {"clear": 1.0, "rain": 0.75, "ash": 1.0, "fog": 0.55, "storm": 0.75}
 const BOLT_R := 62.0
+const TOWN_KINDS := ["town", "city", "port", "village", "start", "homestead"]
 
 var play
 var combat
@@ -56,6 +57,17 @@ func word() -> String:
 
 func outdoors() -> bool:
 	return main == null or not main.indoors()
+
+
+## no lightning over a town's roofs: within 16 tiles of a settlement's heart the bolts hold off
+func in_town() -> bool:
+	if play.get("_places") == null:
+		return false
+	var reach: float = 16.0 * float(play.T)
+	for p in play._places:
+		if p[1] in TOWN_KINDS and (p[2] as Vector2).distance_to(hero.global_position) < reach:
+			return true
+	return false
 
 
 ## the weather, at once (the film, the tests)
@@ -101,7 +113,7 @@ func _process(delta: float) -> void:
 	combat.sight_mul = lerpf(1.0, float(SIGHT[kind]), power) if out else 1.0
 	if out and kind == "ash" and power > 0.5 and combat.hp > 0.0:
 		combat.ember = minf(100.0, combat.ember + 1.5 * delta)
-	if out and kind == "storm" and power > 0.6 and hero != null and combat.hp > 0.0 and not play.menu_open():
+	if out and kind == "storm" and power > 0.6 and hero != null and combat.hp > 0.0 and not play.menu_open() and not in_town():
 		_bolt_t -= delta
 		if _bolt_t <= 0.0:
 			_bolt_t = _rng.randf_range(4.5, 8.5)
