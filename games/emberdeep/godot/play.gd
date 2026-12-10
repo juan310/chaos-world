@@ -59,6 +59,8 @@ var pit_best := 0                  # Claude, 2026-12-10: the furthest wave beate
 ## Claude, 2026-12-10: ranks in the Pit [wave, title, the rarity of the piece it pays]; and a wager on this descent
 const PIT_RANKS := [[5, "Ember Initiate", 2], [10, "Pit Fighter", 3], [15, "Ashen Champion", 3], [20, "Pit Lord", 4], [30, "Legend of the Pit", 4]]
 var pit_rank := 0
+var lords_felled := 0               # Claude, 2026-12-10: lords that walked the land, felled (roamer.gd)
+var lord_day := -1                 # the day the last one set out: one a day
 var pit_wager := {}                # {stake, wave, pay}: lost if you climb out or fall before the wave
 var lords := {}                    # Claude, 2026-12-10: region -> true, the lords of the lands you have slain
 var totals := {"shrine": 0, "beacon": 0, "chest": 0, "place": 0, "dungeon": 0}
@@ -907,7 +909,7 @@ func save_game(force := false) -> void:
 		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
 		"society": main.society.save_state() if main.society != null else {},
 		"story": main.story.save_state() if main.story != null else {},
-		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "order": combat.party_order, "forage": forage.save_state(),
+		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "roamed": lords_felled, "roamday": lord_day, "order": combat.party_order, "forage": forage.save_state(),
 		"sound": combat.snd.on}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
@@ -978,6 +980,8 @@ func load_game(force := false) -> bool:
 	tutor.load_state(d.get("tips"))                 # Claude, 2026-12-09: what the game has already taught
 	pit_best = int(d.get("pit", 0))
 	pit_rank = int(d.get("pitrank", 0))
+	lords_felled = int(d.get("roamed", 0))
+	lord_day = int(d.get("roamday", -1))
 	if str(d.get("order", "free")) in combat.ORDERS:
 		combat.party_order = str(d.get("order", "free"))
 	forage.load_state(d.get("forage"))

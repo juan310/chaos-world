@@ -231,3 +231,13 @@ Legendary piece and a purse. `play.pit_rank` is kept in the save (`pitrank`); a 
 
 **Z** calls "Together!": for six seconds companions strike twice as fast and twice as hard (once every 25 seconds).
 `combat.party_order`, `combat.rally_t`; `follower.gd` reads both.
+
+## A lord walks the land (2026-12-10): `roamer.gd`
+
+Once a day, by daylight, out in the wild and from level 4, a **named lord sets out** 20 to 30 tiles from the hero
+and walks (it keeps clear of settlements and turns at what it cannot cross). A line under the clock names it and
+tells how far and which way. Within nine tiles it stands there in the flesh: six times the life of its kind,
+Ironclad and one more mark, a name and a bar. Leave it and it becomes a rumour again, wounds and all; after six
+minutes unseen it is gone until tomorrow. Felled, it pays a purse, two pieces of gear (one at least Rare), 4 ore
+and xp. `play.lords_felled` and `play.lord_day` go in the save as `roamed` and `roamday` (`lords` was taken: the
+lair lords). The film mode `roamer` shows the rumour and the lord.
