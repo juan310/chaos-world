@@ -74,6 +74,7 @@ var sheet                          # Claude, 2026-12-09: the character screen (c
 var tutor                          # Claude, 2026-12-09: the tutorial (tutor.gd)
 var forage
 var weather                           # Claude, 2026-12-10: the sky (weather.gd)
+var gems                              # Claude, 2026-12-10: sockets and gems (gems.gd)
 var calling                        # Claude, 2026-12-10: the hero's calling and skills (calling.gd)
 var soc_data = null                # Claude, 2026-12-07: ranks, guilds, companions from the save (society.gd reads it)
 var story_data = null              # Claude, 2026-12-07: the main story from the save (story.gd reads it)
@@ -116,6 +117,8 @@ func setup(m) -> void:
 	_glow = _soft_dot(12)
 	loot = Loot.new()
 	loot.setup(self)
+	gems = load("res://gems.gd").new()             # Claude, 2026-12-10: sockets and gems
+	gems.setup(self)
 	calling = Calling.new()                          # Claude, 2026-12-10 (before the save is read: it holds the calling)
 	add_child(calling)
 	calling.setup(self)
@@ -366,6 +369,8 @@ func _on_killed(e) -> void:
 		save_game.call_deferred()
 	if forage != null:                               # Claude, 2026-12-10: hides, ash, ore, a map
 		forage.on_kill(e)
+	if gems != null:                                 # Claude, 2026-12-10
+		gems.on_kill(e)
 	var kind = e.get("kind")
 	var done: Array = []
 	for b in bounties:
@@ -911,7 +916,7 @@ func save_game(force := false) -> void:
 		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
 		"society": main.society.save_state() if main.society != null else {},
 		"story": main.story.save_state() if main.story != null else {},
-		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "roamed": lords_felled, "hunts": hunts, "sieges": sieges, "roamday": lord_day, "order": combat.party_order, "forage": forage.save_state(),
+		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "roamed": lords_felled, "hunts": hunts, "sieges": sieges, "gems": gems.save_state(), "roamday": lord_day, "order": combat.party_order, "forage": forage.save_state(),
 		"sound": combat.snd.on}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
@@ -967,6 +972,7 @@ func load_game(force := false) -> bool:
 		combat.points = combat.POINTS_PER_LEVEL * (combat.level - 1)
 	combat.crits = int(d.get("crits", 0))
 	loot._hp_given = 0.0
+	gems.load_state(d.get("gems"))                 # Claude, 2026-12-10 (before the gear: its sockets are read with it)
 	if d.get("loot") is Dictionary:
 		loot.load_state(d["loot"])
 	if d.get("world") is Dictionary:                 # Claude, 2026-12-07: trees cleared for your buildings

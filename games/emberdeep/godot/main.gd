@@ -1822,6 +1822,8 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the camp (Y): brew, hone, cook, ward", {"forage": "camp", "wait": 60}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "a treasure map: the line under the clock, the X on the ground", {"forage": "map", "wait": 60}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the anvil at camp: temper, reforge, break down", {"forage": "anvil", "wait": 60}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "gems at the anvil: set, prise out, fuse", {"forage": "gems", "wait": 60}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the bag: a piece's sockets on its line", {"forage": "bag", "wait": 60}],
 		]
 	if a.size() > 2 and a[2] == "roamer":
 		# Claude, 2026-12-10: the lord that walks the land (roamer.gd): the rumour of it, then the lord itself

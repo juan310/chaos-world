@@ -113,6 +113,8 @@ func make(lv: int, src: String, slot := "", force_r := -1) -> Dictionary:
 			nm += " " + OF[randi() % OF.size()]
 		it["name"] = nm
 	it["value"] = int((8 + 4 * lv) * pow(RMULT[r], 2.0))
+	if play != null and play.get("gems") != null:        # Claude, 2026-12-10: its sockets, fixed at its making
+		play.gems.sockets(it)
 	return it
 
 
@@ -135,7 +137,8 @@ func describe(it: Dictionary) -> String:
 
 
 func label(it: Dictionary) -> String:
-	return "%s  Lv %d  -  %s  (wt %d)" % [it["name"], int(it["lv"]), describe(it), int(weight(it))]
+	var gm: String = play.gems.short(it) if play != null and play.get("gems") != null else ""   # Claude, 2026-12-10
+	return "%s  Lv %d  -  %s  (wt %d)%s" % [it["name"], int(it["lv"]), describe(it), int(weight(it)), gm]
 
 
 func colour(it: Dictionary) -> Color:
@@ -201,6 +204,7 @@ func give(it: Dictionary, at: Vector2) -> void:
 		if int(bag[low]["value"]) < int(it["value"]) and carried() - weight(bag[low]) + weight(it) <= carry_max() + 0.001:
 			var sold: Dictionary = bag[low]
 			bag.remove_at(low)
+			_gems_back(sold)
 			play.gold += int(sold["value"])
 			play._say("Too heavy to carry more - left %s behind for %d gold.   (Pack raises what you can carry: P)" % [sold["name"], int(sold["value"])])
 		else:
@@ -231,6 +235,8 @@ func total(key: String) -> float:
 		var it: Dictionary = worn[s]
 		if not it.is_empty():
 			v += float(it["aff"].get(key, 0.0))
+			if play != null and play.get("gems") != null:    # Claude, 2026-12-10: what is set in its sockets
+				v += play.gems.bonus(it, key)
 	return v
 
 
@@ -302,10 +308,17 @@ func _do(what: String, it: Dictionary, at_market: String) -> void:
 			sell(it)
 		"drop":
 			bag.erase(it)
+			_gems_back(it)
 		"break":
 			play._say("Broken down: %d ore." % play.forage.break_down(it))
 			combat.sfx("parry", 0.8)
 	bag_menu(at_market)
+
+
+## Claude, 2026-12-10: a piece that leaves your hands gives its gems back to the pouch
+func _gems_back(it: Dictionary) -> void:
+	if play != null and play.get("gems") != null and play.gems.reclaim(it) > 0:
+		play._say("Its gems go back in your pouch.")
 
 
 func sell(it: Dictionary) -> void:
@@ -314,6 +327,7 @@ func sell(it: Dictionary) -> void:
 			worn[s] = {}
 			apply()
 	bag.erase(it)
+	_gems_back(it)
 	play.gold += int(it["value"])
 	combat.number(play.hero.global_position + Vector2(0, -60), "+%d gold" % int(it["value"]), play.GOLD, false)
 
@@ -389,4 +403,6 @@ func _fix(it: Dictionary) -> Dictionary:                  # JSON gives floats ba
 	it["value"] = int(it.get("value", 1))
 	if it.has("plus"):
 		it["plus"] = int(it["plus"])
+	if play != null and play.get("gems") != null:        # Claude, 2026-12-10
+		play.gems.fix(it)
 	return it

@@ -292,6 +292,7 @@ func reforge(it: Dictionary) -> bool:
 func break_down(it: Dictionary) -> int:
 	var got := break_ore(it)
 	play.loot.bag.erase(it)
+	play.loot._gems_back(it)                         # Claude, 2026-12-10
 	mats["ore"] += got
 	return got
 
@@ -328,6 +329,8 @@ func anvil_menu() -> void:
 					anvil_menu.call_deferred()])
 	if opts.is_empty():
 		opts.append(["You wear nothing to work on. Foes drop gear, and markets sell it.", 0, false, "none", null])
+	if play.get("gems") != null:                      # Claude, 2026-12-10: sockets and gems (gems.gd)
+		opts.append(["Gems: set them in sockets, prise them out, fuse three into one   (%d loose)" % play.gems.count(), 0, true, "call", play.gems.menu])
 	opts.append(["Break down what you carry   (%d pieces)" % L.bag.size(), 0, not L.bag.is_empty(), "call", breakdown_menu])
 	opts.append(["Back to the fire", 0, true, "call", camp_menu])
 	play._open("The anvil      ore %d   ash %d" % [mats["ore"], mats["ash"]], opts)
@@ -410,6 +413,20 @@ func film(what: String) -> void:
 			L.apply()
 			temper(L.worn["weapon"])
 			anvil_menu()
+		"gems":                                      # Claude, 2026-12-10: sockets and gems (gems.gd)
+			mats = {"herb": 2, "ore": 9, "hide": 0, "ash": 5}
+			var L = play.loot
+			var G = play.gems
+			L.worn["weapon"] = L.make(8, "foe", "weapon", 3)
+			L.worn["weapon"]["sock"] = 2
+			L.worn["armour"] = L.make(8, "foe", "armour", 2)
+			G.have = {"dmg:0": 3, "critx:1": 1, "hp:0": 2}
+			G.set_gem(L.worn["weapon"], "dmg", 0)
+			G.add("dmg", 0, 1)
+			L.apply()
+			G.menu()
+		"bag":
+			play.loot.bag_menu()
 
 
 # ------------------------------------------------------------------------------------------------ what they look like
