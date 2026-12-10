@@ -220,21 +220,25 @@ func camp_menu() -> void:
 			play.fish.grill()
 			camp_menu.call_deferred()])
 	opts.append(["The anvil: temper and reforge what you wear, break down what you carry", 0, true, "call", anvil_menu])
+	# Claude, 2026-12-10: the sound switches, here as well as on F2 and F5 (a phone has no F keys). One line, so the
+	# menu stays nine lines and "Break camp" is never scrolled out of sight: all on -> music off -> all off
+	var mus_on: bool = play.get("music_on") != false
+	var snd_sw := func():
+		if combat.snd.on and mus_on:
+			play.music_on = false
+		elif combat.snd.on:
+			combat.snd.on = false
+		else:
+			combat.snd.on = true
+			play.music_on = true
+		play.save_game()
+		camp_menu.call_deferred()
+	opts.append(["Sound: %s   Music: %s   (choose to change)" % ["on" if combat.snd.on else "off", "on" if (mus_on and combat.snd.on) else "off"], 0, true, "call", snd_sw])
+	var leave := "Break camp"                        # the treasure map's words ride on this line, for the same reason
 	if not map.is_empty():
 		var to: Vector2 = Vector2(float(map["x"]), float(map["y"])) - hero.global_position
-		opts.append(["Read the treasure map:  %d tiles, %s" % [int(to.length() / main.T), main._dir_words(to)], 0, false, "leave", null])
-	# Claude, 2026-12-10: the two sound switches, here as well as on F2 and F5 (a phone has no F keys)
-	var snd_sw := func():
-		combat.snd.on = not combat.snd.on
-		play.save_game()
-		camp_menu.call_deferred()
-	var mus_sw := func():
-		play.music_on = not play.music_on
-		play.save_game()
-		camp_menu.call_deferred()
-	opts.append(["Sound: %s" % ("on" if combat.snd.on else "off"), 0, true, "call", snd_sw])
-	opts.append(["Music: %s" % ("on" if play.get("music_on") != false else "off"), 0, true, "call", mus_sw])
-	opts.append(["Break camp", 0, true, "leave", null])
+		leave += "      (your treasure map: %d tiles, %s)" % [int(to.length() / main.T), main._dir_words(to)]
+	opts.append([leave, 0, true, "leave", null])
 	play._open("Camp      herbs %d   ore %d   hides %d   ash %d   fish %d" % [mats["herb"], mats["ore"], mats["hide"], mats["ash"], mats["fish"]], opts)
 
 

@@ -275,7 +275,7 @@ script errors, and the four pictures show town, day, night and battle each built
 should.
 Not checked: **nobody has heard it.** It was made and checked by numbers only, so whether it is pleasant, and
 whether -17 dB sits right under the sounds, is for a listener to say.
-On a phone (no F keys) both switches are in the camp menu: "Sound: on/off" and "Music: on/off"; and the touch
+On a phone (no F keys) both switches are one line of the camp menu ("Sound: on   Music: on": all on, music off, all off); and the touch
 controls' top row gained Camp, Order and Rally (what Y, U and Z do on the keys), so the camp, the anvil, gems,
 fishing, orders, the rally and joint moves can be reached by thumb.
 
