@@ -81,6 +81,9 @@ var fish                              # Claude, 2026-12-10: fishing (fish.gd)
 var calling                        # Claude, 2026-12-10: the hero's calling and skills (calling.gd)
 var soc_data = null                # Claude, 2026-12-07: ranks, guilds, companions from the save (society.gd reads it)
 var story_data = null              # Claude, 2026-12-07: the main story from the save (story.gd reads it)
+var sol_data = null                # Claude, 2026-12-10: Solmere, the pets, and whether the game was kept in the city
+var pets_data = null
+var city_data = null
 var _places: Array = []            # [name, kind, pos px, radius px, region]
 var _coins: Array = []
 var _gold_pop := 0
@@ -899,6 +902,10 @@ func sail_menu(from: String) -> void:
 			"" if visited.has(p[0]) else "  (new)"]
 		opts.append([label, fare, true, "sail", p[2], str(p[0])])
 	opts.sort_custom(func(a, b): return a[1] < b[1])
+	if main.solmere != null and main._city_atlas != null:   # Claude, 2026-12-10: every pier has a ship for the Sunlit City
+		var sf := int(round(main.solmere.FARE * (main.society.sail_mult() if main.society != null else 1.0)))
+		opts.insert(0, ["Solmere, the Sunlit City  -  bright streets, inns, guilds, pets%s" % ("" if main.solmere.visits > 0 else "  (new)"),
+			sf, true, "call", func(): main.enter_city(from), null, Color(1.0, 0.86, 0.5)])
 	opts.append(["Stay ashore", 0, true, "leave", null])
 	_open("Sail from %s" % from, opts)
 
@@ -927,6 +934,12 @@ func save_game(force := false) -> void:
 		"story": main.story.save_state() if main.story != null else {},
 		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "roamed": lords_felled, "hunts": hunts, "sieges": sieges, "gems": gems.save_state(), "fish": fish.save_state(), "joint": joint.save_state(), "roamday": lord_day, "order": combat.party_order, "forage": forage.save_state(),
 		"sound": combat.snd.on, "music": music_on}
+	if main.solmere != null:                         # Claude, 2026-12-10: Solmere and the pets
+		d["solmere"] = main.solmere.save_state()
+	if main.pets != null:
+		d["pets"] = main.pets.save_state()
+	if main._in_city:
+		d["city"] = [main._city_from[0].x, main._city_from[0].y, str(main._city_from[1])]
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -994,6 +1007,9 @@ func load_game(force := false) -> bool:
 	main.day_n = maxi(1, int(d.get("dayn", 1)))      # Claude, 2026-12-07: the days are counted
 	soc_data = d.get("society")
 	story_data = d.get("story")                     # Claude, 2026-12-07
+	sol_data = d.get("solmere")                     # Claude, 2026-12-10
+	pets_data = d.get("pets")
+	city_data = d.get("city")
 	tutor.load_state(d.get("tips"))                 # Claude, 2026-12-09: what the game has already taught
 	pit_best = int(d.get("pit", 0))
 	pit_rank = int(d.get("pitrank", 0))
@@ -1474,6 +1490,11 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	if main.society != null:                         # Claude, 2026-12-07: your rank, guilds, party
 		lines.append(["", Color.WHITE])
 		lines.append_array(main.society.journal_lines())
+	if main.solmere != null:                         # Claude, 2026-12-10: Solmere's standings, and the pet at heel
+		for t in main.solmere.journal_lines():
+			lines.append([t, Color(1.0, 0.9, 0.7)])
+	if main.pets != null and main.pets.journal_line() != "":
+		lines.append([main.pets.journal_line(), Color(0.8, 0.95, 0.75)])
 	var lh := minf(26.0, (vp.y - 100.0) / float(lines.size()))
 	var h := 64.0 + lh * lines.size() + 20.0
 	var r := Rect2((vp.x - w) * 0.5, vp.y * 0.5 - h * 0.5, w, h)

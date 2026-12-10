@@ -317,6 +317,20 @@ func apply_perks() -> void:
 		xp += 0.15
 	if rested_t > 0.0:
 		xp += 0.10
+	if main.get("solmere") != null:                  # Claude, 2026-12-10: Solmere's friends, and the pet at heel
+		var sp: Dictionary = main.solmere.perks()
+		xp += float(sp["xp"])
+		dmg += float(sp["dmg"])
+		crit += float(sp["crit"])
+		harm *= float(sp["harm"])
+		pot += int(sp["pot"])
+	if main.get("pets") != null:
+		var pp: Dictionary = main.pets.perks()
+		xp += float(pp["xp"])
+		dmg += float(pp["dmg"])
+		crit += float(pp["crit"])
+		harm *= 1.0 - float(pp["harm"])
+		pot += int(pp["pot"])
 	combat.soc_xp = xp
 	combat.soc_dmg = dmg
 	combat.soc_harm = harm
@@ -333,6 +347,8 @@ func price_mult() -> float:
 		m -= 0.05
 	if int(guilds.get("lantern", -1)) >= 2:
 		m -= 0.10
+	if main.get("solmere") != null:                  # Claude, 2026-12-10: the Gilded League's friends pay less
+		m -= float(main.solmere.perks()["price"])
 	return maxf(0.5, m)
 
 
@@ -344,6 +360,10 @@ func gold_mult() -> float:
 		m += 0.20 if h >= 2 else 0.10
 	if int(guilds.get("lantern", -1)) >= 3:
 		m += 0.15
+	if main.get("solmere") != null:                  # Claude, 2026-12-10
+		m += float(main.solmere.perks()["gold"])
+	if main.get("pets") != null:
+		m += float(main.pets.perks()["gold"])
 	return m
 
 
@@ -362,11 +382,13 @@ func secret(k: String) -> bool:
 
 
 func potion_heal() -> float:
-	return 0.60 if guilds.get("bell", -1) >= 2 else 0.45
+	var sol := float(main.solmere.perks()["heal"]) if main.get("solmere") != null else 0.0   # Claude, 2026-12-10: the Sunguard's field kit
+	return (0.60 if guilds.get("bell", -1) >= 2 else 0.45) + sol
 
 
 func bless_time() -> float:
-	return 600.0 if guilds.get("bell", -1) >= 0 else 300.0
+	var sol := float(main.solmere.perks()["bless"]) if main.get("solmere") != null else 1.0   # Claude, 2026-12-10: the Dawn Choir's verse
+	return (600.0 if guilds.get("bell", -1) >= 0 else 300.0) * sol
 
 
 func land_bonus() -> float:
@@ -479,6 +501,8 @@ func _rank_deed(k: String) -> Array:
 # ------------------------------------------------------------------------------------------------ where you are
 ## the settlement a building's door belongs to -> [name, kind, region]
 func place_of(at: Vector2) -> Array:
+	if main.get("_in_city") == true:                 # Claude, 2026-12-10: in the Sunlit City
+		return ["Solmere", "city", maxi(1, main._region_at(at))]
 	var best: Array = ["", "", 1]
 	var bd := 1e18
 	for p in play._places:
@@ -949,6 +973,8 @@ func _task_of(k: String, at: Vector2, reg: int, lv: int) -> Dictionary:
 
 ## a bounty finished (play.gd): guild work and renown
 func on_bounty(b: Dictionary) -> void:
+	if main.get("solmere") != null:                  # Claude, 2026-12-10: Solmere's factions, the Lodge, its people's errands
+		main.solmere.on_bounty(b)
 	var g := str(b.get("guild", ""))
 	if g != "" and g != "noble" and guilds.has(g):
 		gpts[g] = int(gpts.get(g, 0)) + 1
@@ -1007,6 +1033,8 @@ func party_menu() -> void:
 			unknown += 1
 	if unknown > 0:
 		opts.append(["%d more to meet - the locals in the inns talk about them" % unknown, 0, false, "none", null, null, Color(0.7, 0.68, 0.66)])
+	if main.get("pets") != null:                     # Claude, 2026-12-10: and the pet at your heel
+		opts.append(["Pets ...", 0, true, "call", func(): main.pets.menu(party_menu), null, Color(0.8, 0.95, 0.75)])
 	opts.append(["Done", 0, true, "leave", null])
 	play._open("Party - two walk with you", opts)
 

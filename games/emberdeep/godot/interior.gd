@@ -16,7 +16,10 @@ const FOOT := {"i_bed": [2, 2, true], "i_table": [2, 1, true], "i_roundtable": [
 	"i_forge": [3, 1, true], "i_anvil": [1, 1, true], "i_rack": [2, 1, true], "i_grindstone": [1, 1, true], "i_altar": [3, 1, true],
 	"i_pew": [3, 1, true], "i_banner": [1, 1, true], "i_throne": [2, 1, true], "i_longtable": [5, 1, true], "i_armor": [1, 1, true],
 	"i_maptable": [2, 1, true], "i_stairs": [2, 2, true], "i_telescope": [1, 1, true], "i_millstone": [2, 2, true],
-	"i_cauldron": [2, 1, true], "i_herbs": [2, 1, true], "i_nets": [2, 1, true]}
+	"i_cauldron": [2, 1, true], "i_herbs": [2, 1, true], "i_nets": [2, 1, true],
+	# Claude, 2026-12-10: Solmere's rooms (assets/city.png)
+	"i_bunk": [2, 2, true], "i_desk": [3, 1, true], "i_trophy": [1, 1, true], "i_bath": [2, 2, true], "i_finebed": [2, 2, true],
+	"i_stage": [4, 1, true], "i_petbed": [1, 1, false], "i_counter": [3, 1, true], "c_board": [2, 1, true], "c_cage": [2, 1, true]}
 ## what each room holds, in order (what does not fit is left out, so a small cottage is plainer than a big one):
 ## [picture, where, use, light]
 const RECIPE := {
@@ -88,6 +91,15 @@ var _dmat: ShaderMaterial
 var _windows: Array = []             # [face rect]
 var _last_table := Rect2i()
 var _bodies: StaticBody2D
+# Claude, 2026-12-10: Solmere's rooms (solmere.gd): their own list of furniture, a second sheet of pictures, the named
+# people who keep them, a warm bright light, and upper floors with no street door (one comes and goes by the stairs)
+var recipe: Array = []
+var atlas2: Texture2D
+var rects2: Dictionary = {}
+var keepers := {}                    # npc -> [texture, region]
+var labels := {}                     # use -> what the hint says
+var bright := 0.0
+var no_door := false
 
 
 func setup() -> void:
@@ -147,6 +159,28 @@ func entry() -> Vector2:
 	return Vector2((door_col + 0.5) * T, (D - 0.5) * T - 6.0)
 
 
+## Claude, 2026-12-10: where one stands coming up or down a stair: by the thing with that use (else by the door)
+func entry_at(use: String) -> Vector2:
+	for u in uses:
+		if u[1] == use:
+			return u[0] + Vector2(0, 6.0)
+	for u in uses:
+		if str(u[1]).begins_with("stairs:"):
+			return u[0] + Vector2(0, 6.0)
+	return entry()
+
+
+## a picture by name, from the rooms' sheet or the second one: [texture, region] ([] when there is none)
+func _pic(name: String) -> Array:
+	if rects.has(name):
+		var r: Array = rects[name]
+		return [atlas, Rect2(r[0], r[1], r[2], r[3])]
+	if rects2.has(name) and atlas2 != null:
+		var r2: Array = rects2[name]
+		return [atlas2, Rect2(r2[0], r2[1], r2[2], r2[3])]
+	return []
+
+
 func door_out() -> Rect2:
 	return Rect2((door_col) * T + 4.0, D * T - 2.0, T - 8.0, T)
 
@@ -162,7 +196,7 @@ func _walls() -> void:
 		for r in range(-1, D + 1):
 			if is_floor(c, r):
 				continue
-			if c == door_col and r == D:
+			if c == door_col and r == D and not no_door:
 				continue
 			var near := false
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
@@ -225,12 +259,17 @@ func _windows_plan() -> void:
 
 # ------------------------------------------------------------------------------------------------ furniture
 func _furnish() -> void:
-	var list: Array = RECIPE.get(kind, [])
+	var list: Array = recipe if not recipe.is_empty() else RECIPE.get(kind, [])
 	for item in list:
 		var name: String = item[0]
-		if not rects.has(name):
-			continue
 		var where: String = item[1]
+		if name.begins_with("k:"):                   # Claude, 2026-12-10: a named keeper, by the station with that use
+			var kp: Array = keepers.get(name.substr(2), [])
+			if not kp.is_empty():
+				_place_keeper("", "", kp[0], kp[1], where)
+			continue
+		if _pic(name).is_empty():
+			continue
 		if name.begins_with("k_"):
 			_place_keeper(name, item[2])
 			continue
@@ -326,11 +365,13 @@ func _put(name: String, spot: Vector2i, w: int, h: int, solid: bool, where: Stri
 		_take(spot.x, spot.y, w, h)
 	if name.ends_with("table") or name == "i_roundtable":
 		_last_table = Rect2i(spot, Vector2i(w, h))
-	var r: Array = rects[name]
+	var pc := _pic(name)
+	var rg: Rect2 = pc[1]
+	var r: Array = [rg.position.x, rg.position.y, rg.size.x, rg.size.y]
 	var spr := Sprite2D.new()
 	var at := AtlasTexture.new()
-	at.atlas = atlas
-	at.region = Rect2(r[0], r[1], r[2], r[3])
+	at.atlas = pc[0]
+	at.region = rg
 	spr.texture = at
 	spr.centered = false
 	var feet := Vector2((spot.x + w * 0.5) * T, (spot.y + h) * T - 3.0)
@@ -354,7 +395,7 @@ func _put(name: String, spot: Vector2i, w: int, h: int, solid: bool, where: Stri
 		var lp := feet - Vector2(0, float(r[3]) * (0.45 if light == "hearth" or light == "forge" else 0.8))
 		lights.append([lp, L[0], L[1], L[2], L[3]])
 	if use != "":
-		uses.append([feet + Vector2(0, 20.0), use, LABEL.get(use, use), spr])
+		uses.append([feet + Vector2(0, 20.0), use, labels.get(use, LABEL.get(use, use)), spr])
 
 
 func _pews(name: String) -> void:
@@ -370,11 +411,12 @@ func _pews(name: String) -> void:
 		r += 2
 
 
-func _place_keeper(name: String, use: String) -> void:
+func _place_keeper(name: String, use: String, tex: Texture2D = null, region := Rect2(), station := "") -> void:
 	# the keeper stands by their work: behind the bar, at the anvil, beside the altar or the throne, else anywhere free
 	var spot := Vector2i(-1, -1)
+	var found := false
 	for u in uses:
-		if u[1] in ["inn", "sharpen", "bless", "trade", "lord"]:
+		if (station == "" and u[1] in ["inn", "sharpen", "bless", "trade", "lord", "sol:bread"]) or (station != "" and u[1] == station):
 			var n: Node2D = u[3]
 			var t := Vector2i(int(n.position.x / T), int(n.position.y / T))   # the tile the station stands on
 			for d in [Vector2i(0, -1), Vector2i(-2, 0), Vector2i(2, 0), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-2, 1),
@@ -383,7 +425,8 @@ func _place_keeper(name: String, use: String) -> void:
 					spot = t + d
 					break
 			if spot.x >= 0:
-				if use == "":
+				found = true
+				if use == "" and station == "":
 					use = u[1]
 				break
 	if spot.x < 0:
@@ -393,12 +436,19 @@ func _place_keeper(name: String, use: String) -> void:
 		spot = s
 	if spot.x < 0:
 		return
+	if station != "" and not found:                  # no room by their work: they stand apart, and one talks to them there
+		use = station
 	_take(spot.x, spot.y, 1, 1)
-	var r: Array = rects[name]
 	var spr := Sprite2D.new()
 	var at := AtlasTexture.new()
-	at.atlas = atlas
-	at.region = Rect2(r[0], r[1], r[2], r[3])
+	if tex != null:
+		at.atlas = tex
+		at.region = region
+	else:
+		var pc := _pic(name)
+		at.atlas = pc[0]
+		at.region = pc[1]
+	var r: Array = [0, 0, at.region.size.x, at.region.size.y]
 	spr.texture = at
 	spr.centered = false
 	spr.offset = Vector2(-float(r[2]) * 0.5, -float(r[3]))
@@ -407,7 +457,7 @@ func _place_keeper(name: String, use: String) -> void:
 	actors.add_child(spr)
 	_box(Rect2(spr.position.x - 8.0, spr.position.y - 10.0, 16.0, 10.0))
 	if use != "":
-		uses.append([spr.position + Vector2(0, 22.0), use, LABEL.get(use, use), spr])
+		uses.append([spr.position + Vector2(0, 22.0), use, labels.get(use, LABEL.get(use, use)), spr])
 
 
 ## Claude, 2026-12-07: someone else in the room (society.gd): a local at the inn, a guild's agent, a companion waiting
@@ -435,9 +485,11 @@ func add_guest(name: String, tex: Texture2D, region: Rect2, use: String, label: 
 	_take(s.x, s.y, 1, 1)
 	var at := AtlasTexture.new()
 	if name != "":
-		var r: Array = rects.get(name, [0, 0, 0, 0])
-		at.atlas = atlas
-		at.region = Rect2(r[0], r[1], r[2], r[3])
+		var pc := _pic(name)
+		if pc.is_empty():
+			return
+		at.atlas = pc[0]
+		at.region = pc[1]
 	else:
 		at.atlas = tex
 		at.region = region
@@ -462,10 +514,14 @@ func _tex_rect(name: String) -> Rect2:
 
 
 func _draw_back() -> void:
-	var fr := _tex_rect(str(info["floor"]))
-	var wr := _tex_rect(str(info["wall"]))
-	var cap := Color(0.09, 0.07, 0.07)
-	var rim := Color(0.24, 0.19, 0.16)
+	var fp := _pic(str(info["floor"]))
+	var wp := _pic(str(info["wall"]))
+	var fr: Rect2 = fp[1] if not fp.is_empty() else Rect2()
+	var wr: Rect2 = wp[1] if not wp.is_empty() else Rect2()
+	var f_at: Texture2D = fp[0] if not fp.is_empty() else atlas
+	var w_at: Texture2D = wp[0] if not wp.is_empty() else atlas
+	var cap := Color(0.09, 0.07, 0.07).lerp(Color(0.34, 0.24, 0.17), bright)
+	var rim := Color(0.24, 0.19, 0.16).lerp(Color(0.72, 0.56, 0.38), bright)
 	# the dark all round
 	_back.draw_rect(Rect2(-6 * T, -(FACE + 4) * T, (W + 12) * T, (D + FACE + 10) * T), Color(0.02, 0.02, 0.03))
 	for c in W:
@@ -475,7 +531,7 @@ func _draw_back() -> void:
 		# the back wall's face above the floor
 		if wr.size.x > 0:
 			var sx := fmod(c * T, wr.size.x)
-			_back.draw_texture_rect_region(atlas, Rect2(c * T, (tr - FACE) * T, T, FACE * T),
+			_back.draw_texture_rect_region(w_at, Rect2(c * T, (tr - FACE) * T, T, FACE * T),
 				Rect2(wr.position.x + sx, wr.position.y, T, minf(wr.size.y, FACE * T)))
 		_back.draw_rect(Rect2(c * T, (tr - FACE) * T, T, 4.0), rim)
 		_back.draw_rect(Rect2(c * T, tr * T - 5.0, T, 5.0), Color(0, 0, 0, 0.35))      # the wall's foot in shadow
@@ -485,7 +541,7 @@ func _draw_back() -> void:
 			if fr.size.x > 0:
 				var u := fmod(c * T, fr.size.x)
 				var v := fmod(r * T, fr.size.y)
-				_back.draw_texture_rect_region(atlas, Rect2(c * T, r * T, T, T), Rect2(fr.position.x + u, fr.position.y + v, T, T))
+				_back.draw_texture_rect_region(f_at, Rect2(c * T, r * T, T, T), Rect2(fr.position.x + u, fr.position.y + v, T, T))
 			else:
 				_back.draw_rect(Rect2(c * T, r * T, T, T), Color(0.3, 0.22, 0.16))
 	# windows on the back wall: daylight or night through them (the colour is set each frame)
@@ -506,7 +562,7 @@ func _draw_back() -> void:
 					nb = true
 			if not nb:
 				continue
-			if c == door_col and r == D:
+			if c == door_col and r == D and not no_door:
 				continue
 			var rect := Rect2(c * T, r * T, T, T)
 			if is_floor(c, r - 1):                          # the front wall: only its top shows, a thick dark band
@@ -514,6 +570,8 @@ func _draw_back() -> void:
 			_back.draw_rect(rect, cap)
 			_back.draw_rect(Rect2(rect.position, Vector2(rect.size.x, 2.0)), rim)
 	# the doorway: a threshold and the night or day outside
+	if no_door:
+		return
 	var dw := Rect2(door_col * T + 3.0, D * T, T - 6.0, 18.0)
 	_back.draw_rect(dw, _glass.darkened(0.35))
 	_back.draw_rect(Rect2(door_col * T + 2.0, D * T - 6.0, T - 4.0, 8.0), Color(0.36, 0.24, 0.14))
@@ -564,6 +622,8 @@ func shade(sky_col: Color, night: float, lantern_at: Vector2, lantern: bool) -> 
 	_glass = Color(0.12, 0.14, 0.22).lerp(sky_col.lightened(0.25), day)
 	_back.queue_redraw()
 	var amb := Color(0.30, 0.27, 0.27).lerp(Color(0.52, 0.48, 0.45), day * 0.8)
+	if bright > 0.0:                                 # Claude, 2026-12-10: Solmere's rooms are warm and well lit
+		amb = amb.lerp(Color(0.78, 0.68, 0.56).lerp(Color(1.0, 0.95, 0.86), day), bright)
 	_dmat.set_shader_parameter("ambient", Vector3(amb.r, amb.g, amb.b))
 	_dmat.set_shader_parameter("night", 1.0)
 	var pos := PackedColorArray()
@@ -584,9 +644,10 @@ func shade(sky_col: Color, night: float, lantern_at: Vector2, lantern: bool) -> 
 			var p: Vector2 = w.position + Vector2(w.size.x * 0.5, FACE * T + 10.0)
 			pos.append(Color(p.x - o.x, p.y - o.y, 120.0, 0.55 * day))
 			cols.append(sky_col.lightened(0.2))
-	var dp := Vector2((door_col + 0.5) * T, D * T)       # and through the open door
-	pos.append(Color(dp.x - o.x, dp.y - o.y, 110.0, 0.35 + 0.35 * day))
-	cols.append(sky_col.lightened(0.1) if day > 0.3 else Color(0.5, 0.55, 0.8))
+	if not no_door:
+		var dp := Vector2((door_col + 0.5) * T, D * T)       # and through the open door
+		pos.append(Color(dp.x - o.x, dp.y - o.y, 110.0, 0.35 + 0.35 * day))
+		cols.append(sky_col.lightened(0.1) if day > 0.3 else Color(0.5, 0.55, 0.8))
 	while pos.size() > 64:
 		pos.remove_at(pos.size() - 1)
 		cols.remove_at(cols.size() - 1)

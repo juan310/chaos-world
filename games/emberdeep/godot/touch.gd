@@ -189,7 +189,7 @@ func _press(id: String) -> void:
 		_:
 			if main._room == null and id.begins_with("slot"):
 				var n := int(id.substr(4))
-				if n == 1 and main.people != null and main.people.talk_near():   # Claude, 2026-12-07: talk first
+				if n == 1 and (main.city_use() or (main.people != null and main.people.talk_near())):   # Claude, 2026-12-07: talk first
 					return
 				main._slot(n, _aim())
 
