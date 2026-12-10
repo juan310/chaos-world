@@ -241,3 +241,8 @@ Ironclad and one more mark, a name and a bar. Leave it and it becomes a rumour a
 minutes unseen it is gone until tomorrow. Felled, it pays a purse, two pieces of gear (one at least Rare), 4 ore
 and xp. `play.lords_felled` and `play.lord_day` go in the save as `roamed` and `roamday` (`lords` was taken: the
 lair lords). The film mode `roamer` shows the rumour and the lord.
+
+Checked on the PC (film `roamer`, 3 pictures, no script errors): the rumour line under the clock and the banner
+show; the lord appears with its name and a boss bar and fights. Not exercised: felling it (the reward), the
+once-a-day timer, and its walking away when left behind. The film asked for the lord twice and so showed two;
+`film()` now clears the first (that fix is parse-checked only).

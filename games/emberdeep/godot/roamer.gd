@@ -203,6 +203,8 @@ func _on_killed(e) -> void:
 ## the film: a lord right there, or the rumour of one
 func film(what: String) -> void:
 	film_on = true
+	if not lord.is_empty() and lord["node"] != null and is_instance_valid(lord["node"]):
+		lord["node"].queue_free()                # the film asks twice: never two lords at once
 	lord = {}
 	if what == "near":
 		set_out(hero.global_position + Vector2(150, -20))
