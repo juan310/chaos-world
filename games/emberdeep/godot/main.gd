@@ -1927,7 +1927,7 @@ func _film_step(_delta: float) -> void:
 			play.sheet.srow = 0
 	elif s.size() > 5 and s[5].has("dragon"):
 		_film_dragon_setup(s[5], pos)
-	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun") or s[5].has("lord")):
+	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun") or s[5].has("lord") or s[5].has("pit")):
 		_film_wait = int(s[5].get("wait", 400))
 	elif s.size() > 5 and s[5].has("look"):
 		_film_wait = int(s[5].get("wait", 70))

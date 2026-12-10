@@ -308,6 +308,8 @@ func step(delta: float) -> void:
 		_dash_dir = move_input.normalized() if move_input.length() > 0.2 else _facing_vec()
 		_dash_t = DASH_TIME
 		dashed.emit()
+		if combat != null and combat.calling != null:   # Claude, 2026-12-10: a dash begun as the blow falls is a perfect dodge
+			combat.calling.dash_began()
 	if _buf != "" and _dash_t <= 0.0 and _can_start(_buf):
 		var b := _buf
 		_buf = ""

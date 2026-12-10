@@ -1775,6 +1775,32 @@ func cheat_death() -> bool:
 
 
 ## a blow passed through the hero in the middle of a dash: time slows for a breath and the next blow is a critical
+## Claude, 2026-12-10: the dash begins: is a blow about to land? (a foe at the end of its warning or already swinging,
+## close enough to reach; or a foe's bolt almost on you) - then it is a perfect dodge, even if you slip clean away
+func dash_began() -> void:
+	if _dodge_cd > 0.0 or hero == null:
+		return
+	var hp: Vector2 = hero.global_position
+	for e in combat.enemies:
+		if not is_instance_valid(e) or e.dead or not e.has_method("_tell_time"):
+			continue
+		var st := str(e.state)
+		if st != "tell" and st != "attack":
+			continue
+		if st == "tell" and e._tell_time() - e._st > 0.2:
+			continue
+		var reach: float = float(e.K.get("reach", 40.0)) + float(e.K.get("aoe", 0.0)) * 0.5 + 40.0
+		if e.K.has("keep"):
+			continue                              # a shooter's warning: its bolt is judged below, when it is near
+		if e.global_position.distance_to(hp) <= reach:
+			dodged(e.global_position, e)
+			return
+	for b in get_tree().get_nodes_in_group("foe_bolts"):
+		if is_instance_valid(b) and b.global_position.distance_to(hp + Vector2(0, -24)) < 64.0:
+			dodged(b.global_position, b)
+			return
+
+
 func dodged(_from: Vector2, _by) -> void:
 	if _dodge_cd > 0.0:
 		return

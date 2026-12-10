@@ -363,6 +363,16 @@ func _killed(e) -> void:
 	if calling != null:
 		calling.on_kill(e)
 	killed.emit(e)
+	# Claude, 2026-12-10: the last foe of a fight falls slowly (a real fight: a streak, an elite or a lord)
+	var more := false
+	for o in enemies:
+		if o != e and is_instance_valid(o) and not o.dead and not (str(o.get("state")) in ["wander", "return", "sleep"]):
+			more = true
+			break
+	if not more and (streak >= 4 or e.elite or e.boss) and Engine.time_scale > 0.9:
+		Engine.time_scale = 0.3
+		get_tree().create_timer(0.55 if e.boss else 0.3, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
+		ring(e.global_position, 90.0, Color(1.0, 0.95, 0.8), 0.5, 3.0, 0.3)
 
 
 ## experience from anything (a kill, a found chest): levels come as it fills
