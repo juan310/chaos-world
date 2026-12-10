@@ -2046,19 +2046,11 @@ func _film_step(_delta: float) -> void:
 		_film_wait = int(s[5].get("wait", 80))
 		combat.hp_max = 2000.0
 		combat.hp = 1200.0
-		var jf: Array = []
 		for k in 4:
 			var je = _spawn_enemy("skel", hero.global_position + Vector2(84 + 40 * (k % 2), -45 + 30 * k), 3)
 			if je != null:
 				_film_pack.append(je)
-				jf.append(je)
-		combat.rally_t = 6.0
-		var roles: Array = s[5]["joint"]
-		get_tree().create_timer(1.0).timeout.connect(func():
-			var who := [pip, ione]
-			for k in roles.size():
-				if not jf.is_empty() and is_instance_valid(jf[0]):
-					play.joint.make(str(roles[k]), who[k % 2], jf[0], Vector2.RIGHT, k))
+		combat.rally_t = 6.0                           # (the moves themselves are made 14 frames before the picture: _film_fight)
 	elif s.size() > 5 and s[5].has("music"):          # Claude, 2026-12-10
 		_film_wait = int(s[5].get("wait", 240))
 		combat.hp_max = 2000.0
@@ -2309,7 +2301,21 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_lord(f)
 	if f.has("hunt"):                               # Claude, 2026-12-10
 		return hunt.film_frame(str(f["hunt"]))
-	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui") or f.has("forage") or f.has("weather") or f.has("roamer") or f.has("siege") or f.has("fish") or f.has("music") or f.has("joint"):
+	if f.has("joint"):                              # Claude, 2026-12-10: each companion's move, 14 frames before the picture
+		hero.set_move_input(Vector2.ZERO)
+		if _film_wait == 14:
+			var who := [pip, ione]
+			var jfoe = null
+			for q in _film_pack:
+				if is_instance_valid(q) and not q.dead:
+					jfoe = q
+					break
+			if jfoe != null:
+				var roles: Array = f["joint"]
+				for k in roles.size():
+					play.joint.make(str(roles[k]), who[k % 2], jfoe, Vector2.RIGHT, k)
+		return false
+	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui") or f.has("forage") or f.has("weather") or f.has("roamer") or f.has("siege") or f.has("fish") or f.has("music"):
 		hero.set_move_input(Vector2.ZERO)
 		return false
 	if f.has("base"):                               # Claude, 2026-12-07: the land, once the houses around have streamed in
