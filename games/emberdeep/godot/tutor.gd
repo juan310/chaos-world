@@ -74,6 +74,7 @@ const TIPS := {
 	"pit": ["The Ember Pit", "Want a fight? Press T: the first line is the Ember Pit - wave after wave, for gold and gear.", ""],
 	"anvil": ["Ore for the anvil", "You carry ore. Press Y to make camp: at the anvil it tempers what you wear, +1 to +5. Gear you do not want breaks down into more.", ""],
 	"storm": ["A storm", "Lightning falls where a circle shows on the ground: step out of it - or lead a foe into it. Rain hides you a little; fog hides you more; falling ash feeds your Ember.", ""],
+	"orders": ["Orders", "You are not alone now. U gives the next order: fight freely, strike what I strike, stay by me, or hold. Z calls \"Together!\": for six seconds they hit twice as fast and twice as hard.", ""],
 	"cask": ["Ember casks", "Strike a glowing cask and step back: it bursts a moment later and takes half the life of every foe near it. It hurts you too.", ""],
 	"ember": ["Out of Ember", "Skills cost Ember. Every blow you land brings some back, and every foe that falls brings more.", ""],
 	"night": ["Night falls", "The dark is more dangerous: Gloam rifts open and worse things walk. L turns your lantern. An inn's bed passes the night.",
@@ -234,6 +235,7 @@ func update(delta: float) -> void:
 			near_cask = true
 			break
 	_try("cask", near_cask)
+	_try("orders", play.has_method("party_here") and not play.party_here().is_empty())
 	_try("storm", play.get("weather") != null and play.weather.kind == "storm" and play.weather.power > 0.6 and play.weather.outdoors())
 	_try("loot", not play.loot.bag.is_empty())
 	_try("heavy", play.loot.carried() > 0.85 * play.loot.carry_max())

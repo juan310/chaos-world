@@ -217,3 +217,17 @@ level, paid at once): a safe one (a wave well under your best, pays 1.5x) or a b
 pays 3x). The wave must be beaten on that descent; climb out or fall first and the stake is gone.
 Waves 5, 10, 15, 20 and 30 each give a **rank** once (Ember Initiate ... Legend of the Pit): a Rare, Epic or
 Legendary piece and a purse. `play.pit_rank` is kept in the save (`pitrank`); a wager is not.
+
+## Orders for companions (2026-12-10)
+
+**U** gives those who walk with you the next order (it is kept in the save):
+
+| order | what they do |
+|---|---|
+| free | each picks the foe nearest the hero (as before) |
+| on my mark | all strike the foe the hero struck last (`combat.focus`) |
+| stay by me | only foes within 120 px of the hero |
+| hold | they do not fight; a healer still mends |
+
+**Z** calls "Together!": for six seconds companions strike twice as fast and twice as hard (once every 25 seconds).
+`combat.party_order`, `combat.rally_t`; `follower.gd` reads both.

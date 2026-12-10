@@ -131,12 +131,20 @@ func _physics_process(delta: float) -> void:
 func _fight(delta: float) -> Vector2:
 	if combat == null:
 		return Vector2.INF
-	_atk_cd -= delta
+	_atk_cd -= delta * (2.0 if combat.rally_t > 0.0 else 1.0)   # Claude, 2026-12-10: "Together!"
 	_heal_cd -= delta
 	_swing_t = maxf(0.0, _swing_t - delta)
 	if _foe == null or not is_instance_valid(_foe) or _foe.dead or _foe.state in ["wander", "return", "sleep", "curl"] \
 			or _foe.global_position.distance_to(hero.global_position) > 280.0:
 		_foe = _nearest(230.0)
+	# Claude, 2026-12-10: the hero's orders (combat.party_order)
+	var order: String = combat.party_order
+	if order == "focus" and combat.focus != null and is_instance_valid(combat.focus) and not combat.focus.dead:
+		_foe = combat.focus
+	elif order == "guard" and _foe != null and _foe.global_position.distance_to(hero.global_position) > 120.0:
+		_foe = _nearest(120.0)
+	elif order == "hold":
+		_foe = null
 	if role == "healer":
 		if combat.hp < combat.hp_max * 0.75 and _heal_cd <= 0.0 and combat.in_fight():
 			_heal_cd = 3.0

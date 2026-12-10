@@ -75,6 +75,16 @@ var gear := {"dmg": 0.0, "crit": 0.0, "critx": 0.0, "ember": 0.0, "harm": 0.0, "
 var crits := 0
 var calling                           # Claude, 2026-12-10: the hero's calling and its skills (calling.gd)
 var snd                               # Claude, 2026-12-10: the sounds (sfx.gd); F2 turns them off and on
+## Claude, 2026-12-10: orders for those who walk with the hero (follower.gd reads them; U and Z in play.gd)
+##   free: each picks the foe nearest the hero   focus: all on the foe the hero struck last
+##   guard: only foes right by the hero          hold: they do not fight (a healer still mends)
+const ORDERS := ["free", "focus", "guard", "hold"]
+const ORDER_WORDS := {"free": "Fight as you see fit.", "focus": "On my mark: strike the foe I strike.",
+	"guard": "Stay by me: only foes at my side.", "hold": "Hold: do not fight."}
+var party_order := "free"
+var focus = null                      # the foe the hero's own blow landed on last
+var rally_t := 0.0                    # "Together!": for these seconds companions strike twice as fast and twice as hard
+var rally_cd := 0.0
 var sight_mul := 1.0                  # Claude, 2026-12-10: rain and fog shorten how far foes see (weather.gd)
 var props: Array = []                 # Claude, 2026-12-10: ember casks (hazard.gd): a blow or a blast sets them off
 var hidden_t := 0.0                   # the hero is in the dark: foes cannot see them
@@ -136,6 +146,8 @@ func _process(delta: float) -> void:
 			streak = 0
 	honed_t = maxf(0.0, honed_t - delta)
 	ward_t = maxf(0.0, ward_t - delta)
+	rally_t = maxf(0.0, rally_t - delta)
+	rally_cd = maxf(0.0, rally_cd - delta)
 	for k in cooldowns:
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	trauma = maxf(0.0, trauma - delta * 1.2)
@@ -302,6 +314,10 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 	# Claude, 2026-12-07: critical hits from Agility (heavy blows and finishers crit more often), sized by Might;
 	# skills grow with Spirit; a foe whose guard is broken takes half again
 	var crit := randf() < crit_chance() + float(opts.get("crit", 0.0))
+	if not opts.get("ally", false) and not opts.get("quiet", false):
+		focus = e                                  # Claude, 2026-12-10: "on my mark" (the companions' focus order)
+	elif opts.get("ally", false) and rally_t > 0.0:
+		dmg *= 2.0
 	if calling != null:                            # Claude, 2026-12-10: the calling's hand in every blow
 		if not opts.get("ally", false) and calling.sure_crit(e, opts):
 			crit = true
