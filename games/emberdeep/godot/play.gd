@@ -1136,7 +1136,8 @@ func _draw_hud() -> void:
 		ty += 17.0 if tight else 20.0
 		c.draw_string(f, Vector2(tx, ty), _progress(b), HORIZONTAL_ALIGNMENT_RIGHT, 316, 13 if tight else 15, Color(0.8, 0.85, 0.95))
 		ty += 21.0 if tight else 26.0
-	c.draw_string(f, Vector2(tx, ty), "I bag   P hero   O party   Tab journal   T travel   F1 help", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
+	c.draw_string(f, Vector2(tx, ty), "I bag   P hero   O party   F1 help", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
+	c.draw_string(f, Vector2(tx, ty + 18.0), "Tab journal   T travel   M map", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
 	if not main.indoors():
 		_draw_arrow(c, f, vp)
 	if _banner_t > 0.0:
