@@ -231,6 +231,8 @@ class Walker extends Node2D:
 	var spr: Sprite2D
 	var tag: Label
 	var route: Array = []                        # Claude, 2026-12-10: a patrol: the points walked in turn (local px)
+	var lead = null                              # Claude, 2026-12-10: the second of a pair walks at the first one's shoulder
+	var last_dir := Vector2.RIGHT
 	var _ri := 0
 	var _goal := Vector2.ZERO
 	var _wait := 0.0
@@ -241,6 +243,20 @@ class Walker extends Node2D:
 		var d := position.distance_to(hero_at)
 		if tag != null:
 			tag.visible = d < 130.0
+		if lead != null and frames.size() >= 5:
+			var side := Vector2(-lead.last_dir.y, lead.last_dir.x) * 17.0
+			if side.y < 0.0:
+				side = -side
+			var gap: Vector2 = lead.position + side - lead.last_dir * 6.0 - position
+			if gap.length() > 3.0 and d >= 46.0:
+				var st := gap.limit_length(speed * 1.2 * delta)
+				position += st
+				spr.flip_h = st.x < 0.0 if absf(st.x) > 0.05 else lead.spr.flip_h
+				spr.texture = frames[int(_t * maxf(4.0, speed * 0.14)) % 4]
+			else:
+				spr.texture = frames[4]
+				spr.flip_h = (hero_at.x < position.x) if d < 46.0 else lead.spr.flip_h
+			return
 		if (roam <= 0.0 and route.is_empty()) or frames.size() < 5:
 			return
 		if d < 46.0:                                 # someone to talk to: they stop and turn to you
@@ -270,6 +286,7 @@ class Walker extends Node2D:
 			_goal = position
 			return
 		position += step
+		last_dir = to.normalized()
 		spr.flip_h = step.x < 0.0
 		spr.texture = frames[int(_t * maxf(4.0, speed * 0.14)) % 4]
 
@@ -751,6 +768,8 @@ func _person(p: Array) -> void:
 		for q in p[10]:
 			w.route.append(Vector2(float(q[0]), float(q[1])) * T)
 		w._goal = w.route[0]
+	if p.size() > 11 and str(p[11]) == "pair" and not _walkers.is_empty():
+		w.lead = _walkers[-1]
 	w._t = randf() * 9.0
 	var rg: Rect2 = pc[1]
 	var sh := Polygon2D.new()                        # a soft shadow at the feet
@@ -764,7 +783,7 @@ func _person(p: Array) -> void:
 	w.spr = Sprite2D.new()
 	w.spr.centered = false
 	w.spr.offset = Vector2(-rg.size.x * 0.5, -rg.size.y + 2.0).round()
-	if w.roam > 0.0 or not w.route.is_empty():
+	if w.roam > 0.0 or not w.route.is_empty() or w.lead != null:
 		w.frames = _frames(pc, str(p[2]))
 		w.spr.texture = w.frames[4]
 	else:
