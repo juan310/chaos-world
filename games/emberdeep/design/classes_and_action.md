@@ -188,3 +188,18 @@ Passives: more damage the further the foe · more carry weight · arrows come ba
 1. **Are five callings right**, or do you want fewer and deeper (three), or the Gravecaller too?
 2. **Hard classes or soft?** Above, a class owns its skills and you may borrow one at level 20. The other way is no classes at all: one big pool, any skill for anyone.
 3. **Which of sections 4–6 excites you most?** I will put it right after step 1.
+
+---
+
+## 9. What is built (status, 2026-12-10)
+
+Sir chose: five callings, hard classes, and all of sections 4, 5 and 6.
+
+| section | built and tested | not built yet |
+|---|---|---|
+| 2. Callings | all five, 8 skills + ultimate + 6 gifts each, twists at rank 3, the Skills page (N), re-pick at a priest | the hawk still wears the bat's picture |
+| 4. Fighting | guard and parry (G), finishers on a broken guard, perfect dodge on a well-timed dash, conditions, a combo per weapon shape, hit counter, slow motion on the last kill | things in the room (braziers, barrels, lamps, pits, levers) |
+| 5. Foes | nine new kinds (shieldbearer, bone archer, ash sapper, dire wolf, gloam mender, gravecaller, broodmother, spiderling, mimic), marked elites outdoors, boss phases (from before), the Ember Pit (endless waves, best wave kept; it stands in for both the arena and the endless rift) | world bosses that walk the map, hunts by tracks, wagers and ranks in the pit, night sieges |
+| 6. Between fights | herbs and ore to gather, hides and ash from foes, the camp (Y) to brew, hone, cook and ward, treasure maps | companion orders and joint moves, mounts, forge crafting (break down, sockets, gems), fishing, changing weather, a title screen with save slots, sound and music |
+
+Where to read how each works: `godot/README.md` (sections "Callings", "Foes with a job", "The Ember Pit", "Between fights").
