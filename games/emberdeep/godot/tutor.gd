@@ -59,6 +59,8 @@ const TIPS := {
 	# Claude, 2026-12-10: Solmere and the pets
 	"solmere": ["Solmere, the Sunlit City", "Walk up to a door to go in; stairs lead to other floors. E talks to people and uses things. The Lodge has paid work, the Menagerie has pets, and Captain Hale on the quay sails you home.",
 		"Walk up to a door to go in; stairs lead to other floors. Tap Talk for people and things. The Lodge has paid work, the Menagerie has pets, and Captain Hale on the quay sails you home."],
+	"chasm": ["A pit in the floor", "Walk into one and you fall and lose some health. Dash (Space) carries you over it. Foes walk round - but a heavy blow (K) that throws a foe can send it in.",
+		"Walk into one and you fall and lose some health. Dash carries you over it. Foes walk round - but a heavy blow that throws a foe can send it in."],   # Claude, 2026-12-10
 	"pet": ["A pet of your own", "It follows you everywhere and its gift is always on. Press O, then Pets, to choose which one walks with you or to give it a treat.",
 		"It follows you everywhere and its gift is always on. Open Party, then Pets, to choose which one walks with you or to give it a treat."],
 	"new": ["New in this version", "I opens your bag, P your hero page, F1 the help pages. Your pack now has a weight limit: points in Pack raise it.",

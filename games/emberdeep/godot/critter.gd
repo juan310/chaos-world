@@ -303,7 +303,9 @@ func _process(delta: float) -> void:
 		return
 	_spr.offset = Vector2.ZERO
 	if _kb.length() > 2.0:                     # knockback slides out and eases to a stop
+		_thrown(true)
 		_try_move(_kb * delta)
+		_thrown(false)
 		_kb = _kb.lerp(Vector2.ZERO, 1.0 - exp(-7.0 * delta))
 	var cap := poise_cap()
 	if cap > 0.0 and not _poise_set:            # (a chief is named after it is made: its guard is set here)
@@ -511,6 +513,12 @@ func _blink(to_h: Vector2) -> void:
 	combat.burst(to + Vector2(0, -20), Color(0.55, 0.1, 0.2), 18, 24.0, true)
 	combat.bloom(to + Vector2(0, -20), 40.0, Color(0.7, 0.15, 0.3), 0.35)
 	_cd = minf(_cd, 0.2)
+
+
+## Claude, 2026-12-10: while a hard blow throws it, a dungeon's pit does not stop it (dungeon.gd: chasm_open)
+func _thrown(on: bool) -> void:
+	if world != null and world.get("chasm_open") != null:
+		world.set("chasm_open", on and _kb.length() > 60.0 and not boss)
 
 
 func _try_move(v: Vector2) -> bool:
@@ -929,7 +937,9 @@ func _run_cond(delta: float) -> bool:
 		if not cond.has("frozen"):
 			_spr.rotation = sin(_t * 9.0) * 0.08
 		if _kb.length() > 2.0:
+			_thrown(true)
 			_try_move(_kb * delta)
+			_thrown(false)
 			_kb = _kb.lerp(Vector2.ZERO, 1.0 - exp(-7.0 * delta))
 		_pose()
 		return true

@@ -70,6 +70,14 @@ var _rng := RandomNumberGenerator.new()
 var dread := false
 var casks: Array = []                 # Claude, 2026-12-10: ember casks (hazard.gd)
 var traps: Array = []                 # {kind "spikes"/"flame", rect (local px), phase, period, hit, light}
+var chasms: Array = []               # Claude, 2026-12-10: pits in the floor (Rect2i, cells): fall in, or throw a foe in
+var chasm_open := false               # true only while a thrown foe slides: then a pit does not stop it (critter.gd)
+var chasm_falls := 0                  # times the hero fell
+var chasm_kills := 0                  # foes thrown in
+var _chasm_cells := {}
+var _chasm_safe := Vector2.ZERO       # where the hero last stood clear of every pit
+var _chasm_until := 0.0
+var _chasm_told := false
 var _slam := {}                       # Claude, 2026-12-10: room -> the clock time a thrown lever holds its traps up until
 var _still := {}                      # ... and then down until
 const SLAM := 1.2
@@ -138,6 +146,7 @@ func setup() -> void:
 	_shrine()
 	_chests()
 	_place_traps()
+	_chasms()
 	_monsters()
 	_casks()
 	for nm in _gate_sets:
@@ -173,7 +182,7 @@ func _dig(x: int, y: int) -> void:
 func is_blocked(p: Vector2) -> bool:
 	var q := p - position
 	var c := Vector2i(floori(q.x / T), floori(q.y / T))
-	return not is_floor(c.x, c.y) or _gate_cells.has(c)
+	return not is_floor(c.x, c.y) or _gate_cells.has(c) or (not chasm_open and _chasm_cells.has(c))   # Claude, 2026-12-10: walkers go round a pit
 
 
 func _gen() -> void:
@@ -1061,12 +1070,144 @@ func lever_pulled(room: int) -> void:
 		Color(1.0, 0.85, 0.5), true)
 
 
+## Claude, 2026-12-10: PITS. In four rooms of ten that are big enough, a hole two or three tiles wide, two tiles clear
+## of every wall so there is always a way round. Walk into one and you fall: a sixth of your health, and you climb out
+## where you last stood. A dash carries you over. Foes walk round them - but a blow that throws a foe (a heavy blow,
+## a charge, a blast) slides it in: a plain foe is gone, an elite loses two fifths of its health and crawls out stunned.
+## Lords and flying things do not fall. Its own dice, so nothing else in the place moves.
+func _chasms() -> void:
+	if pit:
+		return
+	var rg := RandomNumberGenerator.new()
+	rg.seed = seed_n * 53 + 11
+	var keep: Array = []
+	for ch in chests:
+		if is_instance_valid(ch[0]):
+			keep.append(ch[0].position - position)
+	if shrine_node != null and is_instance_valid(shrine_node):
+		keep.append(shrine_node.position - position)
+	for i in range(2, rooms.size()):
+		var r: Rect2i = rooms[i]
+		if r.size.x < 8 or r.size.y < 7 or rg.randf() > 0.4:
+			continue
+		for t in 12:
+			var w := 2 + rg.randi() % 2
+			var h := 2
+			if rg.randf() < 0.3:
+				w = 2
+				h = 3
+			if r.end.x - 2 - w < r.position.x + 2 or r.end.y - 2 - h < r.position.y + 3:
+				break
+			var x := rg.randi_range(r.position.x + 2, r.end.x - 2 - w)
+			var y := rg.randi_range(r.position.y + 3, r.end.y - 2 - h)
+			var ok := true
+			for yy in range(y - 1, y + h + 1):
+				for xx in range(x - 1, x + w + 1):
+					var cc := Vector2i(xx, yy)
+					if not is_floor(xx, yy) or _gate_cells.has(cc) or _used.has(cc):
+						ok = false
+			var px := Rect2(Vector2(x, y) * T, Vector2(w, h) * T)
+			for kp in keep:
+				if px.grow(2.5 * T).has_point(kp):
+					ok = false
+			if not ok:
+				continue
+			var rr := Rect2i(x, y, w, h)
+			chasms.append(rr)
+			for yy in range(y, y + h):
+				for xx in range(x, x + w):
+					_chasm_cells[Vector2i(xx, yy)] = true
+					_used[Vector2i(xx, yy)] = true
+			lights.append([px.get_center(), 120.0, Color(1.0, 0.45, 0.2), 0.45, 0.12])
+			break
+
+
+## the nearest spot just outside a pit
+func _chasm_edge(px: Rect2, q: Vector2) -> Vector2:
+	var g := px.grow(13.0)
+	var d := [q.x - g.position.x, g.end.x - q.x, q.y - g.position.y, g.end.y - q.y]
+	var m := 0
+	for i in 4:
+		if d[i] < d[m]:
+			m = i
+	if m == 0:
+		return Vector2(g.position.x, q.y)
+	if m == 1:
+		return Vector2(g.end.x, q.y)
+	if m == 2:
+		return Vector2(q.x, g.position.y)
+	return Vector2(q.x, g.end.y)
+
+
+func _chasm_step(hl: Vector2) -> void:
+	var c = main.combat
+	var hero = main.hero
+	var in_one := false
+	var near := false
+	for r in chasms:
+		var px := Rect2(Vector2(r.position) * T, Vector2(r.size) * T)
+		if px.grow(-7.0).has_point(hl):
+			in_one = true
+		if px.grow(12.0).has_point(hl):
+			near = true
+		for e in c.enemies.duplicate():
+			if not is_instance_valid(e) or e.dead or e.get("_fly") == true:
+				continue
+			var q: Vector2 = e.global_position - position
+			if not px.grow(-4.0).has_point(q):
+				continue
+			var thrown: bool = (e.get("_kb") as Vector2).length() > 25.0 if e.get("_kb") != null else false
+			e.global_position = position + _chasm_edge(px, q)       # at the rim: what it drops can be picked up
+			if e.boss or not thrown:
+				continue
+			e.set("_kb", Vector2.ZERO)
+			chasm_kills += 1
+			c.number(e.global_position + Vector2(0, -float(e.body_h) - 20.0), "INTO THE PIT", Color(1.0, 0.8, 0.4), true)
+			c.sfx("boom", 0.7, -6.0)
+			c.trauma = maxf(c.trauma, 0.3)
+			if e.elite or e.has_meta("chief"):
+				c.dot(e, maxf(6.0, roundf(float(e.hp_max) * 0.4)), Color(1.0, 0.7, 0.4))
+				if is_instance_valid(e) and not e.dead:
+					e.afflict("stun", 1.6)
+			else:
+				c.dot(e, float(e.hp) + 1.0, Color(1.0, 0.7, 0.4))
+	if not near:
+		_chasm_safe = hl
+	if in_one and not hero.dashing() and _clock > _chasm_until and c.hp > 0.0:
+		_chasm_until = _clock + 1.0
+		chasm_falls += 1
+		if _chasm_safe == Vector2.ZERO:
+			_chasm_safe = entry()
+		hero.global_position = position + _chasm_safe
+		hero.velocity = Vector2.ZERO
+		c.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.45)
+		c.number(hero.global_position + Vector2(0, -96), "YOU FALL", Color(1.0, 0.5, 0.4), true)
+		c.sfx("boom", 0.6, -4.0)
+		c.hurt_hero(maxf(5.0, roundf(float(c.hp_max) * 0.16)), hero.global_position + Vector2(0, 20))
+		if not _chasm_told:
+			_chasm_told = true
+			main._say("You drop into the dark and haul yourself out, bruised. A dash clears a pit - and a heavy blow can throw a foe into one.")
+			if main.play != null and main.play.get("tutor") != null:
+				main.play.tutor.tip("chasm")
+
+
 func _trap_dmg() -> float:
 	return 9.0 * (1.0 + 0.07 * (level - 1)) * (1.25 if dread else 1.0)
 
 
 func _draw_traps() -> void:
 	var n := _trap_n
+	for r in chasms:                                 # Claude, 2026-12-10: a pit: its far wall lit from below, embers deep down
+		var o2 := Vector2(r.position) * T
+		var s2 := Vector2(r.size) * T
+		n.draw_rect(Rect2(o2, s2), Color(0.02, 0.015, 0.03))
+		for k in 6:
+			n.draw_rect(Rect2(o2 + Vector2(0, k * 4.0), Vector2(s2.x, 4.0)), Color(0.24 - k * 0.036, 0.17 - k * 0.026, 0.15 - k * 0.022))
+		for k in 4:
+			var ins := 6.0 + k * 6.0
+			n.draw_rect(Rect2(o2 + Vector2(ins, s2.y * 0.5 + k * 3.0), Vector2(s2.x - ins * 2.0, s2.y * 0.42 - k * 6.0)), Color(1.0, 0.42, 0.12, 0.05))
+		n.draw_rect(Rect2(o2, s2), Color(0.5, 0.45, 0.42), false, 2.0)
+		n.draw_rect(Rect2(o2 + Vector2(2, 2), s2 - Vector2(4, 4)), Color(0.0, 0.0, 0.0, 0.7), false, 2.0)
 	for t in traps:
 		var cell: Vector2i = t["c"]
 		var u := _trap_u(t)
@@ -1251,6 +1392,8 @@ func _step_more(hl: Vector2) -> String:
 	var hint := ""
 	var c = main.combat
 	var dmg := _trap_dmg()
+	if not chasms.is_empty():                        # Claude, 2026-12-10
+		_chasm_step(hl)
 	for t in traps:
 		var per: float = t["per"]
 		var u := _trap_u(t)
