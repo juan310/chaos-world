@@ -56,6 +56,11 @@ const STEPS := [
 
 ## a tip, the first time: id -> [title, words, words on a phone ("" = the same)]
 const TIPS := {
+	# Claude, 2026-12-10: Solmere and the pets
+	"solmere": ["Solmere, the Sunlit City", "Walk up to a door to go in; stairs lead to other floors. E talks to people and uses things. The Lodge has paid work, the Menagerie has pets, and Captain Hale on the quay sails you home.",
+		"Walk up to a door to go in; stairs lead to other floors. Tap Talk for people and things. The Lodge has paid work, the Menagerie has pets, and Captain Hale on the quay sails you home."],
+	"pet": ["A pet of your own", "It follows you everywhere and its gift is always on. Press O, then Pets, to choose which one walks with you or to give it a treat.",
+		"It follows you everywhere and its gift is always on. Open Party, then Pets, to choose which one walks with you or to give it a treat."],
 	"new": ["New in this version", "I opens your bag, P your hero page, F1 the help pages. Your pack now has a weight limit: points in Pack raise it.",
 		"The Bag and Stats buttons open the new bag and hero pages. Your pack now has a weight limit: points in Pack raise it."],
 	"basics": ["You know the basics", "F1 opens the help pages whenever you want them. Now: the Emberdeep, and the Warden.", "Now: the Emberdeep, and the Warden."],

@@ -433,3 +433,40 @@ Checked in the scratch harness (modes `brazier`, `shard`, 0 script errors, pictu
 standing, the lane's warning, the fire, a rat 33 -> 17 and a skeleton 60 -> 42 in the lane, a knight beside it
 unharmed, the hero unharmed out of it; the shard's ring, three foes stunned, "+25 Ember", dull, bright again after
 18 s. Casks and a boss fight run as before. Not seen on the PC: where they stand in a real dungeon room.
+
+## Solmere, the Sunlit City (2026-12-10): `city.gd`, `solmere.gd`, `pets.gd`
+A bright, warm city over the sea, the opposite of the ashen realm. It is its own map (112 x 84 tiles, built far off the world
+like rooms and dungeons), so the world and old saves are untouched.
+
+- **Getting there and back**: any pier's menu has a first line "Solmere, the Sunlit City" (a fare; it only shows when
+  `assets/city.png` is there). Captain Hale on Solmere's quay, or the gangway, sails back to any port. Saving in the city
+  loads you back on its quay.
+- **Streets** (`city.gd`): the quay and pier, Harbour Street, Market Street, High Street, the avenue, the Grand Plaza
+  (fountain: a wish a day; the Lamplighter's statue; stalls; the Lodge's board), the palace court, the drill yard, the arena's
+  gate, Garden Row under the north wall, the Sun Gate. Lamps and windows light at dusk. People walk about and turn to you.
+- **Doors** open by walking up into them. Buildings with rooms (`solmere.HOUSES`): the Gilded Hearth inn (cellar with a dice
+  table, common room with a stage, guest floor with four walled alcoves, the Sun Suite with a bath), the Sunguard barracks
+  (mess hall, bunk room, commander's office), the Wayfarers' Lodge (hall, guildmaster's study), the Temple of Dawn, the
+  Menagerie, the League's Counting House, the alchemist, the smith, the emporium, the bakery, the Palace, the Sun Beacon and
+  ordinary homes. Stairs (E) go between floors. Rooms are furnished by recipe (`solmere.RECIPES`; `interior.gd` learned
+  `"row"` placement, `"gap"`, the `i_divider` wall and `k:<npc>` keepers).
+- **People** (`solmere.NPCS`, 19 named): Marigold and Bruno at the inn, Sergeant Maren, Commander Aldric and Recruit Tam,
+  Guildmaster Wren and Mirelle the clerk, Pia of the Menagerie, Priestess Seren, Merchant Prince Odo, Captain Hale, Nettle,
+  Fizz the juggler, Embersnap the alchemist, Varro the arena champion, Consul Aurelia, Old Rosa, Dart the courier, and a
+  Veiled Guest who only comes by night.
+- **Quests** (13, `solmere.QUESTS`): A Full Larder, Earn Your Stripes (the drill: hit a dummy, 12 seconds), The Lost Helm,
+  The Sunlit Charter, The Runaway, Best Hider in Solmere, The Sunfire Flask, The Beacon's Keeper, The Champion's Record,
+  A Letter by Night, The Late Shipment, A Verse for the Dead, and Champion of Solmere. They show in the journal (Tab).
+- **Factions** (3): the Sunguard (Maren), the Gilded League (Odo), the Dawn Choir (Seren). Each gives missions that are
+  done out in the realm, four ranks, and a lasting gift per rank (damage, prices, gold, less harm ...).
+- **The guild**: the realm already had five guilds and three underworld ones (`society.gd`). Solmere adds the
+  **Wayfarers' Lodge**: a job board of contracts with its own ranks, and an agent of each of the five guilds in its hall.
+- **Pets** (`pets.gd`, 14): bought at the Menagerie or won from quests. One walks with you; each has a gift that is always
+  on (damage, crits, experience, gold, less harm, a potion more, carry weight, light in the dark ...) and some do tricks in a
+  fight. They bond as you fight beside them. O, then "Pets ...", chooses who walks with you and gives treats.
+- **Pictures**: SightForge drew them on the PC (`world/gen_city_art.py`), the chosen ones were packed
+  (`world/city_pack.py`), and `tools/sightforge/city/cut_city.py` cuts them into `assets/city.png` + `city.json`
+  (107 pictures: buildings, street furniture, 20 people, 14 pets, ground, sunny floors).
+- **Film**: `run_film.ps1 -Mode city` photographs the ship there, the streets by day and night, the rooms, the menus
+  and a pet. The PC sync script copies only scripts: `assets/city.png` and `city.json` must be copied by hand as well.
+- **Not built**: a second inn, and people do not yet walk in and out of buildings.

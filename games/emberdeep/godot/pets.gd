@@ -108,6 +108,7 @@ func give(id: String, how := "") -> void:
 	_refresh()
 	if play != null:
 		play._banner(str(PETS[id][0]).to_upper(), how if how != "" else "a new pet: " + gift_words(id))
+		play.tutor.tip("pet")
 		play.save_game()
 
 

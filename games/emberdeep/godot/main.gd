@@ -1953,6 +1953,35 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
 		]
+	if a.size() > 2 and a[2] == "city":
+		# Claude, 2026-12-10: Solmere, the Sunlit City: the ship there, its streets by day and night, its rooms, people and pets
+		_film_list = [
+			["Gallowsport", 1.4, 0.45, Vector2.ZERO, "a pier's menu: the first line is the ship to Solmere", {"city": "sailmenu", "wait": 170}],
+			["Gallowsport", 2.0, 0.45, Vector2.ZERO, "the ship comes in: Solmere's quay", {"city": "arrive", "wait": 170}],
+			["Gallowsport", 1.0, 0.50, Vector2.ZERO, "the Grand Plaza from further up", {"city": "at", "to": [56.0, 52.4], "wait": 110}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the plaza: the fountain, the Lamplighter, the stalls", {"city": "at", "to": [58.0, 45.0], "wait": 110}],
+			["Gallowsport", 2.0, 0.90, Vector2.ZERO, "the plaza at night, lamps lit", {"city": "at", "to": [58.0, 45.0], "wait": 110}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Garden Row and the Sun Gate road", {"city": "at", "to": [22.0, 16.6], "wait": 110}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the palace court", {"city": "at", "to": [56.0, 24.0], "wait": 110}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the drill yard: hit a dummy, the count begins", {"city": "at", "to": [89.0, 46.2], "do": "drill", "wait": 150}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Gilded Hearth: the common room", {"city": "room", "room": ["inn", "hall"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "upstairs: the guest rooms", {"city": "room", "room": ["inn", "rooms"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the top floor: the Sun Suite", {"city": "room", "room": ["inn", "suite"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Marigold, the hostess: rooms, meals, a quest", {"city": "room", "room": ["inn", "hall"], "do": "talk:marigold", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Sunguard barracks: the mess hall", {"city": "room", "room": ["barracks", "mess"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the bunk room", {"city": "room", "room": ["barracks", "bunks"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Sergeant Maren: the Sunguard's missions and ranks", {"city": "room", "room": ["barracks", "mess"], "do": "talk:maren", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Wayfarers' Lodge", {"city": "room", "room": ["guild", "hall"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Lodge's job board", {"city": "room", "room": ["guild", "hall"], "do": "use:sol:board", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Menagerie: pets for sale", {"city": "room", "room": ["menagerie", "shop"], "do": "talk:pia", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "a pet at your heel in the street", {"city": "at", "to": [30.0, 68.4], "do": "pet", "walk": Vector2(1, 0), "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the pets' page", {"city": "at", "to": [30.0, 68.4], "do": "petmenu", "wait": 110}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Temple of Dawn", {"city": "room", "room": ["temple", "nave"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Palace of the Sun", {"city": "room", "room": ["palace", "hall"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Captain Hale: the ship home", {"city": "at", "to": [57.0, 76.0], "do": "use:sol:ship", "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the journal in Solmere", {"city": "at", "to": [57.0, 76.0], "do": "journal", "wait": 110}],
+			["Gallowsport", 1.4, 0.45, Vector2.ZERO, "and home again: set ashore at Gallowsport", {"city": "leave", "wait": 150}],
+		]
 	if a.size() > 2 and a[2] == "foes":
 		# Claude, 2026-12-10: the foes with a job of their own (critter.gd), each caught in its warning
 		_film_list = [
@@ -2071,7 +2100,7 @@ func _film_step(_delta: float) -> void:
 			play.sheet.srow = 0
 	elif s.size() > 5 and s[5].has("dragon"):
 		_film_dragon_setup(s[5], pos)
-	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun") or s[5].has("lord") or s[5].has("pit")):
+	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun") or s[5].has("lord") or s[5].has("pit") or s[5].has("city")):
 		_film_wait = int(s[5].get("wait", 400))
 	elif s.size() > 5 and s[5].has("forage"):         # Claude, 2026-12-10
 		_film_wait = int(s[5].get("wait", 60))
@@ -2337,6 +2366,8 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_dungeon(f)
 	if f.has("pit"):
 		return _film_pit(f)
+	if f.has("city"):                               # Claude, 2026-12-10
+		return _film_city(f)
 	if f.has("rift"):
 		return events.film_frame(f)
 	if f.has("lord"):
@@ -2511,6 +2542,8 @@ func _film_snap() -> void:
 		"story": {} if story == null or not story.active else {"ch": story.ch, "hud": story.hud_lines(), "foe": story._foe_out,
 			"foe_name": story.foe.display_name if story.foe != null and is_instance_valid(story.foe) else "",
 			"foe_hp": int(story.foe.hp_max) if story.foe != null and is_instance_valid(story.foe) else 0},
+		"solmere": {} if not _in_city else {"house": solmere.house if _room != null else "", "floor": solmere.floor_id if _room != null else "",
+			"people": city._walkers.size(), "doors": city.doors.size(), "pet": pets.out, "visits": solmere.visits},
 		"hint": _hint.text, "play": play.film_info(), "piers": _piers.size(), "menu": play._menu_title if play.menu_open() else "",
 		"dungeon": {} if _dun == null else {"name": _dun.place_name, "kind": _dun.kind, "level": _dun.level, "rooms": _dun.rooms.size(),
 			"size": [_dun.W, _dun.H], "foes": _dun.foes_left(), "lights": _dun.lights.size(), "chests": _dun.chests.size(),
@@ -2902,6 +2935,7 @@ func enter_city(from: String, quiet := false) -> void:
 		combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 1.2)
 		play._banner("SOLMERE", "the Sunlit City")
 		_say("The ship rounds the Beacon and the whole harbour opens, warm and gold. Welcome to Solmere.")
+		play.tutor.tip("solmere")
 		play.save_game()
 
 
@@ -3416,6 +3450,76 @@ func _film_pit(f: Dictionary) -> bool:
 					if is_instance_valid(e) and not e.dead:
 						combat.dot(e, 99999.0, Color(1.0, 0.6, 0.2))
 			return dn.pit_state == 2 and dn.pit_t < 5.2
+	return false
+
+
+## Claude, 2026-12-10: Solmere. Each shot puts the party where it should be (a street, a room) and does one thing there.
+func _film_city(f: Dictionary) -> bool:
+	_film_t += 1
+	var what := str(f["city"])
+	if _film_t < 20:
+		hero.set_move_input(Vector2.ZERO)
+		return false
+	if _film_t == 20:
+		match what:
+			"sailmenu":
+				if _in_city:
+					leave_city(hero.global_position, "Gallowsport")
+				play.sail_menu("Gallowsport")
+			"arrive":
+				if not _in_city:
+					enter_city("Gallowsport")
+			"leave":
+				if _in_city:
+					leave_city(_city_from[0], str(_city_from[1]))
+			_:
+				if not _in_city:
+					enter_city("Gallowsport", true)
+				if _in_city and f.has("to"):
+					hero.global_position = city.global_position + Vector2(float(f["to"][0]), float(f["to"][1])) * T
+				if _in_city and f.has("room"):
+					var hs := str(f["room"][0])
+					var door: Vector2 = city.global_position + city.arrive()
+					for d in city.doors:
+						if str(d[1]) == hs:
+							door = city.global_position + d[3]
+					hero.global_position = door + Vector2(0, 20)
+					city_enter(hs, door)
+					if str(f["room"][1]) != solmere.floor_id:
+						city_floor(hs, str(f["room"][1]))
+				if pip != null:
+					pip.global_position = hero.global_position + Vector2(-26, 14)
+				if ione != null:
+					ione.global_position = hero.global_position + Vector2(26, 14)
+				cam.position = hero.global_position
+				cam.reset_smoothing()
+		return false
+	if _film_t == 50 and f.has("do"):
+		var todo := str(f["do"])
+		if todo.begins_with("talk:"):
+			solmere.talk(todo.substr(5))
+		elif todo.begins_with("use:"):
+			if todo.substr(4) == "sol:ship":
+				solmere.sail_menu()
+			else:
+				solmere.room_use(todo.substr(4))
+		elif todo == "pet":
+			pets.give("emberfox", "film")
+			pets.give("moth", "film")
+			pets.send_out("emberfox")
+		elif todo == "petmenu":
+			pets.menu()
+		elif todo == "journal":
+			play.film("journal")
+		elif todo == "drill":
+			if not city._dummies.is_empty():
+				hero.global_position = city._dummies[0].global_position + Vector2(-30, 4)
+	if str(f.get("do", "")) == "drill" and _film_t > 60 and _film_t % 16 == 0:
+		hero.want_attack(Vector2(1, 0))
+	if f.has("walk") and _film_t > 60:
+		hero.set_move_input(f["walk"] * 0.7)
+	else:
+		hero.set_move_input(Vector2.ZERO)
 	return false
 
 
