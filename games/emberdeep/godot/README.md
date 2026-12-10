@@ -178,7 +178,35 @@ starts (no sound files, nothing to license) and plays them through a pool of ten
 | coin, pickup, potion, level, menu, warn | gold, loot and herbs, a real heal, a level, a menu opens, an elite winds up |
 
 `combat.sfx(name, pitch, db)` is the one call. **F2** turns sound off and on; the choice is kept in the save.
-There is no music yet. The sounds were checked by their numbers (length, loudness, pitch), not by ear.
+The sounds were checked by their numbers (length, loudness, pitch), not by ear.
+
+## Music (music.gd)
+
+Claude, 2026-12-10. Five loops, made in code the same way as the sounds (no files, nothing to license), each
+written as a short list of notes and built once on a worker thread the first time it is wanted (about a third
+of a second each on the test machine):
+
+| Loop | When | What it is |
+|---|---|---|
+| day | the open land by day | a slow pad (Dm Dm F C) and a harp, 66 beats a minute, 14.5 s |
+| night | the open land by night | a low D and A drone and a far bell, 19 s |
+| town | in or beside a town, castle or port, and under any roof | a lute in three-time (F C Dm Bb) with a small tune, 15 s |
+| dungeon | down any dungeon, crypt, cave or the Pit | a drone with an E flat that should not be there, drips, a far thud, 16 s |
+| battle | two foes on you, or one boss or chief, within 520 px | a drum on every beat, a running bass, stabs (Dm F Bb C A), 132 beats a minute, 7 s |
+
+One loop fades into the next over two seconds; the battle loop holds five seconds after the last foe lets go, so
+it does not flicker. **F5** turns the music off and on (kept in the save as "music"); **F2** still silences
+everything. Nothing is built or played while a film is shot, except `film music` (four shots: town, day, night,
+battle; the loop's name and loudness are written top left).
+
+Checked: a headless test (every loop's length, loudness, that it is not clipped and that its loop point is no
+bigger a step than any inside it; the mood picker for day, night, town, dungeon, one foe, two foes, a boss, a far
+boss, the hero down, the hold after a fight; both off switches; the loop built off the main thread, the fade up,
+the cross-fade, the fade out), and the notes of each loop read back from the rendered wave (the battle loop bar
+by bar) match what was written.
+Not checked: **nobody has heard it.** It was made and checked by numbers only, so whether it is pleasant, and
+whether -17 dB sits right under the sounds, is for a listener to say. There is no music switch on the touch
+controls yet (a phone has no F5).
 
 ## Ember casks (2026-12-10): `hazard.gd`
 

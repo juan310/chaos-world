@@ -209,6 +209,7 @@ var events                        # Claude, 2026-12-07: world events (events.gd)
 var roamer                             # Claude, 2026-12-10: the lord that walks the land (roamer.gd)
 var hunt                               # Claude, 2026-12-10: hunts by tracks (hunt.gd)
 var siege                              # Claude, 2026-12-10: night sieges (siege.gd)
+var music                              # Claude, 2026-12-10: the music (music.gd); F5 turns it off and on
 var walls                         # Claude, 2026-12-07: the castle and city walls (walls.gd)
 var society                       # Claude, 2026-12-07: ranks, lords, guilds, companions, inns (society.gd)
 var people                        # Claude, 2026-12-07: the towns' people and soldiers (people.gd)
@@ -305,6 +306,9 @@ func _ready() -> void:
 	siege = load("res://siege.gd").new()            # Claude, 2026-12-10: night sieges
 	add_child(siege)
 	siege.setup(self)
+	music = load("res://music.gd").new()            # Claude, 2026-12-10: five loops made here, none while filming
+	add_child(music)
+	music.setup(self)
 	touch = Touch.new()
 	add_child(touch)
 	touch.setup(self)
@@ -1848,6 +1852,14 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the beast asleep at the trail's end", {"hunt": "beast", "wait": 70}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the ambush", {"hunt": "ambush", "wait": 200}],
 		]
+	if a.size() > 2 and a[2] == "music":
+		# Claude, 2026-12-10: the music (music.gd): each loop where it belongs; its name and loudness are written top left
+		_film_list = [
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "in a town: the town loop", {"music": "town", "wait": 240}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "out on the land by day: the day loop", {"music": "day", "away": 70, "wait": 240}],
+			["Wick's End", 1.6, 0.95, Vector2.ZERO, "the same land by night: the night loop", {"music": "night", "away": 70, "wait": 240}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "three foes on you: the battle loop", {"music": "battle", "away": 70, "foes": 3, "wait": 240}],
+		]
 	if a.size() > 2 and a[2] == "siege":
 		# Claude, 2026-12-10: night sieges (siege.gd): the bells, a wave, the captain
 		_film_list = [
@@ -2004,6 +2016,24 @@ func _film_step(_delta: float) -> void:
 		combat.hp_max = 2000.0
 		combat.hp = 2000.0
 		hunt.film(str(s[5]["hunt"]))
+	elif s.size() > 5 and s[5].has("music"):          # Claude, 2026-12-10
+		_film_wait = int(s[5].get("wait", 240))
+		combat.hp_max = 2000.0
+		combat.hp = 2000.0
+		music.film_on = true
+		if int(s[5].get("away", 0)) > 0:               # out past the town's edge
+			var wt: Vector2i = world._free_tile(Vector2i(int(pos.x / T), int(pos.y / T)) + Vector2i(int(s[5]["away"]), 0))
+			if wt.x >= 0:
+				hero.global_position = (Vector2(wt) + Vector2(0.5, 0.5)) * T
+				pip.global_position = hero.global_position + Vector2(-30, 30)
+				ione.global_position = hero.global_position + Vector2(30, 30)
+				cam.reset_smoothing()
+		for k in int(s[5].get("foes", 0)):
+			var fe = _spawn_enemy("rat", hero.global_position + Vector2(110 + 40 * k, -30 + 30 * k), 3)
+			if fe != null:
+				_film_pack.append(fe)
+				if fe.has_method("engage"):
+					fe.engage()
 	elif s.size() > 5 and s[5].has("siege"):          # Claude, 2026-12-10
 		_film_wait = int(s[5].get("wait", 110))
 		combat.hp_max = 2000.0
@@ -2236,7 +2266,7 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_lord(f)
 	if f.has("hunt"):                               # Claude, 2026-12-10
 		return hunt.film_frame(str(f["hunt"]))
-	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui") or f.has("forage") or f.has("weather") or f.has("roamer") or f.has("siege") or f.has("fish"):
+	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui") or f.has("forage") or f.has("weather") or f.has("roamer") or f.has("siege") or f.has("fish") or f.has("music"):
 		hero.set_move_input(Vector2.ZERO)
 		return false
 	if f.has("base"):                               # Claude, 2026-12-07: the land, once the houses around have streamed in

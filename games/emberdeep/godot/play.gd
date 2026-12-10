@@ -62,6 +62,7 @@ var pit_rank := 0
 var lords_felled := 0               # Claude, 2026-12-10: lords that walked the land, felled (roamer.gd)
 var hunts := 0                      # Claude, 2026-12-10: beasts tracked and felled (hunt.gd)
 var sieges := 0                     # Claude, 2026-12-10: night sieges broken (siege.gd)
+var music_on := true                # Claude, 2026-12-10: the music (music.gd); F5
 var lord_day := -1                 # the day the last one set out: one a day
 var pit_wager := {}                # {stake, wave, pay}: lost if you climb out or fall before the wave
 var lords := {}                    # Claude, 2026-12-10: region -> true, the lords of the lands you have slain
@@ -921,7 +922,7 @@ func save_game(force := false) -> void:
 		"society": main.society.save_state() if main.society != null else {},
 		"story": main.story.save_state() if main.story != null else {},
 		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "roamed": lords_felled, "hunts": hunts, "sieges": sieges, "gems": gems.save_state(), "fish": fish.save_state(), "roamday": lord_day, "order": combat.party_order, "forage": forage.save_state(),
-		"sound": combat.snd.on}
+		"sound": combat.snd.on, "music": music_on}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -1001,6 +1002,7 @@ func load_game(force := false) -> bool:
 	forage.load_state(d.get("forage"))
 	fish.load_state(d.get("fish"))                 # Claude, 2026-12-10
 	combat.snd.on = bool(d.get("sound", true))
+	music_on = bool(d.get("music", true))
 	calling.load_state(d.get("calling"))            # Claude, 2026-12-10: a save from before the callings is asked to choose
 	main._dragon_done = str(d.get("dragon", ""))
 	_dragon_paid = main._dragon_done != ""
@@ -1187,6 +1189,11 @@ func handle_input(e: InputEvent) -> bool:
 			combat.snd.on = not combat.snd.on
 			_say("Sound on." if combat.snd.on else "Sound off.")
 			combat.sfx("coin")
+			save_game()
+			return true
+		if e.keycode == KEY_F5:                      # Claude, 2026-12-10: music off and on (music.gd)
+			music_on = not music_on
+			_say(("Music on." if combat.snd.on else "Music on - but all sound is off (F2).") if music_on else "Music off.")
 			save_game()
 			return true
 		if e.keycode == KEY_Y:                       # Claude, 2026-12-10: make camp (forage.gd)

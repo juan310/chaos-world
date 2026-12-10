@@ -3,7 +3,7 @@ extends Node
 ## Each sound is built once at start (a short 16-bit mono wave) and played through a small pool of players, so
 ## several can ring at once. combat.gd asks for them by name (combat.snd); F2 turns sound off and on (play.gd).
 ##   swing, hit, crit, hurt, kill, coin, pickup, level, cast, boom, parry, dash, potion, menu, gong, warn
-## There is no music yet.
+## The music is made the same way, in music.gd.
 
 const RATE := 22050
 const POOL := 10

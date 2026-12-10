@@ -50,7 +50,7 @@ const HELP := [
 		["T", "travel to any beacon you have lit - and down into the Ember Pit: waves of foes for gold and gear"],
 		["Y", "make camp outdoors: brew potions, hone the blade, cook a stew, draw a ward - and the anvil: temper and reforge your gear with ore"],
 		["M   L   + / -", "the big map, your lantern on or off, zoom"],
-		["F2", "sound off and on"],
+		["F2   F5", "all sound off and on, the music alone off and on"],
 		["A lord walks the land", "once a day, in the wild: follow the line under the clock, fell it for a hoard"],
 		["Fishing", "make camp (Y) by water and cast a line: strike with J when the float plunges"],
 		["Gems", "elites and bosses carry them: set them in your gear's sockets at camp's anvil (Y), fuse three into one"],
