@@ -52,6 +52,8 @@ const HELP := [
 		["M   L   + / -", "the big map, your lantern on or off, zoom"],
 		["F2", "sound off and on"],
 		["A lord walks the land", "once a day, in the wild: follow the line under the clock, fell it for a hoard"],
+		["Tracks", "in the wild: step on the sign, follow the prints, strike the sleeping beast first for an ambush"],
+		["Sieges", "in a town by night the bells may ring: break three waves with the watch and the town pays"],
 		["The sky", "rain and fog shorten how far foes see; ash feeds your Ember; in a storm, lightning falls where a circle shows"],
 		["Esc", "save and leave. The game also saves by itself, often."],
 	]],

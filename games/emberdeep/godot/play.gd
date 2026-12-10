@@ -60,6 +60,8 @@ var pit_best := 0                  # Claude, 2026-12-10: the furthest wave beate
 const PIT_RANKS := [[5, "Ember Initiate", 2], [10, "Pit Fighter", 3], [15, "Ashen Champion", 3], [20, "Pit Lord", 4], [30, "Legend of the Pit", 4]]
 var pit_rank := 0
 var lords_felled := 0               # Claude, 2026-12-10: lords that walked the land, felled (roamer.gd)
+var hunts := 0                      # Claude, 2026-12-10: beasts tracked and felled (hunt.gd)
+var sieges := 0                     # Claude, 2026-12-10: night sieges broken (siege.gd)
 var lord_day := -1                 # the day the last one set out: one a day
 var pit_wager := {}                # {stake, wave, pay}: lost if you climb out or fall before the wave
 var lords := {}                    # Claude, 2026-12-10: region -> true, the lords of the lands you have slain
@@ -909,7 +911,7 @@ func save_game(force := false) -> void:
 		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
 		"society": main.society.save_state() if main.society != null else {},
 		"story": main.story.save_state() if main.story != null else {},
-		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "roamed": lords_felled, "roamday": lord_day, "order": combat.party_order, "forage": forage.save_state(),
+		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "roamed": lords_felled, "hunts": hunts, "sieges": sieges, "roamday": lord_day, "order": combat.party_order, "forage": forage.save_state(),
 		"sound": combat.snd.on}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
@@ -981,6 +983,8 @@ func load_game(force := false) -> bool:
 	pit_best = int(d.get("pit", 0))
 	pit_rank = int(d.get("pitrank", 0))
 	lords_felled = int(d.get("roamed", 0))
+	hunts = int(d.get("hunts", 0))
+	sieges = int(d.get("sieges", 0))
 	lord_day = int(d.get("roamday", -1))
 	if str(d.get("order", "free")) in combat.ORDERS:
 		combat.party_order = str(d.get("order", "free"))
@@ -1415,6 +1419,9 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	lines.append(["   dungeons cleared   %d / %d   (and %d chests found below)" % [cleared.size(), totals["dungeon"], dun_open.size()],
 		Color(1.0, 0.95, 0.85)])
 	lines.append(["   Gloam rifts sealed %d   (they open on dark nights)" % rifts, Color(1.0, 0.95, 0.85)])
+	var hr: String = main.hunt.rank() if main.get("hunt") != null else ""         # Claude, 2026-12-10
+	lines.append(["   beasts hunted      %d%s   (tracks turn up in the wild)" % [hunts, ("   -   " + hr) if hr != "" else ""], Color(1.0, 0.95, 0.85)])
+	lines.append(["   sieges broken      %d   (the bells ring when you are in a town by night)" % sieges, Color(1.0, 0.95, 0.85)])
 	lines.append(["   dragons            %d / 8" % dragons, Color(1.0, 0.95, 0.85)])
 	lines.append(["   lords of the lands %d / 10" % lords.size(), Color(1.0, 0.95, 0.85)])
 	var dread_done := 0                              # Claude, 2026-12-07

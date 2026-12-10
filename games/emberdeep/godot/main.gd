@@ -207,6 +207,8 @@ var _dun = null                   # Claude, 2026-12-07: the dungeon the party is
 var base                          # Claude, 2026-12-07: your land (base.gd)
 var events                        # Claude, 2026-12-07: world events (events.gd)
 var roamer                             # Claude, 2026-12-10: the lord that walks the land (roamer.gd)
+var hunt                               # Claude, 2026-12-10: hunts by tracks (hunt.gd)
+var siege                              # Claude, 2026-12-10: night sieges (siege.gd)
 var walls                         # Claude, 2026-12-07: the castle and city walls (walls.gd)
 var society                       # Claude, 2026-12-07: ranks, lords, guilds, companions, inns (society.gd)
 var people                        # Claude, 2026-12-07: the towns' people and soldiers (people.gd)
@@ -297,6 +299,12 @@ func _ready() -> void:
 	roamer = load("res://roamer.gd").new()          # Claude, 2026-12-10: a lord walks the land
 	add_child(roamer)
 	roamer.setup(self)
+	hunt = load("res://hunt.gd").new()              # Claude, 2026-12-10: hunts by tracks
+	add_child(hunt)
+	hunt.setup(self)
+	siege = load("res://siege.gd").new()            # Claude, 2026-12-10: night sieges
+	add_child(siege)
+	siege.setup(self)
 	touch = Touch.new()
 	add_child(touch)
 	touch.setup(self)
@@ -1822,6 +1830,21 @@ func _film_setup() -> void:
 			["Briarhome", 1.6, 0.45, Vector2.ZERO, "the lord in the flesh", {"roamer": "near", "wait": 150}],
 			["Briarhome", 1.6, 0.45, Vector2.ZERO, "it fights", {"roamer": "near", "wait": 330}],
 		]
+	if a.size() > 2 and a[2] == "hunt":
+		# Claude, 2026-12-10: hunts by tracks (hunt.gd): the first sign, the trail, the beast asleep, the ambush
+		_film_list = [
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "tracks: the sign and the line under the clock", {"hunt": "sign", "wait": 110}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the trail of prints to the next sign", {"hunt": "trail", "wait": 110}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the beast asleep at the trail's end", {"hunt": "beast", "wait": 70}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the ambush", {"hunt": "ambush", "wait": 200}],
+		]
+	if a.size() > 2 and a[2] == "siege":
+		# Claude, 2026-12-10: night sieges (siege.gd): the bells, a wave, the captain
+		_film_list = [
+			["Briarhome", 1.6, 0.45, Vector2.ZERO, "the bells ring", {"siege": "bells", "wait": 110}],
+			["Briarhome", 1.6, 0.45, Vector2.ZERO, "a wave in the streets", {"siege": "wave", "wait": 260}],
+			["Briarhome", 1.6, 0.45, Vector2.ZERO, "the last wave and its captain", {"siege": "captain", "wait": 260}],
+		]
 	if a.size() > 2 and a[2] == "weather":
 		# Claude, 2026-12-10: the sky (weather.gd): rain, ashfall, fog, a storm and its lightning
 		_film_list = [
@@ -1963,6 +1986,16 @@ func _film_step(_delta: float) -> void:
 	elif s.size() > 5 and s[5].has("forage"):         # Claude, 2026-12-10
 		_film_wait = int(s[5].get("wait", 60))
 		play.forage.film(str(s[5]["forage"]))
+	elif s.size() > 5 and s[5].has("hunt"):           # Claude, 2026-12-10
+		_film_wait = int(s[5].get("wait", 110))
+		combat.hp_max = 2000.0
+		combat.hp = 2000.0
+		hunt.film(str(s[5]["hunt"]))
+	elif s.size() > 5 and s[5].has("siege"):          # Claude, 2026-12-10
+		_film_wait = int(s[5].get("wait", 110))
+		combat.hp_max = 2000.0
+		combat.hp = 2000.0
+		siege.film(str(s[5]["siege"]))
 	elif s.size() > 5 and s[5].has("roamer"):         # Claude, 2026-12-10
 		_film_wait = int(s[5].get("wait", 110))
 		combat.hp_max = 2000.0
@@ -2188,7 +2221,9 @@ func _film_fight(f: Dictionary) -> bool:
 		return events.film_frame(f)
 	if f.has("lord"):
 		return _film_lord(f)
-	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui") or f.has("forage") or f.has("weather") or f.has("roamer"):
+	if f.has("hunt"):                               # Claude, 2026-12-10
+		return hunt.film_frame(str(f["hunt"]))
+	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui") or f.has("forage") or f.has("weather") or f.has("roamer") or f.has("siege"):
 		hero.set_move_input(Vector2.ZERO)
 		return false
 	if f.has("base"):                               # Claude, 2026-12-07: the land, once the houses around have streamed in
