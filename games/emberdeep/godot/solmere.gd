@@ -157,37 +157,37 @@ const DRILL_SEC := 12.0
 ## the buildings one can go into and their floors. room: the kind the room is furnished as; cols x rows in tiles
 const HOUSES := {
 	"inn": {"name": "the Gilded Hearth", "first": "hall", "floors": {
-		"cellar": {"name": "the cellar of the Gilded Hearth", "w": 16, "d": 7, "floor": "f_flagstone", "wall": "w_stone", "nodoor": true},
-		"hall": {"name": "the Gilded Hearth", "w": 24, "d": 10, "floor": "f_planks", "wall": "w_plaster"},
-		"rooms": {"name": "the guest rooms", "w": 22, "d": 8, "floor": "f_planks", "wall": "w_plaster", "nodoor": true},
-		"suite": {"name": "the Sun Suite", "w": 14, "d": 7, "floor": "f_carpet", "wall": "w_plaster", "nodoor": true}}},
+		"cellar": {"name": "the cellar of the Gilded Hearth", "w": 14, "d": 6, "floor": "f_sunstone", "wall": "w_sunstone", "nodoor": true},
+		"hall": {"name": "the Gilded Hearth", "w": 20, "d": 8, "floor": "f_sunplanks", "wall": "w_plaster"},
+		"rooms": {"name": "the guest rooms", "w": 22, "d": 6, "floor": "f_sunplanks", "wall": "w_plaster", "nodoor": true},
+		"suite": {"name": "the Sun Suite", "w": 13, "d": 6, "floor": "f_carpet", "wall": "w_plaster", "nodoor": true}}},
 	"barracks": {"name": "the Sunguard barracks", "first": "mess", "floors": {
-		"mess": {"name": "the barracks' mess hall", "w": 24, "d": 9, "floor": "f_flagstone", "wall": "w_stone"},
-		"bunks": {"name": "the bunk room", "w": 22, "d": 8, "floor": "f_planks", "wall": "w_stone", "nodoor": true},
-		"office": {"name": "the commander's office", "w": 14, "d": 7, "floor": "f_carpet", "wall": "w_stone", "nodoor": true}}},
+		"mess": {"name": "the barracks' mess hall", "w": 20, "d": 8, "floor": "f_sunstone", "wall": "w_sunstone"},
+		"bunks": {"name": "the bunk room", "w": 19, "d": 6, "floor": "f_sunplanks", "wall": "w_sunstone", "nodoor": true},
+		"office": {"name": "the commander's office", "w": 13, "d": 6, "floor": "f_carpet", "wall": "w_sunstone", "nodoor": true}}},
 	"guild": {"name": "the Wayfarers' Lodge", "first": "hall", "floors": {
-		"hall": {"name": "the Wayfarers' Lodge", "w": 24, "d": 10, "floor": "f_marble", "wall": "w_plaster"},
-		"study": {"name": "the guildmaster's study", "w": 16, "d": 7, "floor": "f_carpet", "wall": "w_plaster", "nodoor": true}}},
+		"hall": {"name": "the Wayfarers' Lodge", "w": 20, "d": 8, "floor": "f_marble", "wall": "w_plaster"},
+		"study": {"name": "the guildmaster's study", "w": 14, "d": 6, "floor": "f_carpet", "wall": "w_plaster", "nodoor": true}}},
 	"temple": {"name": "the Temple of Dawn", "first": "nave", "floors": {
-		"nave": {"name": "the Temple of Dawn", "w": 19, "d": 11, "floor": "f_marble", "wall": "w_plaster"}}},
+		"nave": {"name": "the Temple of Dawn", "w": 17, "d": 10, "floor": "f_marble", "wall": "w_plaster"}}},
 	"menagerie": {"name": "the Menagerie", "first": "shop", "floors": {
-		"shop": {"name": "the Menagerie", "w": 15, "d": 8, "floor": "f_planks", "wall": "w_timber"}}},
+		"shop": {"name": "the Menagerie", "w": 14, "d": 6, "floor": "f_sunplanks", "wall": "w_timber"}}},
 	"league": {"name": "the League's Counting House", "first": "floor", "floors": {
-		"floor": {"name": "the Counting House", "w": 17, "d": 8, "floor": "f_marble", "wall": "w_plaster"}}},
+		"floor": {"name": "the Counting House", "w": 15, "d": 6, "floor": "f_marble", "wall": "w_plaster"}}},
 	"alchemist": {"name": "Embersnap's workshop", "first": "shop", "floors": {
-		"shop": {"name": "Embersnap's workshop", "w": 13, "d": 7, "floor": "f_flagstone", "wall": "w_stone"}}},
+		"shop": {"name": "Embersnap's workshop", "w": 12, "d": 6, "floor": "f_sunstone", "wall": "w_sunstone"}}},
 	"smith": {"name": "the Golden Anvil", "first": "shop", "floors": {
-		"shop": {"name": "the Golden Anvil", "w": 15, "d": 7, "floor": "f_flagstone", "wall": "w_stone"}}},
+		"shop": {"name": "the Golden Anvil", "w": 13, "d": 6, "floor": "f_sunstone", "wall": "w_sunstone"}}},
 	"market": {"name": "the Sunway Emporium", "first": "shop", "floors": {
-		"shop": {"name": "the Sunway Emporium", "w": 15, "d": 7, "floor": "f_planks", "wall": "w_plaster"}}},
+		"shop": {"name": "the Sunway Emporium", "w": 13, "d": 6, "floor": "f_sunplanks", "wall": "w_plaster"}}},
 	"bakery": {"name": "the Honeycrust bakery", "first": "shop", "floors": {
-		"shop": {"name": "the Honeycrust bakery", "w": 13, "d": 7, "floor": "f_planks", "wall": "w_plaster"}}},
+		"shop": {"name": "the Honeycrust bakery", "w": 12, "d": 6, "floor": "f_sunplanks", "wall": "w_plaster"}}},
 	"palace": {"name": "the Palace of the Sun", "first": "hall", "floors": {
-		"hall": {"name": "the Palace of the Sun", "w": 25, "d": 11, "floor": "f_marble", "wall": "w_plaster"}}},
+		"hall": {"name": "the Palace of the Sun", "w": 21, "d": 9, "floor": "f_marble", "wall": "w_plaster"}}},
 	"beacon": {"name": "the Sun Beacon", "first": "top", "floors": {
-		"top": {"name": "the Sun Beacon", "w": 9, "d": 7, "floor": "f_flagstone", "wall": "w_stone"}}},
+		"top": {"name": "the Sun Beacon", "w": 9, "d": 6, "floor": "f_sunstone", "wall": "w_sunstone"}}},
 	"house": {"name": "a Solmere home", "first": "room", "floors": {
-		"room": {"name": "a Solmere home", "w": 13, "d": 7, "floor": "f_planks", "wall": "w_plaster"}}},
+		"room": {"name": "a Solmere home", "w": 11, "d": 6, "floor": "f_sunplanks", "wall": "w_plaster"}}},
 }
 ## what stands in each room: [picture, where, use, light]   (a "k:<npc>" stands by the station whose use is given as "where")
 const RECIPES := {
@@ -199,11 +199,16 @@ const RECIPES := {
 		["i_rug", "rug", "", ""], ["i_roundtable", "center", "", "candle"], ["i_stool", "around", "", ""], ["i_stool", "around", "", ""],
 		["i_roundtable", "center", "", "candle"], ["i_stool", "around", "", ""], ["i_stool", "around", "", ""], ["i_roundtable", "center", "", ""],
 		["i_stool", "around", "", ""], ["i_longtable", "center", "", "candle"], ["i_bench", "side", "", ""], ["i_shelf", "back", "", ""],
-		["i_plant", "corner", "", ""], ["i_candles", "side", "", "candle"], ["i_candles", "side", "", "candle"], ["i_barrel", "corner", "", ""]],
-	"inn/rooms": [["i_stairs", "corner", "stairs:hall", ""], ["i_stairs", "corner", "stairs:suite", ""], ["i_bed", "back", "sol:bed", ""], ["i_bed", "back", "sol:bed", ""],
-		["i_bed", "back", "sol:bed", ""], ["i_bed", "back", "sol:bed", ""], ["i_cupboard", "back", "", ""], ["i_rug", "rug", "", ""], ["i_table", "center", "", "candle"],
-		["i_chair", "around", "", ""], ["i_chair", "around", "", ""], ["i_chest", "side", "chest", ""], ["i_plant", "corner", "", ""],
-		["i_candles", "side", "", "candle"], ["i_candles", "side", "", "candle"], ["i_bookcase", "back", "", ""]],
+		["i_plant", "corner", "", ""], ["i_candles", "side", "", "candle"], ["i_candles", "side", "", "candle"], ["i_barrel", "corner", "", ""],
+		["i_roundtable", "center", "", "candle"], ["i_stool", "around", "", ""], ["i_stool", "around", "", ""], ["i_table", "center", "", ""],
+		["i_chair", "around", "", ""], ["i_chair", "around", "", ""], ["i_plant", "side", "", ""], ["i_bench", "side", "", ""]],
+	"inn/rooms": [["i_stairs", "corner", "stairs:hall", ""], ["i_stairs", "corner", "stairs:suite", ""],
+		["i_divider", "row", "", ""], ["i_bed", "row", "sol:bed", ""], ["gap", "row", "", ""],
+		["i_divider", "row", "", ""], ["i_bed", "row", "sol:bed", ""], ["gap", "row", "", ""],
+		["i_divider", "row", "", ""], ["i_bed", "row", "sol:bed", ""], ["gap", "row", "", ""],
+		["i_divider", "row", "", ""], ["i_bed", "row", "sol:bed", ""], ["gap", "row", "", ""], ["i_divider", "row", "", ""],
+		["i_rug", "rug", "", ""], ["i_chest", "side", "chest", ""], ["i_plant", "side", "", ""], ["i_plant", "side", "", ""],
+		["i_candles", "side", "", "candle"], ["i_candles", "side", "", "candle"], ["i_bench", "side", "", ""]],
 	"inn/suite": [["i_stairs", "corner", "stairs:rooms", ""], ["i_finebed", "back", "sol:finebed", ""], ["i_bath", "corner", "sol:bath", ""], ["i_hearth", "back", "warm", "hearth"],
 		["i_rug", "rug", "", ""], ["i_table", "center", "", "candle"], ["i_chair", "around", "", ""], ["i_bookcase", "back", "", ""],
 		["i_telescope", "side", "sol:balcony", ""], ["i_plant", "corner", "", ""], ["i_candles", "side", "", "candle"], ["i_chest", "side", "chest", ""]],

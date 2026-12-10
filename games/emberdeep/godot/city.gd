@@ -38,12 +38,17 @@ const BUILDINGS := [
 	["c_arena", 80.0, 66.0, "", "The Arena"],
 	["c_house_b", 100.0, 66.0, "house", ""],
 	["c_beacon", 104.5, 75.0, "beacon", "The Sun Beacon"],
+	# Garden Row, under the north wall: the white houses
+	["c_house_d", 7.0, 14.0, "house", ""], ["c_house_a", 13.2, 14.0, "house", ""], ["c_house_e", 27.5, 14.0, "house", ""],
+	["c_house_b", 34.2, 14.0, "house", ""], ["c_house_f", 40.0, 14.0, "house", ""],
+	["c_house_a", 72.5, 14.0, "house", ""], ["c_house_d", 79.0, 14.0, "house", ""], ["c_house_c", 85.5, 14.0, "house", ""],
+	["c_house_e", 92.5, 14.0, "house", ""], ["c_house_b", 99.2, 14.0, "house", ""], ["c_house_f", 105.2, 14.0, "house", ""],
 ]
 ## street furniture: [picture, x, y (tiles, of its feet), kind]   kind: big / prop / tree / post / flat
 const PROPS := [
 	["c_fountain", 55.5, 48.6, "big"], ["c_statue", 55.5, 40.6, "big"], ["c_board", 64.5, 39.4, "prop"],
 	["c_stall_a", 46.5, 54.6, "big"], ["c_stall_b", 64.5, 54.6, "big"], ["c_stall_c", 47.0, 39.6, "big"],
-	["c_cafe", 45.5, 45.0, "prop"], ["c_cafe", 45.5, 48.4, "prop"], ["c_bench", 51.0, 44.0, "prop"], ["c_bench", 60.0, 44.0, "prop"],
+	["c_cafe", 45.5, 45.0, "prop"], ["c_cafe_b", 45.5, 48.4, "prop"], ["c_bench", 51.0, 44.0, "prop"], ["c_bench", 60.0, 44.0, "prop"],
 	["c_bench", 51.0, 52.6, "prop"], ["c_bench", 60.0, 52.6, "prop"], ["c_planter", 43.6, 37.9, "prop"], ["c_planter", 67.4, 37.9, "prop"],
 	["c_planter", 43.6, 55.9, "prop"], ["c_planter", 67.4, 55.9, "prop"], ["c_tree_blossom", 66.0, 46.0, "tree"], ["c_tree_blossom", 45.0, 42.0, "tree"],
 	# the avenue: lamps and banners, the palace court
@@ -51,39 +56,43 @@ const PROPS := [
 	["c_lamp", 52.4, 70.4, "post"], ["c_lamp", 58.6, 70.4, "post"], ["c_banner", 52.4, 58.0, "post"], ["c_banner", 58.6, 58.0, "post"],
 	["c_banner", 50.0, 22.0, "post"], ["c_banner", 62.0, 22.0, "post"], ["c_lamp", 47.0, 28.6, "post"], ["c_lamp", 65.0, 28.6, "post"],
 	["c_tree_cypress", 45.5, 21.0, "tree"], ["c_tree_cypress", 66.5, 21.0, "tree"], ["c_planter", 52.6, 26.0, "prop"], ["c_planter", 59.4, 26.0, "prop"],
-	# the palace gardens
-	["c_hedge", 24.0, 12.0, "prop"], ["c_hedge", 27.0, 12.0, "prop"], ["c_hedge", 30.0, 12.0, "prop"], ["c_hedge", 36.0, 12.0, "prop"],
-	["c_hedge", 39.0, 12.0, "prop"], ["c_flowerbed", 27.0, 15.0, "flat"], ["c_flowerbed", 33.0, 17.0, "flat"], ["c_flowerbed", 38.0, 15.0, "flat"],
-	["c_tree_blossom", 22.0, 17.0, "tree"], ["c_tree_cypress", 33.0, 10.0, "tree"], ["c_tree_orange", 41.0, 18.0, "tree"], ["c_bench", 30.0, 19.6, "prop"],
-	["c_hedge", 73.0, 12.0, "prop"], ["c_hedge", 76.0, 12.0, "prop"], ["c_hedge", 82.0, 12.0, "prop"], ["c_hedge", 85.0, 12.0, "prop"],
-	["c_hedge", 88.0, 12.0, "prop"], ["c_flowerbed", 76.0, 16.0, "flat"], ["c_flowerbed", 82.0, 18.0, "flat"], ["c_flowerbed", 87.0, 15.0, "flat"],
-	["c_tree_blossom", 91.0, 18.0, "tree"], ["c_tree_cypress", 79.0, 10.0, "tree"], ["c_tree_orange", 71.0, 18.0, "tree"], ["c_bench", 80.0, 20.6, "prop"],
-	["c_tree_cypress", 12.0, 9.0, "tree"], ["c_tree_orange", 8.0, 15.0, "tree"], ["c_tree_blossom", 100.0, 10.0, "tree"], ["c_tree_orange", 105.0, 17.0, "tree"],
+	# the palace gardens, between Garden Row and the backs of High Street
+	["c_hedge", 6.0, 18.6, "prop"], ["c_hedge", 13.0, 18.6, "prop"], ["c_hedge", 33.0, 18.4, "prop"], ["c_hedge", 38.5, 18.4, "prop"],
+	["c_flowerbed", 9.5, 17.6, "flat"], ["c_flowerbed", 29.5, 17.4, "flat"], ["c_flowerbed", 36.0, 20.6, "flat"],
+	["c_tree_blossom", 15.5, 21.0, "tree"], ["c_tree_orange", 41.5, 22.0, "tree"], ["c_tree_cypress", 24.0, 18.0, "tree"],
+	["c_tree_orange", 4.0, 20.0, "tree"], ["c_bench", 33.0, 21.0, "prop"], ["c_lamp", 23.4, 16.2, "post"], ["c_lamp", 16.6, 16.2, "post"],
+	["c_lamp", 31.0, 16.2, "post"], ["c_lamp", 9.8, 16.2, "post"], ["c_tree_pot", 3.6, 14.4, "prop"], ["c_tree_pot", 37.2, 14.4, "prop"],
+	["c_hedge", 73.5, 18.6, "prop"], ["c_hedge", 85.0, 18.6, "prop"], ["c_hedge", 97.0, 18.6, "prop"], ["c_hedge", 106.5, 19.0, "prop"],
+	["c_flowerbed", 84.6, 21.4, "flat"], ["c_flowerbed", 97.0, 21.6, "flat"], ["c_flowerbed", 71.5, 21.4, "flat"],
+	["c_tree_blossom", 84.5, 25.5, "tree"], ["c_tree_orange", 96.8, 25.5, "tree"], ["c_tree_cypress", 108.0, 24.0, "tree"],
+	["c_tree_blossom", 108.0, 17.5, "tree"], ["c_bench", 91.0, 17.2, "prop"], ["c_lamp", 76.0, 16.2, "post"], ["c_lamp", 89.0, 16.2, "post"],
+	["c_lamp", 102.2, 16.2, "post"], ["c_tree_pot", 69.4, 13.6, "prop"], ["c_tree_pot", 95.8, 14.4, "prop"],
+	["c_arch", 17.5, 36.4, "arch"], ["c_arch", 94.5, 56.4, "arch"],
 	# High Street
 	["c_lamp", 15.0, 33.6, "post"], ["c_lamp", 32.0, 33.6, "post"], ["c_lamp", 72.0, 33.6, "post"], ["c_lamp", 85.0, 33.6, "post"],
 	["c_lamp", 97.0, 33.6, "post"], ["c_tree_orange", 17.5, 29.6, "tree"], ["c_tree_orange", 44.0, 29.4, "tree"], ["c_tree_orange", 69.0, 29.4, "tree"],
-	["c_tree_cypress", 72.0, 29.6, "tree"], ["c_tree_cypress", 84.0, 29.6, "tree"], ["c_planter", 21.0, 30.6, "prop"], ["c_planter", 31.0, 30.6, "prop"],
+	["c_tree_cypress", 72.0, 29.6, "tree"], ["c_tree_cypress", 84.0, 29.6, "tree"], ["c_tree_pot", 21.0, 30.6, "prop"], ["c_planter", 31.0, 30.6, "prop"],
 	["c_bench", 96.5, 30.4, "prop"], ["c_cart", 12.5, 34.2, "prop"],
 	# between High Street and Market Street: gardens and a well
 	["c_well", 12.0, 41.0, "big"], ["c_tree_orange", 6.0, 38.0, "tree"], ["c_tree_blossom", 19.0, 38.0, "tree"], ["c_tree_orange", 27.0, 37.0, "tree"],
 	["c_flowerbed", 14.0, 44.0, "flat"], ["c_bench", 9.0, 43.0, "prop"], ["c_tree_blossom", 39.5, 37.0, "tree"], ["c_tree_orange", 72.0, 38.5, "tree"],
-	["c_hedge", 23.0, 41.0, "prop"], ["c_flowerbed", 31.0, 39.0, "flat"],
+	["c_hedge", 24.0, 41.6, "prop"], ["c_flowerbed", 31.0, 39.0, "flat"],
 	# the drill yard
-	["c_tent", 102.5, 41.0, "big"], ["c_tent", 106.0, 44.5, "big"], ["c_rack", 87.0, 39.4, "prop"], ["c_rack", 99.0, 49.0, "prop"],
+	["c_tent", 102.5, 41.0, "big"], ["c_tent_b", 105.6, 46.0, "big"], ["c_rack", 87.0, 39.4, "prop"], ["c_rack", 99.0, 49.0, "prop"],
 	["c_crates", 86.0, 48.6, "prop"], ["c_banner", 85.4, 39.0, "post"],
 	# Market Street
 	["c_lamp", 20.0, 53.6, "post"], ["c_lamp", 41.0, 53.6, "post"], ["c_lamp", 71.0, 53.6, "post"], ["c_lamp", 88.0, 53.6, "post"],
 	["c_lamp", 104.0, 53.6, "post"], ["c_crates", 27.5, 50.6, "prop"], ["c_cart", 15.0, 54.0, "prop"], ["c_planter", 31.0, 50.6, "prop"],
-	["c_planter", 40.0, 50.6, "prop"], ["c_tree_orange", 13.5, 49.6, "tree"], ["c_tree_orange", 4.5, 55.5, "tree"], ["c_tree_blossom", 30.0, 57.5, "tree"],
+	["c_tree_pot", 40.6, 50.6, "prop"], ["c_tree_orange", 13.5, 49.6, "tree"], ["c_tree_orange", 4.5, 55.5, "tree"], ["c_tree_blossom", 30.0, 57.5, "tree"],
 	["c_tree_orange", 41.0, 58.0, "tree"], ["c_tree_orange", 69.5, 58.5, "tree"], ["c_tree_blossom", 90.0, 57.0, "tree"], ["c_tree_orange", 106.0, 58.0, "tree"],
 	["c_flowerbed", 60.5, 59.5, "flat"], ["c_flowerbed", 50.0, 59.5, "flat"], ["c_hedge", 16.5, 60.0, "prop"],
 	# Harbour Street and the quay
-	["c_cage", 29.4, 66.8, "prop"], ["c_planter", 21.0, 66.6, "prop"], ["c_crates", 13.0, 66.8, "prop"], ["c_lamp", 17.0, 69.6, "post"],
+	["c_cage", 29.4, 66.8, "prop"], ["c_tree_pot", 20.4, 66.6, "prop"], ["c_crates", 13.0, 66.8, "prop"], ["c_lamp", 17.0, 69.6, "post"],
 	["c_lamp", 32.0, 69.6, "post"], ["c_lamp", 42.0, 69.6, "post"], ["c_lamp", 70.0, 69.6, "post"], ["c_lamp", 90.0, 69.6, "post"],
 	["c_banner", 75.0, 66.6, "post"], ["c_banner", 85.0, 66.6, "post"], ["c_palm", 12.0, 76.6, "tree"], ["c_palm", 24.0, 77.0, "tree"],
 	["c_palm", 40.0, 76.8, "tree"], ["c_palm", 76.0, 77.0, "tree"], ["c_palm", 92.0, 76.6, "tree"], ["c_crates", 50.0, 76.4, "prop"],
 	["c_crates", 62.0, 77.0, "prop"], ["c_cart", 66.0, 74.0, "prop"], ["c_crates", 35.0, 75.0, "prop"], ["c_bench", 84.0, 73.0, "prop"],
-	["c_lamp", 53.2, 77.4, "post"], ["c_lamp", 57.8, 77.4, "post"], ["c_ship", 67.5, 83.4, "sea"], ["c_boat", 30.0, 81.5, "sea"], ["c_boat", 90.0, 82.0, "sea"],
+	["c_lamp", 53.2, 77.4, "post"], ["c_lamp", 57.8, 77.4, "post"], ["c_ship", 67.5, 83.4, "sea"], ["c_boat", 30.0, 81.5, "sea"], ["c_boat_b", 90.0, 82.0, "sea"],
 	["c_boat", 44.0, 80.4, "sea"],
 ]
 ## the people in the streets: [id ("" = nobody named), picture, "c"/"s", x, y, use, what the hint says, roam (tiles), speed, by day only]
@@ -117,6 +126,10 @@ const PEOPLE := [
 	["", "lady", "s", 84.0, 32.0, "talk", "Talk", 5.0, 24.0, true],
 	["", "farmer", "s", 66.0, 72.0, "talk", "Talk", 4.0, 26.0, true],
 	["", "noble", "s", 40.0, 32.0, "talk", "Talk", 4.0, 22.0, false],
+	["", "lady", "s", 30.0, 15.2, "talk", "Talk", 6.0, 22.0, true],
+	["", "scholar", "s", 80.0, 15.2, "talk", "Talk", 6.0, 24.0, true],
+	["", "farmer", "s", 96.0, 15.0, "talk", "Talk", 6.0, 24.0, true],
+	["", "sunguard", "c", 20.0, 15.0, "sol:soldier", "Talk to the Sunguard", 8.0, 30.0, false],
 	["", "p_suncat", "c", 57.7, 49.6, "sol:cat", "Pet the sun-cat", 0.0, 0.0, false],
 	["", "p_pup", "c", 27.0, 68.2, "sol:pup", "Pet the pup", 2.5, 60.0, true],
 	["", "p_songbird", "c", 62.4, 41.4, "", "", 0.0, 0.0, true],
@@ -129,7 +142,7 @@ const POINTS := [
 	[80.0, 66.8, "npc:varro", "The arena's gate"], [20.0, 4.6, "sol:gate", "The Sun Gate"],
 ]
 ## where the things of the quests lie (solmere.spots())
-const SPOTS := {"helm": Vector2(30.5, 76.6), "fox": Vector2(89.5, 15.6), "hide1": Vector2(27.6, 51.6), "hide2": Vector2(104.2, 42.6), "hide3": Vector2(55.5, 83.2)}
+const SPOTS := {"helm": Vector2(30.5, 76.6), "fox": Vector2(88.6, 19.6), "hide1": Vector2(27.6, 51.6), "hide2": Vector2(104.2, 42.6), "hide3": Vector2(55.5, 83.2)}
 const DUMMIES := [Vector2(89.0, 45.0), Vector2(93.0, 42.5), Vector2(97.0, 45.5)]
 const LINES := {
 	"sol:gate": ["\"The Old Road's shut, traveller. Ash on the wind out there. In here: oranges.\"", "\"Nobody through the Sun Gate without the Commander's seal. Nobody WANTS through, mind.\""],
@@ -342,6 +355,10 @@ func _plan() -> void:
 	_fill(44, 19, 67, 29, "z")                        # the palace court
 	_fill(85, 37, 108, 49, "s")                       # the drill yard
 	_fill(18, 4, 22, 29, "b")                         # the old road in from the Sun Gate
+	_fill(3, 14, 43, 15, "b")                         # Garden Row, west and east of the palace
+	_fill(68, 14, 108, 15, "b")
+	_fill(41, 14, 43, 21, "b")
+	_fill(68, 14, 70, 21, "b")
 	_fill(0, 0, W - 1, 2, "x")                        # the north wall, and the walls down either side
 	_fill(0, 0, 1, 77, "x")
 	_fill(110, 0, 111, 77, "x")
@@ -487,6 +504,9 @@ func pic(name: String, src := "c") -> Array:
 	if rects.has(name):
 		var r: Array = rects[name]
 		return [atlas, Rect2(r[0], r[1], r[2], r[3])]
+	if main._int_rects.has(name):                    # a barrel or a crate from the old world's rooms will do in the street
+		var q2: Array = main._int_rects[name]
+		return [main._int_atlas, Rect2(q2[0], q2[1], q2[2], q2[3])]
 	return []
 
 
@@ -605,6 +625,10 @@ func _prop(name: String, feet: Vector2, kind: String) -> void:
 			_fade.append([s, Rect2(feet.x - w * 0.5, feet.y - h, w, h - 16.0)])
 		"post":
 			_box(Rect2(feet.x - 5.0, feet.y - 7.0, 10.0, 6.0), false)
+		"arch":                                      # its two feet stand; the way under it is open
+			_box(Rect2(feet.x - w * 0.5, feet.y - 10.0, 14.0, 9.0), false)
+			_box(Rect2(feet.x + w * 0.5 - 14.0, feet.y - 10.0, 14.0, 9.0), false)
+			_fade.append([s, Rect2(feet.x - w * 0.5, feet.y - h, w, h - 14.0)])
 		"flat":
 			s.z_index = -1
 			s.y_sort_enabled = false

@@ -19,7 +19,8 @@ const FOOT := {"i_bed": [2, 2, true], "i_table": [2, 1, true], "i_roundtable": [
 	"i_cauldron": [2, 1, true], "i_herbs": [2, 1, true], "i_nets": [2, 1, true],
 	# Claude, 2026-12-10: Solmere's rooms (assets/city.png)
 	"i_bunk": [2, 2, true], "i_desk": [3, 1, true], "i_trophy": [1, 1, true], "i_bath": [2, 2, true], "i_finebed": [2, 2, true],
-	"i_stage": [4, 1, true], "i_petbed": [1, 1, false], "i_counter": [3, 1, true], "c_board": [2, 1, true], "c_cage": [2, 1, true]}
+	"i_stage": [4, 1, true], "i_petbed": [1, 1, false], "i_counter": [3, 1, true], "c_board": [2, 1, true], "c_cage": [2, 1, true],
+	"i_divider": [1, 2, true]}
 ## what each room holds, in order (what does not fit is left out, so a small cottage is plainer than a big one):
 ## [picture, where, use, light]
 const RECIPE := {
@@ -268,6 +269,11 @@ func _furnish() -> void:
 			if not kp.is_empty():
 				_place_keeper("", "", kp[0], kp[1], where)
 			continue
+		if name == "gap":                            # Claude, 2026-12-10: floor kept clear in a "row"
+			var gs := _find("row", 1, 2)
+			if gs.x >= 0:
+				_take(gs.x, gs.y, 1, 1)
+			continue
 		if _pic(name).is_empty():
 			continue
 		if name.begins_with("k_"):
@@ -303,6 +309,12 @@ func _find(where: String, w: int, h: int) -> Vector2i:
 				if flat and _free(c, r, w, h):
 					var mid := absf(c + w * 0.5 - W * 0.5)
 					cands.append([mid if where != "back" else _rng.randf() * W, Vector2i(c, r)])
+		"row":                                       # Claude, 2026-12-10: along the back wall from the left, in the order given
+			for c in W - w + 1:
+				var r2 := top_row(c)
+				if r2 >= 0 and _free(c, r2, w, h):
+					return Vector2i(c, r2)
+			return Vector2i(-1, -1)
 		"corner":
 			# the ends of the room, the back first
 			for c in range(0, W - w + 1):
@@ -375,7 +387,7 @@ func _put(name: String, spot: Vector2i, w: int, h: int, solid: bool, where: Stri
 	spr.texture = at
 	spr.centered = false
 	var feet := Vector2((spot.x + w * 0.5) * T, (spot.y + h) * T - 3.0)
-	if where in ["back", "altar", "throne"]:
+	if where in ["back", "altar", "throne"] or (where == "row" and name != "i_divider"):
 		feet.y = (spot.y + 1) * T - 4.0
 	spr.offset = Vector2(-float(r[2]) * 0.5, -float(r[3]))
 	spr.flip_h = flip and name in ["i_hearth", "i_bed", "i_forge", "i_stairs", "i_shelf"]
