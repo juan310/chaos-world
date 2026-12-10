@@ -179,3 +179,11 @@ starts (no sound files, nothing to license) and plays them through a pool of ten
 
 `combat.sfx(name, pitch, db)` is the one call. **F2** turns sound off and on; the choice is kept in the save.
 There is no music yet. The sounds were checked by their numbers (length, loudness, pitch), not by ear.
+
+## Ember casks (2026-12-10): `hazard.gd`
+
+A cask of ember stands in six dungeon rooms of ten (one, or two or three side by side), and three stand in the
+Ember Pit's hall each wave. A blow, a bolt or any blast lights it; the ground shows the reach for half a second;
+then it bursts: half the life of each plain foe in reach (22% of an elite's, 8% of a lord's), a short stun, and
+22% of the hero's life if they stay. One cask lights the next; a sapper's bomb lights them too.
+`combat.props` holds the casks; `combat.hit_arc` and `combat.explode` find them there.

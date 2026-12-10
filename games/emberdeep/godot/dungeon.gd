@@ -68,6 +68,7 @@ var _used := {}                       # cells taken by furniture
 var _rng := RandomNumberGenerator.new()
 # Claude, 2026-12-07: traps, gates, the ambush, the key, the shrine
 var dread := false
+var casks: Array = []                 # Claude, 2026-12-10: ember casks (hazard.gd)
 var traps: Array = []                 # {kind "spikes"/"flame", rect (local px), phase, period, hit, light}
 var keybearer = null
 var has_key := false
@@ -134,6 +135,7 @@ func setup() -> void:
 	_chests()
 	_place_traps()
 	_monsters()
+	_casks()
 	for nm in _gate_sets:
 		if _gate_sets[nm]["shut"]:
 			_gate_sets[nm]["shut"] = false
@@ -930,6 +932,50 @@ func _place_traps() -> void:
 					"hit": -9.0, "L": L})
 
 
+## Claude, 2026-12-10: an ember cask at a spot (local): it stops feet until it bursts
+func _cask(at: Vector2):
+	var c = load("res://hazard.gd").new()
+	c.combat = main.combat
+	c.position = (at + position).round()
+	actors.add_child(c)
+	var cs := CollisionShape2D.new()
+	var rs := RectangleShape2D.new()
+	rs.size = Vector2(20.0, 12.0)
+	cs.shape = rs
+	cs.position = at + Vector2(0, -6)
+	_bodies.add_child(cs)
+	c.shape = cs
+	casks.append(c)
+	return c
+
+
+## casks in six rooms of ten: one, or two or three side by side (its own dice, so nothing else in the place moves)
+func _casks() -> void:
+	if pit:
+		return
+	var rg := RandomNumberGenerator.new()
+	rg.seed = seed_n * 31 + 7
+	for i in range(1, rooms.size()):
+		var r: Rect2i = rooms[i]
+		if rg.randf() > 0.6 or r.size.x < 5 or r.size.y < 5:
+			continue
+		var first := Vector2i(-1, -1)
+		for k in 1 + rg.randi() % 3:
+			for t in 12:
+				var c := Vector2i(rg.randi_range(r.position.x + 1, r.end.x - 2), rg.randi_range(r.position.y + 1, r.end.y - 2))
+				if k > 0:
+					c = first + Vector2i(rg.randi_range(-1, 1), rg.randi_range(-1, 1))
+				if _used.has(c) or c.x <= r.position.x or c.x >= r.end.x - 1 or c.y <= r.position.y or c.y >= r.end.y - 1:
+					continue
+				_used[c] = true
+				if k == 0:
+					first = c
+				_cask((Vector2(c) + Vector2(0.5, 0.75)) * T)
+				break
+			if first.x < 0:
+				break
+
+
 func _trap_dmg() -> float:
 	return 9.0 * (1.0 + 0.07 * (level - 1)) * (1.25 if dread else 1.0)
 
@@ -1291,6 +1337,14 @@ func _pit_wave(n: int) -> void:
 	var lv := level + n / 3
 	var land := 1 + ((n - 1) / 2 + seed_n) % 10       # the pit draws its foes from every land in turn
 	var count := mini(3 + n / 2, 9)
+	casks = casks.filter(func(c): return is_instance_valid(c) and not c.dead)   # Claude, 2026-12-10: three casks a wave
+	for k in 3 - casks.size():
+		var cp := _cell_in(r)
+		for t in 8:
+			if cp.distance_to(hl) > 3.0 * T:
+				break
+			cp = _cell_in(r)
+		_cask(cp)
 	for k in count:
 		var p := _cell_in(r)
 		for t in 8:

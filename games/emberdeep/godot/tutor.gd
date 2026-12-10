@@ -72,6 +72,7 @@ const TIPS := {
 	"forage": ["Herbs, ore, hides and ash", "The wilds give them, and so do fallen foes. Press Y outdoors to make camp: brew a potion, hone your blade, cook a stew, draw a ward.", ""],
 	"tmap": ["A treasure map", "It names a spot in this land. The line under the clock tells how far and which way. Walk onto the X.", ""],
 	"pit": ["The Ember Pit", "Want a fight? Press T: the first line is the Ember Pit - wave after wave, for gold and gear.", ""],
+	"cask": ["Ember casks", "Strike a glowing cask and step back: it bursts a moment later and takes half the life of every foe near it. It hurts you too.", ""],
 	"ember": ["Out of Ember", "Skills cost Ember. Every blow you land brings some back, and every foe that falls brings more.", ""],
 	"night": ["Night falls", "The dark is more dangerous: Gloam rifts open and worse things walk. L turns your lantern. An inn's bed passes the night.",
 		"The dark is more dangerous: Gloam rifts open and worse things walk. An inn's bed passes the night."],
@@ -224,6 +225,12 @@ func update(delta: float) -> void:
 		_try("forage", int(fm["herb"]) + int(fm["ore"]) + int(fm["hide"]) + int(fm["ash"]) >= 3)
 		_try("tmap", not play.forage.map.is_empty())
 	_try("pit", c.level >= 4 and c.hp >= c.hp_max and play.get("pit_best") != null and int(play.pit_best) == 0)
+	var near_cask := false                         # Claude, 2026-12-10
+	for k in c.props:
+		if is_instance_valid(k) and k.global_position.distance_to(c.hero.global_position) < 220.0:
+			near_cask = true
+			break
+	_try("cask", near_cask)
 	_try("loot", not play.loot.bag.is_empty())
 	_try("heavy", play.loot.carried() > 0.85 * play.loot.carry_max())
 	_try("hurt", c.hp > 0.0 and c.hp < c.hp_max * 0.4 and play.potions > 0)

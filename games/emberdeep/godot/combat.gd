@@ -75,6 +75,7 @@ var gear := {"dmg": 0.0, "crit": 0.0, "critx": 0.0, "ember": 0.0, "harm": 0.0, "
 var crits := 0
 var calling                           # Claude, 2026-12-10: the hero's calling and its skills (calling.gd)
 var snd                               # Claude, 2026-12-10: the sounds (sfx.gd); F2 turns them off and on
+var props: Array = []                 # Claude, 2026-12-10: ember casks (hazard.gd): a blow or a blast sets them off
 var hidden_t := 0.0                   # the hero is in the dark: foes cannot see them
 var streak := 0                       # blows landed in a row (a few seconds apart at most)
 var streak_t := 0.0
@@ -262,6 +263,18 @@ func hit_arc(origin: Vector2, dir: Vector2, reach: float, arc_deg: float, opts: 
 		once[e] = true
 		_strike(e, to.normalized() if d > 0.5 else dir, opts)
 		n += 1
+	var pn := 0                                    # Claude, 2026-12-10: casks in the blow's way
+	for p in props.duplicate():
+		if not is_instance_valid(p) or p.dead or p.lit:
+			continue
+		var tp: Vector2 = p.global_position + Vector2(0, -p.body_h * 0.4) - origin
+		var dp := tp.length()
+		if dp > reach + p.radius:
+			continue
+		if arc_deg < 359.0 and dp > p.radius and absf(rad_to_deg(dir.angle_to(tp))) > arc_deg * 0.5 + rad_to_deg(atan2(p.radius, dp)):
+			continue
+		p.hit(dir, opts)
+		pn += 1
 	if n > 0 and opts.get("ally", false):          # Pip's and Ione's blows: no stop for the hero, a little Ember
 		last_fight = _clock
 		ember = minf(100.0, ember + 1.0 * n)
@@ -280,7 +293,7 @@ func hit_arc(origin: Vector2, dir: Vector2, reach: float, arc_deg: float, opts: 
 		var stop: int = opts.get("stop", 3)
 		hero.freeze_t = maxf(hero.freeze_t, stop / 60.0)
 		trauma = minf(1.0, trauma + float(opts.get("shake", 0.08 + stop * 0.02)))
-	return n
+	return n + pn
 
 
 func _strike(e, dir: Vector2, opts: Dictionary) -> void:
@@ -701,6 +714,9 @@ func streaks(from: Vector2, dir: Vector2, length: float, col: Color, n := 6) -> 
 ## a fireball bursting where it lands
 func explode(at: Vector2, col: Color, radius := 30.0) -> void:
 	sfx("boom", clampf(40.0 / maxf(20.0, radius), 0.6, 1.3), -2.0)
+	for p in props.duplicate():                    # Claude, 2026-12-10: any blast lights the casks near it
+		if is_instance_valid(p) and not p.dead and in_ellipse(at, p.global_position, radius + 26.0):
+			p.light(0.4)
 	bloom(at, radius * 1.5, col, 0.3)
 	bloom(at, radius * 0.7, Color(1.0, 0.95, 0.7), 0.18)
 	ring(at + Vector2(0, 16), radius, col, 0.3, 5.0, 0.2)
