@@ -13,7 +13,8 @@ extends Node2D
 ##   * the game saves itself (every minute, at doors, on bounties and levels) and picks up where you left off
 
 const Loot = preload("res://loot.gd")   # Claude, 2026-12-07: gear to find, wear and trade
-const CharScreen = preload("res://charscreen.gd")   # Claude, 2026-12-09: the hero, the bag and the help, on one screen
+const CharScreen = preload("res://charscreen.gd")
+const Tutor = preload("res://tutor.gd")     # Claude, 2026-12-09: the opening card, first steps, first-time tips   # Claude, 2026-12-09: the hero, the bag and the help, on one screen
 const DungeonS = preload("res://dungeon.gd")   # Claude, 2026-12-07: the dread list
 const POTION_COST := 20
 const ROOM_COST := 10
@@ -57,6 +58,7 @@ var dun_open := {}                 # "place#chest" -> true: chests found down in
 var rifts := 0                     # Claude, 2026-12-07: Gloam rifts sealed (events.gd)
 var loot                           # Claude, 2026-12-07: the bag, worn gear, the markets (loot.gd)
 var sheet                          # Claude, 2026-12-09: the character screen (charscreen.gd)
+var tutor                          # Claude, 2026-12-09: the tutorial (tutor.gd)
 var soc_data = null                # Claude, 2026-12-07: ranks, guilds, companions from the save (society.gd reads it)
 var story_data = null              # Claude, 2026-12-07: the main story from the save (story.gd reads it)
 var _places: Array = []            # [name, kind, pos px, radius px, region]
@@ -100,6 +102,8 @@ func setup(m) -> void:
 	loot.setup(self)
 	sheet = CharScreen.new()
 	sheet.setup(self)
+	tutor = Tutor.new()
+	tutor.setup(self)
 	for p in m.ed.get("places", []):
 		var kind := str(p["kind"])
 		var reg := int(p.get("region", 1))
@@ -126,6 +130,7 @@ func setup(m) -> void:
 	combat.leveled.connect(func(_l): save_game())
 	if load_game():
 		return
+	tutor.new_game()
 	# the first thing to do, given at once: a small hunt near home
 	var reg0: int = m._region_at(hero.global_position)
 	_add_bounty(_hunt(m._kind_for(reg0, 0), 5, _region_level(reg0)))
@@ -154,7 +159,7 @@ func _say(t: String) -> void:
 
 
 func menu_open() -> bool:
-	return _menu_open or _journal or (sheet != null and sheet.open)
+	return _menu_open or _journal or (sheet != null and sheet.open) or (tutor != null and tutor.card_open)
 
 
 # ------------------------------------------------------------------------------------------------ every frame
@@ -169,6 +174,8 @@ func _process(delta: float) -> void:
 			combat.number(hero.global_position + Vector2(0, -60), "+%d gold" % _gold_pop, GOLD, false)
 			_gold_pop = 0
 	_update_coins(delta)
+	if tutor != null:
+		tutor.update(delta)
 	_save_t -= delta
 	if _save_t <= 0.0:
 		save_game()
@@ -765,6 +772,7 @@ func stats_list() -> void:
 
 ## Claude, 2026-12-07: a stall in a town: its market (gear of the region's level)
 func market_at(at: Vector2) -> void:
+	tutor.tip("market")
 	var town := ""
 	var lv: int = combat.level
 	var bd := 1e18
@@ -826,7 +834,8 @@ func save_game(force := false) -> void:
 		"stats": combat.stats, "points": combat.points, "crits": combat.crits, "loot": loot.save_state(),
 		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
 		"society": main.society.save_state() if main.society != null else {},
-		"story": main.story.save_state() if main.story != null else {}}
+		"story": main.story.save_state() if main.story != null else {},
+		"tips": tutor.save_state()}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -891,6 +900,7 @@ func load_game(force := false) -> bool:
 	main.day_n = maxi(1, int(d.get("dayn", 1)))      # Claude, 2026-12-07: the days are counted
 	soc_data = d.get("society")
 	story_data = d.get("story")                     # Claude, 2026-12-07
+	tutor.load_state(d.get("tips"))                 # Claude, 2026-12-09: what the game has already taught
 	main._dragon_done = str(d.get("dragon", ""))
 	_dragon_paid = main._dragon_done != ""
 	for k in d.get("used", []):
@@ -983,6 +993,8 @@ func _choose(i: int) -> void:
 
 ## keys and buttons: menus and the journal take them first; H drinks, Tab opens the journal. True when used here.
 func handle_input(e: InputEvent) -> bool:
+	if tutor != null and tutor.card_open:            # Claude, 2026-12-09: the opening card
+		return tutor.handle_input(e)
 	if sheet != null and sheet.open and not _menu_open:   # Claude, 2026-12-09: the character screen takes it all
 		var was := true
 		var used: bool = sheet.handle_input(e)
@@ -1137,6 +1149,8 @@ func _draw_hud() -> void:
 		_draw_journal(c, f, vp)
 	elif sheet != null and sheet.open:
 		sheet.draw(c, f, vp)
+	if tutor != null:                                # Claude, 2026-12-09: tips, the first steps, the opening card
+		tutor.draw(c, f, vp)
 
 
 func _progress(b: Dictionary) -> String:

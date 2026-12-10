@@ -174,6 +174,7 @@ var _bars: Control                # health, Ember, Sun, experience, skills, the 
 var _mouse_t := -99.0
 var _trig := [false, false]
 var _fallen := 0.0
+var _running := false                # Claude, 2026-12-09: Shift (or the stick pushed far) is held: the first steps watch it
 var _film_pack: Array = []
 var _film_t := 0
 var _film_phase := 0
@@ -294,7 +295,7 @@ func _ready() -> void:
 	elif touch.active:
 		_say("Left thumb: walk (push far to run)   Right thumb: Attack (hold for heavy), Dash, skills")
 	else:
-		_say("WASD walk   Shift run   Space dash   J / click attack   H potion   Tab journal   M map   L lantern")
+		_say("WASD walk   Shift run   Space dash   J / click attack   H potion   I bag   P hero   M map   F1 help")
 
 
 ## Claude, 2026-12-07: closing the window keeps the game too
@@ -646,6 +647,7 @@ func _physics_process(_delta: float) -> void:
 	if _fallen > 0.0 or (play != null and play.menu_open()):
 		v = Vector2.ZERO
 	_push_up = v.y < -0.5
+	_running = run and v.length() > 0.2
 	hero.set_move_input(v.limit_length(1.0), run)
 
 
