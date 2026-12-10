@@ -61,9 +61,9 @@ func outdoors() -> bool:
 
 ## no lightning over a town's roofs: within 16 tiles of a settlement's heart the bolts hold off
 func in_town() -> bool:
-	if play.get("_places") == null:
+	if play.get("_places") == null or play.get("T") == null:
 		return false
-	var reach: float = 16.0 * float(play.T)
+	var reach: float = 16.0 * float(play.get("T"))
 	for p in play._places:
 		if p[1] in TOWN_KINDS and (p[2] as Vector2).distance_to(hero.global_position) < reach:
 			return true
