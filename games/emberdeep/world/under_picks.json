@@ -1,0 +1,32 @@
+{
+ "u_b": [
+  256,
+  6,
+  "u_court:33 u_inn:33 u_rest_a:33 u_rest_b:33 u_house_a:33 u_house_b:33 u_house_c:33 u_house_d:33 u_shrine:22 u_manor:11 u_baths:33 u_keep:33 u_lift:33 u_gemshop:33 u_shrine:33 u_market:33 u_stable:33 u_baths:22 u_spire:33 u_boathouse:33 u_theatre:33 u_stall_a:33 u_stall_b:33 u_inn:22"
+ ],
+ "u_p1": [
+  256,
+  5,
+  "u_shroom_a:33 u_shroom_b:33 u_shroom_c:33 u_tree_glow:33 u_tree_glow:11 u_tree_pink:33 u_tree_pink:11 u_tree_gold:33 u_tree_gold:11 u_fern:33 u_crystal_a:33 u_crystal_b:33 u_crystal_c:33 u_stalag:33 u_rock:33 u_rock:11 u_lamp:11 u_lamp:33 u_lamp_b:33 u_bench:33"
+ ],
+ "u_p2": [
+  256,
+  5,
+  "u_fountain:11 u_fountain:33 u_statue:11 u_boat:33 u_barge:33 u_table:33 u_cart:33 u_flowerbed:33 u_lily:11 u_board:33 u_sign:33 u_brazier:33 u_banner:11 u_hitch:33 u_arch:33 u_arch:11 u_pillar:33 u_crates:33 u_gazebo:33 u_hedge:33"
+ ],
+ "u_g": [
+  256,
+  4,
+  "g_u_moss:11 g_u_slate:22 g_u_plaza:11 g_u_rock:22 g_u_shore:11 f_u_tile:11 w_u_stone:11 i_u_dining:11 i_u_range:11 i_u_ledger:33 i_u_vault:33 i_u_pool:11 g_u_plaza:22 g_u_moss:22 g_u_rock:11 g_u_slate:11"
+ ],
+ "u_h": [
+  256,
+  6,
+  "deepwatch:33 deepscout:33 deepcaptain:33 lampmother:33 reeve:22 noodleman:22 noodleman:33 teahost:33 miner:33 gemcutter:33 shroomer:33 lakefisher:33 stablehand:33 liftman:33 ferryman:33 glassbard:22 deepchild:33 tenant:33 bather:22 starpriest:22 brannoch:33 sela:33 quillon:33 chef:33"
+ ],
+ "u_m": [
+  256,
+  4,
+  "m_horse:11 m_grey:11 m_ram:11 m_lizard:33 m_wolf:33 m_stag:22 m_beetle:11 m_stag:11"
+ ]
+}
