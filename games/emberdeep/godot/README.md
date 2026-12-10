@@ -246,3 +246,52 @@ Checked on the PC (film `roamer`, 3 pictures, no script errors): the rumour line
 show; the lord appears with its name and a boss bar and fights. Not exercised: felling it (the reward), the
 once-a-day timer, and its walking away when left behind. The film asked for the lord twice and so showed two;
 `film()` now clears the first (that fix is parse-checked only).
+
+## Hunts by tracks (2026-12-10): `hunt.gd`
+
+Out in the wild (never within ten tiles of a town, level 2 and up, every 2.5 to 4 minutes of walking) the tracks of
+a great beast turn up 7 to 11 tiles off: a churned patch with a pale ring, and a green line under the clock
+("Tracks: 9 tiles, to the north"). Step on it: a trail of prints leads to the next sign, three signs in all, each
+leg to be walked in 80 seconds (the prints fade as the clock runs; `COLD`). At the end the beast lies asleep
+(`set_process(false)`, meta `asleep`: the town watch leaves it be). Strike it before it wakes (it wakes when the
+hero has stood within 150 px for 1.4 s) and the blow is an AMBUSH: three times the harm and a 1.5 s stun. The beast
+is the land's own (wolf -> dire wolf, spider -> broodmother, rat -> rat king, bat -> gargoyle, werewolf), 3.5 times
+the health, Hulking, with a name and a bar. Felled: gold, xp, 3 hides, a piece of gear (Rare odds and better from
+the third hunt), and the hunter's rank in the journal (Tracker 1, Stalker 3, Beastslayer 6, Master of the Hunt 10).
+`play.hunts` is saved as `hunts`. Film mode `hunt` (4 shots).
+
+Checked on the PC (film `hunt`, no script errors, pictures looked at): the sign and its line, the "FRESH TRACKS"
+banner, the next sign, the beast with its bar, and the hero's ambush ("AMBUSH! 30", stunned). In the first film the
+prints between signs were too faint and a town guard woke the beast; both changed after. Not exercised: a whole hunt
+walked from first sign to kill, the trail going cold, the reward.
+
+## Night sieges (2026-12-10): `siege.gd`
+
+`people.gd` already lets two or three of the night's kin wander in. A siege is announced: when the hero is in or by
+a town after dark (level 3 and up, at most one roll a night, 60%), "THE BELLS RING". Three waves (5, 7 and 9 foes of
+the land's night kinds, one of them a foe with a job) come in at one gate, or at the town's edge where it has no
+gates, and walk for the square; the last wave brings a named captain with a bar. A line at the top counts the wave
+and who is left, and an arrow points at the nearest raider off the screen. Break all three: gold from the town's
+purse (100 + 40 a level), xp, a piece of gear, full flasks, 12 renown. Walk 45 tiles away, fall, or let dawn come
+and the raiders leave; only the reward is lost. A wave that drags past 150 seconds counts as beaten. `play.sieges`
+is saved as `sieges`. Film mode `siege` (3 shots).
+
+Checked on the PC (film `siege`, no script errors, pictures looked at): the bells banner and the top line, a wave
+in the streets with the watch meeting it, the captain's wave with its banner. Not exercised: a siege won (the
+reward), the night roll, leaving or dawn ending it.
+
+## Sockets and gems (2026-12-10): `gems.gd`
+
+A piece has sockets by rarity: Common 0, Magic 0 or 1, Rare 1, Epic 1 or 2, Legendary 2 (`it["sock"]`, fixed at
+its making; gear from an older save gets its count from the piece itself). Gems fall from bosses and chiefs
+(always), elites (1 in 4) and anything else (1 in 50): seven kinds, one for each power (Cinder Ruby damage, Gloam
+Amethyst crit damage, Lantern Topaz crit, Hearth Garnet health, Warden's Jet less harm, Ash Opal Ember, Fool's
+Citrine gold), three grades (Chipped, Clear, Flawless; better grades from level 8 and 18). At camp's anvil (Y, the
+"Gems" line): set a gem in a worn piece, prise the gems out whole for 1 ore each, fuse three of a kind into one of
+the next grade. A piece that is sold, dropped or broken down gives its gems back. `loot.total()` adds the gems to
+the piece's powers and `loot.label()` shows them short ("{Ruby +3%, 1 free}"). Saved as `gems` (the loose ones)
+and in each piece (`gems`, `sock`).
+
+Checked headless (`gems_test.gd` in the scratch project): socket counts by rarity, set / refuse when full or none
+held, powers and health follow, tempering keeps them, a save and load keeps them, fuse, prise (ore cost), a sold
+piece returns its gem, drop rates (300 bosses: 300 gems; 2000 plain foes: 49).

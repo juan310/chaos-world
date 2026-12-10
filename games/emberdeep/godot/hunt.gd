@@ -78,19 +78,21 @@ class Trail extends Node2D:
 	var fresh := 1.0
 
 	func _draw() -> void:
-		var n := int(to.length() / 30.0)
+		var n := int(to.length() / 34.0)
 		if n < 1:
 			return
 		var d := to.normalized()
 		var side := d.orthogonal()
 		for i in range(1, n):
 			var u := float(i) / n
-			var wob := sin(i * 1.7) * 7.0
-			var at := to * u + side * ((5.0 if i % 2 == 0 else -5.0) + wob)
-			var c := Color(0.95, 0.85, 0.62, (0.25 + 0.6 * fresh) * (1.0 - 0.3 * u))
-			draw_circle(at, 2.8, c)
+			var wob := sin(i * 1.7) * 6.0
+			var at := to * u + side * ((7.0 if i % 2 == 0 else -7.0) + wob)
+			var a := 0.35 + 0.65 * fresh
+			draw_circle(at + d * 2.0, 8.5, Color(0.1, 0.07, 0.05, 0.5 * a))      # the pressed earth under the print
+			var c := Color(1.0, 0.9, 0.66, a)
+			draw_circle(at, 4.2, c)
 			for j in 3:
-				draw_circle(at + d.rotated((j - 1) * 0.6) * 4.6, 1.3, c)
+				draw_circle(at + d.rotated((j - 1) * 0.62) * 6.6, 1.9, c)
 
 
 func setup(m) -> void:
@@ -295,6 +297,7 @@ func _lair(p: Vector2, asleep: bool) -> void:
 	hunt["near"] = 0.0
 	hunt["last_hp"] = c.hp
 	if asleep:
+		c.set_meta("asleep", true)                  # the watch and the party leave a sleeping beast be
 		c.set_process(false)                         # it sleeps: it neither sees nor moves until it wakes
 	else:
 		c.engage()
@@ -334,6 +337,7 @@ func _beast(delta: float, c) -> void:
 
 func _wake(c, ambushed: bool) -> void:
 	hunt["asleep"] = false
+	c.remove_meta("asleep")
 	c.set_process(true)
 	if ambushed:
 		c.afflict("stun", 1.5)

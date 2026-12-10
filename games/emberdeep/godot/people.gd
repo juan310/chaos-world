@@ -401,7 +401,7 @@ func monster_near(at: Vector2, r: float):
 	var best = null
 	var bd := r
 	for e in combat.enemies:
-		if not is_instance_valid(e) or e.dead or e.boss or not ("foe" in e):
+		if not is_instance_valid(e) or e.dead or e.boss or not ("foe" in e) or e.has_meta("asleep"):   # Claude, 2026-12-10: hunt.gd
 			continue
 		var d: float = e.global_position.distance_to(at)
 		if d < bd:
