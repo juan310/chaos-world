@@ -74,7 +74,7 @@ const TIPS := {
 	"pit": ["The Ember Pit", "Want a fight? Press T: the first line is the Ember Pit - wave after wave, for gold and gear.", ""],
 	"anvil": ["Ore for the anvil", "You carry ore. Press Y to make camp: at the anvil it tempers what you wear, +1 to +5. Gear you do not want breaks down into more.", ""],
 	"storm": ["A storm", "Lightning falls where a circle shows on the ground: step out of it - or lead a foe into it. Rain hides you a little; fog hides you more; falling ash feeds your Ember.", ""],
-	"orders": ["Orders", "You are not alone now. U gives the next order: fight freely, strike what I strike, stay by me, or hold. Z calls \"Together!\": for six seconds they hit twice as fast and twice as hard.", ""],
+	"orders": ["Orders", "You are not alone now. U gives the next order: fight freely, strike what I strike, stay by me, or hold. Z calls \"Together!\": for six seconds they hit twice as fast and twice as hard - and if you land a heavy blow (K) while it rings, each companion joins it with a move of their own.", ""],
 	"brazier": ["A brazier", "Strike it and it tips over the way your blow went: a lane of coals that burns for five seconds. Knock it toward your foes, and do not stand in it.", ""],
 	"lever": ["A lever", "Strike it and every spike plate and flame vent in this room fires at once: foes standing on them lose a third of their health and are stunned. Then the traps lie still for eight seconds - a safe way across.", ""],
 	"shard": ["A Gloam shard", "Strike it and it rings: every foe near is stunned and your Ember rises. It goes dull, and rings again a little later.", ""],

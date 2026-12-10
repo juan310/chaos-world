@@ -1868,6 +1868,13 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the beast asleep at the trail's end", {"hunt": "beast", "wait": 70}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the ambush", {"hunt": "ambush", "wait": 200}],
 		]
+	if a.size() > 2 and a[2] == "joint":
+		# Claude, 2026-12-10: joint moves (joint.gd): the two who walk with you make each kind in turn
+		_film_list = [
+			["Briarhome", 2.0, 0.50, Vector2.ZERO, "Boost (a slam that stuns) and Lit blade", {"joint": ["melee", "healer"], "wait": 80}],
+			["Briarhome", 2.0, 0.50, Vector2.ZERO, "Volley and Hex", {"joint": ["archer", "hex"], "wait": 84}],
+			["Briarhome", 2.0, 0.50, Vector2.ZERO, "Shield wall and Twin strike", {"joint": ["tank", "fast"], "wait": 80}],
+		]
 	if a.size() > 2 and a[2] == "boot":
 		# Claude, 2026-12-10: the start by way of the title (title.gd): one look at the world that is built after it
 		_film_list = [["Wick's End", 1.6, 0.45, Vector2.ZERO, "the world, built after the title let go", {"music": "town", "wait": 120}]]
@@ -2035,6 +2042,23 @@ func _film_step(_delta: float) -> void:
 		combat.hp_max = 2000.0
 		combat.hp = 2000.0
 		hunt.film(str(s[5]["hunt"]))
+	elif s.size() > 5 and s[5].has("joint"):          # Claude, 2026-12-10: foes, the rally, then each companion's move
+		_film_wait = int(s[5].get("wait", 80))
+		combat.hp_max = 2000.0
+		combat.hp = 1200.0
+		var jf: Array = []
+		for k in 4:
+			var je = _spawn_enemy("skel", hero.global_position + Vector2(84 + 40 * (k % 2), -45 + 30 * k), 3)
+			if je != null:
+				_film_pack.append(je)
+				jf.append(je)
+		combat.rally_t = 6.0
+		var roles: Array = s[5]["joint"]
+		get_tree().create_timer(1.0).timeout.connect(func():
+			var who := [pip, ione]
+			for k in roles.size():
+				if not jf.is_empty() and is_instance_valid(jf[0]):
+					play.joint.make(str(roles[k]), who[k % 2], jf[0], Vector2.RIGHT, k))
 	elif s.size() > 5 and s[5].has("music"):          # Claude, 2026-12-10
 		_film_wait = int(s[5].get("wait", 240))
 		combat.hp_max = 2000.0
@@ -2285,7 +2309,7 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_lord(f)
 	if f.has("hunt"):                               # Claude, 2026-12-10
 		return hunt.film_frame(str(f["hunt"]))
-	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui") or f.has("forage") or f.has("weather") or f.has("roamer") or f.has("siege") or f.has("fish") or f.has("music"):
+	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui") or f.has("forage") or f.has("weather") or f.has("roamer") or f.has("siege") or f.has("fish") or f.has("music") or f.has("joint"):
 		hero.set_move_input(Vector2.ZERO)
 		return false
 	if f.has("base"):                               # Claude, 2026-12-07: the land, once the houses around have streamed in

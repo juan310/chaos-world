@@ -46,6 +46,7 @@ const HELP := [
 		["Carry weight", "every piece weighs something. Pack (a stat) raises what you can carry."],
 		["O", "your party: who walks with you (two at a time)"],
 		["U   Z", "U: the next order for your companions (free, on my mark, stay by me, hold).   Z: \"Together!\" - six seconds of fury"],
+		["Joint moves", "while \"Together!\" rings, land a heavy blow (K): each companion joins it with a move of their own (a slam, a lit blade, a volley, a shield wall, twin cuts, a hex)"],
 		["Tab", "the journal: bounties, places found, the story's scenes again"],
 		["T", "travel to any beacon you have lit - and down into the Ember Pit: waves of foes for gold and gear"],
 		["Y", "make camp outdoors: brew potions, hone the blade, cook a stew, draw a ward - and the anvil: temper and reforge your gear with ore"],

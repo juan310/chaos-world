@@ -218,7 +218,34 @@ A tip explains it the first time one is near.
 
 Checked: the harness (`lever`: a blast leaves it, a blow throws it once, a second blow while it winds back does
 nothing, after 14 s it can be thrown again; pictures looked at), the parse check, the fight regression.
-On the PC: see the note at the end of this section once `film deep` has been run with its new lever shot.
+On the PC: `film deep` (ten pictures, no script errors); its lever shot, in the real Rat Warrens, shows the lever
+thrown, "THE TRAPS SLAM - 1 caught", the room's flame vent firing and the rat on it struck and stunned.
+Not checked: a lever thrown by hand in play, and the eight quiet seconds walked across.
+
+## Joint moves (joint.gd)
+
+Claude, 2026-12-10. Call "Together!" (Z). While it rings (6 s), the first heavy blow of yours that lands (K, or any
+blow that pushes as hard) sets off one joint move with each companion at your side. What they do follows how they
+fight (society.gd's role):
+
+| Role | Who | Move | What it does |
+|---|---|---|---|
+| melee | Pip, Briar | Boost | they leap in on your blow: 1.6 of a blow to all within 95 px, stunned 1 s |
+| healer | Ione | Lit blade | mends 12% now; for 8 s every blow of yours burns and mends 1.5% |
+| archer | Kestrel | Volley | five arrows into what you struck (0.6 of a blow each) |
+| tank | Tova | Shield wall | for 5 s you take 60% less harm; foes within 220 px are weakened |
+| fast | Ashka | Twin strike | two cuts of 0.9 through your target; it bleeds 4 s |
+| hex | Old Nan | Hex | what you struck and all within 200 px take 30% more harm for 8 s |
+
+One set per rally (the rally's own 25 s wait is the wait). The words on the screen name the moves your companions
+would make when you call the rally; the journal counts them; the Help page and the orders tip explain it.
+combat.gd asks joint.gd on every blow of the hero's (`on_hit`) and for the hero's harm (`harm_mult`).
+
+Checked: the harness, one run per role (`j_melee` ... `j_hex`): no script errors; the move fires once on the heavy
+blow and not again on a second heavy in the same rally; the numbers read back (all four knights stunned and harmed
+by the Boost; burn on every later blow with the blade lit; the volley's harm; harm x0.4 and "weak" on all four for
+five seconds; bleed on the target and the companion beyond it; "mark" on all four); a picture of each looked at.
+Not checked in the harness: the mending (its hero is held at full health).
 
 ## Music (music.gd)
 

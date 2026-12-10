@@ -63,6 +63,7 @@ var lords_felled := 0               # Claude, 2026-12-10: lords that walked the 
 var hunts := 0                      # Claude, 2026-12-10: beasts tracked and felled (hunt.gd)
 var sieges := 0                     # Claude, 2026-12-10: night sieges broken (siege.gd)
 var music_on := true                # Claude, 2026-12-10: the music (music.gd); F5
+var joint                           # Claude, 2026-12-10: joint moves with companions (joint.gd)
 var lord_day := -1                 # the day the last one set out: one a day
 var pit_wager := {}                # {stake, wave, pay}: lost if you climb out or fall before the wave
 var lords := {}                    # Claude, 2026-12-10: region -> true, the lords of the lands you have slain
@@ -130,6 +131,9 @@ func setup(m) -> void:
 	fish = load("res://fish.gd").new()             # Claude, 2026-12-10: fishing
 	add_child(fish)
 	fish.setup(self)
+	joint = load("res://joint.gd").new()            # Claude, 2026-12-10: joint moves with companions
+	add_child(joint)
+	joint.setup(self)
 	weather = load("res://weather.gd").new()       # Claude, 2026-12-10
 	add_child(weather)
 	weather.setup(self)
@@ -921,7 +925,7 @@ func save_game(force := false) -> void:
 		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
 		"society": main.society.save_state() if main.society != null else {},
 		"story": main.story.save_state() if main.story != null else {},
-		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "roamed": lords_felled, "hunts": hunts, "sieges": sieges, "gems": gems.save_state(), "fish": fish.save_state(), "roamday": lord_day, "order": combat.party_order, "forage": forage.save_state(),
+		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "roamed": lords_felled, "hunts": hunts, "sieges": sieges, "gems": gems.save_state(), "fish": fish.save_state(), "joint": joint.save_state(), "roamday": lord_day, "order": combat.party_order, "forage": forage.save_state(),
 		"sound": combat.snd.on, "music": music_on}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
@@ -1001,6 +1005,7 @@ func load_game(force := false) -> bool:
 		combat.party_order = str(d.get("order", "free"))
 	forage.load_state(d.get("forage"))
 	fish.load_state(d.get("fish"))                 # Claude, 2026-12-10
+	joint.load_state(d.get("joint"))
 	combat.snd.on = bool(d.get("sound", true))
 	music_on = bool(d.get("music", true))
 	calling.load_state(d.get("calling"))            # Claude, 2026-12-10: a save from before the callings is asked to choose
@@ -1447,6 +1452,7 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	lines.append(["   beasts hunted      %d%s   (tracks turn up in the wild)" % [hunts, ("   -   " + hr) if hr != "" else ""], Color(1.0, 0.95, 0.85)])
 	lines.append(["   fish landed        %d%s   (make camp by water: Y)" % [fish.caught, ("   -   heaviest: %s, %.1f lb" % [fish.best_name, fish.best]) if fish.best > 0.0 else ""], Color(1.0, 0.95, 0.85)])
 	lines.append(["   sieges broken      %d   (the bells ring when you are in a town by night)" % sieges, Color(1.0, 0.95, 0.85)])
+	lines.append(["   joint moves made   %d   (Z, then a heavy blow: each companion joins it)" % joint.done, Color(1.0, 0.95, 0.85)])
 	lines.append(["   dragons            %d / 8" % dragons, Color(1.0, 0.95, 0.85)])
 	lines.append(["   lords of the lands %d / 10" % lords.size(), Color(1.0, 0.95, 0.85)])
 	var dread_done := 0                              # Claude, 2026-12-07
@@ -1514,6 +1520,7 @@ func party_rally() -> void:
 	combat.rally_cd = 25.0
 	combat.sfx("gong", 1.4)
 	combat.number(hero.global_position + Vector2(0, -92), "TOGETHER!", Color(0.75, 0.92, 1.0), true)
+	_say("Together! Land a heavy blow (K) and they join it - " + joint.words())   # Claude, 2026-12-10: joint moves (joint.gd)
 	for a in party_here():
 		combat.ring(a.global_position + Vector2(0, -10), 44.0, Color(0.75, 0.92, 1.0), 0.5, 4.0)
 		combat.bloom(a.global_position + Vector2(0, -24), 40.0, Color(0.75, 0.92, 1.0), 0.5)

@@ -74,6 +74,7 @@ var on_blow: Callable                 # Claude, 2026-12-07: the hero's blows str
 var gear := {"dmg": 0.0, "crit": 0.0, "critx": 0.0, "ember": 0.0, "harm": 0.0, "gold": 0.0}   # what the hero wears (loot.gd)
 var crits := 0
 var calling                           # Claude, 2026-12-10: the hero's calling and its skills (calling.gd)
+var joint                             # Claude, 2026-12-10: joint moves with companions (joint.gd)
 var snd                               # Claude, 2026-12-10: the sounds (sfx.gd); F2 turns them off and on
 ## Claude, 2026-12-10: orders for those who walk with the hero (follower.gd reads them; U and Z in play.gd)
 ##   free: each picks the foe nearest the hero   focus: all on the foe the hero struck last
@@ -356,6 +357,8 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 			e.afflict(k, float(cd[k][0]), pw)
 	if calling != null and not opts.get("ally", false):
 		calling.on_hit(e, dmg, opts, killed, crit, dir)
+	if joint != null and not opts.get("ally", false):   # Claude, 2026-12-10: a heavy blow in a rally: the companions join it
+		joint.on_hit(e, opts, dir)
 	var col := Color(1.0, 0.62, 0.2) if opts.get("fire", false) else Color(1.0, 0.95, 0.8)
 	var p: Vector2 = e.global_position + Vector2(0, -e.body_h * 0.5)
 	sfx("crit" if crit else "hit", 1.0, -7.0 if opts.get("ally", false) else 0.0)
@@ -450,6 +453,8 @@ func hurt_hero(dmg: float, from: Vector2, by = null) -> void:
 			calling.dodged(from, by)               # Claude, 2026-12-10: dashed through it at the last moment
 		return
 	dmg = roundf(dmg * randf_range(0.92, 1.08) * (0.8 if ward_t > 0.0 else 1.0) * harm_mult * soc_harm * (1.0 - float(gear["harm"])))
+	if joint != null:                              # Claude, 2026-12-10: the tank's Shield wall
+		dmg = roundf(dmg * joint.harm_mult())
 	if calling != null:                            # Claude, 2026-12-10: guard and parry, shields, wards
 		dmg = roundf(calling.on_hurt(dmg, from, by))
 		if dmg <= 0.0:
