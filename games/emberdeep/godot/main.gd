@@ -1824,6 +1824,7 @@ func _film_setup() -> void:
 		# Claude, 2026-12-10: the Ember Pit (dungeon.gd): the travel menu's first line, a wave, the breath after it
 		_film_list = [
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the travel menu (T): the Ember Pit is always there", {"play": "travel", "wait": 100}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "before the steps down: a rank, and a wager", {"play": "pitmenu", "wait": 100}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 1", {"pit": "wave", "wait": 500}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
@@ -2771,6 +2772,8 @@ func enter_pit() -> void:
 
 
 func _leave_dungeon() -> void:
+	if _dun != null and _dun.pit:                   # Claude, 2026-12-10: a wager not won is lost
+		play.pit_left()
 	var d := _dun_door
 	var out: Vector2 = d[0] + Vector2(0, 40)
 	world.process_mode = Node.PROCESS_MODE_INHERIT

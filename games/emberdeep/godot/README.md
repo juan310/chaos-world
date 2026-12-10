@@ -209,3 +209,11 @@ Outdoors the weather changes every few minutes (it fades in and out over six sec
 
 Indoors and underground there is none. `combat.sight_mul` is what the foes read. `play.weather.set_now("storm")`
 sets it at once (the film and the tests use it). It is not kept in the save: a session opens under a clear sky.
+
+## Ranks and wagers in the Pit (2026-12-10)
+
+The travel menu's first line now opens a small menu before the steps down: go, or go **on a wager** (40 gold a
+level, paid at once): a safe one (a wave well under your best, pays 1.5x) or a bold one (beat your best by one,
+pays 3x). The wave must be beaten on that descent; climb out or fall first and the stake is gone.
+Waves 5, 10, 15, 20 and 30 each give a **rank** once (Ember Initiate ... Legend of the Pit): a Rare, Epic or
+Legendary piece and a purse. `play.pit_rank` is kept in the save (`pitrank`); a wager is not.

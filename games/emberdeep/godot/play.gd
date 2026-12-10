@@ -56,6 +56,10 @@ var lit := {}                      # beacon name -> position
 var chests_open := {}              # place name -> true
 var dragons := 0
 var pit_best := 0                  # Claude, 2026-12-10: the furthest wave beaten in the Ember Pit
+## Claude, 2026-12-10: ranks in the Pit [wave, title, the rarity of the piece it pays]; and a wager on this descent
+const PIT_RANKS := [[5, "Ember Initiate", 2], [10, "Pit Fighter", 3], [15, "Ashen Champion", 3], [20, "Pit Lord", 4], [30, "Legend of the Pit", 4]]
+var pit_rank := 0
+var pit_wager := {}                # {stake, wave, pay}: lost if you climb out or fall before the wave
 var lords := {}                    # Claude, 2026-12-10: region -> true, the lords of the lands you have slain
 var totals := {"shrine": 0, "beacon": 0, "chest": 0, "place": 0, "dungeon": 0}
 var cleared := {}                  # Claude, 2026-12-07: dungeon or crypt name -> true (its boss slain)
@@ -805,7 +809,7 @@ func travel_menu() -> void:
 	spots.sort_custom(func(a, b): return a[0] < b[0])
 	var opts: Array = []
 	# Claude, 2026-12-10: the Ember Pit is always a step away
-	opts.append(["The Ember Pit: waves for gold and gear  (best: wave %d)" % pit_best, 0, true, "pit", null])
+	opts.append(["The Ember Pit: waves for gold and gear  (best: wave %d%s)" % [pit_best, (", " + pit_title()) if pit_rank > 0 else ""], 0, true, "call", pit_menu])
 	for sp in spots:
 		var p: Array = sp[1]
 		var label := ("Beacon: " if p[1] == "beacon" else "") + str(p[0])
@@ -903,7 +907,7 @@ func save_game(force := false) -> void:
 		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
 		"society": main.society.save_state() if main.society != null else {},
 		"story": main.story.save_state() if main.story != null else {},
-		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "forage": forage.save_state(),
+		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "pitrank": pit_rank, "forage": forage.save_state(),
 		"sound": combat.snd.on}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
@@ -973,6 +977,7 @@ func load_game(force := false) -> bool:
 	story_data = d.get("story")                     # Claude, 2026-12-07
 	tutor.load_state(d.get("tips"))                 # Claude, 2026-12-09: what the game has already taught
 	pit_best = int(d.get("pit", 0))
+	pit_rank = int(d.get("pitrank", 0))
 	forage.load_state(d.get("forage"))
 	combat.snd.on = bool(d.get("sound", true))
 	calling.load_state(d.get("calling"))            # Claude, 2026-12-10: a save from before the callings is asked to choose
@@ -1432,6 +1437,42 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 # ------------------------------------------------------------------------------------------------ dungeons (dungeon.gd)
 ## Claude, 2026-12-07: which chests of this dungeon were found before (chest index -> true)
 ## Claude, 2026-12-10: a wave of the Ember Pit is beaten: gold and xp each time, gear every fifth, the best kept
+func pit_title() -> String:
+	return str(PIT_RANKS[pit_rank - 1][1]) if pit_rank > 0 else "no rank yet"
+
+
+## Claude, 2026-12-10: before the steps down: go, or go on a wager (the stake is paid now; the wave must be beaten
+## on this descent)
+func pit_menu() -> void:
+	var opts: Array = []
+	var stake: int = 40 * combat.level
+	var safe_w := maxi(3, int(pit_best * 0.6))
+	var bold_w := maxi(5, pit_best + 1)
+	opts.append(["Go down", 0, true, "call", _pit_go.bind(0, 0, 0)])
+	opts.append(["Go down on a wager: beat wave %d and it pays %d gold" % [safe_w, int(stake * 1.5)], stake, true, "call", _pit_go.bind(stake, safe_w, int(stake * 1.5))])
+	opts.append(["Go down on a bold wager: beat wave %d and it pays %d gold" % [bold_w, stake * 3], stake, true, "call", _pit_go.bind(stake, bold_w, stake * 3)])
+	if pit_rank < PIT_RANKS.size():
+		opts.append(["Next rank: %s, at wave %d" % [PIT_RANKS[pit_rank][1], int(PIT_RANKS[pit_rank][0])], 0, false, "none", null])
+	opts.append(["Not now", 0, true, "leave", null])
+	_open("The Ember Pit      best: wave %d   ·   %s" % [pit_best, pit_title()], opts)
+
+
+func _pit_go(stake: int, wave: int, pay: int) -> void:
+	pit_wager = {"stake": stake, "wave": wave, "pay": pay} if stake > 0 else {}
+	_menu_open = false
+	main.combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.6)
+	main.enter_pit()
+	if stake > 0:
+		_say("The wager is laid: %d gold on wave %d." % [stake, wave])
+
+
+## out of the Pit (up the steps, or carried out): a wager not yet won is lost
+func pit_left() -> void:
+	if not pit_wager.is_empty():
+		_say("The wager is lost: wave %d was not beaten." % int(pit_wager["wave"]))
+		pit_wager = {}
+
+
 func pit_wave_done(n: int, lv: int, at: Vector2) -> void:
 	var g := int(round((12.0 + 5.0 * lv) * (1.0 + 0.15 * n)))
 	add_gold(g)
@@ -1445,6 +1486,17 @@ func pit_wave_done(n: int, lv: int, at: Vector2) -> void:
 		pit_best = n
 		if n % 5 == 0:
 			_banner("WAVE %d" % n, "A new best in the Ember Pit.")
+	if not pit_wager.is_empty() and n >= int(pit_wager["wave"]):     # Claude, 2026-12-10: the wager
+		add_gold(int(pit_wager["pay"]))
+		_banner("THE WAGER IS WON", "Wave %d beaten: %d gold is yours." % [n, int(pit_wager["pay"])])
+		pit_wager = {}
+	while pit_rank < PIT_RANKS.size() and n >= int(PIT_RANKS[pit_rank][0]):   # a rank, once: a piece and a purse
+		var rk: Array = PIT_RANKS[pit_rank]
+		pit_rank += 1
+		loot.give(loot.make(lv + 2, "boss", "", int(rk[2])), at + Vector2(0, -30))
+		add_gold(150 * pit_rank)
+		_banner(str(rk[1]).to_upper(), "A rank in the Ember Pit: a %s piece and %d gold." % [loot.RARITY[int(rk[2])], 150 * pit_rank])
+		save_game.call_deferred()
 	if n % 5 == 0:
 		save_game.call_deferred()
 
@@ -1611,6 +1663,11 @@ func film_setup(f: Dictionary) -> void:
 					_teleport(b["target"] + Vector2(0, 7.0 * T))
 		"journal":
 			_journal = true
+		"pitmenu":                                   # Claude, 2026-12-10
+			gold = 400
+			pit_best = 7
+			pit_rank = 1
+			pit_menu()
 		"travel":
 			var n := 0
 			for p in _places:
