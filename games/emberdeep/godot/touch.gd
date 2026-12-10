@@ -69,8 +69,8 @@ func _layout() -> void:
 	_buttons.append(["dash", a + Vector2(cos(deg_to_rad(146.0)), sin(deg_to_rad(146.0))) * 150.0 * k, 40.0 * k, "Dash"])
 	_buttons.append(["guard", a + Vector2(cos(deg_to_rad(112.0)), sin(deg_to_rad(112.0))) * 132.0 * k, 34.0 * k, "Guard"])
 	_buttons.append(["potion", a + Vector2(-290.0 * k, 96.0 * k), 34.0 * k, "Potion"])
-	var top := ["map", "journal", "travel", "lantern", "stats", "skills", "bag", "party"]   # Claude, 2026-12-07: + party; 12-10: + skills
-	var names := ["Map", "Journal", "Travel", "Light", "Stats", "Skills", "Bag", "Party"]
+	var top := ["map", "journal", "travel", "lantern", "stats", "skills", "bag", "party", "camp", "order", "rally"]   # Claude, 2026-12-07: + party; 12-10: + skills, camp, order, rally
+	var names := ["Map", "Journal", "Travel", "Light", "Stats", "Skills", "Bag", "Party", "Camp", "Order", "Rally"]
 	if bd != null and bd.can_build_here():
 		top.append("build")
 		names.append("Build")
@@ -176,6 +176,12 @@ func _press(id: String) -> void:
 		"party":
 			if main.society != null:
 				main.society.party_menu()
+		"camp":                                         # Claude, 2026-12-10: what Y, U and Z do on the keys
+			play.forage.camp_menu()
+		"order":
+			play.party_order_next()
+		"rally":
+			play.party_rally()
 		"build":
 			_builder().toggle(true)
 		"b_place", "b_remove", "b_flip", "b_prev", "b_next", "b_group", "b_done":

@@ -274,8 +274,10 @@ by bar) match what was written. On the PC, `film music` (sound driver off, so no
 script errors, and the four pictures show town, day, night and battle each built, playing and fading up where they
 should.
 Not checked: **nobody has heard it.** It was made and checked by numbers only, so whether it is pleasant, and
-whether -17 dB sits right under the sounds, is for a listener to say. There is no music switch on the touch
-controls yet (a phone has no F5).
+whether -17 dB sits right under the sounds, is for a listener to say.
+On a phone (no F keys) both switches are in the camp menu: "Sound: on/off" and "Music: on/off"; and the touch
+controls' top row gained Camp, Order and Rally (what Y, U and Z do on the keys), so the camp, the anvil, gems,
+fishing, orders, the rally and joint moves can be reached by thumb.
 
 ## Ember casks (2026-12-10): `hazard.gd`
 
