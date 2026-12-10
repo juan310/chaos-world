@@ -1656,6 +1656,14 @@ func _film_setup() -> void:
 			["Wick's End", 1.4, 0.45, Vector2.ZERO, "a piece compared with what is worn", {"loot": "item", "wait": 110}],
 			["Last Bell", 1.4, 0.45, Vector2.ZERO, "Last Bell's market at a stall: sell, buy gear", {"loot": "market", "wait": 200}],
 		]
+	if a.size() > 2 and a[2] == "teach":
+		# Claude, 2026-12-09: the opening card, the first steps, a tip, the help page
+		_film_list = [
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "a new game: the story card", {"teach": "card1", "wait": 90}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the controls card", {"teach": "card2", "wait": 90}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "first steps, and a tip", {"teach": "steps", "wait": 140}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the help pages (F1)", {"teach": "help", "wait": 90}],
+		]
 	if a.size() > 2 and a[2] == "touch":
 		# Claude, 2026-12-07: the phone controls over the game
 		_film_list = [
@@ -1760,15 +1768,16 @@ func _film_step(_delta: float) -> void:
 			for sl in ["weapon", "armour", "charm"]:
 				play.loot.worn[sl] = play.loot.make(12, "foe", sl, 2)
 			play.loot.apply()
-			if s[5]["loot"] == "bag":
-				play.loot.bag_menu()
-			else:
-				var it: Dictionary = play.loot.bag[0]
-				play.loot.item_menu(it, "", false)
+			play.bag_screen()                         # Claude, 2026-12-09: the new bag page
+			if s[5]["loot"] == "item":
+				play.sheet.cell = 3
+	elif s.size() > 5 and s[5].has("teach"):
+		_film_wait = int(s[5].get("wait", 90))
+		play.film_teach(str(s[5]["teach"]))
 	elif s.size() > 5 and s[5].has("statmenu"):
 		_film_wait = int(s[5].get("wait", 120))
 		combat.level = 12
-		combat.stats = {"might": 6, "vigor": 4, "agility": 5, "spirit": 3}
+		combat.stats = {"might": 6, "vigor": 4, "agility": 5, "spirit": 3, "pack": 2}
 		combat.points = 15
 		play.stats_menu()
 	elif s.size() > 5 and s[5].has("touch"):
@@ -1910,7 +1919,7 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_dungeon(f)
 	if f.has("rift"):
 		return events.film_frame(f)
-	if f.has("look") or f.has("statmenu"):
+	if f.has("look") or f.has("statmenu") or f.has("teach"):
 		hero.set_move_input(Vector2.ZERO)
 		return false
 	if f.has("base"):                               # Claude, 2026-12-07: the land, once the houses around have streamed in

@@ -1413,9 +1413,36 @@ func film(what: String) -> void:
 			_menu_open = false
 			_journal = false
 			_banner_t = 0.0
+			if sheet != null:
+				sheet.close()
+			if tutor != null:
+				tutor.card_open = false
+				tutor.active = false
 
 
 var _film_k := 0
+
+
+## Claude, 2026-12-09: film: the teaching, shown as a new game would see it
+func film_teach(what: String) -> void:
+	tutor.active = true
+	tutor.intro_done = true
+	match what:
+		"card1":
+			tutor.card_open = true
+			tutor.card_page = 0
+		"card2":
+			tutor.card_open = true
+			tutor.card_page = 1
+		"steps":
+			tutor.intro_done = true
+			tutor.steps = {"walk": true, "run": true, "dash": true}
+			tutor.seen = {"new": true}
+			tutor._q.clear()
+			tutor._tip_t = 0.0
+			tutor.tip("loot")
+		"help":
+			sheet.show("help")
 
 
 func _teleport(p: Vector2) -> void:
