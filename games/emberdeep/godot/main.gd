@@ -1759,6 +1759,7 @@ func _film_setup() -> void:
 		_film_list = [
 			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a dread dungeon's door: its level against yours", {"dun": "door", "want": "dungeon", "wait": 400}],
 			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "traps: a flame vent and a spike band", {"dun": "traps", "want": "dungeon", "wait": 500}],
+			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "a lever thrown: the room's traps slam on the foes standing in them", {"dun": "lever", "want": "dungeon", "wait": 500}],
 			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "the ambush: the gates slam shut", {"dun": "ambush", "want": "dungeon", "wait": 500}],
 			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "the boss's hall sealed: the keybearer has the key", {"dun": "gate", "want": "dungeon", "wait": 500}],
 			["The Rat Warrens", 1.0, 0.55, Vector2.ZERO, "the keybearer: an elite with affixes", {"dun": "elite", "want": "dungeon", "wait": 500}],
@@ -3192,7 +3193,7 @@ func _film_dungeon(f: Dictionary) -> bool:
 	var dn = _dun
 	if dn == null:
 		return _film_t > 60
-	if what in ["traps", "ambush", "gate", "elite", "key", "shrine", "phase"]:
+	if what in ["traps", "lever", "ambush", "gate", "elite", "key", "shrine", "phase"]:
 		return _film_deep(dn, what)
 	if _film_t == 8:
 		var at := Vector2.ZERO
@@ -3265,6 +3266,28 @@ func _film_deep(dn, what: String) -> bool:
 				put.call((Vector2(cell) + Vector2(2.2, 2.0)) * T)
 			var u := fmod(dn._clock + float(t0["ph"]), float(t0["per"]))
 			return _film_t > 20 and ((t0["k"] == "flame" and u > 2.85 and u < 3.2) or (t0["k"] == "spikes" and u > 2.3)) or _film_t > 300
+		"lever":                                        # Claude, 2026-12-10: a lever, two rats on its room's traps, the lever thrown
+			var lv = null
+			for k in dn.casks:
+				if is_instance_valid(k) and k.kind == "lever":
+					lv = k
+					break
+			if lv == null:
+				print("film lever: this dungeon has no lever")
+				return _film_t > 30
+			if _film_t == 8:
+				put.call(lv.global_position - dn.global_position + Vector2(-36, 8))
+			if _film_t == 14:
+				var n := 0
+				for t in dn.traps:
+					if int(t.get("room", -1)) == int(lv.get_meta("room", -2)) and n < 3:
+						var fe = _spawn_enemy("rat", dn.global_position + (Vector2(t["c"]) + Vector2(0.5, 0.6 if t["k"] == "spikes" else 1.6)) * T, dn.level)
+						if fe != null:
+							fe.afflict("stun", 3.0)             # held where they stand, as foes crossing would be
+							n += 2 if t["k"] == "flame" else 1
+			if _film_t == 40:
+				lv.hit(Vector2.RIGHT, {})
+			return _film_t >= 52
 		"ambush":
 			if dn.ambush_room < 0:
 				return _film_t > 30

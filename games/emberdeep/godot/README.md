@@ -207,6 +207,19 @@ title lets go by itself and the world is built after it).
 Not checked: a real key press on the PC's title, and a game played on page II or III - films keep to their own save
 file, so the line that hands play.gd the chosen page's file has only been read, not run.
 
+## Levers (hazard.gd kind "lever", dungeon.gd)
+
+Claude, 2026-12-10. In three of four dungeon rooms that have spike plates or flame vents there is now an iron
+lever in the floor (its knob glows amber). Strike it and every trap in that room fires at once for 1.2 seconds:
+foes standing on them lose 30% of their health (elites and chiefs 12%, bosses 5%) and are stunned for 1.2 s; the
+hero is bitten too if they stand on one. Then the room's traps lie still for 8 seconds - a safe way across - and
+the lever winds back after 14 (a thin ring closes round its knob). A blast does not throw it; a blow or a bolt does.
+A tip explains it the first time one is near.
+
+Checked: the harness (`lever`: a blast leaves it, a blow throws it once, a second blow while it winds back does
+nothing, after 14 s it can be thrown again; pictures looked at), the parse check, the fight regression.
+On the PC: see the note at the end of this section once `film deep` has been run with its new lever shot.
+
 ## Music (music.gd)
 
 Claude, 2026-12-10. Five loops, made in code the same way as the sounds (no files, nothing to license), each

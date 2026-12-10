@@ -76,6 +76,7 @@ const TIPS := {
 	"storm": ["A storm", "Lightning falls where a circle shows on the ground: step out of it - or lead a foe into it. Rain hides you a little; fog hides you more; falling ash feeds your Ember.", ""],
 	"orders": ["Orders", "You are not alone now. U gives the next order: fight freely, strike what I strike, stay by me, or hold. Z calls \"Together!\": for six seconds they hit twice as fast and twice as hard.", ""],
 	"brazier": ["A brazier", "Strike it and it tips over the way your blow went: a lane of coals that burns for five seconds. Knock it toward your foes, and do not stand in it.", ""],
+	"lever": ["A lever", "Strike it and every spike plate and flame vent in this room fires at once: foes standing on them lose a third of their health and are stunned. Then the traps lie still for eight seconds - a safe way across.", ""],
 	"shard": ["A Gloam shard", "Strike it and it rings: every foe near is stunned and your Ember rises. It goes dull, and rings again a little later.", ""],
 	"fish": ["Water", "There are fish in it. Make camp (Y) and cast a line: wait for the float to plunge, then strike with J. Fish grill at camp for half your health; now and then the hook brings up gold, or a gem.", ""],
 	"gem": ["Gems", "You hold a gem. Gear of Magic rarity and better has sockets: at camp's anvil (Y) set the gem in a piece you wear. Gems come back out whole for 1 ore, and three of a kind fuse into a better one.", ""],
@@ -240,13 +241,14 @@ func update(delta: float) -> void:
 	var near_other := ""
 	for k in c.props:
 		if is_instance_valid(k) and k.global_position.distance_to(c.hero.global_position) < 220.0:
-			if str(k.get("kind")) in ["brazier", "shard"]:
+			if str(k.get("kind")) in ["brazier", "shard", "lever"]:
 				near_other = str(k.kind)
 			else:
 				near_cask = true
 	_try("cask", near_cask)
 	_try("brazier", near_other == "brazier")
 	_try("shard", near_other == "shard")
+	_try("lever", near_other == "lever")
 	var rm = play.main.get("roamer") if play.get("main") != null else null
 	_try("roamer", rm != null and not rm.lord.is_empty())
 	_try("fish", play.get("fish") != null and play.fish.near)      # Claude, 2026-12-10

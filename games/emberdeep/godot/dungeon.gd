@@ -70,6 +70,10 @@ var _rng := RandomNumberGenerator.new()
 var dread := false
 var casks: Array = []                 # Claude, 2026-12-10: ember casks (hazard.gd)
 var traps: Array = []                 # {kind "spikes"/"flame", rect (local px), phase, period, hit, light}
+var _slam := {}                       # Claude, 2026-12-10: room -> the clock time a thrown lever holds its traps up until
+var _still := {}                      # ... and then down until
+const SLAM := 1.2
+const STILL := 8.0
 var keybearer = null
 var has_key := false
 var key_node: Node2D
@@ -906,7 +910,7 @@ func _place_traps() -> void:
 				var cc := Vector2i(a, mid) if horiz else Vector2i(mid, a)
 				if _used.has(cc):
 					continue
-				traps.append({"k": "spikes", "c": cc, "ph": float(a1 - a) * 0.2, "per": 3.0, "hit": -1})
+				traps.append({"k": "spikes", "c": cc, "ph": float(a1 - a) * 0.2, "per": 3.0, "hit": -1, "room": i})
 				_used[cc] = true
 		if _rng.randf() < (0.45 if not dread else 0.7) or (i == 1 and dread):
 			var xs: Array = []
@@ -929,7 +933,7 @@ func _place_traps() -> void:
 				var L := [Vector2((x + 0.5) * T, (r.position.y + 2) * T), 150.0, Color(1.0, 0.5, 0.2), 0.0, 0.1]
 				lights.append(L)
 				traps.append({"k": "flame", "c": Vector2i(x, r.position.y), "len": ln, "ph": _rng.randf() * 3.6, "per": 3.6,
-					"hit": -9.0, "L": L})
+					"hit": -9.0, "L": L, "room": i})
 
 
 ## Claude, 2026-12-10: an ember cask at a spot (local): it stops feet until it bursts
@@ -951,6 +955,8 @@ func _cask(at: Vector2, kind := "cask"):
 		gl = [at + Vector2(0, -26), 170.0, Color(1.0, 0.6, 0.3), 1.0, 0.3]
 	elif kind == "shard":
 		gl = [at + Vector2(0, -18), 120.0, Color(0.7, 0.45, 1.0), 0.8, 0.25]
+	elif kind == "lever":
+		gl = [at + Vector2(0, -16), 70.0, Color(1.0, 0.75, 0.4), 0.5, 0.15]
 	lights.append(gl)
 	c.glow_in = lights
 	c.glow_l = gl
@@ -996,6 +1002,63 @@ func _casks() -> void:
 			_used[c] = true
 			_cask((Vector2(c) + Vector2(0.5, 0.75)) * T, what)
 			break
+	# Claude, 2026-12-10: and a lever in three of four rooms that have traps: thrown, it slams them all at once
+	var trapped := {}
+	for t in traps:
+		trapped[int(t.get("room", -1))] = true
+	for i in range(1, rooms.size()):
+		if not trapped.has(i) or rg.randf() > 0.75:
+			continue
+		var r: Rect2i = rooms[i]
+		for t in 16:
+			var c := Vector2i(rg.randi_range(r.position.x + 1, r.end.x - 2), rg.randi_range(r.position.y + 1, r.end.y - 2))
+			if _used.has(c) or _used.has(c + Vector2i(0, -1)):   # not on a plate, nor right under one
+				continue
+			_used[c] = true
+			var lv = _cask((Vector2(c) + Vector2(0.5, 0.75)) * T, "lever")
+			lv.on_pull = lever_pulled.bind(i)
+			lv.set_meta("room", i)
+			break
+
+
+## Claude, 2026-12-10: where a trap is in its rhythm (seconds into its period). A thrown lever holds its room's
+## traps up for SLAM seconds, then down for STILL more.
+func _trap_u(t: Dictionary) -> float:
+	var room := int(t.get("room", -1))
+	if _clock < float(_slam.get(room, -1.0)):
+		return 2.3 if t["k"] == "spikes" else 3.0
+	if _clock < float(_still.get(room, -1.0)):
+		return 0.0
+	return fmod(_clock + float(t["ph"]), float(t["per"]))
+
+
+## a lever in room `room` was thrown: every spike plate and flame vent there fires at once. Foes standing on them
+## lose a share of their health and are stunned; then the room's traps lie still, so it is also a safe way across.
+func lever_pulled(room: int) -> void:
+	_slam[room] = _clock + SLAM
+	_still[room] = _clock + SLAM + STILL
+	var c = main.combat
+	var caught := {}
+	for t in traps:
+		if int(t.get("room", -1)) != room:
+			continue
+		var cell: Vector2i = t["c"]
+		var rect := Rect2(Vector2(cell) * T, Vector2(T, T))
+		if t["k"] == "flame":
+			rect = Rect2(Vector2(cell.x * T + 2.0, cell.y * T - 6.0), Vector2(T - 4.0, float(t["len"]) * T + 6.0))
+		rect.position += position
+		for e in c.enemies:
+			if is_instance_valid(e) and not e.dead and not caught.has(e) and rect.grow(float(e.radius) * 0.6).has_point(e.global_position):
+				caught[e] = true
+	for e in caught:
+		var share := 0.05 if e.boss else (0.12 if (e.elite or e.has_meta("chief")) else 0.3)
+		c.dot(e, maxf(4.0, roundf(e.hp_max * share)), Color(0.9, 0.9, 0.95))
+		if is_instance_valid(e) and not e.dead:
+			e.afflict("stun", 1.2)
+	c.sfx("boom", 1.4, -3.0)
+	c.trauma = maxf(c.trauma, 0.35)
+	c.number(main.hero.global_position + Vector2(0, -96), "THE TRAPS SLAM" if caught.is_empty() else "THE TRAPS SLAM - %d caught" % caught.size(),
+		Color(1.0, 0.85, 0.5), true)
 
 
 func _trap_dmg() -> float:
@@ -1006,7 +1069,7 @@ func _draw_traps() -> void:
 	var n := _trap_n
 	for t in traps:
 		var cell: Vector2i = t["c"]
-		var u := fmod(_clock + float(t["ph"]), float(t["per"]))
+		var u := _trap_u(t)
 		var o := Vector2(cell) * T
 		if t["k"] == "spikes":
 			n.draw_rect(Rect2(o + Vector2(2, 2), Vector2(T - 4, T - 4)), Color(0.13, 0.11, 0.12))
@@ -1040,7 +1103,7 @@ func _draw_fire() -> void:
 	for t in traps:
 		if t["k"] != "flame":
 			continue
-		var u := fmod(_clock + float(t["ph"]), float(t["per"]))
+		var u := _trap_u(t)
 		if u < 2.0:
 			continue
 		var cell: Vector2i = t["c"]
@@ -1190,10 +1253,12 @@ func _step_more(hl: Vector2) -> String:
 	var dmg := _trap_dmg()
 	for t in traps:
 		var per: float = t["per"]
-		var u := fmod(_clock + float(t["ph"]), per)
+		var u := _trap_u(t)
 		var cell: Vector2i = t["c"]
 		if t["k"] == "spikes":
 			var cyc := floori((_clock + float(t["ph"])) / per)
+			if _clock < float(_slam.get(int(t.get("room", -1)), -1.0)):      # a lever's slam bites once, whatever the rhythm
+				cyc = -1000 - int(float(_slam[int(t["room"])]) * 10.0)
 			if u >= 2.1 and int(t["hit"]) != cyc:
 				if Rect2(Vector2(cell) * T + Vector2(4, 4), Vector2(T - 8, T - 8)).has_point(hl):
 					t["hit"] = cyc
