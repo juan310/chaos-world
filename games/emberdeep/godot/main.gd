@@ -213,6 +213,7 @@ var story                         # Claude, 2026-12-07: the main story (story.gd
 var cut                           # Claude, 2026-12-07: the 3D story scenes (scenes3d.gd)
 var day_n := 1                    # Claude, 2026-12-07: the days, counted
 var touch                         # Claude, 2026-12-07: phone controls (touch.gd)
+var _pit_next := false             # Claude, 2026-12-10: the next way down is the Ember Pit
 var _dun_door: Array = []         # the cave mouth or crypt door they went down by
 var _dun_zoom := 1.0
 ## the light a building gives at night: [radius px, colour, strength, flicker, height share]
@@ -1800,6 +1801,14 @@ func _film_setup() -> void:
 			["Gallowsport", 2.0, 0.9, Vector2.ZERO, "Nightwick: Flurry of knives, at night", {"pack": ["cultist", "rat", "skel"], "calling": "nightwick", "skill": "flurry", "at": 80, "frames": 34}],
 			["Briarhome", 2.0, 0.50, Vector2.ZERO, "Ashbow: Barrage, the hound at heel", {"pack": ["rat", "rat", "skel", "skel", "wolf"], "calling": "ashbow", "skill": "barrage", "pre": "hound", "at": 80, "frames": 46}],
 		]
+	if a.size() > 2 and a[2] == "pit":
+		# Claude, 2026-12-10: the Ember Pit (dungeon.gd): the travel menu's first line, a wave, the breath after it
+		_film_list = [
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the travel menu (T): the Ember Pit is always there", {"play": "travel", "wait": 100}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 1", {"pit": "wave", "wait": 500}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
+		]
 	if a.size() > 2 and a[2] == "foes":
 		# Claude, 2026-12-10: the foes with a job of their own (critter.gd), each caught in its warning
 		_film_list = [
@@ -2124,6 +2133,8 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_inside(f)
 	if f.has("dun"):
 		return _film_dungeon(f)
+	if f.has("pit"):
+		return _film_pit(f)
 	if f.has("rift"):
 		return events.film_frame(f)
 	if f.has("lord"):
@@ -2219,7 +2230,7 @@ func _film_fight(f: Dictionary) -> bool:
 		return true                                # Claude, 2026-12-07: the moment a critical hit lands
 	if f.get("guard", false) and foe != null and foe.has_method("is_broken") and foe.is_broken():
 		return true
-	if f.get("watch", false):
+	if f.get("watch", false) and _film_wait < int(f.get("wait", 200)) - 70:   # Claude, 2026-12-10: not before the place has streamed in
 		for e in combat.enemies:
 			if is_instance_valid(e) and not e.dead and e.state == "tell" and e._st >= e._tell_time() * 0.6:
 				return true
@@ -2667,6 +2678,13 @@ func _enter_dungeon(d: Array) -> void:
 	dn.kind_label = ("Dread " if dn.dread else "") + ("Crypt" if dn.kind == "crypt" else "Dungeon")
 	dn.region = maxi(1, _region_at(d[0]))
 	dn.level = _dungeon_level(d)
+	if _pit_next:                                    # Claude, 2026-12-10: the Ember Pit (dungeon.gd): waves, at your level
+		_pit_next = false
+		dn.pit = true
+		dn.dread = false
+		dn.kind = "dungeon"
+		dn.kind_label = "Pit"
+		dn.level = maxi(1, int(combat.level))
 	dn.seed_n = absi(hash(pname)) % 1000003 + 1
 	dn.cleared = play.cleared.has(pname)
 	dn.opened = play.dungeon_opened(pname)
@@ -2709,6 +2727,15 @@ func _enter_dungeon(d: Array) -> void:
 		_say("A dread place: its monsters are far beyond this land. Walk back down the steps to flee.")
 	else:
 		_say("You go down into %s. Walk back down the steps to climb out." % pname)
+
+
+## Claude, 2026-12-10: down into the Ember Pit from where you stand (play.gd's travel menu); the steps bring you back
+func enter_pit() -> void:
+	if indoors():
+		return
+	_pit_next = true
+	_enter_dungeon([hero.global_position - Vector2(0, 40), 0, 0, 0, {"name": "The Ember Pit", "kind": "dungeon"}])
+	play._banner("THE EMBER PIT", "Wave after wave, for gold and gear.   Your best: wave %d" % play.pit_best)
 
 
 func _leave_dungeon() -> void:
@@ -2939,6 +2966,50 @@ func _film_inside(f: Dictionary) -> bool:
 
 
 ## Claude, 2026-12-07: the film's dungeon shots: find the nearest way down of the kind wanted, go down, and set the scene
+## Claude, 2026-12-10: the Ember Pit on film: down, into the hall, a wave; then the wave struck down for the breath after
+func _film_pit(f: Dictionary) -> bool:
+	_film_t += 1
+	if _film_t < 50:
+		hero.set_move_input(Vector2.ZERO)
+		return false
+	if _film_t == 50:
+		enter_pit()
+		combat.hp_max = 2000.0
+		combat.hp = combat.hp_max
+		if str(f["pit"]) == "five":
+			_dun.pit_wave = 4
+		return false
+	var dn = _dun
+	if dn == null:
+		return _film_t > 120
+	if _film_t == 60:
+		hero.global_position = dn.global_position + dn.room_centre(1) + Vector2(0, 60)
+		cam.position = hero.global_position
+		cam.reset_smoothing()
+	var foe2: Node2D = null
+	var bd := 1e9
+	for e in combat.enemies:
+		if is_instance_valid(e) and not e.dead and e.global_position.distance_to(hero.global_position) < bd:
+			bd = e.global_position.distance_to(hero.global_position)
+			foe2 = e
+	if foe2 != null and bd > 48.0:
+		hero.set_move_input((foe2.global_position - hero.global_position).normalized() * 0.9)
+	else:
+		hero.set_move_input(Vector2.ZERO)
+		if foe2 != null and _film_t % 14 == 0:
+			hero.want_attack()
+	match str(f["pit"]):
+		"wave", "five":
+			return dn.pit_state == 1 and _film_t >= 150
+		"beaten":
+			if _film_t == 170:
+				for e in combat.enemies.duplicate():
+					if is_instance_valid(e) and not e.dead:
+						combat.dot(e, 99999.0, Color(1.0, 0.6, 0.2))
+			return dn.pit_state == 2 and dn.pit_t < 5.2
+	return false
+
+
 func _film_dungeon(f: Dictionary) -> bool:
 	_film_t += 1
 	hero.set_move_input(Vector2.ZERO)

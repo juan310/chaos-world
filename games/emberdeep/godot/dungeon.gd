@@ -86,6 +86,12 @@ var _fire_n: Node2D
 var _gate_n: Node2D
 var _clock := 0.0
 var _flame_t := 0.0
+## Claude, 2026-12-10: the Ember Pit: one hall, no chests, no lord - wave after wave for as long as you can stand
+var pit := false
+var pit_wave := 0
+var pit_state := 0                    # 0 waiting for you in the hall, 1 fighting, 2 a breath between waves
+var pit_t := 0.0
+var pit_foes: Array = []
 
 
 func setup() -> void:
@@ -165,6 +171,25 @@ func is_blocked(p: Vector2) -> bool:
 
 
 func _gen() -> void:
+	if pit:
+		W = 44
+		H = 40
+		grid.resize(W * H)
+		grid.fill(0)
+		rooms.clear()
+		rooms.append(Rect2i(W / 2 - 4, H - 12, 9, 7))
+		rooms.append(Rect2i(W / 2 - 11, 4, 23, 17))
+		for r in rooms:
+			for y in range(r.position.y, r.end.y):
+				for x in range(r.position.x, r.end.x):
+					_dig(x, y)
+		_passage(_mid(0), _mid(1))
+		var rp: Rect2i = rooms[0]
+		door_col = rp.position.x + rp.size.x / 2
+		for y in range(rp.end.y, rp.end.y + 3):
+			for x in range(door_col - 1, door_col + 2):
+				_dig(x, y)
+		return
 	W = (70 if kind == "dungeon" else 58) + (10 if dread else 0)
 	H = (54 if kind == "dungeon" else 44) + (8 if dread else 0)
 	grid.resize(W * H)
@@ -503,6 +528,8 @@ func _take(c: Vector2i) -> void:
 
 
 func _furnish() -> void:
+	if pit:
+		return
 	var back := ["i_bookcase", "i_banner", "i_shelf", "i_candles"] if kind == "crypt" else ["i_rack", "i_shelf", "i_banner", "i_armor"]
 	var corner := ["i_crates", "i_barrel", "i_candles"] if kind == "crypt" else ["i_barrel", "i_crates", "i_sacks", "i_barrel"]
 	for i in rooms.size():
@@ -539,6 +566,8 @@ func _furnish() -> void:
 
 
 func _chests() -> void:
+	if pit:
+		return
 	var idx := 0
 	for i in range(2, rooms.size(), 2):
 		var c := _spot(i, "corner")
@@ -578,6 +607,8 @@ func _chest(at: Vector2, idx: int, big: bool) -> void:
 
 
 func _monsters() -> void:
+	if pit:
+		return
 	for i in range(2, rooms.size()):
 		var r: Rect2i = rooms[i]
 		if i == ambush_room:
@@ -736,6 +767,8 @@ func _reach(blocked: Dictionary) -> Dictionary:
 
 ## the boss's hall is sealed until the key is found; one roomy room this side of it waits as an ambush
 func _plan_gates() -> void:
+	if pit:
+		return
 	if not cleared and not has_key:
 		var cells := _mouths(1)
 		var bl := {}
@@ -819,6 +852,8 @@ func _draw_gates() -> void:
 
 ## the Ember shrine, against a back wall of a room this side of the gate
 func _shrine() -> void:
+	if pit:
+		return
 	var cands: Array = []
 	for i in range(2, rooms.size()):
 		if i != ambush_room and _before_gate.has(_mid(i)):
@@ -854,6 +889,8 @@ func _shrine() -> void:
 
 ## spike bands across rooms (they rise in a wave: time the crossing, or dash) and flame vents in the top walls
 func _place_traps() -> void:
+	if pit:
+		return
 	for i in range(1, rooms.size()):
 		if i == 1 and not dread:
 			continue
@@ -1078,6 +1115,8 @@ func _end_ambush() -> void:
 
 ## the traps, the ambush, the key, the shrine, the sealed gate's hint
 func _step_more(hl: Vector2) -> String:
+	if pit:
+		return _pit_step(hl)
 	var hint := ""
 	var c = main.combat
 	var dmg := _trap_dmg()
@@ -1206,3 +1245,76 @@ func foes_left() -> int:
 		if is_instance_valid(f) and not f.dead:
 			n += 1
 	return n
+
+
+# ------------------------------------------------------------------------------------------------ the Ember Pit
+## Claude, 2026-12-10: waves without end. Step into the hall to begin; between waves there is a breath to drink, to
+## leave by the steps, or to stay. Every fifth wave an elite leads; every tenth, a chief. play.gd pays and keeps the best.
+func _pit_step(hl: Vector2) -> String:
+	var hall := Rect2(Vector2(rooms[1].position) * T, Vector2(rooms[1].size) * T)
+	var inside := hall.grow(-T).has_point(hl)
+	match pit_state:
+		0:
+			if inside:
+				_pit_wave(pit_wave + 1)
+				return ""
+			return "The Ember Pit - step into the hall to call wave %d" % (pit_wave + 1)
+		1:
+			var left := 0
+			for f in pit_foes:
+				if is_instance_valid(f) and not f.dead:
+					left += 1
+			if left == 0:
+				pit_state = 2
+				pit_t = 6.0
+				pit_foes.clear()
+				main.play.pit_wave_done(pit_wave, level, main.hero.global_position)
+				return ""
+			return "Wave %d   -   %d left" % [pit_wave, left]
+		2:
+			pit_t -= get_process_delta_time()
+			if not inside:
+				pit_state = 0
+				return ""
+			if pit_t <= 0.0:
+				_pit_wave(pit_wave + 1)
+				return ""
+			return "Wave %d beaten.  The next comes in %d...   (leave by the steps to stop)" % [pit_wave, int(ceil(pit_t))]
+	return ""
+
+
+func _pit_wave(n: int) -> void:
+	pit_wave = n
+	pit_state = 1
+	var r: Rect2i = rooms[1]
+	var hl: Vector2 = main.hero.global_position - position
+	var lv := level + n / 3
+	var land := 1 + ((n - 1) / 2 + seed_n) % 10       # the pit draws its foes from every land in turn
+	var count := mini(3 + n / 2, 9)
+	for k in count:
+		var p := _cell_in(r)
+		for t in 8:
+			if p.distance_to(hl) > 4.0 * T:
+				break
+			p = _cell_in(r)
+		var kk: String = main._kind_for(land, _rng.randi() % 3, n % 2 == 0)
+		if k % 3 == 2:
+			kk = main.special_for(land, _rng.randi() % 6)
+		if main.is_elite_kind(kk) or kk in ["gargoyle", "vampire", "warden"]:
+			kk = "skel"
+		var cr = _foe(kk, p, lv, false)
+		cr.engage()
+		pit_foes.append(cr)
+		main.combat.bloom(cr.global_position + Vector2(0, -20), 44.0, Color(1.0, 0.45, 0.2), 0.4)
+	if n % 10 == 0:
+		var ch = _foe(["knight", "werewolf", "lich"][(n / 10) % 3], _cell_in(r), lv + 1, true)
+		ch.engage()
+		pit_foes.append(ch)
+	elif n % 5 == 0:
+		var el = _foe(["ratking", "knight", "werewolf", "assassin"][(n / 5) % 4], _cell_in(r), lv + 1, false)
+		_affix(el, mini(3, 1 + n / 10))
+		el.engage()
+		pit_foes.append(el)
+	main.combat.number(main.hero.global_position + Vector2(0, -96), "WAVE %d" % n, Color(1.0, 0.6, 0.25), true)
+	main.combat.trauma = minf(1.0, main.combat.trauma + 0.3)
+

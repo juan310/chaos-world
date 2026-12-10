@@ -54,6 +54,7 @@ var visited := {}                  # place name -> true (explored, blessed or li
 var lit := {}                      # beacon name -> position
 var chests_open := {}              # place name -> true
 var dragons := 0
+var pit_best := 0                  # Claude, 2026-12-10: the furthest wave beaten in the Ember Pit
 var lords := {}                    # Claude, 2026-12-10: region -> true, the lords of the lands you have slain
 var totals := {"shrine": 0, "beacon": 0, "chest": 0, "place": 0, "dungeon": 0}
 var cleared := {}                  # Claude, 2026-12-07: dungeon or crypt name -> true (its boss slain)
@@ -787,11 +788,10 @@ func travel_menu() -> void:
 		if d < 12.0 * T:
 			continue
 		spots.append([d, p])
-	if spots.is_empty():
-		_say("Light beacons and explore towns to travel between them (T).")
-		return
 	spots.sort_custom(func(a, b): return a[0] < b[0])
 	var opts: Array = []
+	# Claude, 2026-12-10: the Ember Pit is always a step away
+	opts.append(["The Ember Pit: waves of foes for gold and gear   (your best: wave %d)" % pit_best, 0, true, "pit", null])
 	for sp in spots:
 		var p: Array = sp[1]
 		var label := ("Beacon: " if p[1] == "beacon" else "") + str(p[0])
@@ -889,7 +889,7 @@ func save_game(force := false) -> void:
 		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
 		"society": main.society.save_state() if main.society != null else {},
 		"story": main.story.save_state() if main.story != null else {},
-		"tips": tutor.save_state(), "calling": calling.save_state()}
+		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -957,6 +957,7 @@ func load_game(force := false) -> bool:
 	soc_data = d.get("society")
 	story_data = d.get("story")                     # Claude, 2026-12-07
 	tutor.load_state(d.get("tips"))                 # Claude, 2026-12-09: what the game has already taught
+	pit_best = int(d.get("pit", 0))
 	calling.load_state(d.get("calling"))            # Claude, 2026-12-10: a save from before the callings is asked to choose
 	main._dragon_done = str(d.get("dragon", ""))
 	_dragon_paid = main._dragon_done != ""
@@ -999,6 +1000,9 @@ func _choose(i: int) -> void:
 			_open("Bounties", opts)
 		"take":
 			_add_bounty(o[4])
+		"pit":
+			main.combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.6)
+			main.enter_pit()
 		"travel":
 			main.combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.9)
 			_teleport(o[4] + Vector2(0, 2.0 * T))
@@ -1401,6 +1405,24 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 
 # ------------------------------------------------------------------------------------------------ dungeons (dungeon.gd)
 ## Claude, 2026-12-07: which chests of this dungeon were found before (chest index -> true)
+## Claude, 2026-12-10: a wave of the Ember Pit is beaten: gold and xp each time, gear every fifth, the best kept
+func pit_wave_done(n: int, lv: int, at: Vector2) -> void:
+	var g := int(round((12.0 + 5.0 * lv) * (1.0 + 0.15 * n)))
+	add_gold(g)
+	var xp := 15 + 6 * lv + 4 * n
+	combat.give_xp(xp)
+	combat.number(at + Vector2(0, -96), "WAVE %d BEATEN   +%d gold  +%d xp" % [n, g, xp], Color(1.0, 0.85, 0.4), true)
+	if n % 5 == 0:
+		loot.give(loot.make(lv + n / 5, "boss" if n % 10 == 0 else "elite"), at + Vector2(0, -30))
+		spill(at, g, true)
+	if n > pit_best:
+		pit_best = n
+		if n % 5 == 0:
+			_banner("WAVE %d" % n, "A new best in the Ember Pit.")
+	if n % 5 == 0:
+		save_game.call_deferred()
+
+
 func dungeon_opened(place: String) -> Dictionary:
 	var out := {}
 	for k in dun_open.keys():

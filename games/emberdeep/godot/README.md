@@ -148,3 +148,10 @@ Nine new kinds in `critter.gd` (`KINDS`), each wearing an older foe's picture, t
 Where: one outdoor spawn spot in five (`main.special_for`, by land), most dungeon rooms, a mimic in about a third of dungeons.
 Marked foes: now and then an outdoor foe is an elite of its kind with an affix and a name (`main.mark_elite`); it always drops gear, and they move with the days.
 Film: `--film <dir> foes`.
+
+## The Ember Pit (2026-12-10)
+
+Endless waves, for gold, xp and gear. Open the travel menu (T) outdoors: the first line is always the Ember Pit. It is a `dungeon.gd` variant (`pit = true`): one entrance room and one hall.
+Step into the hall to call a wave; between waves there are six seconds to drink, or leave by the steps (you come back up where you went down).
+Waves grow (3 foes up to 9, levels rise every third wave), draw their foes from every land in turn, and one in three is a foe with a job; every fifth wave an elite with affixes leads, every tenth a chief.
+`play.pit_wave_done` pays each wave, drops gear every fifth, and keeps `pit_best` in the save. Film: `--film <dir> pit`.
