@@ -115,6 +115,12 @@ var _leap_from := Vector2.ZERO
 var _leap_to := Vector2.ZERO
 var _guard_fx := 0.0
 var _fin_aim := Vector2.ZERO
+var mounts                            # Claude, 2026-12-10: mounts.gd - the beast under the saddle
+var mount_mul := 1.0                  # its pace
+var sure_foot := false                # the cave strider: water, bog and snow do not slow it
+var ride_lift := 0.0                  # > 0: in the saddle (how far the rider sits above the ground)
+var ride_bob := 0.0
+var _ride_frames := {}
 
 
 func _init() -> void:
@@ -170,6 +176,7 @@ func weapon_kind() -> String:
 
 ## Claude, 2026-12-10: G raises the guard
 func want_guard(aim := Vector2.ZERO) -> void:
+	_off_saddle()
 	_queue("guard", aim)
 
 
@@ -214,6 +221,7 @@ func _act_def(id: String) -> Dictionary:
 # ------------------------------------------------------------------------------------------------ the buttons
 ## Space was pressed: dash now, or as soon as the last one allows (a short buffer keeps the press)
 func want_dash() -> void:
+	_off_saddle()
 	_dash_buf = BUFFER
 	if heavy_held:
 		heavy_held = false                     # dashing drops a charging blow
@@ -221,16 +229,27 @@ func want_dash() -> void:
 
 ## attack button. aim: a direction (the mouse, the right stick) or ZERO to aim where the hero faces
 func want_attack(aim := Vector2.ZERO) -> void:
+	if ride_lift > 0.0 and mounts != null:         # Claude, 2026-12-10: in the saddle the attack is a charge
+		mounts.charge(aim)
+		return
 	_queue("attack", aim)
 
 
 func want_skill(id: String, aim := Vector2.ZERO) -> void:
+	_off_saddle()
 	_queue("skill:" + id, aim)
+
+
+## Claude, 2026-12-10: anything but the charge is done on foot
+func _off_saddle() -> void:
+	if ride_lift > 0.0 and mounts != null:
+		mounts.dismount()
 
 
 func heavy_down(aim := Vector2.ZERO) -> void:
 	if _dash_t > 0.0 or _hurt_t > 0.0:
 		return
+	_off_saddle()
 	heavy_held = true
 	heavy_t = 0.0
 	_heavy_aim = aim
@@ -265,6 +284,8 @@ func busy() -> bool:
 ## heroes do not flinch mid-attack), but a hero who is only walking is shoved a step away from it
 func hurt(from: Vector2) -> void:
 	_red_t = 0.25
+	if ride_lift > 0.0 and mounts != null:         # Claude, 2026-12-10: thrown from the saddle
+		mounts.struck(from)
 	if act != "" or _dash_t > 0.0 or heavy_held:
 		return
 	if combat != null and combat.calling != null and combat.calling.buffs.has("ironwill"):
@@ -685,7 +706,8 @@ func _charge_glow(delta: float) -> void:
 
 
 func _terrain() -> void:
-	max_speed = _base_speed
+	max_speed = _base_speed * mount_mul            # Claude, 2026-12-10: a mount's pace (1 on foot)
+	run_mult = 1.12 if ride_lift > 0.0 else 1.45    # in the saddle Shift is a gallop, a little quicker
 	accel_time = _base_accel
 	decel_time = _base_decel
 	land = ""
@@ -701,9 +723,11 @@ func _terrain() -> void:
 		max_speed *= 0.86
 	elif land == "snow":
 		max_speed *= 0.93
+	if sure_foot:
+		max_speed = maxf(max_speed, _base_speed * mount_mul)
 	if chill_t > 0.0:
 		max_speed *= 0.8
-	if combat != null and combat.calling != null:
+	if combat != null and combat.calling != null and ride_lift <= 0.0:
 		max_speed *= combat.calling.move_mul(world.on_road(p))
 	if combat != null and not combat.ice.is_empty() and combat.on_ice(p):
 		accel_time = 0.6
@@ -735,7 +759,16 @@ func _show() -> void:
 		return
 	var k := _pick()
 	var t: AtlasTexture = _frames[k]
-	var stepping := moving and _dash_t <= 0.0 and act == "" and _hurt_t <= 0.0
+	var stepping := moving and _dash_t <= 0.0 and act == "" and _hurt_t <= 0.0 and ride_lift <= 0.0
+	var crop := 0.0
+	if ride_lift > 0.0:                            # Claude, 2026-12-10: in the saddle: the legs are behind the beast
+		if not _ride_frames.has(k):
+			var rt := AtlasTexture.new()
+			rt.atlas = t.atlas
+			rt.region = Rect2(t.region.position, Vector2(t.region.size.x, roundf(t.region.size.y * 0.62)))
+			_ride_frames[k] = rt
+		crop = t.region.size.y - (_ride_frames[k] as AtlasTexture).region.size.y
+		t = _ride_frames[k]
 	_spr.texture = _walk[k][anim_frame % 4] if stepping else t   # Claude, 2026-12-09: the feet step
 	_spr.flip_h = facing == 4 or facing == 3 or facing == 5
 	if k == "hero_side":
@@ -772,10 +805,12 @@ func _show() -> void:
 	if _hurt_t > 0.0:
 		off += Vector2(randf_range(-2, 2), 0)
 	off.y -= _hop                                  # Claude, 2026-12-10: a leap
+	if ride_lift > 0.0:
+		off.y -= ride_lift + ride_bob
 	_show_off = off
 	_spr.scale = Vector2(1.0 / squash, squash)
-	_spr.position = (Vector2(-sz.x * 0.5 / squash, -sz.y * squash + 2.0 + bob) + off).round()
-	_spr.rotation = rot if act != "" else (deg_to_rad(_lean * 3.0) if moving else 0.0)
+	_spr.position = (Vector2(-sz.x * 0.5 / squash, -sz.y * squash + 2.0 + bob - crop) + off).round()
+	_spr.rotation = rot if act != "" else (deg_to_rad(_lean * 3.0) if moving and ride_lift <= 0.0 else 0.0)
 	if _red_t > 0.0:
 		_spr.modulate = Color(1.7, 0.55, 0.5, 1.0)
 	elif invulnerable:

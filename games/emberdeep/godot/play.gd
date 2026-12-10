@@ -83,6 +83,7 @@ var soc_data = null                # Claude, 2026-12-07: ranks, guilds, companio
 var story_data = null              # Claude, 2026-12-07: the main story from the save (story.gd reads it)
 var sol_data = null                # Claude, 2026-12-10: Solmere, the pets, and whether the game was kept in the city
 var pets_data = null
+var mounts_data = null             # Claude, 2026-12-10
 var city_data = null
 var _places: Array = []            # [name, kind, pos px, radius px, region]
 var _coins: Array = []
@@ -938,6 +939,8 @@ func save_game(force := false) -> void:
 		d["solmere"] = main.solmere.save_state()
 	if main.pets != null:
 		d["pets"] = main.pets.save_state()
+	if main.mounts != null:
+		d["mounts"] = main.mounts.save_state()
 	if main._in_city:
 		d["city"] = [main._city_from[0].x, main._city_from[0].y, str(main._city_from[1])]
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
@@ -1009,6 +1012,7 @@ func load_game(force := false) -> bool:
 	story_data = d.get("story")                     # Claude, 2026-12-07
 	sol_data = d.get("solmere")                     # Claude, 2026-12-10
 	pets_data = d.get("pets")
+	mounts_data = d.get("mounts")
 	city_data = d.get("city")
 	tutor.load_state(d.get("tips"))                 # Claude, 2026-12-09: what the game has already taught
 	pit_best = int(d.get("pit", 0))
@@ -1495,6 +1499,8 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 			lines.append([t, Color(1.0, 0.9, 0.7)])
 	if main.pets != null and main.pets.journal_line() != "":
 		lines.append([main.pets.journal_line(), Color(0.8, 0.95, 0.75)])
+	if main.mounts != null and main.mounts.journal_line() != "":   # Claude, 2026-12-10
+		lines.append([main.mounts.journal_line(), Color(0.95, 0.85, 0.65)])
 	var lh := minf(26.0, (vp.y - 100.0) / float(lines.size()))
 	var h := 64.0 + lh * lines.size() + 20.0
 	var r := Rect2((vp.x - w) * 0.5, vp.y * 0.5 - h * 0.5, w, h)

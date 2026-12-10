@@ -224,6 +224,9 @@ var _dun_door: Array = []         # the cave mouth or crypt door they went down 
 var city = null                   # Claude, 2026-12-10: Solmere's streets (city.gd), built the first time a ship gets there
 var solmere                       # its people, quests, factions and rooms (solmere.gd)
 var pets                          # the pets that walk with you (pets.gd)
+var mounts                        # Claude, 2026-12-10: the beasts you ride (mounts.gd)
+var _under_atlas: Texture2D       # assets/under.png: SightForge's pictures of Lumenhollow, its people and the mounts
+var _under_rects := {}
 var _in_city := false
 var _city_from: Array = []        # [where the party took ship (world), the port's name]
 var _city_atlas: Texture2D        # assets/city.png: SightForge's pictures of the city, its people and the pets
@@ -317,6 +320,12 @@ func _ready() -> void:
 	pets.rects = _city_rects
 	pets.setup(self)
 	pets.load_state(play.pets_data)
+	mounts = load("res://mounts.gd").new()          # Claude, 2026-12-10
+	add_child(mounts)
+	mounts.atlas = _under_atlas
+	mounts.rects = _under_rects
+	mounts.setup(self)
+	mounts.load_state(play.mounts_data)
 	society.apply_perks()
 	people = People.new()                            # Claude, 2026-12-07: townsfolk, guards, the underworld
 	add_child(people)
@@ -623,6 +632,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				_slot(4, _key_aim())
 			KEY_G:                                 # Claude, 2026-12-10: guard; at the last moment it is a parry
 				hero.want_guard(_key_aim())
+			KEY_X:                                 # Claude, 2026-12-10: into the saddle, or down from it
+				if mounts != null:
+					mounts.toggle()
 			KEY_EQUAL, KEY_KP_ADD:
 				_zoom(1)
 			KEY_MINUS, KEY_KP_SUBTRACT:
@@ -833,6 +845,11 @@ func _update_light(delta: float) -> void:
 		if not pg.is_empty():
 			pos.append(Color(pg[0].x, pg[0].y, pg[1], pg[3]))
 			cols.append(pg[2])
+	if mounts != null:                             # Claude, 2026-12-10: the shell beetle's glow
+		var mg: Array = mounts.glow()
+		if not mg.is_empty():
+			pos.append(Color(mg[0].x, mg[0].y, mg[1], mg[3]))
+			cols.append(mg[2])
 	if _dragon != null and is_instance_valid(_dragon) and not _dragon.dead:   # Claude, 2026-12-06: her own cold
 		var dp: Vector2 = _dragon.position - Vector2(0, _dragon.body_h * 0.5)  # glow, so she reads at night
 		pos.append(Color(dp.x, dp.y, 230.0 + 10.0 * sin(now * 1.7), 0.75))
@@ -2596,6 +2613,20 @@ func _load_interiors() -> void:
 			_city_atlas = ImageTexture.create_from_image(cimg)
 	if _city_atlas == null:
 		_city_rects = {}
+	var uj := "res://assets/under.json"              # Claude, 2026-12-10: Lumenhollow's pictures (and the mounts')
+	if FileAccess.file_exists(uj):
+		var ur = JSON.parse_string(FileAccess.get_file_as_string(uj))
+		if ur is Dictionary:
+			_under_rects = ur
+	var up := "res://assets/under.png"
+	if ResourceLoader.exists(up):
+		_under_atlas = load(up)
+	elif FileAccess.file_exists(up):
+		var uimg := Image.load_from_file(ProjectSettings.globalize_path(up))
+		if uimg != null and not uimg.is_empty():
+			_under_atlas = ImageTexture.create_from_image(uimg)
+	if _under_atlas == null:
+		_under_rects = {}
 
 
 ## a building piece the world has just made: if it can be entered, remember where its door is

@@ -331,6 +331,8 @@ func apply_perks() -> void:
 		crit += float(pp["crit"])
 		harm *= 1.0 - float(pp["harm"])
 		pot += int(pp["pot"])
+	if main.get("mounts") != null:                   # Claude, 2026-12-10: the shell beetle's armour, in the saddle
+		harm *= 1.0 - float(main.mounts.perks()["harm"])
 	combat.soc_xp = xp
 	combat.soc_dmg = dmg
 	combat.soc_harm = harm
@@ -597,6 +599,9 @@ func inn_menu(at: Vector2) -> void:
 		["Buy a healing potion", int(round(play.POTION_COST * price_mult())), play.potions < play.potion_max, "potion", null],
 		["Hear a rumour", play.RUMOUR_COST, true, "rumour", null],
 		["Leave", 0, true, "leave", null]]
+	if main.get("mounts") != null and main.mounts.ready_art():   # Claude, 2026-12-10: every inn keeps a stable
+		opts.insert(2, ["The stable: mounts for sale ...", 0, true, "call",
+			func(): main.mounts.stable("world", price_mult(), "The inn's stable", func(): inn_menu(_menu_at)), null, Color(0.95, 0.85, 0.65)])
 	play._open(("The innkeeper of %s" % pl[0]) if pl[0] != "" else "The innkeeper", opts)
 
 
@@ -1035,6 +1040,8 @@ func party_menu() -> void:
 		opts.append(["%d more to meet - the locals in the inns talk about them" % unknown, 0, false, "none", null, null, Color(0.7, 0.68, 0.66)])
 	if main.get("pets") != null:                     # Claude, 2026-12-10: and the pet at your heel
 		opts.append(["Pets ...", 0, true, "call", func(): main.pets.menu(party_menu), null, Color(0.8, 0.95, 0.75)])
+	if main.get("mounts") != null and main.mounts.ready_art():   # Claude, 2026-12-10: and the beast you ride
+		opts.append(["Mounts ...", 0, true, "call", func(): main.mounts.menu(party_menu), null, Color(0.95, 0.85, 0.65)])
 	opts.append(["Done", 0, true, "leave", null])
 	play._open("Party - two walk with you", opts)
 

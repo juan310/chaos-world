@@ -63,6 +63,8 @@ const TIPS := {
 		"Walk into one and you fall and lose some health. Dash carries you over it. Foes walk round - but a heavy blow that throws a foe can send it in."],   # Claude, 2026-12-10
 	"pet": ["A pet of your own", "It follows you everywhere and its gift is always on. Press O, then Pets, to choose which one walks with you or to give it a treat.",
 		"It follows you everywhere and its gift is always on. Open Party, then Pets, to choose which one walks with you or to give it a treat."],
+	"mount": ["A mount of your own", "Press X outdoors to whistle for it and ride: it is much faster than walking. Attack with a run-up to charge through your foes. A skill, a heavy blow or a dash puts you back on foot; a blow that lands throws you off. O, then Mounts, picks which beast comes.",
+		"Open Party, then Mounts, and tap Ride: it is much faster than walking. Tap Attack with a run-up to charge through your foes. A skill, a heavy blow or a dash puts you back on foot; a blow that lands throws you off."],
 	"new": ["New in this version", "I opens your bag, P your hero page, F1 the help pages. Your pack now has a weight limit: points in Pack raise it.",
 		"The Bag and Stats buttons open the new bag and hero pages. Your pack now has a weight limit: points in Pack raise it."],
 	"basics": ["You know the basics", "F1 opens the help pages whenever you want them. Now: the Emberdeep, and the Warden.", "Now: the Emberdeep, and the Warden."],
