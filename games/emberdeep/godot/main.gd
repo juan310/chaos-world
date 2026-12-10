@@ -157,6 +157,7 @@ var _shots_dir := ""
 var _film_list: Array = []
 var _film_i := -1
 var _film_wait := 0
+var _film_cast := {}                           # Claude, 2026-12-10: which film casts have begun
 var _film_out: Array = []
 var _fps_acc: Array = []
 var _tall := {}                   # cell -> trees and buildings there (Sprite2D), for seeing the party through them
@@ -839,11 +840,45 @@ func _kind_for(region: int, pick: int, night := false) -> String:
 		row = ["cultist", "shade"] if not night or pick % 7 != 0 else ["lich"]
 	var k: String = row[pick % row.size()]
 	var rare := (pick / 3) % 6
+	if pick >= 6 and (pick / 2) % (10 if region == 1 else 5) == 3:   # Claude, 2026-12-10: one spot in five holds a foe with a job
+		return special_for(region, pick / 10)
 	if k == "werewolf" and rare % 4 != 0:
 		k = "wolf"
 	if k == "lich" and rare != 0:
 		k = "zombie"
 	return k
+
+
+## Claude, 2026-12-10: the foes with a job of their own (critter.gd), by land: shieldbearers and archers among the
+## dead, sappers and menders among the cults, dire wolves and broodmothers in the wilds
+const SPECIALS := {1: ["bowman", "charger"], 2: ["brood", "mender", "sapper"], 3: ["bowman", "bulwark"], 4: ["charger", "bulwark", "bowman"],
+	5: ["sapper", "mender", "bulwark"], 6: ["charger", "brood", "bowman"], 7: ["bulwark", "bowman", "sapper"], 8: ["caller", "mender", "sapper"],
+	9: ["charger", "bowman", "bulwark"], 10: ["caller", "bulwark", "bowman"]}
+const MARKS := ["Swift", "Hulking", "Vampiric", "Frenzied", "Ironclad", "Splitting"]
+
+
+func special_for(region: int, n: int) -> String:
+	var row: Array = SPECIALS.get(region, ["bowman"])
+	return row[absi(n) % row.size()]
+
+
+## a marked foe outdoors: an elite of its kind, with an affix (two in the far lands), a name and better spoils
+func mark_elite(cr, n: int) -> void:
+	if cr == null or cr.boss or cr.elite:
+		return
+	cr.elite = true
+	cr.hp_max = roundf(cr.hp_max * 2.6)
+	cr.hp = cr.hp_max
+	cr.dmg *= 1.2
+	var got := PackedStringArray()
+	var pool: Array = MARKS.duplicate()
+	for k in (2 if cr.level >= 20 else 1):
+		var a: String = pool[absi(n + k * 3) % pool.size()]
+		pool.erase(a)
+		cr.add_affix(a)
+		got.append(a)
+	cr.display_name = " ".join(got) + " " + cr.display_name
+	cr.set_meta("marked", true)
 
 
 func is_night() -> bool:
@@ -856,14 +891,14 @@ func is_elite_kind(k: String) -> bool:
 
 
 ## Claude, 2026-12-07: for critter.gd outdoors (a lich, a Summoner or a Splitting elite): the dead answer its call
-func summon(at: Vector2, n: int, lv: int) -> Array:
+func summon(at: Vector2, n: int, lv: int, kind_s := "") -> Array:
 	var out: Array = []
 	for k in n:
 		var a := TAU * float(k) / float(maxi(1, n)) + randf()
-		var p := at + Vector2(cos(a), sin(a) * 0.7) * 56.0
+		var p := at + Vector2(cos(a), sin(a) * 0.7) * (56.0 if kind_s == "" else 26.0)
 		if world.is_blocked(p):
 			p = at
-		var cr = _spawn_enemy("zombie" if k % 2 == 0 else "skel", p, lv)
+		var cr = _spawn_enemy(kind_s if kind_s != "" else ("zombie" if k % 2 == 0 else "skel"), p, lv)   # Claude, 2026-12-10: or a brood's young
 		cr.engage()
 		combat.bloom(cr.global_position + Vector2(0, -20), 40.0, Color(0.8, 0.3, 1.0), 0.4)
 		_critters["s%d" % cr.get_instance_id()] = cr
@@ -913,6 +948,9 @@ func _update_critters(delta: float) -> void:
 		var lv0 := int(sp[2]) if sp.size() > 2 else 1
 		_critters[key] = _spawn_enemy(kk, pos, lv0)
 		_critters[key].set_meta("night", nt)
+		var pk := int(sp[4]) if sp.size() > 4 else 0
+		if pk >= 6 and (pk / 4 + day_n) % (29 if _region_at(pos) == 1 else 13) == 5:
+			mark_elite(_critters[key], pk + day_n)       # Claude, 2026-12-10: a marked one; they move with the days
 		if Critter.KINDS.get(kk, {}).get("pack", false):   # Claude, 2026-12-07: wolves run in threes
 			for j in 2:
 				var pp := pos + Vector2(randf_range(-50, 50), randf_range(-36, 36))
@@ -1762,6 +1800,15 @@ func _film_setup() -> void:
 			["Gallowsport", 2.0, 0.9, Vector2.ZERO, "Nightwick: Flurry of knives, at night", {"pack": ["cultist", "rat", "skel"], "calling": "nightwick", "skill": "flurry", "at": 80, "frames": 34}],
 			["Briarhome", 2.0, 0.50, Vector2.ZERO, "Ashbow: Barrage, the hound at heel", {"pack": ["rat", "rat", "skel", "skel", "wolf"], "calling": "ashbow", "skill": "barrage", "pre": "hound", "at": 80, "frames": 46}],
 		]
+	if a.size() > 2 and a[2] == "foes":
+		# Claude, 2026-12-10: the foes with a job of their own (critter.gd), each caught in its warning
+		_film_list = [
+			["Wick's End", 2.0, 0.42, Vector2.ZERO, "a shieldbearer and two bone archers: the arrow's line is painted", {"pack": ["bulwark", "bowman", "bowman"], "watch": true, "idle": true, "wait": 300}],
+			["Lanternmoss", 2.0, 0.50, Vector2.ZERO, "an ash sapper lobs a bomb; a gloam mender heals its kin", {"pack": ["sapper", "mender", "skel", "rat"], "watch": true, "wait": 300}],
+			["Thornwall Keep", 2.0, 0.58, Vector2.ZERO, "a dire wolf paints its charge; a broodmother", {"pack": ["charger", "brood"], "watch": true, "idle": true, "wait": 300}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "a gravecaller, and a chest that is not a chest", {"pack": ["caller", "mimic"], "watch": true, "idle": true, "wait": 300}],
+			["Briarhome", 2.0, 0.50, Vector2.ZERO, "a marked foe: an elite with a name", {"pack": ["skel", "wolf"], "mark": true, "watch": true, "idle": true, "wait": 300}],
+		]
 	if a.size() > 2 and a[2] == "teach":
 		# Claude, 2026-12-09: the opening card, the first steps, a tip, the help page
 		_film_list = [
@@ -1945,6 +1992,7 @@ func _film_step(_delta: float) -> void:
 		combat.hp = 400.0
 		combat.ember = 100.0
 		combat.sun = 100.0 if f.get("skill", "") == "sunflare" else 40.0
+		_film_cast = {}
 		if f.has("calling"):                         # Claude, 2026-12-10: a calling at work, every skill learnt
 			combat.level = 30
 			play.calling.choose(str(f["calling"]))
@@ -1961,6 +2009,9 @@ func _film_step(_delta: float) -> void:
 			if ft2.x >= 0:
 				at = (Vector2(ft2) + Vector2(0.5, 0.5)) * T
 			var e = _spawn_enemy(str(kinds[i]), at, 3)
+			if f.get("mark", false) and i == 0:           # Claude, 2026-12-10: a marked foe for the picture
+				e.level = 22
+				mark_elite(e, 4)
 			e.engage()
 			_film_pack.append(e)
 			if f.get("guard", false):                    # Claude, 2026-12-07: its guard nearly worn, for the picture
@@ -2180,11 +2231,19 @@ func _film_fight(f: Dictionary) -> bool:
 			hero.set_move_input(to.normalized() * 0.9)
 		else:
 			hero.set_move_input(Vector2.ZERO)
-			if _film_wait % 14 == 0 and not f.get("heavy", false):
+			if _film_wait % 14 == 0 and not f.get("heavy", false) and not (f.has("calling") and _film_wait <= int(f["at"]) + 64):
 				hero.want_attack()
-	if f.has("pre") and _film_wait == int(f["at"]) + 50:   # Claude, 2026-12-10: a skill cast first (the hound called)
-		hero.want_skill(str(f["pre"]))
-	if f.has("skill") and _film_wait == int(f["at"]):
+	if f.has("calling"):                            # Claude, 2026-12-10: asked every frame until it starts (a blow in the
+		if f.has("pre") and _film_wait <= int(f["at"]) + 50 and _film_wait > int(f["at"]) + 20 and not _film_cast.has("pre"):
+			hero.want_skill(str(f["pre"]))             # way would swallow one press)
+			if hero.act == str(f["pre"]):
+				_film_cast["pre"] = true
+		if _film_wait <= int(f["at"]) and not _film_cast.has("skill"):
+			hero.want_skill(str(f["skill"]))
+			if hero.act == str(f["skill"]):
+				_film_cast["skill"] = true
+				print("FILM cast ", f["skill"])
+	elif f.has("skill") and _film_wait == int(f["at"]):
 		hero.want_skill(str(f["skill"]))
 	if f.has("frames"):                              # the picture so many frames after the cast
 		return _film_wait == int(f["at"]) - int(f["frames"])

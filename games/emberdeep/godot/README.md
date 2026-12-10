@@ -129,3 +129,22 @@ Sir chose five callings as hard classes. A hero is one of them for good (a pries
 
 Checks: `film calling` takes seven pictures (the choice, the Skills page, one skill of each calling). The save
 gains a `calling` entry; older saves load as before.
+
+## Foes with a job (2026-12-10)
+
+Nine new kinds in `critter.gd` (`KINDS`), each wearing an older foe's picture, tinted and sized (`look`, `tint`, `size`), with its name shown while it fights:
+
+| kind | name | what it does | how to beat it |
+|---|---|---|---|
+| `bulwark` | Shieldbearer | a shield turns blows from the front | strike from behind, or a heavy blow knocks the shield aside |
+| `bowman` | Bone Archer | a fast arrow down a painted line | step off the line |
+| `sapper` | Ash Sapper | lobs a bomb onto a painted circle; it harms its own kin too | leave the circle; lure its friends into it |
+| `charger` | Dire Wolf | runs down a painted lane | sidestep: a wall dazes it |
+| `mender` | Gloam Mender | heals the worst hurt ally | kill it first; any blow stops the healing |
+| `caller` | Gravecaller | calls the dead while it lives | kill it first |
+| `brood` | Broodmother | three spiderlings crawl out when it dies | keep room to swing |
+| `mimic` | Mimic | sits as a chest (no glow) until you come near | always pays out like an elite |
+
+Where: one outdoor spawn spot in five (`main.special_for`, by land), most dungeon rooms, a mimic in about a third of dungeons.
+Marked foes: now and then an outdoor foe is an elite of its kind with an affix and a name (`main.mark_elite`); it always drops gear, and they move with the days.
+Film: `--film <dir> foes`.

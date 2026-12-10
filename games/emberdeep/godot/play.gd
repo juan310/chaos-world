@@ -29,7 +29,8 @@ const ROWS := 9                        # menu rows shown at once (long lists scr
 const GOLD := Color(1.0, 0.82, 0.3)
 const FIND_KINDS := ["dungeon", "crypt", "castle", "landmark", "lighthouse", "village", "town", "port", "city"]
 const CHEST_KINDS := ["lair", "landmark", "castle", "dungeon", "crypt"]
-const PLURAL := {"vampire": "vampires", "werewolf": "werewolves", "wolf": "wolves", "ghoul": "ghouls", "zombie": "zombies",
+const PLURAL := {"bulwark": "shieldbearers", "bowman": "bone archers", "sapper": "ash sappers", "charger": "dire wolves", "mender": "gloam menders",
+	"caller": "gravecallers", "brood": "broodmothers", "spiderling": "spiderlings", "mimic": "mimics", "vampire": "vampires", "werewolf": "werewolves", "wolf": "wolves", "ghoul": "ghouls", "zombie": "zombies",
 	"banshee": "banshees", "gargoyle": "gargoyles", "spider": "spiders", "lich": "liches", "cutthroat": "cutthroats", "assassin": "assassins",
 	"rat": "rats", "bat": "bats", "skel": "skeletons", "shade": "shades", "cultist": "cultists",
 	"knight": "hollow knights", "ratking": "rat kings"}

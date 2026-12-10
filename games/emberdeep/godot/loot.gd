@@ -174,6 +174,8 @@ func fits(it: Dictionary) -> bool:
 func drop_from(e) -> void:
 	var src := "boss" if e.boss else ("elite" if (e.elite or e.has_meta("chief")) else "foe")
 	var chance := 1.0 if src == "boss" or e.has_meta("chief") else (0.4 if src == "elite" else 0.045)
+	if e.has_meta("marked") or str(e.get("kind")) == "mimic":   # Claude, 2026-12-10: a marked foe or a mimic always pays
+		chance = 1.0
 	if e.has_meta("dread"):
 		src = "big"
 	if randf() >= chance:

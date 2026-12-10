@@ -590,6 +590,11 @@ func _monsters() -> void:
 			if kind == "crypt" and _rng.randf() < 0.5:
 				kind_s = ["skel", "shade", "zombie", "ghoul"][_rng.randi() % 4]
 			_foe(kind_s, _cell_in(r), level, false)
+		if _rng.randf() < 0.55:                      # Claude, 2026-12-10: and often one with a job of its own
+			var sk: String = ["bowman", "bulwark", "caller"][_rng.randi() % 3] if kind == "crypt" else main.special_for(region, _rng.randi() % 6)
+			_foe(sk, _cell_in(r), level, false)
+	if rooms.size() > 3 and _rng.randf() < 0.3:      # ...and now and then a chest that is not a chest
+		_foe("mimic", _cell_in(rooms[2 + _rng.randi() % (rooms.size() - 2)]), level + 1, false)
 	# Claude, 2026-12-07: the keybearer (and in a dread place a second elite): rooms this side of the boss's gate
 	var open_rooms: Array = []
 	for i in range(2, rooms.size()):
@@ -968,15 +973,17 @@ func _affix(e, n: int) -> void:
 
 
 ## for critter.gd (a Summoner, a Splitting elite, a boss calling help): more foes, at a world position
-func summon(at: Vector2, n: int, lv: int) -> Array:
+func summon(at: Vector2, n: int, lv: int, kind_s := "") -> Array:
 	var out: Array = []
 	var local := at - position
 	for k in n:
 		var kk: String = "skel" if kind == "crypt" else main._kind_for(region, k % 3)
 		if main.is_elite_kind(kk) or kk in ["gargoyle", "vampire"]:   # Claude, 2026-12-07
 			kk = "skel"
+		if kind_s != "":                             # Claude, 2026-12-10: a brood's young
+			kk = kind_s
 		var a := TAU * float(k) / float(n) + _rng.randf()
-		var p := local + Vector2(cos(a), sin(a) * 0.7) * 56.0
+		var p := local + Vector2(cos(a), sin(a) * 0.7) * (56.0 if kind_s == "" else 26.0)
 		if is_blocked(p + position):
 			p = local
 		var cr = _foe(kk, p, lv, false)
