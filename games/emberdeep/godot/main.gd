@@ -1801,6 +1801,13 @@ func _film_setup() -> void:
 			["Gallowsport", 2.0, 0.9, Vector2.ZERO, "Nightwick: Flurry of knives, at night", {"pack": ["cultist", "rat", "skel"], "calling": "nightwick", "skill": "flurry", "at": 80, "frames": 34}],
 			["Briarhome", 2.0, 0.50, Vector2.ZERO, "Ashbow: Barrage, the hound at heel", {"pack": ["rat", "rat", "skel", "skel", "wolf"], "calling": "ashbow", "skill": "barrage", "pre": "hound", "at": 80, "frames": 46}],
 		]
+	if a.size() > 2 and a[2] == "forage":
+		# Claude, 2026-12-10: between fights (forage.gd): herbs and ore, the camp, a treasure map
+		_film_list = [
+			["Wick's End", 2.0, 0.45, Vector2.ZERO, "herb patches and ore veins: walk over them", {"forage": "patches", "wait": 60}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the camp (Y): brew, hone, cook, ward", {"forage": "camp", "wait": 60}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "a treasure map: the line under the clock, the X on the ground", {"forage": "map", "wait": 60}],
+		]
 	if a.size() > 2 and a[2] == "pit":
 		# Claude, 2026-12-10: the Ember Pit (dungeon.gd): the travel menu's first line, a wave, the breath after it
 		_film_list = [
@@ -1929,6 +1936,9 @@ func _film_step(_delta: float) -> void:
 		_film_dragon_setup(s[5], pos)
 	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun") or s[5].has("lord") or s[5].has("pit")):
 		_film_wait = int(s[5].get("wait", 400))
+	elif s.size() > 5 and s[5].has("forage"):         # Claude, 2026-12-10
+		_film_wait = int(s[5].get("wait", 60))
+		play.forage.film(str(s[5]["forage"]))
 	elif s.size() > 5 and s[5].has("look"):
 		_film_wait = int(s[5].get("wait", 70))
 	elif s.size() > 5 and s[5].has("sail"):
@@ -2139,7 +2149,7 @@ func _film_fight(f: Dictionary) -> bool:
 		return events.film_frame(f)
 	if f.has("lord"):
 		return _film_lord(f)
-	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui"):
+	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui") or f.has("forage"):
 		hero.set_move_input(Vector2.ZERO)
 		return false
 	if f.has("base"):                               # Claude, 2026-12-07: the land, once the houses around have streamed in

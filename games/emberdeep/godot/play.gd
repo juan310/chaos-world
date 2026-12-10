@@ -15,6 +15,7 @@ extends Node2D
 const Loot = preload("res://loot.gd")   # Claude, 2026-12-07: gear to find, wear and trade
 const CharScreen = preload("res://charscreen.gd")
 const Tutor = preload("res://tutor.gd")     # Claude, 2026-12-09: the opening card, first steps, first-time tips   # Claude, 2026-12-09: the hero, the bag and the help, on one screen
+const Forage = preload("res://forage.gd")   # Claude, 2026-12-10: gathering, the camp, treasure maps
 const Calling = preload("res://calling.gd")   # Claude, 2026-12-10: the five callings, their skills (calling.gd)
 const DungeonS = preload("res://dungeon.gd")   # Claude, 2026-12-07: the dread list
 const POTION_COST := 20
@@ -63,6 +64,7 @@ var rifts := 0                     # Claude, 2026-12-07: Gloam rifts sealed (eve
 var loot                           # Claude, 2026-12-07: the bag, worn gear, the markets (loot.gd)
 var sheet                          # Claude, 2026-12-09: the character screen (charscreen.gd)
 var tutor                          # Claude, 2026-12-09: the tutorial (tutor.gd)
+var forage
 var calling                        # Claude, 2026-12-10: the hero's calling and skills (calling.gd)
 var soc_data = null                # Claude, 2026-12-07: ranks, guilds, companions from the save (society.gd reads it)
 var story_data = null              # Claude, 2026-12-07: the main story from the save (story.gd reads it)
@@ -108,6 +110,9 @@ func setup(m) -> void:
 	calling = Calling.new()                          # Claude, 2026-12-10 (before the save is read: it holds the calling)
 	add_child(calling)
 	calling.setup(self)
+	forage = Forage.new()
+	add_child(forage)
+	forage.setup(self)
 	sheet = CharScreen.new()
 	sheet.setup(self)
 	tutor = Tutor.new()
@@ -346,6 +351,8 @@ func _on_killed(e) -> void:
 			main.society.add_renown(40, "a lord of the land is slain")
 		_banner("%s HAS FALLEN" % str(e.display_name).to_upper(), "The land breathes easier.   Lords slain %d / 10" % lords.size())
 		save_game.call_deferred()
+	if forage != null:                               # Claude, 2026-12-10: hides, ash, ore, a map
+		forage.on_kill(e)
 	var kind = e.get("kind")
 	var done: Array = []
 	for b in bounties:
@@ -791,7 +798,7 @@ func travel_menu() -> void:
 	spots.sort_custom(func(a, b): return a[0] < b[0])
 	var opts: Array = []
 	# Claude, 2026-12-10: the Ember Pit is always a step away
-	opts.append(["The Ember Pit: waves of foes for gold and gear   (your best: wave %d)" % pit_best, 0, true, "pit", null])
+	opts.append(["The Ember Pit: waves for gold and gear  (best: wave %d)" % pit_best, 0, true, "pit", null])
 	for sp in spots:
 		var p: Array = sp[1]
 		var label := ("Beacon: " if p[1] == "beacon" else "") + str(p[0])
@@ -889,7 +896,7 @@ func save_game(force := false) -> void:
 		"base": main.base.save_state(), "world": main.world.save_state(), "dayn": main.day_n,
 		"society": main.society.save_state() if main.society != null else {},
 		"story": main.story.save_state() if main.story != null else {},
-		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best}
+		"tips": tutor.save_state(), "calling": calling.save_state(), "pit": pit_best, "forage": forage.save_state()}
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -958,6 +965,7 @@ func load_game(force := false) -> bool:
 	story_data = d.get("story")                     # Claude, 2026-12-07
 	tutor.load_state(d.get("tips"))                 # Claude, 2026-12-09: what the game has already taught
 	pit_best = int(d.get("pit", 0))
+	forage.load_state(d.get("forage"))
 	calling.load_state(d.get("calling"))            # Claude, 2026-12-10: a save from before the callings is asked to choose
 	main._dragon_done = str(d.get("dragon", ""))
 	_dragon_paid = main._dragon_done != ""
@@ -1131,6 +1139,9 @@ func handle_input(e: InputEvent) -> bool:
 			return true
 		if e.keycode == KEY_F1:
 			sheet.show("help")
+			return true
+		if e.keycode == KEY_Y:                       # Claude, 2026-12-10: make camp (forage.gd)
+			forage.camp_menu()
 			return true
 		if e.keycode == KEY_N:                       # Claude, 2026-12-10: the Skills page
 			sheet.show("skills")

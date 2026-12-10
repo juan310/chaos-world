@@ -155,3 +155,10 @@ Endless waves, for gold, xp and gear. Open the travel menu (T) outdoors: the fir
 Step into the hall to call a wave; between waves there are six seconds to drink, or leave by the steps (you come back up where you went down).
 Waves grow (3 foes up to 9, levels rise every third wave), draw their foes from every land in turn, and one in three is a foe with a job; every fifth wave an elite with affixes leads, every tenth a chief.
 `play.pit_wave_done` pays each wave, drops gear every fifth, and keeps `pit_best` in the save. Film: `--film <dir> pit`.
+
+## Between fights (2026-12-10): `forage.gd`
+
+- Gathering: herb patches and ore veins all over the world (one chance per 9x9 tiles, the same spots each day; picked ones return at dawn). Walk over one to take it. Beasts leave hides, the dead and the cults leave ash, elites carry ore.
+- Camp (Y, outdoors, no foe on you): brew a potion (3 herbs), hone the blade (2 ore, +25% damage 5 min), cook a stew (2 hides + 1 herb, health returns for 5 min), draw an ash ward (3 ash, a fifth less harm 5 min).
+- Treasure maps: a foe now and then carries one (elites often). The line under the clock gives distance and direction; an X marks the spot; walking onto it pays gold, xp and two pieces of gear. One map at a time.
+- Saved under `"forage"` in the save. Tips: `forage`, `tmap`, `pit` in `tutor.gd`.

@@ -69,6 +69,9 @@ const TIPS := {
 	"sun": ["The Sun bar is full", "Press C for your calling's ultimate: its greatest skill, and it costs the whole bar.", "Tap the Sun button for your calling's ultimate: its greatest skill."],
 	"skillpoint": ["A skill point", "Every level brings one. Press N: learn a new skill, or make one you have stronger. At rank 3 a skill takes a twist.",
 		"Every level brings one. Tap Skills: learn a new skill, or make one you have stronger. At rank 3 a skill takes a twist."],
+	"forage": ["Herbs, ore, hides and ash", "The wilds give them, and so do fallen foes. Press Y outdoors to make camp: brew a potion, hone your blade, cook a stew, draw a ward.", ""],
+	"tmap": ["A treasure map", "It names a spot in this land. The line under the clock tells how far and which way. Walk onto the X.", ""],
+	"pit": ["The Ember Pit", "Want a fight? Press T: the first line is the Ember Pit - wave after wave, for gold and gear.", ""],
 	"ember": ["Out of Ember", "Skills cost Ember. Every blow you land brings some back, and every foe that falls brings more.", ""],
 	"night": ["Night falls", "The dark is more dangerous: Gloam rifts open and worse things walk. L turns your lantern. An inn's bed passes the night.",
 		"The dark is more dangerous: Gloam rifts open and worse things walk. An inn's bed passes the night."],
@@ -216,6 +219,11 @@ func update(delta: float) -> void:
 	_try("new", old_save)
 	_try("points", c.points > 0)
 	_try("skillpoint", play.get("calling") != null and play.calling.id != "" and play.calling.sp > 0 and c.level > 1)   # Claude, 2026-12-10
+	if play.get("forage") != null:                   # Claude, 2026-12-10
+		var fm: Dictionary = play.forage.mats
+		_try("forage", int(fm["herb"]) + int(fm["ore"]) + int(fm["hide"]) + int(fm["ash"]) >= 3)
+		_try("tmap", not play.forage.map.is_empty())
+	_try("pit", c.level >= 4 and c.hp >= c.hp_max and play.get("pit_best") != null and int(play.pit_best) == 0)
 	_try("loot", not play.loot.bag.is_empty())
 	_try("heavy", play.loot.carried() > 0.85 * play.loot.carry_max())
 	_try("hurt", c.hp > 0.0 and c.hp < c.hp_max * 0.4 and play.potions > 0)
