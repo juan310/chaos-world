@@ -97,6 +97,8 @@ var _bodies: StaticBody2D
 var recipe: Array = []
 var atlas2: Texture2D
 var rects2: Dictionary = {}
+var atlas3: Texture2D                  # Claude, 2026-12-10: a third sheet (Lumenhollow's)
+var rects3: Dictionary = {}
 var keepers := {}                    # npc -> [texture, region]
 var labels := {}                     # use -> what the hint says
 var bright := 0.0
@@ -179,6 +181,9 @@ func _pic(name: String) -> Array:
 	if rects2.has(name) and atlas2 != null:
 		var r2: Array = rects2[name]
 		return [atlas2, Rect2(r2[0], r2[1], r2[2], r2[3])]
+	if rects3.has(name) and atlas3 != null:
+		var r3: Array = rects3[name]
+		return [atlas3, Rect2(r3[0], r3[1], r3[2], r3[3])]
 	return []
 
 

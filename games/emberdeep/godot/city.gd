@@ -12,12 +12,16 @@ extends Node2D
 ## walk about, the drill dummies, things to find, and the light (bright by day, lamps and lit windows by night).
 
 const T := 32.0
-const W := 112
-const H := 84
+## Claude, 2026-12-10: the map's size and everything on it are vars now (they were consts): a second city (deepcity.gd,
+## Lumenhollow) stands on this file, sets its own in _data() and draws its own ground, light and scenery.
+var W := 112
+var H := 84
 const Walk = preload("res://walk.gd")
-const ARRIVE := Vector2(55.5, 75.5)
+var ARRIVE := Vector2(55.5, 75.5)
+var HOME_WORDS := "a Solmere home"
+var WINDOW := Color(1.0, 0.75, 0.42)             # lit windows and door lamps
 ## the buildings: [picture, feet x, feet y (tiles), house in solmere.HOUSES ("" = none), sign]
-const BUILDINGS := [
+var BUILDINGS := [
 	["c_palace", 56.0, 19.0, "palace", "Palace of the Sun"],
 	["c_gate", 20.0, 3.4, "", ""],
 	["c_house_a", 9.0, 30.0, "house", ""],
@@ -45,7 +49,7 @@ const BUILDINGS := [
 	["c_house_e", 92.5, 14.0, "house", ""], ["c_house_b", 99.2, 14.0, "house", ""], ["c_house_f", 105.2, 14.0, "house", ""],
 ]
 ## street furniture: [picture, x, y (tiles, of its feet), kind]   kind: big / prop / tree / post / flat
-const PROPS := [
+var PROPS := [
 	["c_fountain", 55.5, 48.6, "big"], ["c_statue", 55.5, 40.6, "big"], ["c_board", 64.5, 39.4, "prop"],
 	["c_stall_a", 46.5, 54.6, "big"], ["c_stall_b", 64.5, 54.6, "big"], ["c_stall_c", 47.0, 39.6, "big"],
 	["c_cafe", 45.5, 45.0, "prop"], ["c_cafe_b", 45.5, 48.4, "prop"], ["c_bench", 51.0, 44.0, "prop"], ["c_bench", 60.0, 44.0, "prop"],
@@ -96,7 +100,7 @@ const PROPS := [
 	["c_boat", 44.0, 80.4, "sea"],
 ]
 ## the people in the streets: [id ("" = nobody named), picture, "c"/"s", x, y, use, what the hint says, roam (tiles), speed, by day only]
-const PEOPLE := [
+var PEOPLE := [
 	["hale", "sailor", "c", 59.5, 75.0, "npc:hale", "Talk to Captain Hale", 1.5, 22.0, false],
 	["fizz", "juggler", "c", 50.0, 46.5, "npc:fizz", "Talk to Fizz the juggler", 1.2, 26.0, true],
 	["nettle", "child", "c", 61.0, 51.0, "npc:nettle", "Talk to Nettle", 3.5, 62.0, true],
@@ -135,16 +139,16 @@ const PEOPLE := [
 	["", "p_songbird", "c", 62.4, 41.4, "", "", 0.0, 0.0, true],
 ]
 ## things to use in the street: [x, y, use, what the hint says]
-const POINTS := [
+var POINTS := [
 	[55.5, 50.0, "fountain", "Toss a coin in the fountain"], [55.5, 41.6, "statue", "Read the statue's plaque"],
 	[64.5, 40.2, "sol:board", "Read the Lodge's job board"], [46.5, 55.6, "fruit", "The fruit stall"], [64.5, 55.6, "stall", "The market stall"],
 	[47.0, 40.6, "stall", "The trinket stall"], [12.0, 42.0, "well", "Drink from the well"], [55.5, 82.0, "sol:ship", "The gangway: take ship"],
 	[80.0, 66.8, "npc:varro", "The arena's gate"], [20.0, 4.6, "sol:gate", "The Sun Gate"],
 ]
 ## where the things of the quests lie (solmere.spots())
-const SPOTS := {"helm": Vector2(30.5, 76.6), "fox": Vector2(88.6, 19.6), "hide1": Vector2(27.6, 51.6), "hide2": Vector2(104.2, 42.6), "hide3": Vector2(55.5, 83.2)}
-const DUMMIES := [Vector2(89.0, 45.0), Vector2(93.0, 42.5), Vector2(97.0, 45.5)]
-const LINES := {
+var SPOTS := {"helm": Vector2(30.5, 76.6), "fox": Vector2(88.6, 19.6), "hide1": Vector2(27.6, 51.6), "hide2": Vector2(104.2, 42.6), "hide3": Vector2(55.5, 83.2)}
+var DUMMIES := [Vector2(89.0, 45.0), Vector2(93.0, 42.5), Vector2(97.0, 45.5)]
+var LINES := {
 	"sol:gate": ["\"The Old Road's shut, traveller. Ash on the wind out there. In here: oranges.\"", "\"Nobody through the Sun Gate without the Commander's seal. Nobody WANTS through, mind.\""],
 	"sol:recruit": ["\"Sixty! The Sergeant wants a drill score of SIXTY. Hit the dummies, she says. Twelve seconds.\"", "\"My arms are going to fall off. Have a go yourself - just hit one to start the count.\""],
 	"sol:sailor": ["\"Any port with a pier will get you here, and Captain Hale will get you back.\"", "\"You see the Beacon from two days out. First warm light after a long grey sea.\"",
@@ -185,6 +189,8 @@ var _drill_t := 0.0
 var _drill_harm := 0.0
 var _wish_day := -1
 var _glow_tex: Texture2D
+var _imgs := {}                      # texture -> its image (for the walk frames and the ground)
+var BLOCKING := ["w", "x"]           # the ground letters nobody walks on
 
 
 class Dummy extends Node2D:
@@ -224,6 +230,8 @@ class Walker extends Node2D:
 	var frames: Array = []
 	var spr: Sprite2D
 	var tag: Label
+	var route: Array = []                        # Claude, 2026-12-10: a patrol: the points walked in turn (local px)
+	var _ri := 0
 	var _goal := Vector2.ZERO
 	var _wait := 0.0
 	var _t := 0.0
@@ -233,7 +241,7 @@ class Walker extends Node2D:
 		var d := position.distance_to(hero_at)
 		if tag != null:
 			tag.visible = d < 130.0
-		if roam <= 0.0 or frames.size() < 5:
+		if (roam <= 0.0 and route.is_empty()) or frames.size() < 5:
 			return
 		if d < 46.0:                                 # someone to talk to: they stop and turn to you
 			spr.texture = frames[4]
@@ -244,6 +252,11 @@ class Walker extends Node2D:
 			spr.texture = frames[4]
 			return
 		var to := _goal - position
+		if to.length() < 4.0 and not route.is_empty():   # a patrol: on to the next point, with a short halt at each
+			_ri = (_ri + 1) % route.size()
+			_goal = route[_ri]
+			_wait = randf_range(0.8, 2.0)
+			return
 		if to.length() < 4.0:
 			_wait = randf_range(0.6, 3.2)
 			for i in 6:
@@ -253,7 +266,7 @@ class Walker extends Node2D:
 					break
 			return
 		var step := to.normalized() * speed * delta
-		if not city.walkable(position + step * 6.0):
+		if route.is_empty() and not city.walkable(position + step * 6.0):
 			_goal = position
 			return
 		position += step
@@ -265,20 +278,20 @@ func setup(m) -> void:
 	main = m
 	play = m.play
 	combat = m.combat
-	solmere = m.solmere
-	atlas = m._city_atlas
-	rects = m._city_rects
+	_data()
+	solmere = _town(m)
+	var sh: Array = _sheet(m)
+	atlas = sh[0]
+	rects = sh[1]
 	if atlas == null or rects.is_empty():
 		return
-	_aimg = atlas.get_image()
-	if _aimg.is_compressed():
-		_aimg.decompress()
-	_aimg.convert(Image.FORMAT_RGBA8)
-	_simg = m._sheet.get_image()
-	if _simg.is_compressed():
-		_simg.decompress()
-	_simg.convert(Image.FORMAT_RGBA8)
+	_aimg = _img_of(atlas)
+	_simg = _img_of(m._sheet)
 	_plan()
+	_blocked = PackedByteArray()
+	_blocked.resize(W * H)
+	for i in W * H:
+		_blocked[i] = 1 if char(_g[i]) in BLOCKING else 0
 	_bake()
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
@@ -299,7 +312,7 @@ func setup(m) -> void:
 		_talk.append([Vector2(float(p[0]), float(p[1])) * T, str(p[2]), str(p[3])])
 	for d in DUMMIES:
 		_dummy(d * T)
-	_sparkle_sea()
+	_scenery()
 	_dusk = Sprite2D.new()
 	var one := Image.create(1, 1, false, Image.FORMAT_RGBA8)
 	one.fill(Color.WHITE)
@@ -313,6 +326,38 @@ func setup(m) -> void:
 	_dusk.z_index = 40
 	add_child(_dusk)
 	ok = true
+
+
+## --- what a second city changes (deepcity.gd) ---
+func _data() -> void:
+	pass
+
+
+func _town(m):
+	return m.solmere
+
+
+func _sheet(m) -> Array:
+	return [m._city_atlas, m._city_rects]
+
+
+func label() -> String:
+	return "Solmere, the Sunlit City"
+
+
+func _scenery() -> void:
+	_sparkle_sea()
+
+
+func _img_of(tex: Texture2D) -> Image:
+	if _imgs.has(tex):
+		return _imgs[tex]
+	var im: Image = tex.get_image()
+	if im.is_compressed():
+		im.decompress()
+	im.convert(Image.FORMAT_RGBA8)
+	_imgs[tex] = im
+	return im
 
 
 func arrive() -> Vector2:
@@ -362,11 +407,6 @@ func _plan() -> void:
 	_fill(0, 0, W - 1, 2, "x")                        # the north wall, and the walls down either side
 	_fill(0, 0, 1, 77, "x")
 	_fill(110, 0, 111, 77, "x")
-	_blocked = PackedByteArray()
-	_blocked.resize(W * H)
-	for i in W * H:
-		var c := char(_g[i])
-		_blocked[i] = 1 if c == "w" or c == "x" else 0
 
 
 func walkable(p: Vector2) -> bool:
@@ -394,10 +434,7 @@ func _gtex(name: String, fall: Color) -> Image:
 
 
 func _bake() -> void:
-	var tex := {"p": _gtex("g_c_paving", Color(0.86, 0.74, 0.56)), "z": _gtex("g_c_plaza", Color(0.93, 0.84, 0.66)),
-		"g": _gtex("g_c_grass", Color(0.48, 0.72, 0.34)), "b": _gtex("g_c_brick", Color(0.80, 0.56, 0.42)),
-		"s": _gtex("g_c_sand", Color(0.93, 0.83, 0.60)), "w": _gtex("g_c_water", Color(0.25, 0.62, 0.78))}
-	var kerb := Color(0.60, 0.48, 0.38)
+	var tex := _ground()
 	var CH := 16
 	var ti := int(T)
 	for cy in range(0, H, CH):
@@ -409,64 +446,76 @@ func _bake() -> void:
 				for tx in cw:
 					var x := cx + tx
 					var y := cy + ty
-					var c := gat(x, y)
-					var dst := Vector2i(tx * ti, ty * ti)
-					if c == "d":                              # the pier's planks
-						im.fill_rect(Rect2i(dst, Vector2i(ti, ti)), Color(0.66, 0.47, 0.30))
-						for k in 4:
-							im.fill_rect(Rect2i(dst + Vector2i(0, k * 8), Vector2i(ti, 1)), Color(0.46, 0.31, 0.20))
-						im.fill_rect(Rect2i(dst + Vector2i((x * 13 + y * 7) % 24 + 4, 0), Vector2i(1, ti)), Color(0.50, 0.34, 0.22))
-					elif c == "x":                            # the walls: sandstone blocks
-						var face := y == 2 and x > 1 and x < W - 2
-						im.fill_rect(Rect2i(dst, Vector2i(ti, ti)), Color(0.80, 0.66, 0.46) if face else Color(0.93, 0.82, 0.62))
-						for k in 2:
-							im.fill_rect(Rect2i(dst + Vector2i(0, k * 16 + 15), Vector2i(ti, 1)), Color(0.62, 0.50, 0.36))
-							im.fill_rect(Rect2i(dst + Vector2i((k * 16 + (y % 2) * 8 + 7) % ti, k * 16), Vector2i(1, 16)), Color(0.66, 0.54, 0.38))
-						if y == 0 and x % 2 == 0:              # merlons along the top
-							im.fill_rect(Rect2i(dst, Vector2i(ti, 10)), Color(0.72, 0.58, 0.40))
-					else:
-						var src: Image = tex[c]
-						var sw := src.get_width()
-						var sh := src.get_height()
-						im.blit_rect(src, Rect2i((x * ti) % sw, (y * ti) % sh, ti, ti), dst)
-					# kerbs where stone meets grass or sand, the quay's edge over the water
-					if c in ["p", "z", "b"]:
-						for dd in [[0, -1], [0, 1], [-1, 0], [1, 0]]:
-							var n := gat(x + int(dd[0]), y + int(dd[1]))
-							var edge := kerb
-							var wd := 3
-							if n == "w":
-								edge = Color(0.90, 0.84, 0.70)
-								wd = 7
-							elif not (n in ["g", "s"]):
-								if c == "z" and n == "p" or c == "p" and n == "z":
-									edge = Color(0.70, 0.58, 0.44)
-									wd = 1
-								else:
-									continue
-							if dd[1] == -1:
-								im.fill_rect(Rect2i(dst, Vector2i(ti, wd)), edge)
-							elif dd[1] == 1:
-								im.fill_rect(Rect2i(dst + Vector2i(0, ti - wd), Vector2i(ti, wd)), edge)
-								if n == "w":
-									im.fill_rect(Rect2i(dst + Vector2i(0, ti - 2), Vector2i(ti, 2)), Color(0.55, 0.46, 0.36))
-							elif dd[0] == -1:
-								im.fill_rect(Rect2i(dst, Vector2i(wd, ti)), edge)
-							else:
-								im.fill_rect(Rect2i(dst + Vector2i(ti - wd, 0), Vector2i(wd, ti)), edge)
-					elif c == "d":
-						if gat(x - 1, y) == "w":
-							im.fill_rect(Rect2i(dst, Vector2i(3, ti)), Color(0.38, 0.26, 0.17))
-						if gat(x + 1, y) == "w":
-							im.fill_rect(Rect2i(dst + Vector2i(ti - 3, 0), Vector2i(3, ti)), Color(0.38, 0.26, 0.17))
-					elif c == "w" and gat(x, y - 1) != "w" and gat(x, y - 1) != "d":   # the quay's shadow on the water
-						im.fill_rect(Rect2i(dst, Vector2i(ti, 5)), Color(0.16, 0.42, 0.58))
+					_tile(im, Vector2i(tx * ti, ty * ti), x, y, gat(x, y), tex)
 			var s := Sprite2D.new()
 			s.texture = ImageTexture.create_from_image(im)
 			s.centered = false
 			s.position = Vector2(cx, cy) * T
 			s.z_index = -3
 			add_child(s)
+
+
+## the pictures the ground is laid from, by its letter
+func _ground() -> Dictionary:
+	return {"p": _gtex("g_c_paving", Color(0.86, 0.74, 0.56)), "z": _gtex("g_c_plaza", Color(0.93, 0.84, 0.66)),
+		"g": _gtex("g_c_grass", Color(0.48, 0.72, 0.34)), "b": _gtex("g_c_brick", Color(0.80, 0.56, 0.42)),
+		"s": _gtex("g_c_sand", Color(0.93, 0.83, 0.60)), "w": _gtex("g_c_water", Color(0.25, 0.62, 0.78))}
+
+
+## one tile of ground painted into a chunk's picture
+func _tile(im: Image, dst: Vector2i, x: int, y: int, c: String, tex: Dictionary) -> void:
+	var ti := int(T)
+	var kerb := Color(0.60, 0.48, 0.38)
+	if c == "d":                              # the pier's planks
+		im.fill_rect(Rect2i(dst, Vector2i(ti, ti)), Color(0.66, 0.47, 0.30))
+		for k in 4:
+			im.fill_rect(Rect2i(dst + Vector2i(0, k * 8), Vector2i(ti, 1)), Color(0.46, 0.31, 0.20))
+		im.fill_rect(Rect2i(dst + Vector2i((x * 13 + y * 7) % 24 + 4, 0), Vector2i(1, ti)), Color(0.50, 0.34, 0.22))
+	elif c == "x":                            # the walls: sandstone blocks
+		var face := y == 2 and x > 1 and x < W - 2
+		im.fill_rect(Rect2i(dst, Vector2i(ti, ti)), Color(0.80, 0.66, 0.46) if face else Color(0.93, 0.82, 0.62))
+		for k in 2:
+			im.fill_rect(Rect2i(dst + Vector2i(0, k * 16 + 15), Vector2i(ti, 1)), Color(0.62, 0.50, 0.36))
+			im.fill_rect(Rect2i(dst + Vector2i((k * 16 + (y % 2) * 8 + 7) % ti, k * 16), Vector2i(1, 16)), Color(0.66, 0.54, 0.38))
+		if y == 0 and x % 2 == 0:              # merlons along the top
+			im.fill_rect(Rect2i(dst, Vector2i(ti, 10)), Color(0.72, 0.58, 0.40))
+	else:
+		var src: Image = tex[c]
+		var sw := src.get_width()
+		var sh := src.get_height()
+		im.blit_rect(src, Rect2i((x * ti) % sw, (y * ti) % sh, ti, ti), dst)
+	# kerbs where stone meets grass or sand, the quay's edge over the water
+	if c in ["p", "z", "b"]:
+		for dd in [[0, -1], [0, 1], [-1, 0], [1, 0]]:
+			var n := gat(x + int(dd[0]), y + int(dd[1]))
+			var edge := kerb
+			var wd := 3
+			if n == "w":
+				edge = Color(0.90, 0.84, 0.70)
+				wd = 7
+			elif not (n in ["g", "s"]):
+				if c == "z" and n == "p" or c == "p" and n == "z":
+					edge = Color(0.70, 0.58, 0.44)
+					wd = 1
+				else:
+					continue
+			if dd[1] == -1:
+				im.fill_rect(Rect2i(dst, Vector2i(ti, wd)), edge)
+			elif dd[1] == 1:
+				im.fill_rect(Rect2i(dst + Vector2i(0, ti - wd), Vector2i(ti, wd)), edge)
+				if n == "w":
+					im.fill_rect(Rect2i(dst + Vector2i(0, ti - 2), Vector2i(ti, 2)), Color(0.55, 0.46, 0.36))
+			elif dd[0] == -1:
+				im.fill_rect(Rect2i(dst, Vector2i(wd, ti)), edge)
+			else:
+				im.fill_rect(Rect2i(dst + Vector2i(ti - wd, 0), Vector2i(wd, ti)), edge)
+	elif c == "d":
+		if gat(x - 1, y) == "w":
+			im.fill_rect(Rect2i(dst, Vector2i(3, ti)), Color(0.38, 0.26, 0.17))
+		if gat(x + 1, y) == "w":
+			im.fill_rect(Rect2i(dst + Vector2i(ti - 3, 0), Vector2i(3, ti)), Color(0.38, 0.26, 0.17))
+	elif c == "w" and gat(x, y - 1) != "w" and gat(x, y - 1) != "d":   # the quay's shadow on the water
+		im.fill_rect(Rect2i(dst, Vector2i(ti, 5)), Color(0.16, 0.42, 0.58))
 
 
 func _box(r: Rect2, mark := true) -> void:
@@ -504,6 +553,9 @@ func pic(name: String, src := "c") -> Array:
 	if rects.has(name):
 		var r: Array = rects[name]
 		return [atlas, Rect2(r[0], r[1], r[2], r[3])]
+	if main._city_rects.has(name) and main._city_atlas != null:   # Claude, 2026-12-10: Lumenhollow borrows from Solmere's sheet
+		var r1: Array = main._city_rects[name]
+		return [main._city_atlas, Rect2(r1[0], r1[1], r1[2], r1[3])]
 	if main._int_rects.has(name):                    # a barrel or a crate from the old world's rooms will do in the street
 		var q2: Array = main._int_rects[name]
 		return [main._int_atlas, Rect2(q2[0], q2[1], q2[2], q2[3])]
@@ -585,25 +637,32 @@ func _building(b: Array) -> void:
 		w = s.texture.get_size().x
 		h = s.texture.get_size().y
 	var house := str(b[3])
-	if name == "c_gate":                             # the Sun Gate stands in the wall
-		_glow(feet + Vector2(0, -h * 0.5), 150.0, Color(1.0, 0.75, 0.4), 0.55)
+	if _building_more(name, feet, w, h):
 		return
 	var deep := clampf(h * 0.42, 40.0, 190.0)
 	_box(Rect2(feet.x - w * 0.44, feet.y - deep, w * 0.88, deep - 2.0))
 	if s != null:
 		_fade.append([s, Rect2(feet.x - w * 0.5, feet.y - h, w, h - deep - 4.0)])
 	# lit windows after dark, and a lamp over the door
-	_glow(feet + Vector2(0, -22.0), 90.0, Color(1.0, 0.72, 0.38), 0.75)
-	_glow(feet + Vector2(-w * 0.26, -deep * 0.9), 110.0, Color(1.0, 0.78, 0.45), 0.6)
-	_glow(feet + Vector2(w * 0.26, -deep * 0.9), 110.0, Color(1.0, 0.78, 0.45), 0.6)
+	_glow(feet + Vector2(0, -22.0), 90.0, WINDOW, 0.75)
+	_glow(feet + Vector2(-w * 0.26, -deep * 0.9), 110.0, WINDOW.lightened(0.08), 0.6)
+	_glow(feet + Vector2(w * 0.26, -deep * 0.9), 110.0, WINDOW.lightened(0.08), 0.6)
+	if str(b[4]) != "":
+		_sign(str(b[4]), feet + Vector2(0, -minf(h - 14.0, 96.0)))
+	if house != "":
+		doors.append([Rect2(feet.x - 22.0, feet.y - 6.0, 44.0, 30.0), house, str(b[4]) if str(b[4]) != "" else HOME_WORDS, feet])
+
+
+## a building's own lights; true when it is no house at all (the Sun Gate stands in the wall)
+func _building_more(name: String, feet: Vector2, _w: float, h: float) -> bool:
+	if name == "c_gate":
+		_glow(feet + Vector2(0, -h * 0.5), 150.0, Color(1.0, 0.75, 0.4), 0.55)
+		return true
 	if name == "c_beacon":
 		_glow(feet + Vector2(0, -h + 26.0), 420.0, Color(1.0, 0.82, 0.45), 0.95)
 	if name == "c_palace":
 		_glow(feet + Vector2(0, -h * 0.55), 380.0, Color(1.0, 0.85, 0.55), 0.5)
-	if str(b[4]) != "":
-		_sign(str(b[4]), feet + Vector2(0, -minf(h - 14.0, 96.0)))
-	if house != "":
-		doors.append([Rect2(feet.x - 22.0, feet.y - 6.0, 44.0, 30.0), house, str(b[4]) if str(b[4]) != "" else "a Solmere home", feet])
+	return false
 
 
 func _prop(name: String, feet: Vector2, kind: String) -> void:
@@ -634,6 +693,11 @@ func _prop(name: String, feet: Vector2, kind: String) -> void:
 			s.y_sort_enabled = false
 		"sea":
 			pass
+	_prop_more(name, feet, w, h)
+
+
+## a thing's own light and life
+func _prop_more(name: String, feet: Vector2, w: float, h: float) -> void:
 	if name == "c_lamp":
 		_glow(feet + Vector2(0, -h + 10.0), 170.0, Color(1.0, 0.78, 0.42), 0.9)
 	elif name == "c_fountain":
@@ -660,7 +724,7 @@ func _prop(name: String, feet: Vector2, kind: String) -> void:
 
 func _frames(p: Array, src: String) -> Array:
 	var rg: Rect2 = p[1]
-	var im := (_simg if src == "s" else _aimg).get_region(Rect2i(rg))
+	var im := _img_of(p[0]).get_region(Rect2i(rg))
 	var out: Array = []
 	for f in Walk._build(im, "fb"):
 		out.append(ImageTexture.create_from_image(f))
@@ -683,6 +747,10 @@ func _person(p: Array) -> void:
 	w.day_only = bool(p[9])
 	w.position = w.home
 	w._goal = w.home
+	if p.size() > 10 and p[10] is Array:              # Claude, 2026-12-10: a patrol route, in tiles
+		for q in p[10]:
+			w.route.append(Vector2(float(q[0]), float(q[1])) * T)
+		w._goal = w.route[0]
 	w._t = randf() * 9.0
 	var rg: Rect2 = pc[1]
 	var sh := Polygon2D.new()                        # a soft shadow at the feet
@@ -696,7 +764,7 @@ func _person(p: Array) -> void:
 	w.spr = Sprite2D.new()
 	w.spr.centered = false
 	w.spr.offset = Vector2(-rg.size.x * 0.5, -rg.size.y + 2.0).round()
-	if w.roam > 0.0:
+	if w.roam > 0.0 or not w.route.is_empty():
 		w.frames = _frames(pc, str(p[2]))
 		w.spr.texture = w.frames[4]
 	else:
@@ -791,16 +859,14 @@ func step(delta: float) -> String:
 	var hp: Vector2 = main.hero.global_position - global_position
 	var sky: Array = main._sky()
 	var night: float = sky[1]
-	var sc: Color = sky[0]
-	_dusk.modulate = Color.WHITE.lerp(sc, 0.22).lerp(Color(0.56, 0.56, 0.86), night * 0.62)
-	var ga := smoothstep(0.12, 0.6, night)
+	var ga := _light(sky)
 	var now := Time.get_ticks_msec() / 1000.0
 	for g in _glows:
 		var s: Sprite2D = g[0]
 		s.modulate.a = ga * float(g[1]) * (0.94 + 0.06 * sin(now * 3.1 + s.position.x * 0.05))
 	var dark: bool = night > 0.6
 	for w in _walkers:
-		var hide: bool = (w.day_only and dark) or (w.id == "nettle" and _hiding())
+		var hide: bool = (w.day_only and dark) or _hidden(w)
 		if w.visible == hide:
 			w.visible = not hide
 		if not hide:
@@ -829,8 +895,9 @@ func step(delta: float) -> String:
 		var z: Rect2 = d[0]
 		if z.has_point(hp):
 			if main._push_up and main._door_cool <= 0.0 and not play.menu_open():
-				if str(d[1]) == "palace" and dark:
-					play._say("The palace doors are shut till morning.")
+				var shut := _door_shut(str(d[1]), dark)
+				if shut != "":
+					play._say(shut)
 					main._door_cool = 2.0
 					return ""
 				main.city_enter(str(d[1]), d[3] + global_position)
@@ -851,6 +918,23 @@ func step(delta: float) -> String:
 			bd = dp + 6.0
 			use_here = [t[1], t[2]]
 	return ("E  " + str(use_here[1])) if not use_here.is_empty() else ""
+
+
+## the light of the hour: tints the streets, and says how bright the lamps and windows are (0..1)
+func _light(sky: Array) -> float:
+	var night: float = sky[1]
+	var sc: Color = sky[0]
+	_dusk.modulate = Color.WHITE.lerp(sc, 0.22).lerp(Color(0.56, 0.56, 0.86), night * 0.62)
+	return smoothstep(0.12, 0.6, night)
+
+
+func _hidden(w) -> bool:
+	return w.id == "nettle" and _hiding()
+
+
+## why a door will not open now ("" when it will)
+func _door_shut(house: String, dark: bool) -> String:
+	return "The palace doors are shut till morning." if house == "palace" and dark else ""
 
 
 func _hiding() -> bool:
@@ -904,6 +988,13 @@ func use() -> void:
 		var L: Array = LINES[u]
 		play._say(L[randi() % L.size()])
 		return
+	if _use_more(u):
+		return
+	solmere.room_use(u)
+
+
+## the things in this city's streets; true when it was one of them
+func _use_more(u: String) -> bool:
 	match u:
 		"fountain":
 			if play.gold < 1:
@@ -932,7 +1023,8 @@ func use() -> void:
 		"sol:ship":
 			solmere.sail_menu()
 		_:
-			solmere.room_use(u)
+			return false
+	return true
 
 
 func _orange() -> void:

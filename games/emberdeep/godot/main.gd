@@ -32,6 +32,7 @@ const INSIDE_AT := Vector2(-90000.0, -90000.0)    # Claude, 2026-12-06: rooms ar
 const Dungeon = preload("res://dungeon.gd")    # Claude, 2026-12-07: the halls under cave mouths and crypt doors
 const DUNGEON_AT := Vector2(-90000.0, -60000.0)
 const CITY_AT := Vector2(-90000.0, -30000.0)   # Claude, 2026-12-10: Solmere, the Sunlit City, is built out here (city.gd)
+const CITY2_AT := Vector2(-90000.0, -16000.0)  # Claude, 2026-12-10: and Lumenhollow, the City Below (deepcity.gd)
 const Events = preload("res://events.gd")      # Claude, 2026-12-07: world events (Gloam rifts at night)
 const Touch = preload("res://touch.gd")        # Claude, 2026-12-07: phone controls
 const Base = preload("res://base.gd")          # Claude, 2026-12-07: your land at the Homestead, and what you build
@@ -223,6 +224,10 @@ var _pit_next := false             # Claude, 2026-12-10: the next way down is th
 var _dun_door: Array = []         # the cave mouth or crypt door they went down by
 var city = null                   # Claude, 2026-12-10: Solmere's streets (city.gd), built the first time a ship gets there
 var solmere                       # its people, quests, factions and rooms (solmere.gd)
+var lumen                         # Claude, 2026-12-10: Lumenhollow's people, quests, factions, rooms and houses (lumen.gd)
+var town                          # the city the party is in (solmere or lumen); city is its streets
+var _cities := {}                 # "solmere" / "lumen" -> the streets, once built
+var _city_id := "solmere"
 var pets                          # the pets that walk with you (pets.gd)
 var mounts                        # Claude, 2026-12-10: the beasts you ride (mounts.gd)
 var _under_atlas: Texture2D       # assets/under.png: SightForge's pictures of Lumenhollow, its people and the mounts
@@ -314,6 +319,11 @@ func _ready() -> void:
 	add_child(solmere)
 	solmere.setup(self)
 	solmere.load_state(play.sol_data)
+	town = solmere
+	lumen = load("res://lumen.gd").new()            # Claude, 2026-12-10: the City Below
+	add_child(lumen)
+	lumen.setup(self)
+	lumen.load_state(play.lum_data)
 	pets = load("res://pets.gd").new()
 	add_child(pets)
 	pets.atlas = _city_atlas
@@ -356,8 +366,8 @@ func _ready() -> void:
 	add_child(touch)
 	touch.setup(self)
 	_ready_done = true
-	if not _film and play.city_data is Array and play.city_data.size() >= 3:   # Claude, 2026-12-10: the game was kept in Solmere
-		enter_city(str(play.city_data[2]), true)
+	if not _film and play.city_data is Array and play.city_data.size() >= 3:   # Claude, 2026-12-10: the game was kept in a city
+		enter_city(str(play.city_data[2]), true, str(play.city_data[3]) if play.city_data.size() > 3 else "solmere")
 	if _film:
 		_film_setup()
 	elif touch.active:
@@ -1407,7 +1417,7 @@ func _update_hud() -> void:
 	if play != null and play.get("weather") != null and play.weather.word() != "" and not indoors():   # Claude, 2026-12-10
 		txt += "   ·   " + play.weather.word()
 	if _in_city:                                     # Claude, 2026-12-10: Solmere is no part of the coast it is reached from
-		txt = "Solmere, the Sunlit City   ·   Day %d   %02d:%02d  %s   ·   safe streets" % [day_n, hours, mins, day_part()]
+		txt = "%s   ·   Day %d   %02d:%02d  %s   ·   safe streets" % [city.label(), day_n, hours, mins, day_part()]
 	if _show_info:
 		var st: Dictionary = world.stats()
 		txt += "\nFPS %d   zoom %.2f   land %s   %s\n%s" % [Engine.get_frames_per_second(), cam.zoom.x, hero.land, str(hero.global_position.round() / T), JSON.stringify(st)]
@@ -2561,8 +2571,8 @@ func _film_snap() -> void:
 		"story": {} if story == null or not story.active else {"ch": story.ch, "hud": story.hud_lines(), "foe": story._foe_out,
 			"foe_name": story.foe.display_name if story.foe != null and is_instance_valid(story.foe) else "",
 			"foe_hp": int(story.foe.hp_max) if story.foe != null and is_instance_valid(story.foe) else 0},
-		"solmere": {} if not _in_city else {"house": solmere.house if _room != null else "", "floor": solmere.floor_id if _room != null else "",
-			"people": city._walkers.size(), "doors": city.doors.size(), "pet": pets.out, "visits": solmere.visits},
+		"solmere": {} if not _in_city else {"city": _city_id, "house": town.house if _room != null else "", "floor": town.floor_id if _room != null else "",
+			"people": city._walkers.size(), "doors": city.doors.size(), "pet": pets.out, "visits": town.visits, "mount": mounts.out, "riding": mounts.riding},
 		"hint": _hint.text, "play": play.film_info(), "piers": _piers.size(), "menu": play._menu_title if play.menu_open() else "",
 		"dungeon": {} if _dun == null else {"name": _dun.place_name, "kind": _dun.kind, "level": _dun.level, "rooms": _dun.rooms.size(),
 			"size": [_dun.W, _dun.H], "foes": _dun.foes_left(), "lights": _dun.lights.size(), "chests": _dun.chests.size(),
@@ -2931,23 +2941,34 @@ func _to_streets() -> void:
 			a.world = null if _in_city else world
 
 
-func enter_city(from: String, quiet := false) -> void:
-	if indoors():
+func enter_city(from: String, quiet := false, which := "solmere") -> void:
+	if _room != null or _dun != null:
 		return
-	if city == null:
-		city = load("res://city.gd").new()
-		city.position = CITY_AT
-		add_child(city)
-		city.setup(self)
-	if not city.ok:
-		_say("No ship sails for Solmere today.")
+	if _in_city and which == _city_id:
 		return
-	_city_from = [hero.global_position, from]
+	if not _cities.has(which):
+		var c = load("res://deepcity.gd" if which == "lumen" else "res://city.gd").new()
+		c.position = CITY2_AT if which == "lumen" else CITY_AT
+		add_child(c)
+		c.setup(self)
+		c.shown(false)
+		_cities[which] = c
+	var to = _cities[which]
+	if not to.ok:
+		_say("No boat goes there today.")
+		return
+	if not _in_city:                                 # (from one city to the other, the pier you first left stays yours)
+		_city_from = [hero.global_position, from]
 	for e in combat.enemies:
 		if is_instance_valid(e) and not e.dead and e.has_method("calm"):
 			e.calm()
+	if mounts != null:
+		mounts.dismount(true)
 	_streets(false)
 	_in_city = true
+	_city_id = which
+	city = to
+	town = lumen if which == "lumen" else solmere
 	_streets(true)
 	_to_streets()
 	hero.global_position = city.global_position + city.arrive()
@@ -2965,12 +2986,17 @@ func enter_city(from: String, quiet := false) -> void:
 	_banner.modulate.a = 0.0
 	_banner_sub.modulate.a = 0.0
 	_door_cool = 1.0
-	solmere.visits += 1
+	town.visits += 1
 	if not quiet:
 		combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 1.2)
-		play._banner("SOLMERE", "the Sunlit City")
-		_say("The ship rounds the Beacon and the whole harbour opens, warm and gold. Welcome to Solmere.")
-		play.tutor.tip("solmere")
+		if which == "lumen":
+			play._banner("LUMENHOLLOW", "the City Below")
+			_say("The barge slides under the mountain. Then the dark opens: a lake that shines from beneath, and a city of lanterns on its shore.")
+			play.tutor.tip("lumen")
+		else:
+			play._banner("SOLMERE", "the Sunlit City")
+			_say("The ship rounds the Beacon and the whole harbour opens, warm and gold. Welcome to Solmere.")
+			play.tutor.tip("solmere")
 		play.save_game()
 
 
@@ -2980,6 +3006,8 @@ func leave_city(pos: Vector2, pname: String) -> void:
 		return
 	if _room != null:
 		_leave()
+	if mounts != null:
+		mounts.dismount(true)
 	_streets(false)
 	_in_city = false
 	_streets(true)
@@ -3019,32 +3047,34 @@ func city_use() -> bool:
 
 ## through one of Solmere's doors, and up and down its stairs
 func city_enter(house: String, door: Vector2) -> void:
-	_room_door = [door, "sol:" + house, false, null]
+	_room_door = [door, town.KEY + ":" + house, false, null]
 	_room_zoom = cam.zoom.x
-	_city_room(house, str(solmere.HOUSES[house]["first"]), "")
-	_say("You step into %s." % str(solmere.HOUSES[house]["name"]))
+	_city_room(house, str(town.HOUSES[house]["first"]), "")
+	_say("You step into %s." % str(town.HOUSES[house]["name"]))
 
 
 func city_floor(house: String, fl: String) -> void:
-	_city_room(house, fl, solmere.floor_id)
+	_city_room(house, fl, town.floor_id)
 
 
 func _city_room(house: String, fl: String, from_fl: String) -> void:
-	var sp: Dictionary = solmere.spec(house, fl)
+	var sp: Dictionary = town.spec(house, fl)
 	var r = Interior.new()
 	r.info = sp["info"]
 	r.atlas = _int_atlas
 	r.rects = _int_rects
 	r.atlas2 = _city_atlas
 	r.rects2 = _city_rects
+	r.atlas3 = _under_atlas
+	r.rects3 = _under_rects
 	r.recipe = sp["recipe"]
-	r.labels = solmere.labels()
-	r.bright = 0.9
+	r.labels = town.labels()
+	r.bright = 0.9 if _city_id == "solmere" else 0.8
 	r.no_door = bool(sp["nodoor"])
 	for row in r.recipe:
 		var nm := str(row[0])
-		if nm.begins_with("k:") and solmere.NPCS.has(nm.substr(2)):
-			var N: Array = solmere.NPCS[nm.substr(2)]
+		if nm.begins_with("k:") and town.NPCS.has(nm.substr(2)):
+			var N: Array = town.NPCS[nm.substr(2)]
 			var kp: Array = city.pic(str(N[1]), str(N[2]))
 			if not kp.is_empty():
 				r.keepers[nm.substr(2)] = kp
@@ -3053,14 +3083,14 @@ func _city_room(house: String, fl: String, from_fl: String) -> void:
 	r.position = INSIDE_AT
 	add_child(r)
 	r.setup()
-	for g in solmere.guests(house, fl):
+	for g in town.guests(house, fl):
 		var gp: Array = city.pic(str(g[0]), str(g[1]))
 		if not gp.is_empty():
 			r.add_guest("", gp[0], gp[1], str(g[2]), str(g[3]), Color.WHITE, str(g[4]))
 	var old = _room
 	_room = r
-	solmere.house = house
-	solmere.floor_id = fl
+	town.house = house
+	town.floor_id = fl
 	_streets(false)
 	for a in [hero, pip, ione]:
 		if a != null:
@@ -3086,6 +3116,19 @@ func _city_room(house: String, fl: String, from_fl: String) -> void:
 # ------------------------------------------------------------------------------------------------ down in the dungeons
 ## Claude, 2026-12-07: the 15 dungeons' cave mouths and the 5 crypts' doors go down into dungeon.gd's halls: rooms of
 ## monsters, an elite, chests, and a boss in the top hall; walking back down the entrance steps climbs out again.
+## Claude, 2026-12-10: what the two cities' friends give, together (society.gd)
+func city_perks() -> Dictionary:
+	var p: Dictionary = solmere.perks()
+	if lumen != null:
+		var q: Dictionary = lumen.perks()
+		for k in ["dmg", "crit", "xp", "price", "gold", "heal"]:
+			p[k] = float(p[k]) + float(q.get(k, 0.0))
+		p["pot"] = int(p["pot"]) + int(q.get("pot", 0))
+		p["harm"] = float(p["harm"]) * float(q.get("harm", 1.0))
+		p["bless"] = maxf(float(p["bless"]), float(q.get("bless", 1.0)))
+	return p
+
+
 func indoors() -> bool:
 	return _room != null or _dun != null or _in_city    # Claude, 2026-12-10: (in Solmere the world waits as well)
 
@@ -3259,12 +3302,12 @@ func _use() -> void:
 	var at: Vector2 = _room_door[0]
 	if _in_city:                                     # Claude, 2026-12-10: one of Solmere's rooms (solmere.gd)
 		at = outside_at()
-		key = "sol,%s,%s,%s" % [solmere.house, solmere.floor_id, str(u[1])]
+		key = "%s,%s,%s,%s" % [town.KEY, town.house, town.floor_id, str(u[1])]
 		if str(u[1]) == "lookout":
 			minimap.reveal(at, 60.0)
 			_say("Wren's charts lie open: you copy sixty tiles of coast round the port you sailed from onto your map.")
 			return
-		if solmere.room_use(str(u[1])):
+		if town.room_use(str(u[1])):
 			return
 	match str(u[1]):
 		"rest":
@@ -3508,8 +3551,11 @@ func _film_city(f: Dictionary) -> bool:
 				if _in_city:
 					leave_city(_city_from[0], str(_city_from[1]))
 			_:
-				if not _in_city:
-					enter_city("Gallowsport", true)
+				var wc := str(f.get("which", "solmere"))    # Claude, 2026-12-10: "which": "lumen" films the City Below
+				if not _in_city or _city_id != wc:
+					if _room != null:
+						_leave()
+					enter_city("Gallowsport", true, wc)
 				if _in_city and f.has("to"):
 					hero.global_position = city.global_position + Vector2(float(f["to"][0]), float(f["to"][1])) * T
 				if _in_city and f.has("room"):
@@ -3520,7 +3566,7 @@ func _film_city(f: Dictionary) -> bool:
 							door = city.global_position + d[3]
 					hero.global_position = door + Vector2(0, 20)
 					city_enter(hs, door)
-					if str(f["room"][1]) != solmere.floor_id:
+					if str(f["room"][1]) != town.floor_id:
 						city_floor(hs, str(f["room"][1]))
 				if pip != null:
 					pip.global_position = hero.global_position + Vector2(-26, 14)
@@ -3532,12 +3578,20 @@ func _film_city(f: Dictionary) -> bool:
 	if _film_t == 50 and f.has("do"):
 		var todo := str(f["do"])
 		if todo.begins_with("talk:"):
-			solmere.talk(todo.substr(5))
+			town.talk(todo.substr(5))
 		elif todo.begins_with("use:"):
-			if todo.substr(4) == "sol:ship":
-				solmere.sail_menu()
+			if todo.substr(4) in ["sol:ship", "lum:barge"]:
+				town.sail_menu()
 			else:
-				solmere.room_use(todo.substr(4))
+				town.room_use(todo.substr(4))
+		elif todo.begins_with("mount:"):              # Claude, 2026-12-10: into the saddle
+			mounts.give(todo.substr(6), "film")
+			mounts.choose(todo.substr(6))
+			mounts.toggle()
+		elif todo == "mountmenu":
+			mounts.menu()
+		elif todo.begins_with("call:"):
+			town.call(todo.substr(5))
 		elif todo == "pet":
 			pets.give("emberfox", "film")
 			pets.give("moth", "film")

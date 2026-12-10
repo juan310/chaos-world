@@ -21,14 +21,17 @@ extends Node
 ##     (twelve seconds, as much harm as you can) counts for the Sunguard once a day.
 ## Champion with all three, the Consul receives you in the palace.
 
-const NAME := "Solmere"
-const FARE := 30
+## Claude, 2026-12-10: the city's own facts are vars now (they were consts), so a second city - Lumenhollow, lumen.gd -
+## can stand on this file and bring its own people, quests and rooms.
+var NAME := "Solmere"
+var KEY := "sol"                          # the start of its rooms' names
+var FARE := 30
 const TIERS := ["Stranger", "Known", "Trusted", "Honoured", "Champion"]
 const TIER_PTS := [0, 2, 5, 9, 14]
 const WARM := Color(1.0, 0.92, 0.75)
 const GOOD := Color(0.75, 0.95, 0.6)
 const DIM := Color(0.72, 0.7, 0.66)
-const FACTIONS := {
+var FACTIONS := {
 	"sun": {"name": "the Sunguard", "short": "Sunguard", "head": "maren", "col": Color(1.0, 0.8, 0.35),
 		"kinds": ["hunt_many", "slay", "clear_dungeon", "hunt"],
 		"gifts": ["", "Soldier's rations: potions mend a tenth more", "Drilled: +6% damage", "Shield wall: 8% less harm",
@@ -42,10 +45,10 @@ const FACTIONS := {
 		"gifts": ["", "Morning lessons: +5% experience", "The Choir's flask: one more potion on your belt", "A long blessing: blessings last twice as long",
 			"Dawn-touched: +8% experience more, 5% less harm"]},
 }
-const FACTION_ORDER := ["sun", "league", "dawn"]
+var FACTION_ORDER := ["sun", "league", "dawn"]
 const LODGE_RANKS := [[0, "Copper compass"], [4, "Silver compass"], [10, "Gold compass"], [18, "Sunsteel compass"]]
 ## id -> [name, picture, "c" (assets/city.png) or "s" (the game's sheet), what they say first]
-const NPCS := {
+var NPCS := {
 	"marigold": ["Marigold Fenn, hostess of the Gilded Hearth", "hostess", "c", "Welcome to the Gilded Hearth, love! Four floors, hot water and the best sun-pie south of anywhere. Sit, sit."],
 	"bruno": ["Bruno Halloran, the cook", "cook", "c", "Don't touch the pot. Don't LOOK at the pot. ...You may smell the pot."],
 	"veil": ["The Veiled Guest", "veiled", "c", "You walk softly for a sword-arm. Good. I have a letter, and no wish to be seen delivering it."],
@@ -67,7 +70,7 @@ const NPCS := {
 	"dart": ["Dart the courier", "courier", "c", "Can't stop - well, I can stop a LITTLE. Letters don't run themselves. Although..."],
 }
 ## the long and short of each quest; steps: t = bring / task / talk / find / drill / pit / night / look
-const QUESTS := {
+var QUESTS := {
 	"larder": {"name": "A Full Larder", "giver": "marigold", "pitch": "the kitchen is short of fish and herbs",
 		"steps": [
 			{"t": "bring", "what": {"fish": 3, "herb": 2}, "ask": "Bruno's sun-pie needs three fresh fish and two herbs, and the boats are late. Any river will do for the fish; herbs grow by the old shrines. Bring them and the first slice is yours.",
@@ -151,11 +154,11 @@ const QUESTS := {
 				"done": "Then rise, Champion. This city has one treasure it does not sell: the last of the sun drakes hatched in the Beacon's fire. She has been waiting for a keeper."}],
 		"reward": {"gold": 1000, "xp": 1200, "renown": 80, "pet": "drake", "words": "Sol the sun drake unfurls on your arm. All Solmere's bells ring."}},
 }
-const QUEST_ORDER := ["larder", "stripes", "helm", "charter", "runaway", "hide", "flask", "keeper", "record", "letter", "late", "verse", "champion"]
+var QUEST_ORDER := ["larder", "stripes", "helm", "charter", "runaway", "hide", "flask", "keeper", "record", "letter", "late", "verse", "champion"]
 const MAT_WORDS := {"fish": "fish", "herb": "herbs", "ash": "ash", "ore": "ore", "hide": "hides"}
 const DRILL_SEC := 12.0
 ## the buildings one can go into and their floors. room: the kind the room is furnished as; cols x rows in tiles
-const HOUSES := {
+var HOUSES := {
 	"inn": {"name": "the Gilded Hearth", "first": "hall", "floors": {
 		"cellar": {"name": "the cellar of the Gilded Hearth", "w": 14, "d": 6, "floor": "f_sunstone", "wall": "w_sunstone", "nodoor": true},
 		"hall": {"name": "the Gilded Hearth", "w": 20, "d": 8, "floor": "f_sunplanks", "wall": "w_plaster"},
@@ -190,7 +193,7 @@ const HOUSES := {
 		"room": {"name": "a Solmere home", "w": 11, "d": 6, "floor": "f_sunplanks", "wall": "w_plaster"}}},
 }
 ## what stands in each room: [picture, where, use, light]   (a "k:<npc>" stands by the station whose use is given as "where")
-const RECIPES := {
+var RECIPES := {
 	"inn/cellar": [["i_stairs", "corner", "stairs:hall", ""], ["i_kegs", "back", "", ""], ["i_kegs", "back", "", ""], ["i_barrel", "corner", "", ""],
 		["i_roundtable", "center", "sol:dice", "candle"], ["i_stool", "around", "", ""], ["i_stool", "around", "", ""], ["i_crates", "side", "", ""],
 		["i_sacks", "side", "", ""], ["i_chest", "corner", "chest", ""], ["i_candles", "side", "", "candle"], ["i_barrel", "side", "", ""]],
@@ -257,13 +260,13 @@ const RECIPES := {
 		["i_chair", "around", "", ""], ["i_chair", "around", "", ""], ["i_shelf", "back", "", ""], ["i_plant", "corner", "", ""], ["i_candles", "side", "", "candle"],
 		["k_villager", "", "talk", ""]],
 }
-const USE_LABEL := {"sol:dice": "Sit at the dice table", "sol:stage": "The Hearth's little stage", "sol:bed": "A guest bed", "sol:finebed": "The Sun Suite's bed",
+var USE_LABEL := {"sol:dice": "Sit at the dice table", "sol:stage": "The Hearth's little stage", "sol:bed": "A guest bed", "sol:finebed": "The Sun Suite's bed",
 	"sol:bath": "The Sun Suite's bath", "sol:balcony": "Look out from the balcony", "sol:orders": "The orders of the day", "sol:bunk": "A soldier's bunk",
 	"sol:warmap": "The commander's map", "sol:board": "The Lodge's job board", "sol:bread": "Buy from the baker", "sol:beacon": "Look out from the Beacon",
 	"stairs:hall": "Take the stairs to the hall", "stairs:rooms": "Take the stairs to the guest rooms", "stairs:suite": "Take the stairs to the Sun Suite",
 	"stairs:cellar": "Take the stairs down to the cellar", "stairs:mess": "Take the stairs down to the mess hall", "stairs:bunks": "Take the stairs to the bunk room",
 	"stairs:office": "Take the stairs to the commander's office", "stairs:study": "Take the stairs to the guildmaster's study"}
-const HOME_TALK := ["\"Thirty years in Solmere and I still wake up surprised it's warm.\"", "\"The Beacon? My gran lit it once, when the keeper had the flu. Proudest day of her life.\"",
+var HOME_TALK := ["\"Thirty years in Solmere and I still wake up surprised it's warm.\"", "\"The Beacon? My gran lit it once, when the keeper had the flu. Proudest day of her life.\"",
 	"\"You've come from across the water? They say it's all ash there. Sit, eat something.\"", "\"If Marigold offers you the sun-pie, you say yes.\"",
 	"\"My boy's with the Sunguard. Sergeant Ironeye frightens him more than the dark does.\"", "\"The Lodge board always has work. Mind the ones marked in red ink.\""]
 
@@ -385,7 +388,11 @@ func add_pts(f: String, n: int) -> void:
 		society.add_renown(10 * t1, "from %s" % FACTIONS[f]["name"])
 		society.apply_perks()
 		if all_champion():
-			play._say("Champion with all three of Solmere's factions. The Consul will receive you in the palace.")
+			play._say(_all_words())
+
+
+func _all_words() -> String:
+	return "Champion with all three of Solmere's factions. The Consul will receive you in the palace."
 
 
 func all_champion() -> bool:
@@ -601,9 +608,18 @@ func quest_rows(npc: String) -> Array:
 			"pit":
 				rows.append(["%s: report from the Ember Pit (your best wave %d, wanted %d)" % [Q["name"], int(play.pit_best), int(s["need"])], 0,
 					int(play.pit_best) >= int(s["need"]), "call", func(): _step_done(id, npc)])
+			"when":                                  # Claude, 2026-12-10: something that must be so first (_test)
+				if _test(str(s.get("test", ""))):
+					rows.append([str(s.get("row", "Talk about " + str(Q["name"]))), 0, true, "call", func(): _step_done(id, npc)])
+				else:
+					rows.append([str(s.get("no", "(not yet)")), 0, false, "none", null, null, DIM])
 			"find", "look":
 				rows.append(["(%s: %s)" % [Q["name"], str(s.get("hint", "after dark, from the top of the Sun Beacon"))], 0, false, "none", null, null, GOOD])
 	return rows
+
+
+func _test(_what: String) -> bool:
+	return false
 
 
 func _begin(id: String) -> void:
@@ -655,7 +671,7 @@ func _step_done(id: String, npc := "") -> void:
 		var nwho := str(n.get("who", QUESTS[id]["giver"]))
 		if str(n.get("ask", "")) != "" and nwho == npc:
 			said += "   \"%s\"" % str(n["ask"])
-		elif str(n["t"]) in ["talk", "night"] and nwho != npc:
+		elif str(n["t"]) in ["talk", "night", "bring", "task", "when", "drill", "pit"] and nwho != npc:
 			said += "   (Next: %s.)" % npc_name(nwho).get_slice(",", 0)
 		elif str(n["t"]) in ["find", "look"]:
 			said += "   (Next: %s.)" % str(n.get("hint", "the top of the Sun Beacon, after dark"))
@@ -676,7 +692,7 @@ func _reward(id: String) -> String:
 	if int(R.get("xp", 0)) > 0:
 		combat.give_xp(int(R["xp"]))
 	if R.has("renown"):
-		society.add_renown(int(R["renown"]), "in Solmere")
+		society.add_renown(int(R["renown"]), "in " + NAME)
 	if R.has("flag"):
 		flags[str(R["flag"])] = 1
 	if R.has("secret"):
@@ -688,6 +704,8 @@ func _reward(id: String) -> String:
 			add_pts(str(f), int(R["pts"][f]))
 	if R.has("pet") and main.pets != null:
 		main.pets.give(str(R["pet"]), str(R.get("words", "")))
+	if R.has("mount") and main.get("mounts") != null:
+		main.mounts.give(str(R["mount"]), str(R.get("words", "")))
 	if id == "keeper":
 		for p in play._places:
 			if p[1] == "port":
@@ -747,6 +765,13 @@ func talk(npc: String) -> void:
 		if str(FACTIONS[f]["head"]) == npc:
 			opts.append_array(faction_rows(f))
 	opts.append_array(quest_rows(npc))
+	_talk_more(npc, opts)
+	opts.append(["Leave", 0, true, "leave", null])
+	play._open(str(N[0]), opts)
+
+
+## what each of the city's people offers besides their quests (a second city brings its own)
+func _talk_more(npc: String, opts: Array) -> void:
 	var at := _world_at()
 	var pm: float = society.price_mult()
 	match npc:
@@ -804,8 +829,6 @@ func talk(npc: String) -> void:
 		"consul":
 			if not all_champion():
 				opts.append(["(She honours those who are Champion with the Sunguard, the League and the Choir alike.)", 0, false, "none", null, null, DIM])
-	opts.append(["Leave", 0, true, "leave", null])
-	play._open(str(N[0]), opts)
 
 
 func _palace_guard() -> void:
@@ -861,7 +884,7 @@ func spec(h: String, fl: String) -> Dictionary:
 	var cols: Array = []
 	for i in w:
 		cols.append([0, d])
-	return {"info": {"room": "sol_%s_%s" % [h, fl], "floor": F["floor"], "wall": F["wall"], "cols": cols, "door_col": w >> 1}, "name": F["name"],
+	return {"info": {"room": "%s_%s_%s" % [KEY, h, fl], "floor": F["floor"], "wall": F["wall"], "cols": cols, "door_col": w >> 1}, "name": F["name"],
 		"recipe": RECIPES.get("%s/%s" % [h, fl], []), "nodoor": bool(F.get("nodoor", false))}
 
 
@@ -913,7 +936,7 @@ func labels() -> Dictionary:
 	return L
 
 
-const SMALL_TALK := {
+var SMALL_TALK := {
 	"sol:gossip": ["\"They say the Consul keeps a dragon in the Beacon. A SMALL one.\"", "\"Join the Lodge if you want work. Mirelle will make you sign things.\"",
 		"\"The Sunguard pays its friends in more than coin - ask the Sergeant.\"", "\"Old Marrow in the cellar has never lost at dice. Twice. He's lost a great deal more than twice.\"",
 		"\"Pia at the Menagerie lost her fox again. That fox has better judgement than most of us.\"", "\"The League, the Choir, the Guard: be a friend to all three and the palace doors open.\""],
@@ -935,18 +958,30 @@ func room_use(u: String) -> bool:
 		talk(u.substr(4))
 		return true
 	if u.begins_with("stairs:"):
-		if u == "stairs:suite" and not (str(flags.get("room", "")) == "suite" and int(flags.get("room_day", -9)) >= main.day_n - 1):
-			play._say("The stair to the Sun Suite is roped off. Marigold rents it, down in the hall.")
+		if not _stairs_ok(u):
 			return true
 		main.city_floor(house, u.substr(7))
 		return true
-	if SMALL_TALK.has(u) and u != "sol:dice":
+	if SMALL_TALK.has(u) and not (u in ["sol:dice", "lum:dice"]):
 		var L: Array = SMALL_TALK[u]
 		play._say(L[randi() % L.size()])
 		return true
+	if u == "talk":
+		play._say(HOME_TALK[randi() % HOME_TALK.size()])
+		return true
+	return _room_more(u)
+
+
+func _stairs_ok(u: String) -> bool:
+	if u == "stairs:suite" and not (str(flags.get("room", "")) == "suite" and int(flags.get("room_day", -9)) >= main.day_n - 1):
+		play._say("The stair to the Sun Suite is roped off. Marigold rents it, down in the hall.")
+		return false
+	return true
+
+
+## the things in this city's rooms (a second city brings its own)
+func _room_more(u: String) -> bool:
 	match u:
-		"talk":
-			play._say(HOME_TALK[randi() % HOME_TALK.size()])
 		"sol:board":
 			board_menu()
 		"sol:dice":
@@ -1087,6 +1122,9 @@ func sail_menu() -> void:
 		var nm := str(p[0])
 		opts.append(["%s  -  %s, Lv %d-%d%s" % [nm, str(r.get("name", "")).trim_prefix("The "), int(lv[0]), int(lv[1]), "" if play.visited.has(nm) else "  (new)"],
 			fare, true, "call", func(): main.leave_city(pos, nm)])
+	if main.get("lumen") != null and main._under_atlas != null:   # Claude, 2026-12-10: and the river barge to the City Below
+		opts.insert(0, ["Lumenhollow, the City Below  -  the river barge, under the mountain%s" % ("" if main.lumen.visits > 0 else "  (new)"),
+			int(round(main.lumen.FARE * society.sail_mult())), true, "call", func(): main.enter_city(str(main._city_from[1]), false, "lumen"), null, Color(0.6, 0.95, 0.9)])
 	opts.append(["Stay in Solmere", 0, true, "leave", null])
 	play._open("Ships from Solmere", opts)
 

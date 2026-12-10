@@ -108,8 +108,15 @@ const COMPANIONS := {
 		"hello": "\"After dark, dearie, with three potions and two hundred gold. Witches don't work for free.\""},
 	"morrow": {"name": "Morrow", "role": "tank", "home": "Ashwall Castle", "at": "keep", "req": [["rank", 4], ["level", 24]],
 		"hello": "\"...I kneel only to a Knight of the Crown.\""},
+	# Claude, 2026-12-10: three more, down in Lumenhollow (lumen.gd places them and knows their terms)
+	"brannoch": {"name": "Brannoch Deepdelve", "role": "tank", "home": "Lumenhollow", "at": "the Slurping Eel", "req": [["lumen", "watch", 2], ["gold", 300]],
+		"hello": "\"Thirty years I held the Low Gate with this hammer. The Watch pensioned me off with a bowl of noodles. Be Trusted by the Deepwatch, stand me three hundred for my debts here, and I'll hold YOUR gate.\""},
+	"sela": {"name": "Sela Windglass", "role": "fast", "home": "Lumenhollow", "at": "Echo Hall", "req": [["lumen_own"], ["mount"]],
+		"hello": "\"I have danced every stage under this mountain. I want the sky. Show me you mean to stay - a roof of your own down here - and that you can ride, and I'll run beside you.\""},
+	"corvin": {"name": "Corvin Ashlock", "role": "archer", "home": "Lumenhollow", "at": "the Capstool Inn", "req": [["lumen_q", "deserter"]],
+		"hello": "\"Keep your voice down. The Watch has a rope with my name on it, and the Captain ties a good knot. Square it with her - I can't - and this crossbow is yours.\""},
 }
-const COMP_ORDER := ["pip", "ione", "kestrel", "tova", "ashka", "briar", "nan", "morrow"]
+const COMP_ORDER := ["pip", "ione", "kestrel", "tova", "ashka", "briar", "nan", "morrow", "brannoch", "sela", "corvin"]
 const MEALS := [   # [key, name, base price, what it does, minutes]
 	["bread", "Bread and broth", 6, "mends a third of your health", 0],
 	["stew", "Hearty stew", 18, "mends you as you go, 8 minutes", 8],
@@ -318,7 +325,7 @@ func apply_perks() -> void:
 	if rested_t > 0.0:
 		xp += 0.10
 	if main.get("solmere") != null:                  # Claude, 2026-12-10: Solmere's friends, and the pet at heel
-		var sp: Dictionary = main.solmere.perks()
+		var sp: Dictionary = main.city_perks()
 		xp += float(sp["xp"])
 		dmg += float(sp["dmg"])
 		crit += float(sp["crit"])
@@ -350,7 +357,7 @@ func price_mult() -> float:
 	if int(guilds.get("lantern", -1)) >= 2:
 		m -= 0.10
 	if main.get("solmere") != null:                  # Claude, 2026-12-10: the Gilded League's friends pay less
-		m -= float(main.solmere.perks()["price"])
+		m -= float(main.city_perks()["price"])
 	return maxf(0.5, m)
 
 
@@ -363,7 +370,7 @@ func gold_mult() -> float:
 	if int(guilds.get("lantern", -1)) >= 3:
 		m += 0.15
 	if main.get("solmere") != null:                  # Claude, 2026-12-10
-		m += float(main.solmere.perks()["gold"])
+		m += float(main.city_perks()["gold"])
 	if main.get("pets") != null:
 		m += float(main.pets.perks()["gold"])
 	return m
@@ -384,12 +391,12 @@ func secret(k: String) -> bool:
 
 
 func potion_heal() -> float:
-	var sol := float(main.solmere.perks()["heal"]) if main.get("solmere") != null else 0.0   # Claude, 2026-12-10: the Sunguard's field kit
+	var sol := float(main.city_perks()["heal"]) if main.get("solmere") != null else 0.0   # Claude, 2026-12-10: the Sunguard's field kit
 	return (0.60 if guilds.get("bell", -1) >= 2 else 0.45) + sol
 
 
 func bless_time() -> float:
-	var sol := float(main.solmere.perks()["bless"]) if main.get("solmere") != null else 1.0   # Claude, 2026-12-10: the Dawn Choir's verse
+	var sol := float(main.city_perks()["bless"]) if main.get("solmere") != null else 1.0   # Claude, 2026-12-10: the Dawn Choir's verse
 	return (600.0 if guilds.get("bell", -1) >= 0 else 300.0) * sol
 
 
@@ -428,6 +435,11 @@ func req_state(r: Array) -> Array:
 			var have: int = guilds.get(str(r[1]), -1)
 			return [have >= int(r[2]), "be %s of the %s   (you: %s)" % [g["ranks"][int(r[2])], g["name"],
 				g["ranks"][have] if have >= 0 else "not a member"]]
+		"lumen", "lumen_own", "lumen_q":         # Claude, 2026-12-10: Lumenhollow's terms (lumen.gd)
+			return main.lumen.req_state(r) if main.get("lumen") != null else [false, "in Lumenhollow"]
+		"mount":
+			var has_m: bool = main.get("mounts") != null and not main.mounts.owned.is_empty()
+			return [has_m, "own a mount (any stable sells them)"]
 	return [true, str(r)]
 
 
@@ -581,7 +593,7 @@ func _companion_hint() -> String:
 			continue
 		var c: Dictionary = COMPANIONS[k]
 		met[k] = true
-		var where: String = {"tavern": "the inn", "chapel": "the chapel", "smithy": "the smithy", "keep": "the castle's hall"}[str(c["at"])]
+		var where: String = {"tavern": "the inn", "chapel": "the chapel", "smithy": "the smithy", "keep": "the castle's hall"}.get(str(c["at"]), str(c["at"]))
 		return "\"Looking for company on the road? %s waits at %s in %s.\"   (Party menu: O)" % [c["name"], where, c["home"]]
 	return ""
 
@@ -980,6 +992,8 @@ func _task_of(k: String, at: Vector2, reg: int, lv: int) -> Dictionary:
 func on_bounty(b: Dictionary) -> void:
 	if main.get("solmere") != null:                  # Claude, 2026-12-10: Solmere's factions, the Lodge, its people's errands
 		main.solmere.on_bounty(b)
+	if main.get("lumen") != null:                    # Claude, 2026-12-10: and Lumenhollow's
+		main.lumen.on_bounty(b)
 	var g := str(b.get("guild", ""))
 	if g != "" and g != "noble" and guilds.has(g):
 		gpts[g] = int(gpts.get(g, 0)) + 1
@@ -1030,7 +1044,7 @@ func party_menu() -> void:
 			opts.append(["%s %s  -  %s" % ["[with you]" if on else "[resting]", c["name"], _role_words(str(c["role"]))], 0, true,
 				"call", func(): _toggle(k), null, Color(0.6, 1.0, 0.6) if on else Color(0.9, 0.88, 0.85)])
 		elif met.has(k) or k in ["ione"]:
-			var where: String = {"tavern": "the inn", "chapel": "the chapel", "smithy": "the smithy", "keep": "the castle's hall"}[str(c["at"])]
+			var where: String = {"tavern": "the inn", "chapel": "the chapel", "smithy": "the smithy", "keep": "the castle's hall"}.get(str(c["at"]), str(c["at"]))
 			opts.append(["[waiting] %s  -  at %s in %s" % [c["name"], where, c["home"]], 0, false, "none", null, null, Color(0.7, 0.68, 0.66)])
 	var unknown := 0
 	for k in COMP_ORDER:
@@ -1095,7 +1109,7 @@ func journal_lines() -> Array:
 	var pl: Array = []
 	for k in party:
 		pl.append(str(COMPANIONS[k]["name"]).get_slice(" ", 0))
-	out.append(["   party: %s   ·   companions %d / 8   (O)" % [", ".join(pl) if not pl.is_empty() else "alone", recruited.size()],
+	out.append(["   party: %s   ·   companions %d / %d   (O)" % [", ".join(pl) if not pl.is_empty() else "alone", recruited.size(), COMP_ORDER.size()],
 		Color(1.0, 0.95, 0.85)])
 	var buffs: Array = []
 	if meal != "":

@@ -84,6 +84,7 @@ var story_data = null              # Claude, 2026-12-07: the main story from the
 var sol_data = null                # Claude, 2026-12-10: Solmere, the pets, and whether the game was kept in the city
 var pets_data = null
 var mounts_data = null             # Claude, 2026-12-10
+var lum_data = null                # Claude, 2026-12-10: Lumenhollow
 var city_data = null
 var _places: Array = []            # [name, kind, pos px, radius px, region]
 var _coins: Array = []
@@ -907,6 +908,10 @@ func sail_menu(from: String) -> void:
 		var sf := int(round(main.solmere.FARE * (main.society.sail_mult() if main.society != null else 1.0)))
 		opts.insert(0, ["Solmere, the Sunlit City  -  bright streets, inns, guilds, pets%s" % ("" if main.solmere.visits > 0 else "  (new)"),
 			sf, true, "call", func(): main.enter_city(from), null, Color(1.0, 0.86, 0.5)])
+	if main.lumen != null and main._under_atlas != null:    # Claude, 2026-12-10: and a river barge for the City Below
+		var lf := int(round(main.lumen.FARE * (main.society.sail_mult() if main.society != null else 1.0)))
+		opts.insert(1 if main._city_atlas != null else 0, ["Lumenhollow, the City Below  -  glowing lakes, parks, houses to own%s" % ("" if main.lumen.visits > 0 else "  (new)"),
+			lf, true, "call", func(): main.enter_city(from, false, "lumen"), null, Color(0.6, 0.95, 0.9)])
 	opts.append(["Stay ashore", 0, true, "leave", null])
 	_open("Sail from %s" % from, opts)
 
@@ -942,7 +947,9 @@ func save_game(force := false) -> void:
 	if main.mounts != null:
 		d["mounts"] = main.mounts.save_state()
 	if main._in_city:
-		d["city"] = [main._city_from[0].x, main._city_from[0].y, str(main._city_from[1])]
+		d["city"] = [main._city_from[0].x, main._city_from[0].y, str(main._city_from[1]), main._city_id]
+	if main.lumen != null:
+		d["lumen"] = main.lumen.save_state()
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -1013,6 +1020,7 @@ func load_game(force := false) -> bool:
 	sol_data = d.get("solmere")                     # Claude, 2026-12-10
 	pets_data = d.get("pets")
 	mounts_data = d.get("mounts")
+	lum_data = d.get("lumen")
 	city_data = d.get("city")
 	tutor.load_state(d.get("tips"))                 # Claude, 2026-12-09: what the game has already taught
 	pit_best = int(d.get("pit", 0))
@@ -1497,6 +1505,9 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	if main.solmere != null:                         # Claude, 2026-12-10: Solmere's standings, and the pet at heel
 		for t in main.solmere.journal_lines():
 			lines.append([t, Color(1.0, 0.9, 0.7)])
+	if main.lumen != null:                           # Claude, 2026-12-10: Lumenhollow's standings, your houses and rents
+		for t in main.lumen.journal_lines():
+			lines.append([t, Color(0.7, 0.95, 0.9)])
 	if main.pets != null and main.pets.journal_line() != "":
 		lines.append([main.pets.journal_line(), Color(0.8, 0.95, 0.75)])
 	if main.mounts != null and main.mounts.journal_line() != "":   # Claude, 2026-12-10
