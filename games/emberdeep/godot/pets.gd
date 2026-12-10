@@ -304,9 +304,12 @@ func save_state() -> Dictionary:
 	return {"owned": owned, "out": out}
 
 
-func load_state(d: Dictionary) -> void:
+func load_state(d) -> void:
 	owned = {}
-	var o: Dictionary = d.get("owned", {})
+	out = ""
+	if not (d is Dictionary):                        # a new game, or a save from before the pets
+		return
+	var o: Dictionary = d.get("owned", {}) if d.get("owned", {}) is Dictionary else {}
 	for k in o:
 		if PETS.has(str(k)):
 			owned[str(k)] = int(o[k])
