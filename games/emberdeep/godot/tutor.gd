@@ -75,6 +75,8 @@ const TIPS := {
 	"anvil": ["Ore for the anvil", "You carry ore. Press Y to make camp: at the anvil it tempers what you wear, +1 to +5. Gear you do not want breaks down into more.", ""],
 	"storm": ["A storm", "Lightning falls where a circle shows on the ground: step out of it - or lead a foe into it. Rain hides you a little; fog hides you more; falling ash feeds your Ember.", ""],
 	"orders": ["Orders", "You are not alone now. U gives the next order: fight freely, strike what I strike, stay by me, or hold. Z calls \"Together!\": for six seconds they hit twice as fast and twice as hard.", ""],
+	"brazier": ["A brazier", "Strike it and it tips over the way your blow went: a lane of coals that burns for five seconds. Knock it toward your foes, and do not stand in it.", ""],
+	"shard": ["A Gloam shard", "Strike it and it rings: every foe near is stunned and your Ember rises. It goes dull, and rings again a little later.", ""],
 	"fish": ["Water", "There are fish in it. Make camp (Y) and cast a line: wait for the float to plunge, then strike with J. Fish grill at camp for half your health; now and then the hook brings up gold, or a gem.", ""],
 	"gem": ["Gems", "You hold a gem. Gear of Magic rarity and better has sockets: at camp's anvil (Y) set the gem in a piece you wear. Gems come back out whole for 1 ore, and three of a kind fuse into a better one.", ""],
 	"tracks": ["Tracks", "A great beast has crossed your path. Step on the churned ground, then follow the prints from sign to sign before the trail goes cold. At its end the beast sleeps: strike first and the blow is an ambush - three times the harm.", ""],
@@ -235,11 +237,16 @@ func update(delta: float) -> void:
 		_try("anvil", int(play.forage.mats["ore"]) >= 3)
 	_try("pit", c.level >= 4 and c.hp >= c.hp_max and play.get("pit_best") != null and int(play.pit_best) == 0)
 	var near_cask := false                         # Claude, 2026-12-10
+	var near_other := ""
 	for k in c.props:
 		if is_instance_valid(k) and k.global_position.distance_to(c.hero.global_position) < 220.0:
-			near_cask = true
-			break
+			if str(k.get("kind")) in ["brazier", "shard"]:
+				near_other = str(k.kind)
+			else:
+				near_cask = true
 	_try("cask", near_cask)
+	_try("brazier", near_other == "brazier")
+	_try("shard", near_other == "shard")
 	var rm = play.main.get("roamer") if play.get("main") != null else null
 	_try("roamer", rm != null and not rm.lord.is_empty())
 	_try("fish", play.get("fish") != null and play.fish.near)      # Claude, 2026-12-10

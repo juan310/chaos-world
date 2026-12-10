@@ -315,3 +315,22 @@ journal and the save (`fish`).
 Checked headless (`fish_test.gd` in the scratch project): no water / water near, a strike too soon, a bite left
 alone, 400 casts landed (shares by kind as set; gold, lockboxes, gems and xp paid), five catches then the water
 goes quiet until the next day, eels at night, a blow ends it, grilling heals, save and load.
+
+Checked on the PC (film `fish`, 4 pictures, no script errors): the float on the water at Gallowsport with the line
+to the hero's hand, the "NOW! strike (J)" prompt with the splash, "Lantern Carp, 3.4 lb, +2 fish for the fire", and
+the camp's two new lines. The second `forage` film shows the Gems page and the bag with every line whole. Not
+exercised by hand: the timing of a real key press against the bite.
+
+## Braziers and Gloam shards (2026-12-10): `hazard.gd` (`kind`)
+
+Two more things stand in dungeon rooms (four rooms in ten, `dungeon._casks`; the Pit keeps only casks):
+  * a BRAZIER lights its corner. Strike it and it tips over the way the blow went: a lane of coals 170 px long that
+    burns five seconds. Foes in it lose 3.5% of their life every half second (elites 1.8%, lords 0.8%); the hero
+    3%. A blast knocks it over any way.
+  * a GLOAM SHARD: strike it and it rings. Every foe within 130 px is stunned 2.5 s (the usual rules: elites half,
+    lords only falter) and the hero's Ember rises by 25. It goes dull and rings again after 18 seconds.
+
+Checked in the scratch harness (modes `brazier`, `shard`, 0 script errors, pictures looked at): the brazier
+standing, the lane's warning, the fire, a rat 33 -> 17 and a skeleton 60 -> 42 in the lane, a knight beside it
+unharmed, the hero unharmed out of it; the shard's ring, three foes stunned, "+25 Ember", dull, bright again after
+18 s. Casks and a boss fight run as before. Not seen on the PC: where they stand in a real dungeon room.

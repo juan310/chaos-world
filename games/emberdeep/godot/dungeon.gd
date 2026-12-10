@@ -933,9 +933,10 @@ func _place_traps() -> void:
 
 
 ## Claude, 2026-12-10: an ember cask at a spot (local): it stops feet until it bursts
-func _cask(at: Vector2):
+func _cask(at: Vector2, kind := "cask"):
 	var c = load("res://hazard.gd").new()
 	c.combat = main.combat
+	c.kind = kind
 	c.position = (at + position).round()
 	actors.add_child(c)
 	var cs := CollisionShape2D.new()
@@ -946,6 +947,10 @@ func _cask(at: Vector2):
 	_bodies.add_child(cs)
 	c.shape = cs
 	var gl := [at + Vector2(0, -14), 105.0, Color(1.0, 0.55, 0.25), 0.8, 0.2]   # it glows: seen across a dark room
+	if kind == "brazier":
+		gl = [at + Vector2(0, -26), 170.0, Color(1.0, 0.6, 0.3), 1.0, 0.3]
+	elif kind == "shard":
+		gl = [at + Vector2(0, -18), 120.0, Color(0.7, 0.45, 1.0), 0.8, 0.25]
 	lights.append(gl)
 	c.glow_in = lights
 	c.glow_l = gl
@@ -978,6 +983,19 @@ func _casks() -> void:
 				break
 			if first.x < 0:
 				break
+	# Claude, 2026-12-10: and in four rooms of ten a brazier to knock over or a Gloam shard to ring
+	for i in range(1, rooms.size()):
+		var r: Rect2i = rooms[i]
+		if rg.randf() > 0.4 or r.size.x < 5 or r.size.y < 5:
+			continue
+		var what := "brazier" if rg.randf() < 0.6 else "shard"
+		for t in 12:
+			var c := Vector2i(rg.randi_range(r.position.x + 1, r.end.x - 2), rg.randi_range(r.position.y + 1, r.end.y - 2))
+			if _used.has(c):
+				continue
+			_used[c] = true
+			_cask((Vector2(c) + Vector2(0.5, 0.75)) * T, what)
+			break
 
 
 func _trap_dmg() -> float:
