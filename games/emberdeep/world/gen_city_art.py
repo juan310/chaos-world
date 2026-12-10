@@ -37,7 +37,32 @@ NEG_P = PG.PIXEL_NEGATIVE + ", multiple characters, sprite sheet, scenery, floor
 STAND = "front view facing the viewer, standing, whole body"
 SIDE = "side view facing right, standing on all fours, whole body"
 B = "building"; P = "prop"; G = "ground"; H = "people"; A = "pet"; I = "inside"
+# a second try for the pictures that came out as scenes or sheets: a plain white ground worked best
+ONE = ("pixel art, game asset sprite, {s}, a single isolated object centered on a {b}, top-down three-quarter rpg view, "
+       "bright warm vivid colours, the whole object visible with empty space around it, crisp pixels")
+WHITE = "plain flat pure white background"
+F = "fix"
 SUBJ = {
+    # ---- second tries, and three more buildings
+    "c_barracks2": (F, ONE, "one long sandstone fortress barracks building with a red tiled roof, a big arched wooden door in the "
+                            "middle, small square towers at both ends and red banners", WHITE),
+    "c_house_a2": (F, ONE, "one two storey town house building with white plaster walls, a red terracotta tiled roof, blue window "
+                           "shutters and flower boxes, a wooden front door", WHITE),
+    "c_league": (F, ONE, "one rich merchant bank building with cream stone walls, golden trim, a green copper roof, a big arched "
+                         "door and a hanging sign with golden scales", WHITE),
+    "c_alchemist": (F, ONE, "one crooked little alchemist shop building with purple roof tiles, a round window glowing green, "
+                            "a chimney with green smoke and a hanging potion bottle sign", WHITE),
+    "c_smithy": (F, ONE, "one blacksmith forge building of sandstone with a red tiled roof, an open front with a glowing forge, "
+                         "an anvil outside and a hanging hammer sign", WHITE),
+    "c_bench2": (F, ONE, "one wooden park bench with iron arm rests", WHITE),
+    "c_dummy2": (F, ONE, "one straw training dummy on a wooden post with a round painted target on its chest", WHITE),
+    "c_hedge2": (F, ONE, "one neat trimmed rectangular green box hedge bush", WHITE),
+    "c_well2": (F, ONE, "one round stone water well with a small red tiled roof on two wooden posts and a bucket", WHITE),
+    "c_tent2": (F, ONE, "one army canvas tent, cream cloth with red trim, a triangular ridge tent with an open flap", WHITE),
+    "c_crates2": (F, ONE, "one stack of three wooden crates and a barrel", WHITE),
+    "i_stage2": (F, ONE, "one small low wooden stage platform with red curtains at the back", WHITE),
+    "i_desk2": (F, ONE, "one large wooden writing desk with papers, an inkwell and a candle on it", WHITE),
+    "i_counter2": (F, ONE, "one long polished wooden shop counter with a brass bell on it", WHITE),
     # ---- the city's buildings
     "c_inn": (B, OBJ, "a grand three storey inn with cream plaster walls, timber balconies with flowers, a red terracotta tiled roof, "
                       "many warm glowing windows, a wide arched door and a hanging golden sign", NAVY),
@@ -145,7 +170,7 @@ SUBJ = {
     "p_piglet": (A, PET, "a pink piglet with a curly tail", SIDE, GREEN),
     "p_monkey": (A, PET, "a small brown monkey with a long curled tail wearing a little red vest", SIDE, GREEN),
 }
-SEEDS = {B: [11, 22, 33, 44], P: [11, 22, 33], G: [11, 22], H: [11, 22, 33, 44], A: [11, 22, 33, 44], I: [11, 22, 33]}
+SEEDS = {B: [11, 22, 33, 44], P: [11, 22, 33], G: [11, 22], H: [11, 22, 33, 44], A: [11, 22, 33, 44], I: [11, 22, 33], F: [11, 22, 33]}
 
 
 def main():
