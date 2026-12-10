@@ -23,6 +23,7 @@ The open world for Emberdeep, built with SightForge Studio on the studio PC. The
 | `blade.gd` | The weapon in the hero's hand: a pixel sword, axe, mace, glaive, falchion or warpick in its rarity colour, posed through every attack and spell |
 | `charscreen.gd` | The character screen: Hero page (level points with + buttons), Bag page (a grid with pictures, compare, wear, drop, the weight bar) and Help pages |
 | `tutor.gd` | Teaching: the opening story card, the First Steps list, and a tip the first time each thing in the game comes up |
+| `boss.gd` | The lords: 20 named bosses for the dungeons, caves and crypts and 10 lords of the lands, with 14 attacks, three phases, called kin and a doom strike with safe spots |
 | `assets/sprites.png` | The HD hero, companions and monsters from the browser game |
 | `assets/dragon_hoarwing.png` | Hoarwing, drawn by SightForge (about 3.8 times the hero's height) |
 | `assets/interior.png`, `interior.json`, `buildings.json` | Furniture, keepers, floors and walls drawn by SightForge, and each building's floor plan and door (made by `../world/interiors.py`) |
@@ -97,3 +98,10 @@ Gear has weight (weapon 4, armour 6, charm 1, heavier for maces, glaives and pla
 ## New games (2026-12-09)
 
 A new game starts alone: Pip waits in the tavern at Wick's End. The Emberdeep's boss is the Gloam Warden (it used to be whichever boss the dungeon rolled, though the story said "the Warden fell"). Design notes for classes and more action are in `../design/classes_and_action.md`.
+
+## Bosses (2026-12-10)
+
+- Every dungeon, cave and crypt has its own named lord in the last hall (`boss.gd`, `DEEP`). Each has its own set of attacks and changes at 66% and 33% health: it roars, speeds up, calls its kin and brings out new attacks. Its level is the place's level + 2, or yours if you are higher.
+- Each of the ten lands has a lord (`LORDS`) that keeps the last lair of that land. It comes out when you come near ("DOMAIN OF ..."), heals if you run, and once slain stays slain. The journal counts them: lords of the lands n / 10.
+- Every attack shows its mark on the ground first. Blue rings during a doom strike are the safe places to stand.
+- Film check: `--film ... lord` shows three land lords; `dungeon` shows two deep lords.

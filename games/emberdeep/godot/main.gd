@@ -989,8 +989,8 @@ func _spawn_enemy(kind: String, pos: Vector2, lv: int, skin := "") -> Node2D:
 
 ## Claude, 2026-12-10: each land has a lord, who keeps the last of its lairs. It comes out when you come near, goes back
 ## in (healed) when you leave, and once slain stays slain (play.gd keeps the list).
-func _update_lords() -> void:
-	if _film or indoors() or play == null:
+func _update_lords(filming := false) -> void:
+	if (_film and not filming) or indoors() or play == null:
 		return
 	if _lord_at.is_empty():
 		for p in play._places:
@@ -1678,6 +1678,13 @@ func _film_setup() -> void:
 			["Old Barrow", 1.0, 0.86, Vector2.ZERO, "the crypt's warden at its altar", {"dun": "boss", "want": "crypt", "wait": 500}],
 			["Old Barrow", 1.0, 0.86, Vector2.ZERO, "the whole crypt from above (zoomed out)", {"dun": "map", "want": "crypt", "wait": 400}],
 		]
+	if a.size() > 2 and a[2] == "lord":
+		# Claude, 2026-12-10: three lords of the lands, each at its lair
+		_film_list = [
+			["Emberdeep", 1.0, 0.5, Vector2.ZERO, "the lord of the first land steps out of its lair", {"lord": 1, "wait": 460}],
+			["Emberdeep", 1.0, 0.5, Vector2.ZERO, "the lord of the fourth land", {"lord": 4, "wait": 460}],
+			["Emberdeep", 1.0, 0.5, Vector2.ZERO, "the lord of the sixth land", {"lord": 6, "wait": 460}],
+		]
 	if a.size() > 2 and a[2] == "rift":
 		# Claude, 2026-12-07: a Gloam rift at night: it opens (banner, arrow, clock), its waves, its chief, sealed
 		_film_list = [
@@ -1807,7 +1814,7 @@ func _film_step(_delta: float) -> void:
 	_film_pack.clear()
 	if s.size() > 5 and s[5].has("dragon"):
 		_film_dragon_setup(s[5], pos)
-	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun")):
+	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun") or s[5].has("lord")):
 		_film_wait = int(s[5].get("wait", 400))
 	elif s.size() > 5 and s[5].has("look"):
 		_film_wait = int(s[5].get("wait", 70))
@@ -1962,6 +1969,34 @@ func _film_dragon(f: Dictionary) -> bool:
 	return false
 
 
+## Claude, 2026-12-10: a lord's shot: go to the land's last lair, let the lord come out, take the picture on its warning
+func _film_lord(f: Dictionary) -> bool:
+	hero.set_move_input(Vector2.ZERO)
+	var w := int(f.get("wait", 460))
+	var r := int(f["lord"])
+	if _film_wait == w - 20:
+		for k in _lords:
+			if is_instance_valid(_lords[k]):
+				_lords[k].queue_free()
+		_lords.clear()
+		_lord_seen.clear()
+		_update_lords(true)
+		if _lord_at.has(r):
+			var at: Vector2 = _lord_at[r][2]
+			var ft: Vector2i = world._free_tile(Vector2i(int(at.x / T), int(at.y / T)) + Vector2i(0, 5))
+			hero.global_position = (Vector2(ft) + Vector2(0.5, 0.5)) * T if ft.x >= 0 else at + Vector2(0, 5.0 * T)
+			cam.position = hero.global_position
+			cam.reset_smoothing()
+	elif _film_wait < w - 110 and _film_wait % 20 == 0:   # the land around has streamed in
+		_update_lords(true)
+	var node = _lords.get(r)
+	if node != null and is_instance_valid(node):
+		if node.state == "wander":
+			node.engage()
+		return _film_wait < w - 220 and node.state == "tell" and node._st > 0.25
+	return false
+
+
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
 	if f.has("story"):                              # Claude, 2026-12-07: the scene holds still; nothing to wait for
@@ -1977,6 +2012,8 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_dungeon(f)
 	if f.has("rift"):
 		return events.film_frame(f)
+	if f.has("lord"):
+		return _film_lord(f)
 	if f.has("look") or f.has("statmenu") or f.has("teach"):
 		hero.set_move_input(Vector2.ZERO)
 		return false
