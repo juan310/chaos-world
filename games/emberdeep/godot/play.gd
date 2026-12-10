@@ -65,6 +65,7 @@ var loot                           # Claude, 2026-12-07: the bag, worn gear, the
 var sheet                          # Claude, 2026-12-09: the character screen (charscreen.gd)
 var tutor                          # Claude, 2026-12-09: the tutorial (tutor.gd)
 var forage
+var weather                           # Claude, 2026-12-10: the sky (weather.gd)
 var calling                        # Claude, 2026-12-10: the hero's calling and skills (calling.gd)
 var soc_data = null                # Claude, 2026-12-07: ranks, guilds, companions from the save (society.gd reads it)
 var story_data = null              # Claude, 2026-12-07: the main story from the save (story.gd reads it)
@@ -113,6 +114,9 @@ func setup(m) -> void:
 	forage = Forage.new()
 	add_child(forage)
 	forage.setup(self)
+	weather = load("res://weather.gd").new()       # Claude, 2026-12-10
+	add_child(weather)
+	weather.setup(self)
 	sheet = CharScreen.new()
 	sheet.setup(self)
 	tutor = Tutor.new()

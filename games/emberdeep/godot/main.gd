@@ -1314,6 +1314,8 @@ func _update_hud() -> void:
 		if int(r["id"]) == _region:
 			reg = str(r["name"])
 	var txt := "%s   ·   Day %d   %02d:%02d  %s   ·   danger %d" % [reg, day_n, hours, mins, day_part(), int(zone.get("level", 0))]
+	if play != null and play.get("weather") != null and play.weather.word() != "" and not indoors():   # Claude, 2026-12-10
+		txt += "   ·   " + play.weather.word()
 	if _show_info:
 		var st: Dictionary = world.stats()
 		txt += "\nFPS %d   zoom %.2f   land %s   %s\n%s" % [Engine.get_frames_per_second(), cam.zoom.x, hero.land, str(hero.global_position.round() / T), JSON.stringify(st)]
@@ -1809,6 +1811,15 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "a treasure map: the line under the clock, the X on the ground", {"forage": "map", "wait": 60}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the anvil at camp: temper, reforge, break down", {"forage": "anvil", "wait": 60}],
 		]
+	if a.size() > 2 and a[2] == "weather":
+		# Claude, 2026-12-10: the sky (weather.gd): rain, ashfall, fog, a storm and its lightning
+		_film_list = [
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "rain", {"weather": "rain", "wait": 90}],
+			["Briarhome", 1.6, 0.45, Vector2.ZERO, "ashfall", {"weather": "ash", "wait": 90}],
+			["Gallowsport", 1.6, 0.45, Vector2.ZERO, "fog", {"weather": "fog", "wait": 90}],
+			["Thornwall Keep", 1.6, 0.6, Vector2.ZERO, "a storm: the circle, then the bolt", {"weather": "storm", "wait": 100}],
+			["Thornwall Keep", 1.6, 0.6, Vector2.ZERO, "the bolt lands", {"weather": "bolt", "wait": 66}],
+		]
 	if a.size() > 2 and a[2] == "pit":
 		# Claude, 2026-12-10: the Ember Pit (dungeon.gd): the travel menu's first line, a wave, the breath after it
 		_film_list = [
@@ -1940,6 +1951,16 @@ func _film_step(_delta: float) -> void:
 	elif s.size() > 5 and s[5].has("forage"):         # Claude, 2026-12-10
 		_film_wait = int(s[5].get("wait", 60))
 		play.forage.film(str(s[5]["forage"]))
+	elif s.size() > 5 and s[5].has("weather"):        # Claude, 2026-12-10
+		_film_wait = int(s[5].get("wait", 90))
+		play.weather._film = true
+		if str(s[5]["weather"]) == "bolt":
+			play.weather.set_now("storm")
+			play.weather._bolt_t = 99.0
+			play.weather.strike(hero.global_position + Vector2(90, 10), 1.0)
+		else:
+			play.weather.set_now(str(s[5]["weather"]))
+			play.weather._bolt_t = 0.9 if str(s[5]["weather"]) == "storm" else 99.0
 	elif s.size() > 5 and s[5].has("look"):
 		_film_wait = int(s[5].get("wait", 70))
 	elif s.size() > 5 and s[5].has("sail"):
@@ -2150,7 +2171,7 @@ func _film_fight(f: Dictionary) -> bool:
 		return events.film_frame(f)
 	if f.has("lord"):
 		return _film_lord(f)
-	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui") or f.has("forage"):
+	if f.has("look") or f.has("statmenu") or f.has("teach") or f.has("ui") or f.has("forage") or f.has("weather"):
 		hero.set_move_input(Vector2.ZERO)
 		return false
 	if f.has("base"):                               # Claude, 2026-12-07: the land, once the houses around have streamed in

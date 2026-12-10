@@ -124,6 +124,8 @@ func _patches() -> void:
 func _gather(key: String, n: Node2D) -> void:
 	var what: String = n.what
 	var got := 1 + absi(hash(key + str(main.day_n))) % 3
+	if what == "herb" and play.get("weather") != null and play.weather.kind in ["rain", "storm"]:
+		got += 1                                    # herbs drink the rain
 	mats[what] += got
 	play.combat.sfx("pickup")
 	_taken[key] = int(main.day_n)

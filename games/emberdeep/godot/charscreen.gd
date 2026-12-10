@@ -50,6 +50,7 @@ const HELP := [
 		["Y", "make camp outdoors: brew potions, hone the blade, cook a stew, draw a ward - and the anvil: temper and reforge your gear with ore"],
 		["M   L   + / -", "the big map, your lantern on or off, zoom"],
 		["F2", "sound off and on"],
+		["The sky", "rain and fog shorten how far foes see; ash feeds your Ember; in a storm, lightning falls where a circle shows"],
 		["Esc", "save and leave. The game also saves by itself, often."],
 	]],
 	["Towns and people", [

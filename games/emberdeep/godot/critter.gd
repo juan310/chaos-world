@@ -354,7 +354,7 @@ func _process(delta: float) -> void:
 					engage()
 			else:
 				_wander(delta)
-				if ok and dist < SIGHT:
+				if ok and dist < SIGHT * (combat.sight_mul if combat != null else 1.0):
 					engage()
 		"chase":
 			_cd -= delta

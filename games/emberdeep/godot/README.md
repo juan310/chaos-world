@@ -195,3 +195,17 @@ Camp (Y) has an anvil. Ore **tempers** a worn piece from +1 to +5 (3, 5, 7, 9, 1
 lesser powers are rolled anew, its main power stays. Pieces in the bag **break down** into ore (1 for a Common,
 +2 a rarity; the bag's own menu offers it too, and one line breaks every Common piece at once).
 A tempered piece keeps its untempered powers under `base` and its step under `plus`; both go through the save.
+
+## The sky (2026-12-10): `weather.gd`
+
+Outdoors the weather changes every few minutes (it fades in and out over six seconds; the clock line names it):
+
+| sky | what it does |
+|---|---|
+| rain | foes see a quarter less far; a herb patch gives one herb more |
+| ashfall | Ember comes back by itself (1.5 a second) |
+| fog | foes see barely half as far |
+| storm | rain, and lightning every 5 to 8 seconds: a circle on the ground for a second, then the bolt - 30% of a plain foe's life (12% elite, 5% lord) and a stun, 15% of the hero's; it falls on a foe in the fight as often as not, and it lights ember casks |
+
+Indoors and underground there is none. `combat.sight_mul` is what the foes read. `play.weather.set_now("storm")`
+sets it at once (the film and the tests use it). It is not kept in the save: a session opens under a clear sky.

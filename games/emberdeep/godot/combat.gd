@@ -75,6 +75,7 @@ var gear := {"dmg": 0.0, "crit": 0.0, "critx": 0.0, "ember": 0.0, "harm": 0.0, "
 var crits := 0
 var calling                           # Claude, 2026-12-10: the hero's calling and its skills (calling.gd)
 var snd                               # Claude, 2026-12-10: the sounds (sfx.gd); F2 turns them off and on
+var sight_mul := 1.0                  # Claude, 2026-12-10: rain and fog shorten how far foes see (weather.gd)
 var props: Array = []                 # Claude, 2026-12-10: ember casks (hazard.gd): a blow or a blast sets them off
 var hidden_t := 0.0                   # the hero is in the dark: foes cannot see them
 var streak := 0                       # blows landed in a row (a few seconds apart at most)
