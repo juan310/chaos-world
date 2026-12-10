@@ -14,6 +14,8 @@ var body_h := 30.0
 var lit := false
 var dead := false
 var shape: CollisionShape2D            # what stops feet (dungeon.gd adds it); gone when the cask is
+var glow_in                            # the dungeon's list of lights, and this cask's own in it: it shows in the dark
+var glow_l
 var _fuse := 0.0
 var _t := 0.0
 
@@ -27,9 +29,16 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if combat != null:
 		combat.props.erase(self)
+	_dim()
 	if shape != null and is_instance_valid(shape):
 		shape.queue_free()
 		shape = null
+
+
+func _dim() -> void:
+	if glow_in != null and glow_l != null:
+		(glow_in as Array).erase(glow_l)
+		glow_l = null
 
 
 ## a blow reached it
@@ -60,6 +69,7 @@ func _process(delta: float) -> void:
 func _blow() -> void:
 	dead = true
 	combat.props.erase(self)
+	_dim()
 	var at := global_position
 	var col := Color(1.0, 0.55, 0.2)
 	combat.explode(at + Vector2(0, -12), col, BLAST * 0.8)

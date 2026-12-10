@@ -945,6 +945,10 @@ func _cask(at: Vector2):
 	cs.position = at + Vector2(0, -6)
 	_bodies.add_child(cs)
 	c.shape = cs
+	var gl := [at + Vector2(0, -14), 105.0, Color(1.0, 0.55, 0.25), 0.8, 0.2]   # it glows: seen across a dark room
+	lights.append(gl)
+	c.glow_in = lights
+	c.glow_l = gl
 	casks.append(c)
 	return c
 
