@@ -52,6 +52,7 @@ var visited := {}                  # place name -> true (explored, blessed or li
 var lit := {}                      # beacon name -> position
 var chests_open := {}              # place name -> true
 var dragons := 0
+var lords := {}                    # Claude, 2026-12-10: region -> true, the lords of the lands you have slain
 var totals := {"shrine": 0, "beacon": 0, "chest": 0, "place": 0, "dungeon": 0}
 var cleared := {}                  # Claude, 2026-12-07: dungeon or crypt name -> true (its boss slain)
 var dun_open := {}                 # "place#chest" -> true: chests found down in the dungeons
@@ -319,6 +320,14 @@ func _on_killed(e) -> void:
 	var pot := randi() % 100 < (100 if boss else 35 if elite else 7)
 	spill(e.global_position, value, pot)
 	loot.drop_from(e)
+	if e.get("lord") == true:                        # Claude, 2026-12-10: a lord of the land falls
+		lords[str(e.get_meta("region", 0))] = true
+		loot.drop_from(e)                             # a second piece from its hoard
+		combat.give_xp(150 + 50 * lvl)
+		if main.society != null:
+			main.society.add_renown(40, "a lord of the land is slain")
+		_banner("%s HAS FALLEN" % str(e.display_name).to_upper(), "The land breathes easier.   Lords slain %d / 10" % lords.size())
+		save_game.call_deferred()
 	var kind = e.get("kind")
 	var done: Array = []
 	for b in bounties:
@@ -827,7 +836,7 @@ func save_game(force := false) -> void:
 		bl.append(c)
 	var at: Vector2 = main.outside_at()
 	var d := {"v": 1, "gold": gold, "potions": potions, "blade": blade, "armour": armour, "done": bounties_done,
-		"shrines": shrines, "dragons": dragons, "visited": visited.keys(), "chests": chests_open.keys(), "given": _given.keys(),
+		"shrines": shrines, "dragons": dragons, "lords": lords.keys(), "visited": visited.keys(), "chests": chests_open.keys(), "given": _given.keys(),
 		"bounties": bl, "level": combat.level, "xp": combat.xp, "hp_max": combat.hp_max - loot._hp_given, "kills": combat.kills,
 		"at": [at.x, at.y], "day": main.day_t, "dragon": main._dragon_done, "used": main._used_at.keys(),
 		"map": main.minimap.save_state(), "cleared": cleared.keys(), "dun": dun_open.keys(), "rifts": rifts,
@@ -854,6 +863,8 @@ func load_game(force := false) -> bool:
 	bounties_done = int(d.get("done", 0))
 	shrines = int(d.get("shrines", 0))
 	dragons = int(d.get("dragons", 0))
+	for k in d.get("lords", []):
+		lords[str(k)] = true
 	for k in d.get("visited", []):
 		visited[str(k)] = true
 	for k in d.get("chests", []):
@@ -1307,6 +1318,7 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 		Color(1.0, 0.95, 0.85)])
 	lines.append(["   Gloam rifts sealed %d   (they open on dark nights)" % rifts, Color(1.0, 0.95, 0.85)])
 	lines.append(["   dragons            %d / 8" % dragons, Color(1.0, 0.95, 0.85)])
+	lines.append(["   lords of the lands %d / 10" % lords.size(), Color(1.0, 0.95, 0.85)])
 	var dread_done := 0                              # Claude, 2026-12-07
 	for k in DungeonS.DREAD:
 		if cleared.has(k):

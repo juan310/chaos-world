@@ -23,6 +23,7 @@ const Minimap = preload("res://sf_minimap.gd")
 const Hero = preload("res://hero.gd")
 const Follower = preload("res://follower.gd")
 const Critter = preload("res://critter.gd")
+const Boss = preload("res://boss.gd")       # Claude, 2026-12-10: the lords of the lands (boss.gd)
 const Combat = preload("res://combat.gd")
 const Dragon = preload("res://dragon.gd")
 const Interior = preload("res://interior.gd")
@@ -174,6 +175,9 @@ var _bars: Control                # health, Ember, Sun, experience, skills, the 
 var _mouse_t := -99.0
 var _trig := [false, false]
 var _fallen := 0.0
+var _lords := {}                     # Claude, 2026-12-10: region -> its lord, while it is out
+var _lord_at := {}                   # region -> its lair [name, kind, pos, radius, region]
+var _lord_seen := {}
 var _running := false                # Claude, 2026-12-09: Shift (or the stick pushed far) is held: the first steps watch it
 var _film_pack: Array = []
 var _film_t := 0
@@ -854,6 +858,7 @@ func _update_critters(delta: float) -> void:
 		return
 	_spawn_t = 0.5
 	_update_dragon()
+	_update_lords()
 	var c: Vector2 = cam.global_position
 	var view := get_viewport().get_visible_rect().size / cam.zoom
 	var keep := Rect2(c - view, view * 2.0)
@@ -979,6 +984,59 @@ func _spawn_enemy(kind: String, pos: Vector2, lv: int, skin := "") -> Node2D:
 	cr.host = self                                  # Claude, 2026-12-07: answers its summon() outdoors
 	world._entities.add_child(cr)
 	cr.setup(_sheet, _meta)
+	return cr
+
+
+## Claude, 2026-12-10: each land has a lord, who keeps the last of its lairs. It comes out when you come near, goes back
+## in (healed) when you leave, and once slain stays slain (play.gd keeps the list).
+func _update_lords() -> void:
+	if _film or indoors() or play == null:
+		return
+	if _lord_at.is_empty():
+		for p in play._places:
+			if p[1] == "lair" and (not _lord_at.has(int(p[4])) or str(p[0]) > str(_lord_at[int(p[4])][0])):
+				_lord_at[int(p[4])] = p
+	var hp: Vector2 = hero.global_position
+	for r in _lord_at:
+		if not Boss.LORDS.has(r) or play.lords.has(str(r)):
+			continue
+		var at: Vector2 = _lord_at[r][2]
+		var d := hp.distance_to(at)
+		var node = _lords.get(r)
+		if node != null and not is_instance_valid(node):
+			_lords.erase(r)
+			node = null
+		if node == null and d < 1000.0:
+			var ft: Vector2i = world._free_tile(Vector2i(int(at.x / T), int(at.y / T)))
+			node = _spawn_lord(Boss.LORDS[r], (Vector2(ft) + Vector2(0.5, 0.5)) * T if ft.x >= 0 else at,
+				maxi(play._region_level(r) + 3, int(combat.level)), r)
+			_lords[r] = node
+		elif node != null and d > 1900.0 and node.state in ["wander", "return"]:
+			node.queue_free()
+			_lords.erase(r)
+			continue
+		if node != null and d < 640.0 and not _lord_seen.has(r):
+			_lord_seen[r] = true
+			play._banner("DOMAIN OF " + str(node.display_name).to_upper(), "A lord of this land keeps its lair here.   Level %d" % int(node.level))
+			if play.tutor != null:
+				play.tutor.tip("lord")
+
+
+func _spawn_lord(d: Dictionary, pos: Vector2, lv: int, region: int) -> Node2D:
+	var cr = Boss.new()
+	cr.world = world
+	cr.hero = hero
+	cr.combat = combat
+	cr.kind = str(d.get("kind", "knight"))
+	cr.level = maxi(1, lv)
+	cr.home = pos
+	cr.position = pos
+	cr.host = self
+	world._entities.add_child(cr)
+	cr.setup(_sheet, _meta)
+	cr.crown(d)
+	cr.lord = true
+	cr.set_meta("region", region)
 	return cr
 
 

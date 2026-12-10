@@ -72,7 +72,7 @@ const TIPS := {
 	"bounty": ["A bounty", "Bounties pay gold and experience. They are listed at the right; Tab opens the journal. Taverns have more.",
 		"Bounties pay gold and experience. They are listed at the right; the Journal button shows them all. Taverns have more."],
 	"room": ["Indoors", "Walk up to someone and press E to talk, trade or take work. Walk out of the door to leave.", "Walk up to someone and tap the talk button. Walk out of the door to leave."],
-	"deep": ["Into the deep", "Dungeons have keys, traps, shrines and a boss at the bottom. Red marks on the floor show where a blow will land: step or dash out.", ""],
+	"deep": ["Into the deep", "Dungeons have keys, traps, shrines and a lord in the last hall. Its blows are painted on the floor first: red means move, blue means stand there. It changes twice as it weakens.", ""],
 	"party": ["A companion walks with you", "Companions fight beside you and grow with you. O opens the party page.", "Companions fight beside you and grow with you. The Party button shows them."],
 	"pip": ["Someone is waiting", "Pip Ashwick sits in the tavern at Wick's End. Go in and talk: a companion makes the Emberdeep easier.", ""],
 	"travel": ["Fast travel", "Press T to travel at once to any place you have found.", "Tap Travel to go at once to any place you have found."],
@@ -82,6 +82,7 @@ const TIPS := {
 	"port": ["A port", "Boats sail from the pier to other ports, and to the isles once the story opens them.", ""],
 	"land": ["Your own land", "Build on it: a house, a forge, a stash for spare gear, walls. Everything you build stays.", ""],
 	"fell": ["You fell", "You rise at the nearest town or lit beacon and lose a little gold. Better gear, a companion and a few levels turn most fights.", ""],
+	"lord": ["A lord's domain", "A lord is a long fight. Every blow it makes is painted on the ground first: red means move, blue means stand there. At two thirds and one third of its health it changes. Heavy blows break its guard.", ""],
 	"market": ["The market", "Sell what you do not wear: gold is for potions, sharpening and better gear. A stall's stock changes each day.", ""],
 }
 

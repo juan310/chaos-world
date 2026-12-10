@@ -21,6 +21,7 @@ extends Node2D
 ## positions are world positions, as everywhere else the game's fighting code (critter.gd, combat.gd) is used.
 
 const Critter = preload("res://critter.gd")
+const Boss = preload("res://boss.gd")       # Claude, 2026-12-10: every deep place has its own lord (boss.gd)
 const BOSSES := {"dungeon": ["the Pit Lord", "the Hollow Chieftain", "the Rust King", "the Deep Warden", "the Mire Tyrant"],
 	"crypt": ["the Bone Abbot", "the Grave Warden", "the Shroud Queen", "the Last Bellringer", "the Pale Prior"]}
 
@@ -29,9 +30,6 @@ const DREAD := {"The Rat Warrens": 18, "Rotfen Hollow": 38, "The Ice Caves": 40,
 	"Sorrowmere Crypts": 50, "The Spiral Stair": 58}
 const AFFIXES := ["Swift", "Hulking", "Vampiric", "Frenzied", "Summoner", "Ironclad", "Splitting"]
 
-## Claude, 2026-12-09: the dungeons the story names a boss for: place -> [kind, name, hp x, dmg x]. The Emberdeep is
-## the first act's end ("The Warden Falls"), so its chief is the Gloam Warden, cut down to a first boss's size.
-const STORY_BOSS := {"Emberdeep": ["warden", "The Gloam Warden", 0.5, 0.62]}
 
 var T := 32.0
 var seed_n := 1
@@ -611,24 +609,14 @@ func _monsters() -> void:
 		_affix(_foe("ratking" if ek == "knight" else "knight", _cell_in(rooms[ri2]), level + 1, false), 2)
 	if not cleared:
 		var rb: Rect2i = rooms[1]
-		var bk := "knight"
-		if region in [7, 8] or (kind == "crypt" and region >= 2):
-			bk = "warden"
-		elif kind == "dungeon" and region in [1, 2, 6]:
-			bk = "ratking"
-		var story_boss: bool = STORY_BOSS.has(place_name)   # Claude, 2026-12-09: the story names who waits here
-		if story_boss:
-			bk = str(STORY_BOSS[place_name][0])
-		boss = _foe(bk, Vector2((rb.position.x + rb.size.x * 0.5) * T, (rb.position.y + 4) * T), level + 2, true)
-		if story_boss:
-			boss.display_name = str(STORY_BOSS[place_name][1])
-			boss.hp_max = roundf(boss.hp_max * float(STORY_BOSS[place_name][2]))
+		# Claude, 2026-12-10: the place's own lord, with its moves and phases; never weaker than the hero who comes
+		var bd: Dictionary = Boss.for_place(place_name, kind == "crypt", region, seed_n)
+		boss = _lord(bd, Vector2((rb.position.x + rb.size.x * 0.5) * T, (rb.position.y + 4) * T),
+			maxi(level + 2, int(main.combat.level)))
+		if dread:                                    # a dread boss is a wall to climb
+			boss.hp_max = roundf(boss.hp_max * 1.25)
 			boss.hp = boss.hp_max
-			boss.dmg *= float(STORY_BOSS[place_name][3])
-		if dread:                                    # Claude, 2026-12-07: a dread boss is a wall to climb
-			boss.hp_max *= 1.6
-			boss.hp = boss.hp_max
-			boss.dmg *= 1.2
+			boss.dmg *= 1.1
 		for k in (3 if dread else 2):
 			_foe("skel" if kind == "crypt" else main._kind_for(region, k), _cell_in(rb), level, false)
 
@@ -664,6 +652,24 @@ func _foe(k: String, at: Vector2, lv: int, chief: bool):
 			cr.dmg *= 1.3
 			cr.set_meta("chief", true)
 			cr.modulate = Color(1.2, 0.95, 0.85)
+	foes.append(cr)
+	return cr
+
+
+func _lord(d: Dictionary, at: Vector2, lv: int):
+	var cr = Boss.new()
+	cr.world = self
+	cr.hero = main.hero
+	cr.combat = main.combat
+	cr.kind = str(d.get("kind", "knight"))
+	cr.level = maxi(1, lv)
+	cr.home = at + position
+	cr.position = at + position
+	actors.add_child(cr)
+	cr.setup(sheet, meta)
+	cr.crown(d)
+	if dread:
+		cr.set_meta("dread", true)
 	foes.append(cr)
 	return cr
 
@@ -983,6 +989,8 @@ func summon(at: Vector2, n: int, lv: int) -> Array:
 ## for critter.gd: the boss at two thirds (calls help) and at a third (calls help and goes enraged)
 func boss_phase(e, n: int) -> void:
 	if not is_instance_valid(e) or e.dead:
+		return
+	if e.get("def") != null:                        # Claude, 2026-12-10: a lord (boss.gd) runs its own phases
 		return
 	var c = main.combat
 	c.number(e.global_position + Vector2(0, -e.body_h - 44), "IT CALLS THE DEEP" if n == 1 else "ENRAGED", Color(1.0, 0.4, 0.3), true)
