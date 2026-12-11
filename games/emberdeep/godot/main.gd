@@ -2726,11 +2726,10 @@ func _film_feel(f: Dictionary) -> bool:
 func _feel_grab() -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
-	var sp: Vector2 = get_viewport().get_canvas_transform() * (hero.global_position + Vector2(0, -34))
 	var w := 240
 	var h := 220
-	var x := clampi(int(sp.x) - w / 2, 0, maxi(0, img.get_width() - w))
-	var y := clampi(int(sp.y) - h / 2, 0, maxi(0, img.get_height() - h))
+	var x := clampi(img.get_width() / 2 - w / 2 + 40, 0, maxi(0, img.get_width() - w))      # (the camera keeps the hero in the middle)
+	var y := clampi(img.get_height() / 2 - h / 2 - 30, 0, maxi(0, img.get_height() - h))
 	_feel_crops.append(img.get_region(Rect2i(x, y, w, h)))
 
 
