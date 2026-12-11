@@ -1083,19 +1083,21 @@ func _nest_at(keep: Vector2) -> Vector2:
 	# Look for an open apron beyond the towers with room to circle her.
 	var gate := Vector2i(keep / T)
 	var best := gate + Vector2i(0, 17)
-	var score := -1
-	for y in range(16, 25):
-		for x in [0, -2, 2, -4, 4, -6, 6]:
+	var score := -1000
+	for y in range(15, 22):
+		# The big tree immediately west of the road can cover her left wing.
+		for x in [2, 3, 1, 0, 4, -2, 6]:
 			var tile := gate + Vector2i(x, y)
 			if world._free_tile(tile) != tile: continue
 			var clear := 0
 			for dy in range(-3, 5):
 				for dx in range(-4, 5):
 					if not world._solid(tile.x + dx, tile.y + dy): clear += 1
-			if clear > score:
+			var weight := clear - absi(x - 2)*4 - (y - 15)*3
+			if weight > score:
 				best = tile
-				score = clear
-			if clear == 72: break
+				score = weight
+			if score == 72: break
 		if score == 72: break
 	return (Vector2(best) + Vector2(0.5, 0.5)) * T
 
@@ -2519,6 +2521,7 @@ func _film_dragon_setup(f: Dictionary, keep: Vector2) -> void:
 
 ## the film's autopilot for a dragon shot
 func _film_dragon(f: Dictionary) -> bool:
+	_region_t = 0.0
 	play._banner_t = 0.0
 	if _dragon == null or not is_instance_valid(_dragon):
 		return _film_wait <= 1
