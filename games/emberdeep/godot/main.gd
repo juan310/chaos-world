@@ -2389,7 +2389,9 @@ func _film_step(_delta: float) -> void:
 			combat.sun = 100.0
 		for k in combat.cooldowns:
 			combat.cooldowns[k] = 0.0
-		var kinds: Array = f["pack"]
+		# Codex, 2026-12-11. Feel spawns its single partner after the
+		# camera settles. It has no initial enemy pack.
+		var kinds: Array = f.get("pack", [])
 		for i in kinds.size():
 			var a := TAU * i / kinds.size() + 0.4
 			var at := pos + Vector2(cos(a), sin(a) * 0.7) * (150.0 if kinds[i] == "warden" else randf_range(95.0, 135.0))
@@ -2676,6 +2678,7 @@ func _film_fight(f: Dictionary) -> bool:
 var _feel_crops: Array = []
 var _feel_starts := 0
 var _feel_act := ""
+var _feel_away := {}                 # Codex, 2026-12-11: restore companions after the solo reel
 var _feel_idle := 0
 var _feel_cx := 40
 var _feel_foe = null
@@ -2698,10 +2701,13 @@ func _film_feel(f: Dictionary) -> bool:
 		_feel_idle = 0
 		_feel_cx = 40 if absf(_feel_dir(f).x) > 0.5 else 0
 		hero.face(_feel_dir(f))
-		for a in [pip, ione]:                                 # (the party walks on top of the hero: send it out of the picture)
-			if a != null and is_instance_valid(a):
-				a.visible = false
-				a.global_position += Vector2(0, 900)
+		# Invisible followers still teleport back and shoot across the
+		# hands. Bench them for this solo film using their normal API.
+		_feel_away.clear()
+		for a in [pip, ione]:
+			if is_instance_valid(a):
+				_feel_away[a] = a.away
+				a.set_away(true)
 	if t == 6:
 		_feel_foe = _spawn_enemy("skel", hero.global_position + _feel_dir(f) * 46.0, 1)
 		_feel_foe.dmg = 0.0
@@ -2747,9 +2753,10 @@ func _feel_grab() -> void:
 
 func _feel_finish(f: Dictionary) -> void:
 	Engine.time_scale = 1.0
-	for a in [pip, ione]:
-		if a != null and is_instance_valid(a):
-			a.visible = true
+	for a in _feel_away:
+		if is_instance_valid(a):
+			a.set_away(_feel_away[a])
+	_feel_away.clear()
 	var n := _feel_crops.size()
 	var per := 24
 	var sheets := int(ceil(float(n) / per))
