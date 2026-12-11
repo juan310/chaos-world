@@ -1290,6 +1290,12 @@ func _pose_blade(view: String) -> void:
 			var bend := (angle - floor_angle + 0.14) / 0.14
 			angle = floor_angle - 0.14 * exp(-bend)
 			_blade_ang = angle if mx > 0.0 else PI - angle
+	# When the carry turns through the camera, project its length toward
+	# the viewer. Keep the pivot at the glove and full reach for all blows.
+	var projected := 1.0
+	if _blade.visible and act=="" and not heavy_held and _dash_t<=0.0 and tipy>0.01:
+		projected=clampf((-hb.y-2.0)/(tipy*_blade.reach),0.1,1.0)
+	_blade.scale.x=projected
 	_blade.pose(hb, _blade_ang, behind)
 	var trace := _cut >= 0 and act_t >= _s * (0.0 if _cut == 3 else 0.40)
 	if trace:
@@ -1355,7 +1361,7 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 		var tucked := Vector2(-d * (14.0 if view == "hero_up" else 11.0), -22.0)
 		extend = outwards.lerp(tucked, _travel) if _cut == 1 else tucked.lerp(outwards, _travel)
 	var free := _body_tf(rest.lerp(brace, _load_back).lerp(extend, _drive))
-	var on_weapon := hb + dir * (8.0 if two else -5.0)
+	var on_weapon: Vector2 = hb + dir * (8.0 if two else -5.0) * _blade.scale.x
 	var free_sh := _body_tf(sh_free)
 	# Don't drag a glove across the cape on a change of facing.
 	if not _hand2_on or _hand2.distance_to(free) > 32 or (side_view and (_hand2.x - _hip.x) * d < 0.0):

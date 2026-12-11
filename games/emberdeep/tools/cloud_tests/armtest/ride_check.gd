@@ -111,9 +111,8 @@ func check():
 			for i in 100:
 				c.last_fight=c._clock
 				h.step(DT)
-				if i<25: continue
 				assert(h._blade.visible)
-				var y:float=h._blade.position.y+sin(h._blade.rotation)*h._blade.reach
+				var y:float=h._blade.position.y+sin(h._blade.rotation)*h._blade.reach*h._blade.scale.x
 				worst=maxf(worst,y)
 				samples+=1
 	print("weapon stride samples ",samples," lowest center tip relative to feet ",worst)
