@@ -267,6 +267,7 @@ func forge_menu() -> void:
 			all.append(loot.worn[s])
 	all.append_array(loot.bag)
 	for it in all:
+		if it.get("set_id")=="widow": continue # unique powers cannot be rerolled
 		var cost := maxi(20, int(it["value"]))
 		opts.append(["Reforge (new affixes)  " + loot.label(it), cost, true, "call", _reforge.bind(it), null, loot.colour(it)])
 	opts.append(["Leave", 0, true, "leave", null])

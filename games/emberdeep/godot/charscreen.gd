@@ -20,7 +20,8 @@ const INK := Color(1.0, 0.95, 0.85)
 const DIM := Color(0.72, 0.68, 0.64)
 const GOLD := Color(1.0, 0.82, 0.4)
 const EDGE := Color(0.75, 0.55, 0.3)
-const SLOT_NAME := {"weapon": "Weapon", "armour": "Armour", "charm": "Charm"}
+const ArmourIcons = preload("res://armour_icons.gd")
+const SLOT_NAME := {"weapon":"Weapon","helmet":"Helmet","armour":"Chest","arms":"Arms","waist":"Waist","legs":"Legs","charm":"Charm"}
 const STAT_COL := {"might": Color(1.0, 0.5, 0.35), "vigor": Color(0.45, 0.9, 0.45), "agility": Color(0.5, 0.85, 1.0),
 	"spirit": Color(0.8, 0.6, 1.0), "pack": Color(0.95, 0.8, 0.5)}
 ## the Help page: [title, [[left, right], ...]]
@@ -99,7 +100,7 @@ var main
 var open := false
 var tab := "hero"
 var row := 0
-var cell := 3
+var cell := COLS
 var page := 0
 var _hit: Array = []                   # [Rect2, what, arg]: everything that can be clicked, rebuilt as it is drawn
 var _drop_arm := -1
@@ -224,18 +225,25 @@ func _items() -> Array:
 
 ## the piece under the cursor ({} for an empty place) and whether it is worn
 func _sel() -> Array:
-	if cell < 3:
+	if cell == COLS-1:
+		return [loot.silk_cache.front() if not loot.silk_cache.is_empty() else {}, true]
+	if cell < COLS:
 		return [loot.worn[loot.SLOTS[cell]], true]
 	var items := _items()
-	var i := cell - 3
+	var i := cell - COLS
 	return [items[i] if i < items.size() else {}, false]
 
 
 func _wear() -> void:
 	var s := _sel()
-	if (s[0] as Dictionary).is_empty() or s[1]:
-		return
-	loot.wear(s[0])
+	if (s[0] as Dictionary).is_empty(): return
+	if cell == COLS-1:
+		if not loot.claim_silk(): return
+	elif s[1]:
+		if not loot.take_off(s[0]): return
+	else:
+		loot.wear(s[0])
+		cell = loot.SLOTS.find(s[0]["slot"])
 	combat.ring(play.hero.global_position + Vector2(0, -20), 50.0, loot.colour(s[0]), 0.4, 3.0)
 	_drop_arm = -1
 
@@ -247,7 +255,8 @@ func _drop() -> void:
 	if _drop_arm != cell:                    # asked twice, so a slip of the finger loses nothing
 		_drop_arm = cell
 		return
-	loot.bag.erase(s[0])
+	loot._remove_bag(s[0])
+	loot._gems_back(s[0])
 	play._say("You leave %s behind." % str(s[0]["name"]))
 	_drop_arm = -1
 
@@ -280,21 +289,21 @@ func _move(dx: int, dy: int) -> void:
 	elif tab == "help":
 		page = posmod(page + dx + dy, HELP.size())
 	else:
-		if cell < 3:
+		if cell < COLS:
 			if dy > 0:
-				cell = 3 + mini(cell, COLS - 1)
+				cell = COLS + mini(cell, COLS - 1)
 			else:
-				cell = clampi(cell + dx, 0, 2)
+				cell = clampi(cell + dx, 0, COLS-1)
 		else:
-			var i := cell - 3
+			var i := cell - COLS
 			var cx := i % COLS
 			var cy := i / COLS
 			if dy < 0 and cy == 0:
-				cell = mini(cx, 2)
+				cell = cx
 				return
 			cx = clampi(cx + dx, 0, COLS - 1)
 			cy = clampi(cy + dy, 0, ROWS - 1)
-			cell = 3 + cy * COLS + cx
+			cell = COLS + cy * COLS + cx
 
 
 func _confirm() -> void:
@@ -490,7 +499,7 @@ func handle_input(e: InputEvent) -> bool:
 				continue
 			match str(h[1]):
 				"cell":
-					if click and cell == int(h[2]) and int(h[2]) >= 3 and _drop_arm < 0:
+					if click and cell == int(h[2]) and int(h[2]) >= COLS and _drop_arm < 0:
 						_wear()                      # a second click on a piece wears it
 					elif cell != int(h[2]):
 						cell = int(h[2])
@@ -554,6 +563,10 @@ func _bar(c: Control, r: Rect2, u: float, col: Color) -> void:
 func _icon(c: Control, it: Dictionary, r: Rect2) -> void:
 	var col: Color = loot.colour(it)
 	var mid := r.get_center()
+	if str(it["slot"]) in ArmourIcons.CUTS:
+		var side := floorf(r.size.x/26)*26.0
+		c.draw_texture_rect(ArmourIcons.icon(it["slot"],it.get("set_id")=="widow"),Rect2(mid-Vector2.ONE*side*0.5,Vector2.ONE*side),false)
+		return
 	match str(it["slot"]):
 		"weapon":
 			var kind: String = Blade.kind_of(str(it["name"]))
@@ -562,19 +575,6 @@ func _icon(c: Control, it: Dictionary, r: Rect2) -> void:
 			c.draw_set_transform(mid, -PI * 0.25, Vector2(k * (1.15 if kind == "glaive" else 1.55), k * 1.55))
 			c.draw_texture(tex, Vector2(-30.0 if kind == "glaive" else -22.0, -8.5))
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		"armour":
-			var s := r.size.x / 62.0
-			var steel := Color(0.62, 0.66, 0.74).lerp(col, 0.25)
-			var body := PackedVector2Array([Vector2(-17, -16), Vector2(-8, -20), Vector2(0, -15), Vector2(8, -20), Vector2(17, -16),
-				Vector2(20, -5), Vector2(13, -2), Vector2(12, 18), Vector2(0, 22), Vector2(-12, 18), Vector2(-13, -2), Vector2(-20, -5)])
-			var pts := PackedVector2Array()
-			for p in body:
-				pts.append(mid + p * s)
-			c.draw_colored_polygon(pts, steel)
-			c.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.08, 0.06, 0.1), 2.0)
-			c.draw_line(mid + Vector2(0, -14) * s, mid + Vector2(0, 20) * s, steel.darkened(0.3), 2.0)
-			c.draw_line(mid + Vector2(-12, 6) * s, mid + Vector2(12, 6) * s, col, 2.0)
-			c.draw_circle(mid + Vector2(0, -4) * s, 3.5 * s, col)
 		_:
 			var s := r.size.x / 62.0
 			c.draw_arc(mid + Vector2(0, -8) * s, 13.0 * s, PI * 0.9, PI * 2.1, 14, Color(0.8, 0.7, 0.45), 2.0)
@@ -642,7 +642,7 @@ func draw(c: Control, f: Font, vp: Vector2) -> void:
 			_draw_help(c, f, body)
 	var foot := {"hero": "W / S choose a stat      E or D spend a point      Tab next page",
 		"skills": "W / S choose a skill      Enter learn or rank up      Q E R F put it on that key      Tab next page",
-		"bag": "W A S D move      E wear      X drop      Tab next page",
+		"bag": "W A S D move      E equip / remove / claim      X drop      Tab next page",
 		"help": "A / D turn the page      Tab next page"}
 	c.draw_string(f, Vector2(x, r.end.y - 13.0), str(foot[tab]) + "      or click anything", HORIZONTAL_ALIGNMENT_CENTER, w, 14, DIM)
 
@@ -652,7 +652,7 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 	var y := b.position.y
 	# the hero, level and gear on the left
 	var pr: Array = main._meta["hero_down"]
-	var k := 4.0
+	var k := 3.0
 	var pw := float(pr[2]) * k
 	var ph := float(pr[3]) * k
 	var box := Rect2(x, y, 250.0, b.size.y)
@@ -663,13 +663,13 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 	c.draw_string(f, Vector2(x, ly), "Level %d   %s" % [combat.level, play.calling.title()], HORIZONTAL_ALIGNMENT_CENTER, 250.0, 24, GOLD)
 	_bar(c, Rect2(x + 24.0, ly + 12.0, 202.0, 8.0), float(combat.xp) / float(combat.xp_need()), Color(0.55, 0.75, 1.0))
 	c.draw_string(f, Vector2(x, ly + 38.0), "%d / %d to the next level" % [combat.xp, combat.xp_need()], HORIZONTAL_ALIGNMENT_CENTER, 250.0, 13, DIM)
-	ly += 70.0
+	ly += 64.0
 	for s in loot.SLOTS:
 		var it: Dictionary = loot.worn[s]
 		c.draw_string(f, Vector2(x + 14.0, ly), str(SLOT_NAME[s]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
 		c.draw_string(f, Vector2(x + 14.0, ly + 18.0), str(it["name"]) if not it.is_empty() else "nothing", HORIZONTAL_ALIGNMENT_LEFT, 226.0, 15,
 			loot.colour(it) if not it.is_empty() else Color(0.5, 0.47, 0.45))
-		ly += 42.0
+		ly += 38.0
 	# the stats in the middle
 	var mx := x + 270.0
 	var mw := b.size.x - 270.0 - 300.0
@@ -730,18 +730,23 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 	var step := CELL + GAP
 	# what you wear
 	c.draw_string(f, Vector2(x, y + 16.0), "Wearing", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
-	for i in 3:
+	c.draw_string(f,Vector2(x+120,y+16),"Gold  %d     Potions  %d / %d" % [play.gold,play.potions,play.potion_max],HORIZONTAL_ALIGNMENT_RIGHT,COLS*step-126,15,DIM)
+	for i in loot.SLOTS.size():
 		var s: String = loot.SLOTS[i]
 		_cell_box(c, f, Rect2(x + i * step, y + 26.0, CELL, CELL), loot.worn[s], i, str(SLOT_NAME[s]))
-	c.draw_string(f, Vector2(x + 3 * step + 14.0, y + 52.0), "gold  %d" % play.gold, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, GOLD)
-	c.draw_string(f, Vector2(x + 3 * step + 14.0, y + 76.0), "potions  %d / %d" % [play.potions, play.potion_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.75, 0.75))
+	var cached: Dictionary = loot.silk_cache.front() if not loot.silk_cache.is_empty() else {}
+	_cell_box(c,f,Rect2(x+(COLS-1)*step,y+26,CELL,CELL),cached,COLS-1,"Cache")
+	for i in COLS:
+		var title: String = SLOT_NAME[loot.SLOTS[i]] if i<COLS-1 else "Cache %d" % loot.silk_cache.size()
+		if (i==COLS-1 and not cached.is_empty()) or (i<COLS-1 and not loot.worn[loot.SLOTS[i]].is_empty()):
+			c.draw_string(f,Vector2(x+i*step,y+103),title,HORIZONTAL_ALIGNMENT_CENTER,CELL,12,GOLD)
 	# what you carry
 	var gy := y + 26.0 + CELL + 34.0
-	c.draw_string(f, Vector2(x, gy - 8.0), "Carrying", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+	c.draw_string(f, Vector2(x, gy - 4.0), "Carrying", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 	var items := _items()
 	for i in COLS * ROWS:
 		var it: Dictionary = items[i] if i < items.size() else {}
-		_cell_box(c, f, Rect2(x + (i % COLS) * step, gy + (i / COLS) * step, CELL, CELL), it, 3 + i)
+		_cell_box(c, f, Rect2(x + (i % COLS) * step, gy + (i / COLS) * step, CELL, CELL), it, COLS + i)
 	# the weight
 	var by := gy + ROWS * step + 22.0
 	var have: float = loot.carried()
@@ -750,7 +755,7 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 	c.draw_string(f, Vector2(x, by), "Weight  %d / %d" % [int(ceilf(have)), int(cap)], HORIZONTAL_ALIGNMENT_LEFT, -1, 17,
 		Color(1.0, 0.45, 0.35) if u > 0.9 else INK)
 	_bar(c, Rect2(x + 170.0, by - 13.0, COLS * step - 176.0, 12.0), u, Color(0.95, 0.35, 0.25) if u > 0.9 else Color(0.9, 0.72, 0.35))
-	c.draw_string(f, Vector2(x, by + 22.0), "When it is full, new finds are sold where they fall.",
+	c.draw_string(f, Vector2(x, by + 22.0), "Full bag? Widowweave goes to Cache. Other finds may be sold.",
 		HORIZONTAL_ALIGNMENT_LEFT, COLS * step, 13, DIM)
 	c.draw_string(f, Vector2(x, by + 39.0), "Put points in Pack (Hero page) to carry more.",
 		HORIZONTAL_ALIGNMENT_LEFT, COLS * step, 13, DIM)
@@ -763,14 +768,14 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 	var s := _sel()
 	var it: Dictionary = s[0]
 	if it.is_empty():
-		c.draw_string(f, Vector2(dx, y + 60.0), "An empty place.", HORIZONTAL_ALIGNMENT_CENTER, dw, 18, DIM)
-		c.draw_string(f, Vector2(dx, y + 90.0), "Foes drop gear; markets sell it;", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
-		c.draw_string(f, Vector2(dx, y + 110.0), "chests and chiefs hold the best.", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
+		c.draw_string(f, Vector2(dx, y + 60.0), "Widowweave cache" if cell==COLS-1 else "An empty place.", HORIZONTAL_ALIGNMENT_CENTER, dw, 18, DIM)
+		c.draw_string(f, Vector2(dx, y + 90.0), "The Brine Widow in Saltgrave Sea Caves", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
+		c.draw_string(f, Vector2(dx, y + 110.0), "has a 40% chance to drop one set piece.", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
 		return
 	var col: Color = loot.colour(it)
 	_icon(c, it, Rect2(dx + 16.0, y + 14.0, 84.0, 84.0))
 	c.draw_string(f, Vector2(dx + 112.0, y + 40.0), str(it["name"]), HORIZONTAL_ALIGNMENT_LEFT, dw - 124.0, 21, col)
-	c.draw_string(f, Vector2(dx + 112.0, y + 64.0), "%s %s   ·   level %d" % [loot.RARITY[int(it["r"])], str(it["slot"]), int(it["lv"])],
+	c.draw_string(f, Vector2(dx + 112.0, y + 64.0), "%s %s   ·   level %d" % [loot.RARITY[int(it["r"])], str(SLOT_NAME[it["slot"]]), int(it["lv"])],
 		HORIZONTAL_ALIGNMENT_LEFT, dw - 124.0, 14, DIM)
 	c.draw_string(f, Vector2(dx + 112.0, y + 86.0), "weight %d   ·   worth %d gold" % [int(loot.weight(it)), int(it["value"])],
 		HORIZONTAL_ALIGNMENT_LEFT, dw - 124.0, 14, DIM)
@@ -779,8 +784,20 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 		c.draw_string(f, Vector2(dx + 20.0, ly), bit, HORIZONTAL_ALIGNMENT_LEFT, dw - 40.0, 19, INK)
 		ly += 28.0
 	ly += 8.0
+	if it.get("set_id")=="widow":
+		var count: int = loot.silk_count()
+		var silk := Color("77ebdb")
+		c.draw_line(Vector2(dx+20,ly),Vector2(box.end.x-20,ly),silk.darkened(0.65))
+		c.draw_string(f,Vector2(dx+20,ly+32),"WIDOWWEAVE    %d / 5 worn" % count,HORIZONTAL_ALIGNMENT_LEFT,dw-40,18,silk)
+		c.draw_string(f,Vector2(dx+20,ly+60),"2 pieces    Take 6% less damage",HORIZONTAL_ALIGNMENT_LEFT,dw-40,16,silk if count>=2 else DIM)
+		c.draw_string(f,Vector2(dx+20,ly+86),"5 pieces    Break webs on contact and deal +10% damage",HORIZONTAL_ALIGNMENT_LEFT,dw-40,16,silk if count==5 else DIM)
+		c.draw_string(f,Vector2(dx+20,ly+118),"Saltgrave Sea Caves   ·   40% chance per victory",HORIZONTAL_ALIGNMENT_LEFT,dw-40,14,DIM)
+		ly+=160
 	if s[1]:
-		c.draw_string(f, Vector2(dx + 20.0, ly), "You are wearing this.", HORIZONTAL_ALIGNMENT_LEFT, dw - 40.0, 15, Color(0.6, 1.0, 0.6))
+		var cache := cell==COLS-1
+		var fits: bool = loot.fits(it)
+		_button(c,f,Rect2(dx+20,box.end.y-66,dw-40,50),("Claim  (E)" if cache else "Remove  (E)") if fits else "Make room in your bag",fits,"wear",null,19)
+		c.draw_string(f, Vector2(dx + 20.0, ly), "Saved in your cache." if cache else "You are wearing this.", HORIZONTAL_ALIGNMENT_LEFT, dw - 40.0, 15, Color(0.6, 1.0, 0.6))
 	else:
 		var cmp: String = loot._compare(it)
 		c.draw_string(f, Vector2(dx + 20.0, ly), cmp, HORIZONTAL_ALIGNMENT_LEFT, dw - 40.0, 15,

@@ -299,7 +299,7 @@ func reforge(it: Dictionary) -> bool:
 	keys.erase(main_key)
 	keys.shuffle()
 	for i in mini(r, 3):
-		base[keys[i]] = L._amount(keys[i], int(it["lv"]), r) * 0.8
+		base[keys[i]] = L._amount(keys[i], int(it["lv"]), r) * 0.8 * (0.24 if it["slot"] in L.LIGHT else 1.0)
 	it["base"] = base
 	var words: Array = str(it["name"]).split(" ")
 	if words.size() > 1 and words[0] in L.WORD.values():
@@ -312,7 +312,7 @@ func reforge(it: Dictionary) -> bool:
 
 func break_down(it: Dictionary) -> int:
 	var got := break_ore(it)
-	play.loot.bag.erase(it)
+	play.loot._remove_bag(it)
 	play.loot._gems_back(it)                         # Claude, 2026-12-10
 	mats["ore"] += got
 	return got

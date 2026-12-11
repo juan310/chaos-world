@@ -1892,6 +1892,10 @@ func _film_setup() -> void:
 			["Ashford Mill", 1.6, 0.45, Vector2.ZERO, "critical hits (Agility 60 for the film)", {"pack": ["skel", "skel", "rat"], "crit": true, "wait": 260}],
 			["Coldbrook", 1.6, 0.50, Vector2.ZERO, "a charged heavy blow breaks a Hollow Knight's guard", {"pack": ["knight"], "heavy": true, "guard": true, "wait": 300}],
 		]
+	if a.size() > 2 and a[2] == "widowgear":
+		_film_list = []
+		for page in ["collect","wear","hero"]:
+			_film_list.append(["Wick's End",1.4,0.45,Vector2.ZERO,"Widowweave "+page,{"loot":"silk","page":page,"wait":65}])
 	if a.size() > 2 and a[2] == "loot":
 		# Claude, 2026-12-07: gear: a drop's beam, the bag, a piece compared, a town's market at its stall
 		_film_list = [
@@ -2321,7 +2325,21 @@ func _film_step(_delta: float) -> void:
 	elif s.size() > 5 and s[5].has("loot"):
 		_film_wait = int(s[5].get("wait", 120))
 		combat.level = 14
-		if s[5]["loot"] in ["bag", "item"]:
+		if s[5]["loot"]=="silk": # Film fixture only, no live rewards.
+			var kit = play.loot
+			kit.bag.clear()
+			for slot in ["weapon","charm"]:
+				kit.worn[slot] = kit.make(33,"boss",slot,3)
+			for slot in kit.SILK:
+				kit.worn[slot]={}
+				var piece: Dictionary = kit.silk_piece(slot,33)
+				kit.bag.append(piece)
+				if not (s[5]["page"]=="collect" and slot=="helmet"): kit.wear(piece)
+			for slot in kit.SILK:
+				kit.bag.append(kit.make(26,"foe",slot,2))
+			play.sheet.show("hero" if s[5]["page"]=="hero" else "bag")
+			play.sheet.cell = play.sheet.COLS if s[5]["page"]=="collect" else 2
+		elif s[5]["loot"] in ["bag", "item"]:
 			play.loot.bag.clear()
 			for r in [4, 3, 2, 2, 1, 1, 0, 3]:
 				play.loot.bag.append(play.loot.make(12 + randi() % 4, "foe", "", r))
@@ -2330,7 +2348,7 @@ func _film_step(_delta: float) -> void:
 			play.loot.apply()
 			play.bag_screen()                         # Claude, 2026-12-09: the new bag page
 			if s[5]["loot"] == "item":
-				play.sheet.cell = 3
+				play.sheet.cell = play.sheet.COLS
 	elif s.size() > 5 and s[5].has("teach"):
 		_film_wait = int(s[5].get("wait", 90))
 		play.film_teach(str(s[5]["teach"]))
@@ -3466,7 +3484,9 @@ func _enter_dungeon(d: Array) -> void:
 	combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.6)
 	_air_visible(false)
 	play._banner(pname.to_upper(), "%s   ·   level %d%s" % [dn.kind_label, dn.level, "   ·   cleared" if dn.cleared else ""])
-	if dn.dread:
+	if pname == Dungeon.Widow.CAVE:
+		_say("The Widow returns. " + "Hunt her for Widowweave (40% per kill)." if dn.widow_rematch else "The Brine Widow guards Widowweave armor (40% per kill).")
+	elif dn.dread:
 		_say("A dread place: its monsters are far beyond this land. Walk back down the steps to flee.")
 	else:
 		_say("You go down into %s. Walk back down the steps to climb out." % pname)

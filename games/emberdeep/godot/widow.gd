@@ -365,7 +365,7 @@ func _hazards(dt: float,p: Vector2) -> void:
 		if web[2]>5.5:
 			snares.erase(web)
 		elif web[2]>=0 and Geometry2D.get_closest_point_to_segment(p,web[0],web[1]).distance_to(p)<12:
-			if hero.dashing():
+			if hero.dashing() or combat.gear.get("webproof",false):
 				snares.erase(web)
 				combat.burst(p,THREAD,16,19,true)
 			elif _grace<=0:

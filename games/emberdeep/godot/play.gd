@@ -12,6 +12,7 @@ extends Node2D
 ##   * T (pad D-pad down) travels to any lit beacon or explored town, when no foe is on you
 ##   * the game saves itself (every minute, at doors, on bounties and levels) and picks up where you left off
 
+const Widow = preload("res://widow.gd")
 const Loot = preload("res://loot.gd")   # Claude, 2026-12-07: gear to find, wear and trade
 const CharScreen = preload("res://charscreen.gd")
 const Tutor = preload("res://tutor.gd")     # Claude, 2026-12-09: the opening card, first steps, first-time tips   # Claude, 2026-12-09: the hero, the bag and the help, on one screen
@@ -1664,6 +1665,19 @@ func dungeon_chest(place: String, idx: int, big: bool, at: Vector2, lv: int) -> 
 
 
 func dungeon_cleared(place: String, what: String) -> void:
+	var silk := ""
+	if main._dun != null and main._dun.boss is Widow:
+		var queen = main._dun.boss
+		var piece: Dictionary = loot.roll_silk(queen.level)
+		if not piece.is_empty():
+			loot.give(piece, queen.global_position+Vector2(0,-30))
+			silk = str(piece["name"]) + ("  ·  Bag > Cache" if loot.silk_cache.has(piece) else "  ·  In your bag")
+		else:
+			silk = "No Widowweave this time. Leave and return to hunt again."
+		if main._dun.widow_rematch:
+			_banner("THE WIDOW FALLS",silk)
+			save_game()
+			return
 	cleared[place] = true
 	visited[place] = true
 	var lv: int = main._dun.level if main._dun != null else combat.level
@@ -1674,7 +1688,7 @@ func dungeon_cleared(place: String, what: String) -> void:
 		_banner("%s CLEARED" % what.to_upper(), "%s falls silent. +3 stat points, and a dread hoard." % place)
 		save_game()
 		return
-	_banner("%s CLEARED" % what.to_upper(), "%s is quiet now. Its hoard is yours." % place)
+	_banner("%s CLEARED" % what.to_upper(), silk if silk!="" else "%s is quiet now. Its hoard is yours." % place)
 	save_game()
 
 

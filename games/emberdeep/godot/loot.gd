@@ -1,7 +1,7 @@
 extends RefCounted
 ## Claude, 2026-12-07: loot to carry and wear, and the market that buys and sells it.
 ##   * foes drop gear now and then (elites often, chiefs and bosses always): a weapon, an armour or a charm, in five
-##     rarities - Common, Magic, Rare, Epic and Legendary (the named uniques). It goes straight into the bag (24 places)
+##     rarities - Common, Magic, Rare, Epic and Legendary (the named uniques). It goes straight into the bag (40 places)
 ##     with a beam of its colour where it fell
 ##   * each piece has its main power (a weapon: damage, an armour: health, a charm: critical chance) and one more
 ##     power for each step of rarity (critical damage, less harm, Ember, gold found...)
@@ -18,12 +18,15 @@ const BAG_MAX := 40                   # Claude, 2026-12-09: places in the bag (8
 const CARRY_BASE := 60.0
 const WEIGHT := {"weapon": 4.0, "armour": 6.0, "charm": 1.0}
 const HEAVY := {"mace": 2.0, "glaive": 2.0, "axe": 1.0, "warpick": 1.0, "plate": 3.0, "cuirass": 2.0, "hauberk": 1.0}
-const SLOTS := ["weapon", "armour", "charm"]
-const MAIN := {"weapon": "dmg", "armour": "hp", "charm": "crit"}
+const SLOTS := ["weapon", "helmet", "armour", "arms", "waist", "legs", "charm"]
+const LIGHT := ["helmet","arms","waist","legs"]
+const DRAW := ["weapon","armour","charm","weapon","armour","charm","helmet","arms","waist","legs"]
+const MAIN := {"weapon": "dmg", "armour": "hp", "helmet":"hp", "arms":"hp", "legs":"hp", "waist":"hp", "charm": "crit"}
 const EXTRA := ["critx", "harm", "ember", "gold", "dmg", "crit", "hp"]
 const WORD := {"dmg": "Cruel", "crit": "Keen", "critx": "Brutal", "hp": "Stout", "harm": "Warded", "ember": "Kindled", "gold": "Lucky"}
 const OF := ["of the Deep", "of Ash", "of the Gloam", "of Embers", "of the Hollow King", "of the Last Bell", "of Cinders"]
 const BASES := {"weapon": ["Sword", "Axe", "Mace", "Glaive", "Falchion", "Warpick"],
+	"helmet":["Helm","Coif"], "arms":["Bracers","Gauntlets"], "legs":["Greaves","Sabatons"], "waist":["Girdle","Sash"],
 	"armour": ["Hauberk", "Brigandine", "Cuirass", "Mail", "Plate"], "charm": ["Amulet", "Ring", "Talisman", "Locket", "Sigil"]}
 ## the named ones: their powers at level 10, grown with the level they drop at
 const UNIQUES := [
@@ -41,12 +44,71 @@ const ODDS := {"foe": [70, 24, 5, 1, 0], "elite": [25, 42, 24, 8, 1], "boss": [0
 var play
 var combat
 var bag: Array = []
-var worn := {"weapon": {}, "armour": {}, "charm": {}}
+var worn := {"weapon": {}, "armour": {}, "charm": {}, "arms":{}, "legs":{}, "waist":{}, "helmet":{}}
 var found := 0
 var _hp_given := 0.0                  # health the worn gear has added to combat.hp_max
 var _stock := {}                      # market name -> [ticket, items]
 var _pick := {}                       # the item a menu is about
 
+
+## Only the Saltgrave queen can grant this set. Keep the old "armour" ID
+## for all chest pieces so equipped gear, sockets and old saves survive.
+const SILK_CHANCE := 0.40
+const SILK := {
+	"helmet": ["Widowveil", {"hp":35.0,"crit":0.025}],
+	"armour": ["Widow's Carapace", {"hp":210.0,"harm":0.08}],
+	"arms": ["Venom Grips", {"hp":28.0,"dmg":0.08}],
+	"waist": ["Spinner's Sash", {"hp":35.0,"ember":0.09}],
+	"legs": ["Nightstalk Greaves", {"hp":55.0,"harm":0.04}]
+}
+# Unclaimed drops stay safe even at the carry limit.
+var silk_cache := []
+
+func silk_count() -> int:
+	var n := 0
+	for s in SILK:
+		if worn[s].get("set_id") == "widow": n+=1
+	return n
+
+func silk_piece(slot: String, lv: int) -> Dictionary:
+	var aff: Dictionary = SILK[slot][1].duplicate()
+	aff["hp"] = roundf(aff["hp"] * maxf(0.5,(lv+10.0)/43.0))
+	return {"name":SILK[slot][0],"slot":slot,"lv":lv,"aff":aff,"r":4,
+		"set_id":"widow","value":(lv+2)*30,"sock":2 if slot=="armour" else 1}
+
+func roll_silk(lv: int) -> Dictionary:
+	if randf() >= SILK_CHANCE: return {}
+	var missing := SILK.keys()
+	var owned := worn.values()+bag+silk_cache
+	if play.main != null and play.main.get("base") != null:
+		owned.append_array(play.main.base.stash)
+	for it in owned:
+		if it.get("set_id")=="widow": missing.erase(it["slot"])
+	return silk_piece((SILK.keys() if missing.is_empty() else missing).pick_random(),lv)
+
+func claim_silk() -> bool:
+	if silk_cache.is_empty(): return false
+	if not fits(silk_cache[0]):
+		play._say("Free a bag slot and enough carry weight first.")
+		return false
+	bag.append(silk_cache.pop_front())
+	return true
+
+func take_off(it: Dictionary) -> bool:
+	if it.is_empty() or not is_same(worn[it["slot"]],it): return false
+	if not fits(it):
+		play._say("No room in the bag for this piece.")
+		return false
+	worn[it["slot"]]={}
+	bag.append(it)
+	apply()
+	return true
+
+func _remove_bag(it: Dictionary) -> void:
+	for i in bag.size():
+		if is_same(bag[i],it):
+			bag.remove_at(i)
+			return
 
 func setup(p) -> void:
 	play = p
@@ -84,9 +146,9 @@ func make(lv: int, src: String, slot := "", force_r := -1) -> Dictionary:
 	lv = maxi(1, lv)
 	var r := _rarity(src) if force_r < 0 else clampi(force_r, 0, 4)
 	if slot == "":
-		slot = SLOTS[randi() % SLOTS.size()]
+		slot = DRAW.pick_random()
 	var it := {"slot": slot, "lv": lv, "r": r, "aff": {}}
-	if r == 4:
+	if r == 4 and slot not in LIGHT:
 		var pool: Array = []
 		for u in UNIQUES:
 			if u["slot"] == slot:
@@ -112,6 +174,11 @@ func make(lv: int, src: String, slot := "", force_r := -1) -> Dictionary:
 		if r >= 3:
 			nm += " " + OF[randi() % OF.size()]
 		it["name"] = nm
+	if slot in LIGHT:
+		for k in it["aff"]:
+			it["aff"][k] *= 0.24
+		it["aff"]["hp"]=maxf(1,roundf(it["aff"]["hp"]))
+		it["sock"]=1 if r>=3 else 0
 	it["value"] = int((8 + 4 * lv) * pow(RMULT[r], 2.0))
 	if play != null and play.get("gems") != null:        # Claude, 2026-12-10: its sockets, fixed at its making
 		play.gems.sockets(it)
@@ -197,12 +264,17 @@ func give(it: Dictionary, at: Vector2) -> void:
 	if int(it["r"]) >= 3:
 		combat.trauma = minf(1.0, combat.trauma + 0.2)
 	found += 1
-	if not fits(it) and not bag.is_empty():         # too heavy (or no room): the plainest piece is sold on the spot
-		var low := 0
+	if not fits(it) and it.get("set_id")=="widow":
+		silk_cache.append(it)
+		play._say("%s saved in Bag > Cache. Make room to collect it." % it["name"])
+		return
+	if not fits(it):         # too heavy (or no room): the plainest piece is sold on the spot
+		var low := -1
 		for i in bag.size():
-			if int(bag[i]["value"]) < int(bag[low]["value"]):
+			if bag[i].get("set_id")=="widow": continue
+			if low<0 or int(bag[i]["value"]) < int(bag[low]["value"]):
 				low = i
-		if int(bag[low]["value"]) < int(it["value"]) and carried() - weight(bag[low]) + weight(it) <= carry_max() + 0.001:
+		if low>=0 and int(bag[low]["value"]) < int(it["value"]) and carried() - weight(bag[low]) + weight(it) <= carry_max() + 0.001:
 			var sold: Dictionary = bag[low]
 			bag.remove_at(low)
 			_gems_back(sold)
@@ -222,7 +294,7 @@ func give(it: Dictionary, at: Vector2) -> void:
 func wear(it: Dictionary) -> void:
 	var slot: String = it["slot"]
 	var old: Dictionary = worn[slot]
-	bag.erase(it)
+	_remove_bag(it)
 	if not old.is_empty():
 		bag.append(old)
 	worn[slot] = it
@@ -243,11 +315,13 @@ func total(key: String) -> float:
 
 ## the worn pieces' powers into the fight
 func apply() -> void:
-	combat.gear["dmg"] = total("dmg")
+	var count := silk_count()
+	combat.gear["webproof"] = count==5
+	combat.gear["dmg"] = total("dmg") + (0.10 if count==5 else 0.0)
 	combat.gear["crit"] = total("crit")
 	combat.gear["critx"] = total("critx")
 	combat.gear["ember"] = total("ember")
-	combat.gear["harm"] = minf(0.35, total("harm"))
+	combat.gear["harm"] = minf(0.35, total("harm") + (0.06 if count>=2 else 0.0))
 	combat.gear["gold"] = total("gold")
 	var hp := total("hp")
 	combat.hp_max += hp - _hp_given
@@ -308,7 +382,7 @@ func _do(what: String, it: Dictionary, at_market: String) -> void:
 		"sell":
 			sell(it)
 		"drop":
-			bag.erase(it)
+			_remove_bag(it)
 			_gems_back(it)
 		"break":
 			play._say("Broken down: %d ore." % play.forage.break_down(it))
@@ -324,10 +398,10 @@ func _gems_back(it: Dictionary) -> void:
 
 func sell(it: Dictionary) -> void:
 	for s in SLOTS:
-		if worn[s] == it:
+		if is_same(worn[s],it):
 			worn[s] = {}
 			apply()
-	bag.erase(it)
+	_remove_bag(it)
 	_gems_back(it)
 	play.gold += int(it["value"])
 	combat.number(play.hero.global_position + Vector2(0, -60), "+%d gold" % int(it["value"]), play.GOLD, false)
@@ -383,11 +457,14 @@ func _buy(market: String, lv: int, it: Dictionary) -> void:
 
 # ------------------------------------------------------------------------------------------------ saving
 func save_state() -> Dictionary:
-	return {"bag": bag, "worn": worn, "found": found}
+	return {"bag": bag, "worn": worn, "found": found, "silk_cache": silk_cache}
 
 
 func load_state(d: Dictionary) -> void:
 	bag.clear()
+	silk_cache.clear()
+	for it in d.get("silk_cache", []):
+		if it is Dictionary and it.get("set_id")=="widow": silk_cache.append(_fix(it))
 	for it in d.get("bag", []):
 		if it is Dictionary:
 			bag.append(_fix(it))
