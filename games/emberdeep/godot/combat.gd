@@ -869,7 +869,8 @@ func number(at: Vector2, text: String, col: Color, big: bool) -> void:
 	tw.tween_callback(holder.queue_free)
 
 
-## the warning painted on the ground before an enemy strikes: an outline at once, filling as the blow comes
+## Warnings and safe spots sit above the ground (-10) and ice (-8),
+## below both combatants (0). The warning before an enemy strikes has an outline at once, filling as the blow comes
 func telegraph(center: Vector2, radius: float, sec: float, dir := Vector2.ZERO, arc_deg := 360.0) -> Node2D:
 	var t := Telegraph.new()
 	t.position = center
@@ -877,7 +878,7 @@ func telegraph(center: Vector2, radius: float, sec: float, dir := Vector2.ZERO, 
 	t.total = sec
 	t.dir = dir
 	t.arc = arc_deg
-	_fx(t, 41)
+	_fx(t, -2)
 	return t
 
 
@@ -889,7 +890,7 @@ func telegraph_lane(center: Vector2, dir: Vector2, length: float, width: float, 
 	t.total = sec
 	t.lane = length
 	t.width = width
-	_fx(t, 41)
+	_fx(t, -2)
 	return t
 
 
@@ -900,7 +901,7 @@ func safe_spot(center: Vector2, radius: float, sec: float) -> Node2D:
 	t.radius = radius
 	t.total = sec
 	t.safe = true
-	_fx(t, 42)
+	_fx(t, -1)
 	return t
 
 

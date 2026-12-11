@@ -825,6 +825,16 @@ func _pick() -> String:
 	return "hero_down"
 
 
+# World-space segment from the chest to the moving grip. A creature
+# passing in front can expose just this region of the attacking hero.
+func swing_segment() -> Vector4:
+	if _cut < 0 and not heavy_held:
+		return Vector4.ZERO
+	var chest := visual.to_global(_body_tf(Vector2(0,-30)))
+	var grip: Vector2 = _blade.global_position
+	return Vector4(chest.x, chest.y, grip.x, grip.y)
+
+
 # A strike has separate clocks for the step, shoulder and cutting edge.
 # The lead foot gets there first. The cape and the weight of the upper
 # body keep travelling for a beat after the wrist starts coming down.

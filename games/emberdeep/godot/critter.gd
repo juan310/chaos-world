@@ -15,10 +15,22 @@ const LEASH := 576.0
 const FLASH_SHADER := """shader_type canvas_item;
 // the hit flash and the warning glow
 uniform float flash = 0.0;
+uniform vec4 swing = vec4(0.0);
+varying vec2 world_point;
+void vertex() {
+	world_point = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+}
 uniform vec4 tint : source_color = vec4(1.0);
 void fragment() {
 	vec4 c = texture(TEXTURE, UV) * COLOR;
 	c.rgb = mix(c.rgb * tint.rgb, vec3(1.0), flash);
+	if (swing != vec4(0.0)) {
+		vec2 reach = swing.zw - swing.xy;
+		vec2 rel = world_point - swing.xy;
+		float t = clamp(dot(rel, reach) / max(dot(reach, reach), 0.001), 0.0, 1.0);
+		float d = length(rel - t * reach);
+		c.a *= mix(0.29, 1.0, smoothstep(4.0, 15.0, d));
+	}
 	COLOR = c;
 }
 """
@@ -95,6 +107,7 @@ var K: Dictionary = {}
 var freeze_t := 0.0
 var _spr: Sprite2D
 var _mat: ShaderMaterial
+var _over_grip := false
 var _bar: Node2D
 var _target := Vector2.ZERO
 var _wait := 0.0
@@ -283,7 +296,18 @@ func _process(delta: float) -> void:
 	var warn := 0.0
 	if state == "tell":
 		warn = 0.5 + 0.5 * sin(_st * 26.0)
-	_mat.set_shader_parameter("flash", maxf(_flash, warn * 0.25))
+	# Keep a close-range hit readable even when the enemy lunges
+	# between the camera and the attacking arm. Leave its outline,
+	# feet and the warning on the floor visible.
+	var segment := Vector4.ZERO
+	if is_instance_valid(hero) and global_position.y >= hero.global_position.y and hero.has_method("swing_segment"):
+		var gap := global_position - hero.global_position
+		if absf(gap.x) < radius + 65.0 and gap.y < body_h + 36.0:
+			segment = hero.call("swing_segment")
+	if _over_grip or segment != Vector4.ZERO:
+		_mat.set_shader_parameter("swing", segment)
+		_over_grip = segment != Vector4.ZERO
+	_mat.set_shader_parameter("flash", maxf(_flash * 0.65, warn * 0.25))
 	_mat.set_shader_parameter("tint", Color(1.0, 1.0 - 0.35 * warn, 1.0 - 0.4 * warn, 1.0) if state == "tell" else Color.WHITE)
 	if _burn_t > 0.0:
 		_burn_t -= delta
@@ -1064,6 +1088,7 @@ func _die(dir: Vector2) -> void:
 			combat.burst(global_position, Color(1.0, 0.8, 0.4), 60, 60.0, true)
 			combat.screen_flash(Color(1.0, 0.95, 0.8, 0.5), 0.6)
 	_bar.visible = false
+	_mat.set_shader_parameter("swing", Vector4.ZERO)
 	_mat.set_shader_parameter("flash", 1.0)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(self, "position", position + dir * (8.0 if boss else 22.0), 0.35).set_ease(Tween.EASE_OUT)
