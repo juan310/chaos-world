@@ -28,7 +28,7 @@ const MOUNTS := {
 	"stag": ["The Moonstag", "m_stag", 0, 1.55, "", "mends its rider, slowly, on the road", {"mend": 0.006}],
 }
 const ORDER := ["horse", "ram", "grey", "wolf", "lizard", "beetle", "stag"]
-const SEAT := {"m_horse": 0.60, "m_grey": 0.60, "m_ram": 0.62, "m_wolf": 0.60, "m_lizard": 0.52, "m_beetle": 0.66, "m_stag": 0.58}
+const SEAT := {"m_horse": 0.60, "m_grey": 0.61, "m_ram": 0.66, "m_wolf": 0.58, "m_lizard": 0.55, "m_beetle": 0.70, "m_stag": 0.50}
 const CHARGE_CD := 3.0
 const CHARGE_SEC := 0.42
 const BOLT_SEC := 6.0
