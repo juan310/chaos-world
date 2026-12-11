@@ -2139,6 +2139,8 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "first steps, and a tip", {"teach": "steps", "wait": 140}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the help pages (F1)", {"teach": "help", "wait": 90}],
 		]
+	if a.size() > 2 and a[2] == "widow":
+		_film_list = [[Dungeon.Widow.CAVE, 2.0, 0.5, Vector2.ZERO, "the Brine Widow", {"dun":"widow","wait":9000}]]
 	if a.size() > 2 and a[2] == "feel":                      # Claude, 2026-12-11: (Sir: "the player combat looks very dull stiff") a strip of the combo
 		_film_list = [
 			["Wick's End", 2.5, 0.50, Vector2.ZERO, "the hero's combo, frame by frame", {"feel": 1, "wait": 2400}],
@@ -3514,6 +3516,9 @@ func _dungeon_step(delta: float) -> void:
 			_rise()
 		return
 	_hint.text = dn.step(local)
+	if is_instance_valid(dn.boss) and dn.boss is Dungeon.Widow and not dn.boss.dead and dn.boss.mode!="nest":
+		# Keep both pearl shrines and the entire climbing wall in view.
+		cam.position = dn.boss.hall.get_center()-Vector2(0,38)
 	if local.distance_to(dn.entry()) < 3.0 * T:
 		_hint.text = "Walk down the steps to climb out"
 	if dn.at_exit(local) and not _film:
@@ -5021,6 +5026,10 @@ func _film_dungeon(f: Dictionary) -> bool:
 	var dn = _dun
 	if dn == null:
 		return _film_t > 60
+	if what == "widow":
+		if not f.has("trial"):
+			f.trial = preload("res://widow_film.gd").new()
+		return f.trial.frame(self,dn,_shots_dir)
 	if what in ["traps", "lever", "ambush", "gate", "elite", "key", "shrine", "phase", "chasm", "fall", "throw", "leap", "leapt"]:
 		return _film_deep(dn, what)
 	if _film_t == 8:

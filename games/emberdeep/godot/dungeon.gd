@@ -20,6 +20,7 @@ extends Node2D
 ## The things that move (party, monsters, chests, loot) live in `actors`, which sits back at the world's origin: their
 ## positions are world positions, as everywhere else the game's fighting code (critter.gd, combat.gd) is used.
 
+const Widow = preload("res://widow.gd")
 const Critter = preload("res://critter.gd")
 const Boss = preload("res://boss.gd")       # Claude, 2026-12-10: every deep place has its own lord (boss.gd)
 const BOSSES := {"dungeon": ["the Pit Lord", "the Hollow Chieftain", "the Rust King", "the Deep Warden", "the Mire Tyrant"],
@@ -431,6 +432,10 @@ func _draw_floor() -> void:
 	if dread:                                         # Claude, 2026-12-07: a dread place's stone runs rust-red
 		tint = tint * Color(1.0, 0.78, 0.74)
 	var wtint := Color(0.62, 0.6, 0.68) if kind == "crypt" else Color(0.58, 0.5, 0.48)
+	if place_name == Widow.CAVE:
+		fl = _tex_region("f_flagstone")
+		tint = Color(0.42,0.55,0.65)
+		wtint = Color(0.42,0.57,0.67)
 	for y in range(H):
 		for x in range(W):
 			if not is_floor(x, y):
@@ -549,6 +554,12 @@ func _furnish() -> void:
 	var corner := ["i_crates", "i_barrel", "i_candles"] if kind == "crypt" else ["i_barrel", "i_crates", "i_sacks", "i_barrel"]
 	for i in rooms.size():
 		var r: Rect2i = rooms[i]
+		if i == 1 and place_name == Widow.CAVE:
+			for side in [-1,1]:
+				var lamp := room_centre(1)+Vector2(side*118,-104)
+				lights.append([lamp,236.0,Color(0.47,0.92,0.98),1.1,0.04])
+				lights.append([room_centre(1)+Vector2(side*147,91),139.0,Color(0.26,1.0,0.94),1.14,0.14])
+			continue
 		if i == 1:
 			var top := Vector2i(r.position.x + r.size.x / 2, r.position.y)
 			_take(top)
@@ -668,7 +679,7 @@ func _monsters() -> void:
 			boss.hp_max = roundf(boss.hp_max * 1.25)
 			boss.hp = boss.hp_max
 			boss.dmg *= 1.1
-		for k in (3 if dread else 2):
+		for k in (0 if place_name == Widow.CAVE else (3 if dread else 2)):
 			_foe("skel" if kind == "crypt" else main._kind_for(region, k), _cell_in(rb), level, false)
 
 
@@ -708,7 +719,7 @@ func _foe(k: String, at: Vector2, lv: int, chief: bool):
 
 
 func _lord(d: Dictionary, at: Vector2, lv: int):
-	var cr = Boss.new()
+	var cr = Widow.new() if place_name == Widow.CAVE else Boss.new()
 	cr.world = self
 	cr.hero = main.hero
 	cr.combat = main.combat
@@ -739,6 +750,8 @@ func _on_killed(e) -> void:
 ## feel the traps. Returns a hint for the screen ("" when nothing is near).
 func step(hero_local: Vector2) -> String:
 	var hint := _step_more(hero_local)
+	if is_instance_valid(boss) and boss is Widow and not boss.dead and boss.mode != "nest":
+		hint = boss.advice()
 	for c in chests:
 		if c[3] or not is_instance_valid(c[0]):
 			continue
@@ -981,6 +994,8 @@ func _casks() -> void:
 	rg.seed = seed_n * 31 + 7
 	for i in range(1, rooms.size()):
 		var r: Rect2i = rooms[i]
+		if i == 1 and place_name == Widow.CAVE:
+			continue
 		if rg.randf() > 0.6 or r.size.x < 5 or r.size.y < 5:
 			continue
 		var first := Vector2i(-1, -1)

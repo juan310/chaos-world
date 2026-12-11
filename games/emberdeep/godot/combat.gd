@@ -276,6 +276,9 @@ func hit_arc(origin: Vector2, dir: Vector2, reach: float, arc_deg: float, opts: 
 			var ang := absf(rad_to_deg(dir.angle_to(to)))
 			if ang > arc_deg * 0.5 + rad_to_deg(atan2(e.radius, d)):
 				continue
+		if e.has_method("silk_guard") and e.silk_guard(opts):
+			once[e] = true
+			continue
 		once[e] = true
 		_strike(e, to.normalized() if d > 0.5 else dir, opts)
 		n += 1
@@ -354,6 +357,8 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 	var stop: int = opts.get("stop", 3) + (3 if crit else 0)
 	if e.has_method("break_poise") and not opts.get("ally", false):
 		e.break_poise(float(opts.get("poise", 8.0)) * (1.5 if crit else 1.0))
+	if e.has_method("cap_blow"):
+		dmg = e.cap_blow(dmg)
 	var killed: bool = e.take_hit(dmg, dir, float(opts.get("kb", 60.0)) * (1.25 if crit else 1.0), bool(opts.get("stagger", true)), stop / 60.0)
 	if opts.get("burn", 0.0) > 0.0 and not killed:
 		e.burn(hero_damage() * float(opts["burn"]), 1.5)
@@ -386,6 +391,9 @@ func dot(e, amount: float, col: Color) -> void:
 	if not is_instance_valid(e) or e.dead:
 		return
 	amount = roundf(amount)
+	if e.has_method("cap_blow"):
+		amount = e.cap_blow(amount)
+		if amount <= 0: return
 	var killed: bool = e.take_hit(amount, Vector2.ZERO, 0.0, false, 0.0)
 	number(foe_label_anchor(e) + Vector2(0, -10), str(int(amount)), col, false)
 	if killed:
@@ -1085,6 +1093,7 @@ class Bolt extends Node2D:
 			return
 		if by_hero:
 			var o: Dictionary = opts.duplicate()
+			o["airborne"] = true
 			o["once"] = _once if pierce else {}
 			if combat.calling != null:
 				o["mult"] = float(o.get("mult", 1.0)) * combat.calling.range_mult(self)
