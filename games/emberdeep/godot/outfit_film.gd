@@ -76,6 +76,7 @@ func show_sets(m,directory: String) -> bool:
 	return false
 
 var engaged := false
+var approaching := false
 
 func knights(m,directory: String) -> bool:
 	var h=m.hero
@@ -100,17 +101,19 @@ func knights(m,directory: String) -> bool:
 		h.face(Vector2.DOWN)
 		m.combat.streak=0
 		engaged=false
+		approaching=false
 		last_set=row
 		print("Knight ",id," ",m.combat.gear.element," ",h.weapon_kind()," kills ",m.combat.kills)
 	var move:=Vector2.ZERO
 	if phase>0.42 and phase<0.81: move=Vector2.UP
 	elif phase>=0.81 and phase<1.20: move=Vector2.DOWN
-	elif phase>=1.2 and phase<1.47: move=Vector2.RIGHT
-	elif phase>=1.47 and not engaged:
-		var e=m._spawn_enemy("skel",h.global_position+Vector2(49,0),1)
-		e.hp=1
-		e.dmg=0
+	if phase>=1.20 and not approaching:
+		var e=m._spawn_enemy("skel",h.global_position+Vector2(87,0),1)
+		e.engage()
+		h.face(Vector2.RIGHT)
 		m._film_pack.append(e)
+		approaching=true
+	if phase>=1.72 and not engaged:
 		engaged=true
 		h.want_attack(Vector2.RIGHT)
 	h.set_move_input(move)

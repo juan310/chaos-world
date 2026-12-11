@@ -255,13 +255,16 @@ func drop_from(e) -> void:
 	if randf() >= chance:
 		return
 	var it := make(int(e.level), src)
-	give(it, e.global_position)
+	# Keep item names one line below damage as the three labels rise together.
+	var gap:=34.0 / maxf(0.5, combat.cam.zoom.x if combat.cam!=null else 1.0)
+	give(it,e.global_position,combat.foe_label_anchor(e)+Vector2(0,gap-10))
 
 
 func _hunt_item(it: Dictionary) -> bool:
 	return Sets.DATA.has(it.get("set_id")) or Sets.RELICS.has(it.get("relic_id"))
 
-func give(it: Dictionary, at: Vector2) -> void:
+func give(it: Dictionary, at: Vector2, label_at := Vector2.INF) -> void:
+	if label_at==Vector2.INF: label_at=at+Vector2(0,-74)
 	var col := colour(it)
 	combat.sfx("pickup", 1.0 + 0.12 * int(it["r"]))     # Claude, 2026-12-10: rarer rings higher
 	combat.ring(at + Vector2(0, -6), 34.0, col, 0.6, 4.0, 0.2)
@@ -288,10 +291,10 @@ func give(it: Dictionary, at: Vector2) -> void:
 			play._say("Too heavy to carry more - left %s behind for %d gold.   (Pack raises what you can carry: P)" % [sold["name"], int(sold["value"])])
 		else:
 			play.gold += int(it["value"])
-			combat.number(at + Vector2(0, -70), "%s (+%d gold)" % [it["name"], int(it["value"])], col, false)
+			combat.number(label_at, "%s (+%d gold)" % [it["name"], int(it["value"])], col, false)
 			return
 	bag.append(it)
-	combat.number(at + Vector2(0, -74), str(it["name"]), col, int(it["r"]) >= 2)
+	combat.number(label_at, str(it["name"]), col, int(it["r"]) >= 2)
 	if int(it["r"]) >= 2:
 		play._say("Found %s (%s): %s.   I to look in your bag." % [it["name"], RARITY[int(it["r"])], describe(it)])
 
