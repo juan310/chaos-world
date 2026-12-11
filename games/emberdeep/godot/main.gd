@@ -2682,6 +2682,7 @@ var _feel_foe = null
 ## speed, and every 6th frame a crop of the screen round the hero is kept; the crops are laid out in strips
 ## (feel_<row>_<n>.png, 6 across, 4 down) to look at the swing pose by pose. feel 1: three light blows; feel 2: a heavy.
 func _film_feel(f: Dictionary) -> bool:
+	_film_t += 1
 	var t := _film_t
 	hero.set_move_input(Vector2.ZERO)
 	if t == 1:
