@@ -31,7 +31,13 @@ Commits: cc84b8c (arm + body motion), d11084f (arm in front, free hand limit), d
 2. The arm is a stick-figure drawn over a painted body: width-4 lines, a plain skin-coloured ball for a fist (too big and
    pale). Should be a pixel-art glove/hand sprite and pixel-snapped limbs. Sleeve colours are guessed (side view is dark
    olive, front/back teal: unify the palette).
-3. Front (hero_down) and back (hero_up) views are NOT verified. Film rows 3 and 4 were added for them.
+3. Front and back views were filmed (rows 3 and 4) and looked at on 2026-12-11:
+   - Front (facing the viewer): both fists sit on the chest like a praying pose (big pale balls on the green cloak); the sword
+     arm raises on the wind-up, but at the strike the sword points straight down behind the health bar and the slash
+     crescent covers the body. Readable, but crude.
+   - Back (facing away): the arms are almost invisible. They are drawn behind the cloak (back view), so only one fist and
+     the sword tip poke out at the side; during the strike nothing of the arm shows. This view needs its own treatment
+     (arm in front of the cloak when the hand is at the side, hand drawn over the cloak edge).
 4. In the side view the free arm is behind the body, so only its fist shows.
 5. The white slash crescent is opaque and covers the whole hero at the moment of contact; the hit stop is long.
 6. After a heavy blow the blade can end pointing up over the head (it follows the slash's own arc; _sweep alternates).
