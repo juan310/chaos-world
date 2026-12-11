@@ -640,11 +640,6 @@ func _run_act(delta: float) -> void:
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, maxf(float(_ad["lunge"]), 200.0) / 0.16 * delta)
 	move_and_slide()
-	if live and act in ["a3", "h1", "h2", "da", "fin"]:           # Claude, 2026-12-11: the big blows leave afterimages
-		_ghost_t -= delta
-		if _ghost_t <= 0.0:
-			_ghost_t = 0.03
-			_ghost()
 	if act_t >= _s and not _fired:
 		_fired = true
 		_on_blow(center)
@@ -714,7 +709,8 @@ func _on_blow(center: Vector2) -> void:
 			combat.slash(center + _aim * 10.0, _aim, reach * 0.3, reach, 80.0, Color(0.75, 0.92, 1.0, 0.95), 0.2, _sweep)
 		"h1":
 			combat.slash(center, _aim, reach * 0.3, reach + 8.0, 175.0, Color(1.0, 0.7, 0.35, 0.95), 0.28, _sweep)
-			combat.bloom(center + _aim * 30.0, 60.0, Color(1.0, 0.6, 0.25), 0.25)
+			# Codex, 2026-12-11. Light the far half of the edge, clear of both wrists.
+			combat.bloom(center + _aim * 47.0, 28.0, Color(1.0, 0.6, 0.25, 0.45), 0.16)
 		"h2":
 			combat.slash(center, _aim, reach * 0.45, reach + 10.0, 350.0, Color(1.0, 0.65, 0.3, 0.95), 0.34, _sweep)
 			combat.ring(global_position, reach * 1.1, Color(1.0, 0.7, 0.35), 0.35, 7.0)
@@ -1152,20 +1148,8 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 func _ghost() -> void:
 	if _spr == null or get_parent() == null:
 		return
-	# Codex, 2026-12-11. Trail the edge instead of the old painted hands.
-	if _parts.visible and act != "" and _blade != null:
-		var edge := Sprite2D.new()
-		edge.texture = _blade._spr.texture
-		edge.centered = false
-		edge.offset = _blade._spr.position
-		edge.modulate = Color(1, 0.78, 0.42, 0.32)
-		edge.z_index = -1
-		get_parent().add_child(edge)
-		edge.global_transform = _blade.global_transform
-		var fade := edge.create_tween()
-		fade.tween_property(edge, "modulate:a", 0.0, 0.095)
-		fade.tween_callback(edge.queue_free)
-		return
+	# Codex, 2026-12-11. The translucent crescent already traces the
+	# swing. Dashes and rushing skills keep a handless body trail.
 	var g := Sprite2D.new()
 	g.texture = _spr.texture
 	g.centered = false
@@ -1174,7 +1158,7 @@ func _ghost() -> void:
 	g.scale = _spr.scale
 	g.rotation = _spr.rotation
 	g.global_position = _spr.global_position
-	g.modulate = Color(0.55, 0.85, 1.0, 0.55) if act == "" else Color(1.0, 0.85, 0.55, 0.6)
+	g.modulate = Color(0.55, 0.85, 1.0, 0.42)
 	g.z_index = -1
 	get_parent().add_child(g)
 	var tw := g.create_tween()
