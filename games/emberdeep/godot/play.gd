@@ -1670,8 +1670,9 @@ func dungeon_cleared(place: String, what: String) -> void:
 		var queen = main._dun.boss
 		var piece: Dictionary = loot.roll_silk(queen.level)
 		if not piece.is_empty():
+			var stored: int = loot.silk_cache.size()
 			loot.give(piece, queen.global_position+Vector2(0,-30))
-			silk = str(piece["name"]) + ("  ·  Bag > Cache" if loot.silk_cache.has(piece) else "  ·  In your bag")
+			silk = str(piece["name"]) + ("  ·  Bag > Cache" if loot.silk_cache.size()>stored else "  ·  In your bag")
 		else:
 			silk = "No Widowweave this time. Leave and return to hunt again."
 		if main._dun.widow_rematch:

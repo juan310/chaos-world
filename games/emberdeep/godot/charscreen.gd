@@ -667,7 +667,10 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 	for s in loot.SLOTS:
 		var it: Dictionary = loot.worn[s]
 		c.draw_string(f, Vector2(x + 14.0, ly), str(SLOT_NAME[s]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
-		c.draw_string(f, Vector2(x + 14.0, ly + 18.0), str(it["name"]) if not it.is_empty() else "nothing", HORIZONTAL_ALIGNMENT_LEFT, 226.0, 15,
+		var title := str(it.get("name","nothing"))
+		var fs := 15
+		while fs>11 and f.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x>226: fs-=1
+		c.draw_string(f, Vector2(x + 14.0, ly + 18.0), title, HORIZONTAL_ALIGNMENT_LEFT, 226.0, fs,
 			loot.colour(it) if not it.is_empty() else Color(0.5, 0.47, 0.45))
 		ly += 38.0
 	# the stats in the middle
@@ -707,6 +710,8 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 		["Critical chance", "%.1f%%" % (combat.crit_chance() * 100.0)],
 		["Critical blow", "x %.2f" % combat.crit_mult()],
 		["Health", "%d" % int(combat.hp_max)],
+		["Gear protection", "%.1f%%" % (100.0*combat.gear["harm"])],
+		["Widowweave", "%d / 5" % loot.silk_count()],
 		["Mending (out of a fight)", "%.1f / s" % (4.0 + 0.35 * combat.stats["vigor"])],
 		["Skill damage", "+%d%%" % int(2 * combat.stats["spirit"])],
 		["Skill cooldowns", "-%d%%" % int(mini(40, combat.stats["spirit"]))],
@@ -741,8 +746,8 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 		if (i==COLS-1 and not cached.is_empty()) or (i<COLS-1 and not loot.worn[loot.SLOTS[i]].is_empty()):
 			c.draw_string(f,Vector2(x+i*step,y+103),title,HORIZONTAL_ALIGNMENT_CENTER,CELL,12,GOLD)
 	# what you carry
-	var gy := y + 26.0 + CELL + 34.0
-	c.draw_string(f, Vector2(x, gy - 4.0), "Carrying", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+	var gy := y + 26.0 + CELL + 54.0
+	c.draw_string(f, Vector2(x, gy - 9.0), "Carrying", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 	var items := _items()
 	for i in COLS * ROWS:
 		var it: Dictionary = items[i] if i < items.size() else {}
@@ -769,8 +774,8 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 	var it: Dictionary = s[0]
 	if it.is_empty():
 		c.draw_string(f, Vector2(dx, y + 60.0), "Widowweave cache" if cell==COLS-1 else "An empty place.", HORIZONTAL_ALIGNMENT_CENTER, dw, 18, DIM)
-		c.draw_string(f, Vector2(dx, y + 90.0), "The Brine Widow in Saltgrave Sea Caves", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
-		c.draw_string(f, Vector2(dx, y + 110.0), "has a 40% chance to drop one set piece.", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
+		c.draw_string(f, Vector2(dx, y + 90.0), "The Brine Widow in Saltgrave Sea Caves" if cell in [1,2,3,4,5,7] else "Find equipment in chests and markets.", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
+		c.draw_string(f, Vector2(dx, y + 110.0), "has a 40% chance to drop one set piece." if cell in [1,2,3,4,5,7] else "", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
 		return
 	var col: Color = loot.colour(it)
 	_icon(c, it, Rect2(dx + 16.0, y + 14.0, 84.0, 84.0))

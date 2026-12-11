@@ -136,5 +136,18 @@ func run():
 	assert(dn.cleared and p.cleared.has(dn.place_name) and dn.chests.size()==before)
 	assert(l.bag.size()==1 and l.bag[0].set_id=="widow" and xp==c.xp)
 	print("PASS rematch, no duplicate clear, one reward, story progress preserved")
+	l.load_state(data)
+	var w=dn.boss
+	w.snares=[[h.position-Vector2(35,0),h.position+Vector2(35,0),0.0]]
+	w._hazards(0.02,h.position)
+	assert(w.snares.is_empty() and h.chill_t==0)
+	l.take_off(l.worn.helmet) # make room in the full bag first if needed
+	if l.silk_count()==5:
+		l.bag.clear()
+		l.take_off(l.worn.helmet)
+	w.snares=[[h.position-Vector2(35,0),h.position+Vector2(35,0),0.0]]
+	w._hazards(0.02,h.position)
+	assert(not w.snares.is_empty() and h.chill_t>0)
+	print("PASS five pieces cut silk on contact, four pieces still snared")
 	p.free()
 	quit()

@@ -3043,7 +3043,7 @@ func _check_doors(delta: float) -> void:
 		var gap: int = dlv - combat.level
 		var how := "deadly - come back stronger" if gap >= 6 else ("hard" if gap >= 3 else ("easy" if gap <= -5 else "fair"))
 		_hint.text = "Walk up to go down into %s   ·   %slevel %d (you %d: %s)%s" % [room,
-			"DREAD " if Dungeon.DREAD.has(room) else "", dlv, combat.level, how, "   (cleared)" if play.cleared.has(room) else ""]
+			"DREAD " if Dungeon.DREAD.has(room) else "", dlv, combat.level, how, ("   ·   Widow rematch" if room == Dungeon.Widow.CAVE else "   (cleared)") if play.cleared.has(room) else ""]
 	if not _film and _door_cool <= 0.0 and absf(rel2.x) < 24.0 and rel2.y < 40.0 and (_push_up or hero.velocity.y < -30.0):
 		if down:
 			_enter_dungeon(best)
@@ -3485,7 +3485,7 @@ func _enter_dungeon(d: Array) -> void:
 	_air_visible(false)
 	play._banner(pname.to_upper(), "%s   ·   level %d%s" % [dn.kind_label, dn.level, "   ·   cleared" if dn.cleared else ""])
 	if pname == Dungeon.Widow.CAVE:
-		_say("The Widow returns. " + "Hunt her for Widowweave (40% per kill)." if dn.widow_rematch else "The Brine Widow guards Widowweave armor (40% per kill).")
+		_say("The Widow returns. Hunt her for Widowweave (40% per kill)." if dn.widow_rematch else "The Brine Widow guards Widowweave armor (40% per kill).")
 	elif dn.dread:
 		_say("A dread place: its monsters are far beyond this land. Walk back down the steps to flee.")
 	else:
