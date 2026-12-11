@@ -79,6 +79,16 @@ var autopilot := false                # film: a script presses the buttons
 var _frames := {}
 var _walk := {}                       # Claude, 2026-12-09: view -> [contact, step, contact, step, standing]
 var _spr: Sprite2D
+# Codex, 2026-12-11. Unmounted combat uses articulated pixel layers.
+const Parts := preload("res://hero_parts.gd")
+var _parts := Parts.new()
+var _load_back := 0.0
+var _drive := 0.0
+var _travel := 0.0
+var _settle := 0.0
+var _hip := Vector2.ZERO
+var _entry_hand := Vector2.ZERO
+var _entry_angle := 0.0
 var _shadow: Polygon2D
 var _dash_t := 0.0
 var _dash_cd := 0.0
@@ -164,8 +174,14 @@ func _ready() -> void:
 		var at := AtlasTexture.new()
 		at.atlas = tex
 		at.region = Rect2(r[0], r[1], r[2], r[3])
-		_frames[k] = at
 		_walk[k] = Walk.frames(tex, Rect2i(r[0], r[1], r[2], r[3]), "side" if k == "hero_side" else "fb")
+		if k == "hero_side":
+			for i in _walk[k].size():
+				_walk[k][i] = Parts.teal(_walk[k][i].get_image())
+			at.atlas = _walk[k][4]
+			at.region.position = Vector2.ZERO
+		_frames[k] = at
+		_parts.prepare(k, _walk[k][4])
 	_shadow = Polygon2D.new()
 	var pts := PackedVector2Array()
 	for i in 20:
@@ -177,6 +193,7 @@ func _ready() -> void:
 	_spr = Sprite2D.new()
 	_spr.centered = false
 	visual.add_child(_spr)
+	visual.add_child(_parts)
 	_blade = Blade.new()
 	visual.add_child(_blade)
 	_arm2 = Arm.new()
@@ -501,7 +518,12 @@ func _begin(id: String, aim: Vector2) -> void:
 					_lunge_k = minf(_lunge_k, clampf((along - e.radius - 14.0) / 30.0, 0.0, 1.0))
 	facing = posmod(int(roundf(_aim.angle() / (PI / 4.0))), 8)
 	velocity *= 0.25
+	_entry_hand = _blade_hand
+	_entry_angle = _blade_ang
+	# Codex, 2026-12-11. A cut, a return cut, then a descending finish.
 	_sweep = -_sweep
+	if id in ["a1", "a2", "a3", "h1", "h2", "fin"]:
+		_sweep = (-1.0 if _aim.x < -0.4 else 1.0) * (-1.0 if id == "a2" else 1.0)
 	if _ad.has("leap"):                            # Claude, 2026-12-10: where the jump comes down (never inside a wall)
 		_leap_from = global_position
 		var far: float = _ad["leap"]
@@ -819,7 +841,13 @@ func _show() -> void:
 	var squash := 1.0
 	var off := Vector2.ZERO
 	var rot := 0.0
-	var side := signf(_aim.x) if absf(_aim.x) > 0.2 else 0.0
+	_load_back = 0.0
+	_drive = 0.0
+	_travel = 0.0
+	_settle = 0.0
+	var lift := 0.0
+	var drag := 0.0
+	var axis := _aim
 	if _dash_t > 0.0:                              # Claude, 2026-12-11: low and long, leaning into the run
 		var du := 1.0 - clampf(_dash_t / DASH_TIME, 0.0, 1.0)
 		squash = lerpf(0.86, 0.96, du)
@@ -828,43 +856,41 @@ func _show() -> void:
 	if act != "":
 		var bp: Array = BODY.get(act, BODY_DEFAULT)
 		var a: float = _ad["a"]
-		var lean := side if side != 0.0 else _sweep                  # the lean goes into the blow
-		var turn := deg_to_rad(float(bp[2])) * lean
-		var perp := Vector2(-_aim.y, _aim.x) * _sweep                # each swing steps across the other way
-		if act_t < _s:                                               # wind-up: drawn back, low, turned away
-			var u := act_t / maxf(_s, 0.001)
-			var e := 1.0 - (1.0 - u) * (1.0 - u)
-			off = -_aim * float(bp[0]) * e - perp * 2.0 * e
-			squash = lerpf(1.0, float(bp[3]), e)
-			rot = -turn * e * 0.8
-		elif act_t < _s + a:                                         # the blow: thrown forward and tall, a little past its mark
-			var u := clampf((act_t - _s) / maxf(a, 0.001), 0.0, 1.0)
-			var c1 := 1.3
-			var e := 1.0 + (c1 + 1.0) * pow(u - 1.0, 3.0) + c1 * pow(u - 1.0, 2.0)
-			off = _aim * lerpf(-float(bp[0]), float(bp[1]), e) + perp * lerpf(-2.0, 3.0, e)
-			squash = lerpf(float(bp[3]), float(bp[4]), e)
-			rot = lerpf(-turn * 0.8, turn, e)
-		else:                                                        # follow-through: the step eases out, the body settles on a spring
-			var u := clampf((act_t - _s - a) / maxf(float(_ad["r"]), 0.001), 0.0, 1.0)
-			var ez := 1.0 - u * u * u
-			var sp := exp(-4.5 * u) * cos(6.0 * u)
-			off = _aim * float(bp[1]) * ez + perp * 3.0 * ez
-			squash = 1.0 + (float(bp[4]) - 1.0) * sp
-			rot = turn * sp
-	elif heavy_held:                               # a charging blow: sinking, drawn back, trembling more as it fills
-		var g := clampf(heavy_t / HEAVY_T2, 0.0, 1.0)
-		var hv := _heavy_aim if _heavy_aim.length() > 0.1 else _facing_vec()
-		squash = lerpf(1.0, 0.87, g)
-		off = -hv * 7.0 * g + Vector2(randf_range(-1, 1), 0) * (1.2 if heavy_t >= HEAVY_T2 else 0.0)
-		rot = -(signf(hv.x) if absf(hv.x) > 0.2 else _sweep) * deg_to_rad(12.0) * g
+		# Codex, 2026-12-11. Anticipate before the damage tick so hit-stop
+		# catches an extended arm and a planted foot, never a wind-up.
+		var prep := clampf(act_t / maxf(_s, 0.001), 0.0, 1.0)
+		var live := clampf((act_t - _s) / maxf(a, 0.001), 0.0, 1.0)
+		var recovery := clampf((act_t - _s - a) / maxf(float(_ad["r"]), 0.001), 0.0, 1.0)
+		var weight := 0.0 if act == "guard" else 1.0
+		var advance := smoothstep(0.48, 1.0, prep)
+		_travel = smoothstep(0.06, 1.0, live)
+		_settle = smoothstep(0.12, 0.96, recovery)
+		_load_back = smoothstep(0.0, 0.50, prep) * (1.0 - advance)
+		if act in ["h1", "h2"]:
+			_load_back = 1.0 - advance
+		_drive = advance * (1.0 - _settle) * weight
+		lift = (sin(PI * prep) + 0.6 * sin(PI * _settle)) * weight
+		drag = _drive * (1.0 - _travel) - 0.6 * sin(PI * _settle)
+		var push := _drive * (1.0 + 0.12 * sin(PI * live))
+		var sideways := _aim.x if k == "hero_side" else _sweep * 0.45
+		var turn := deg_to_rad(minf(float(bp[2]), 18.0)) * sideways
+		rot = turn * (push - 0.7 * _load_back - 0.22 * sin(PI * recovery))
+		off = _aim * (float(bp[1]) * push - float(bp[0]) * _load_back) * Vector2(0.4, 0.25)
+		squash = 1.0 + (float(bp[3]) - 1.0) * _load_back + (float(bp[4]) - 1.0) * push * 0.35
+		if act == "guard":
+			squash = 0.94
+	elif heavy_held:
+		axis = _heavy_aim.normalized() if _heavy_aim.length() > 0.1 else _facing_vec()
+		_load_back = smoothstep(0.0, 0.22, heavy_t)
+		squash = 1.0 - 0.12 * _load_back
+		off = -axis * 4.0 * _load_back
+		rot = -(axis.x if k == "hero_side" else 0.42) * deg_to_rad(12.0) * _load_back
 	if _hurt_t > 0.0:                              # Claude, 2026-12-11: struck: thrown back, bent over, then up again
 		var hu := clampf(_hurt_t / 0.12, 0.0, 1.0)
 		var hd := _hurt_v.normalized() if _hurt_v.length() > 1.0 else Vector2.ZERO
 		off += hd * 5.0 * hu + Vector2(randf_range(-1.5, 1.5), 0)
 		squash = minf(squash, lerpf(1.0, 0.88, hu))
 		rot += signf(hd.x) * deg_to_rad(9.0) * hu
-	if freeze_t > 0.0:                             # the blow lands: the whole body shudders with it
-		off += Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))
 	off.y -= _hop                                  # Claude, 2026-12-10: a leap
 	if ride_lift > 0.0:
 		off.y -= ride_lift + ride_bob
@@ -887,6 +913,13 @@ func _show() -> void:
 		_spr.modulate = Color(1.0 + 0.45 * g2, 1.0 + 0.2 * g2, 1.0, 1.0)
 	else:
 		_spr.modulate = Color.WHITE
+	_parts.visible = ride_lift <= 0.0 and (act != "" or heavy_held or (not stepping and _dash_t <= 0.0 and _hurt_t <= 0.0))
+	_spr.visible = not _parts.visible
+	if _parts.visible:
+		_parts.modulate = _spr.modulate
+		_hip = (off + Vector2(0, -14 + (1.0 - squash) * 22)).round()
+		var lead := signf(axis.x) if k == "hero_side" else -_sweep
+		_parts.pose(k, _spr.flip_h, _hip, _body_rot, axis, _load_back, _drive, lift, drag, _hop, lead)
 	_pose_blade(k)
 
 
@@ -903,6 +936,13 @@ func _pose_blade(view: String) -> void:
 	var flare_col := Color.WHITE
 	var flare := 0.0
 	var aa := _aim.angle()
+	var keys: Array = Parts.KEYS[view]
+	var mx := -1.0 if _spr.flip_h else 1.0
+	var mirror := Vector2(mx, 1)
+	var ready_hand: Vector2 = keys[0] * mirror
+	var rest_angle := 0.62 if view == "hero_side" else (0.92 if view == "hero_up" else PI - 0.92)
+	if mx < 0.0:
+		rest_angle = PI - rest_angle
 	if act != "":
 		var a: float = _ad["a"]
 		var half := deg_to_rad(minf(float(_ad["arc"]), 360.0)) * 0.5
@@ -971,26 +1011,38 @@ func _pose_blade(view: String) -> void:
 				hand = c + Vector2(0, -10.0 - 8.0 * us)
 				flare_col = Color(1.0, 0.9, 0.5)
 				flare = 0.4 + us
-			_:                                       # a swing through the slash's own arc
-				var back := -_sweep * (half + 0.5)
-				var fore := _sweep * half
-				var rel := 0.0
+			_: # Codex, 2026-12-11. Hilt and edge follow distinct arcs.
+				var returning := act == "a2"
+				var back: Vector2 = keys[3 if returning else 1] * mirror
+				var cut: Vector2 = keys[2] * mirror
+				var follow: Vector2 = keys[1 if returning else 3] * mirror
+				var wide := minf(half + 0.28, 1.65)
+				var drawn := aa - _sweep * wide
+				var impact := aa - _sweep * 0.08
+				var finish := aa + _sweep * minf(half + 0.16, 1.08)
+				if view == "hero_down":
+					impact = aa + mx * 0.30
+				elif view == "hero_up":
+					impact = aa + mx * 0.36
+					finish = aa + mx * (0.95 if returning else -0.38)
+				if absf(_aim.x) > 0.2 and view != "hero_side":
+					cut = c + _aim * 16.0
 				if act_t < _s:
-					rel = lerpf(-_sweep * half, back, us)
-				elif act_t < _s + a:                    # the blow lands with the blade on its mark (hit-stop holds this
-					rel = lerpf(-_sweep * half * 0.15, fore, 1.0 - (1.0 - ua) * (1.0 - ua))   # pose), then it carries through
+					var draw_u := smoothstep(0.0, 0.48, us)
+					var release := smoothstep(0.48, 1.0, us)
+					hand = _entry_hand.lerp(back, draw_u).lerp(cut, release)
+					ang = lerp_angle(lerp_angle(_entry_angle, drawn, draw_u), impact, release)
 				else:
-					rel = fore + _sweep * 0.3 * (1.0 - (1.0 - ur) * (1.0 - ur))
-				ang = aa + rel
-				hand = c + Vector2.from_angle(ang) * (6.0 if act_t < _s else lerpf(11.0, 7.0, ur))
+					hand = cut.lerp(follow, _travel).lerp(ready_hand, _settle)
+					ang = lerp_angle(lerp_angle(impact, finish, _travel), rest_angle, _settle)
 				if act in ["h1", "h2", "a3", "fin"]:
 					flare_col = Color(1.0, 0.7, 0.35)
 					flare = (0.8 if act != "a3" else 0.45) * (1.0 - ur)
 	elif heavy_held:                                 # a charging blow: drawn back over the shoulder, glowing
 		var g := clampf(heavy_t / HEAVY_T2, 0.0, 1.0)
 		var av := _heavy_aim if _heavy_aim.length() > 0.1 else _facing_vec()
-		ang = av.angle() + _sweep * (PI * 0.6 + 0.35 * g) + (randf_range(-0.06, 0.06) if g >= 1.0 else 0.0)
-		hand = c + Vector2.from_angle(ang) * 8.0 + Vector2(0, -3.0 * g)
+		ang = av.angle() - (-1.0 if av.x < -0.4 else 1.0) * 1.65
+		hand = keys[1] * mirror
 		flare_col = Color(1.0, 0.75, 0.4) if g < 1.0 else Color(1.0, 0.5, 0.2)
 		flare = 0.25 + 0.9 * g if heavy_t >= 0.12 else 0.0
 		snap = false
@@ -999,17 +1051,8 @@ func _pose_blade(view: String) -> void:
 		hand = c - _dash_dir * 5.0
 	else:                                            # at rest, in the hand
 		snap = false
-		var flip := _spr.flip_h
-		if view == "hero_side":
-			var d := -1.0 if facing == 4 else 1.0
-			hand = Vector2(5.0 * d, -19.0)
-			ang = 0.62 if d > 0.0 else PI - 0.62
-		else:
-			var d := 1.0 if flip else -1.0             # the sword hand
-			if view == "hero_up":
-				d = -d
-			hand = Vector2(9.0 * d, -20.0)
-			ang = 0.92 if d > 0.0 else PI - 0.92
+		hand = ready_hand
+		ang = rest_angle
 		if moving:
 			ang += sin(phase * TAU) * 0.14
 			hand.y += 1.0 if (anim_frame == 0 or anim_frame == 2) else 0.0
@@ -1022,7 +1065,7 @@ func _pose_blade(view: String) -> void:
 		_blade_hand = _blade_hand.lerp(hand, k)
 	var tipy := sin(_blade_ang)
 	var behind := tipy < -0.3 or (act == "" and not heavy_held and _dash_t <= 0.0 and view == "hero_up")
-	var hb := _body_tf(_blade_hand)
+	var hb := _body_tf(_blade_hand).round()
 	_blade.pose(hb, _blade_ang, behind)
 	_blade.flare(flare_col, flare)
 	_blade.modulate = _spr.modulate
@@ -1032,6 +1075,8 @@ func _pose_blade(view: String) -> void:
 ## Claude, 2026-12-11: a point of the resting body, as the body is now (squashed, turned, stepped) - hero space.
 ## (Godot's own order: the picture is scaled, then turned about the feet, then moved.)
 func _body_tf(p: Vector2) -> Vector2:
+	if _parts.visible:
+		return _hip + (p + Vector2(0, 14)).rotated(_body_rot)
 	return ((p - _body_foot) * Vector2(1.0 / _body_sq, _body_sq)).rotated(_body_rot) + _body_foot + _show_off
 
 
@@ -1050,50 +1095,58 @@ func _pose_arms(view: String, hb: Vector2, behind: bool) -> void:
 		d = 1.0 if _spr.flip_h else -1.0
 		if view == "hero_up":
 			d = -d
-	var sleeve := Color(0.13, 0.32, 0.18) if side_view else Color(0.10, 0.38, 0.33)
-	var sleeve_hi := Color(0.22, 0.46, 0.28) if side_view else Color(0.20, 0.55, 0.47)
+	# Codex, 2026-12-11. Counterbalance outside the cloak. Lock the
+	# second glove to the pommel until the heavy blow recovers.
 	var sh_main := Vector2(d * 2.5, -30.0) if side_view else Vector2(d * 8.0, -31.0)
-	var sh_free := Vector2(-d * 1.5, -30.0) if side_view else Vector2(-d * 8.0, -31.0)
-	# the free hand: where it wants to be
-	var two: bool = _blade != null and (_blade.kind in ["glaive", "warpick", "staff"])
-	var hv := heavy_held or (act in ["h1", "h2", "fin"])
+	var sh_free := Vector2(-d * 3.0, -29.0) if side_view else Vector2(-d * 8.0, -31.0)
+	var two: bool = _blade.kind in ["glaive", "warpick", "staff"]
+	var hv := heavy_held or act in ["h1", "h2", "fin"]
 	var want := 1.0 if (two or hv) else 0.0
-	_grip2 += (want - _grip2) * (1.0 - exp(-14.0 * _dt))
+	_grip2 = move_toward(_grip2, want, _dt * 10.0)
+	if hv and act != "" and act_t >= _s:
+		_grip2 = 1.0
 	var dir := Vector2.from_angle(_blade_ang)
-	var rest := _body_tf(Vector2(-d * 2.0, -20.0) if side_view else Vector2(-d * 6.0, -21.0))
-	var on_weapon := hb + dir * (10.0 if two else -3.5)
-	var goal := rest.lerp(on_weapon, _grip2)
-	if not _hand2_on:
-		_hand2 = goal
-		_hand2_on = true
-	else:
-		var rate := 1.0 - exp(-(10.0 + 30.0 * _grip2) * _dt)      # a held grip does not lag; a free hand does
-		_hand2 += (goal - _hand2) * rate
+	var rest := Vector2(-d * 8.0, -20.0) if side_view else Vector2(-d * 12.0, -21.0)
+	var brace := Vector2(d * 7.0, -26.0) if side_view else Vector2(-d * 9.0, -25.0)
+	var extend := Vector2(-d * 16.0, -26.0) if side_view else Vector2(-d * 19.0, -28.0)
+	var free := _body_tf(rest.lerp(brace, _load_back).lerp(extend, _drive))
+	var on_weapon := hb + dir * (8.0 if two else -5.0)
 	var free_sh := _body_tf(sh_free)
-	_hand2 = free_sh + (_hand2 - free_sh).limit_length(12.0)     # an arm only reaches so far: the hand trails, it is never left behind
-	var mod: Color = _spr.modulate
+	if not _hand2_on or _hand2.distance_to(free) > 32:
+		_hand2 = free
+		_hand2_on = true
+	_hand2 = _hand2.lerp(free, 1.0 - exp(-32.0 * _dt))
+	_hand2 = free_sh + (_hand2 - free_sh).limit_length(14.0)
+	var support := _hand2.lerp(on_weapon, _grip2)
+	free_sh += (support - free_sh).limit_length(6.0) * _grip2
 	for ar in [_arm, _arm2]:
-		ar.sleeve = sleeve
-		ar.sleeve_hi = sleeve_hi
-		ar.modulate = mod
+		ar.modulate = _spr.modulate
+	_arm2.open = _grip2 < 0.5 and _drive > 0.3
 	_arm.reach(_body_tf(sh_main), hb, d)
-	_arm2.reach(free_sh, _hand2, -d)
-	# who is in front: the sword arm goes where the blade goes; the free arm is in front when we face the viewer
+	_arm2.reach(free_sh, support, -d)
+	# Keep palms above the grip even when the edge passes behind the hood.
 	var p: Node = _arm.get_parent()
-	if p == null:
-		return
-	if behind and view == "hero_up":
-		p.move_child(_arm, 1 if p.get_child_count() > 1 else 0)
-	else:
+	if p != null:
+		p.move_child(_arm2, p.get_child_count() - 1)
 		p.move_child(_arm, p.get_child_count() - 1)
-	if side_view or view == "hero_up":
-		p.move_child(_arm2, 0)
-	else:
-		p.move_child(_arm2, p.get_child_count() - 2)
 
 
 func _ghost() -> void:
 	if _spr == null or get_parent() == null:
+		return
+	# Codex, 2026-12-11. Trail the edge instead of the old painted hands.
+	if _parts.visible and act != "" and _blade != null:
+		var edge := Sprite2D.new()
+		edge.texture = _blade._spr.texture
+		edge.centered = false
+		edge.offset = _blade._spr.position
+		edge.modulate = Color(1, 0.78, 0.42, 0.32)
+		edge.z_index = -1
+		get_parent().add_child(edge)
+		edge.global_transform = _blade.global_transform
+		var fade := edge.create_tween()
+		fade.tween_property(edge, "modulate:a", 0.0, 0.095)
+		fade.tween_callback(edge.queue_free)
 		return
 	var g := Sprite2D.new()
 	g.texture = _spr.texture

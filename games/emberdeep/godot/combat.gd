@@ -307,7 +307,8 @@ func hit_arc(origin: Vector2, dir: Vector2, reach: float, arc_deg: float, opts: 
 			* (1.0 + 0.03 * stats["spirit"] + float(gear["ember"])))
 		sun = minf(100.0, sun + 1.5 * n)
 		var stop: int = opts.get("stop", 3)
-		hero.freeze_t = maxf(hero.freeze_t, stop / 60.0)
+		# Codex, 2026-12-11. Short attacker accent, keep victim stun and Ember independent.
+		hero.freeze_t = maxf(hero.freeze_t, minf(stop / 120.0, 0.083))
 		nudge(dir * (1.0 + 0.35 * float(stop)))
 		trauma = minf(1.0, trauma + float(opts.get("shake", 0.08 + stop * 0.02)))
 	return n + pn
@@ -553,7 +554,8 @@ func slash(center: Vector2, dir: Vector2, r_in: float, r_out: float, arc_deg: fl
 		var poly := Polygon2D.new()
 		var pts := PackedVector2Array()
 		var steps := 18
-		var ro := r_out if layer == 0 else r_out - (r_out - r_in) * 0.25
+		# Codex, 2026-12-11. A translucent ribbon with a thin cutting edge.
+		var ro := r_out if layer == 0 else r_out - 1.0
 		for i in steps + 1:
 			var a := -half + 2.0 * half * i / steps
 			pts.append(Vector2(cos(a), sin(a)) * ro)
@@ -561,10 +563,10 @@ func slash(center: Vector2, dir: Vector2, r_in: float, r_out: float, arc_deg: fl
 			var u := float(i) / steps
 			var a := -half + 2.0 * half * u
 			var thick := sin(u * PI)                             # thickest in the middle of the swing
-			var ri := lerpf(ro - 2.0, r_in, thick) if layer == 0 else lerpf(ro - 1.0, lerpf(r_in, ro, 0.55), thick)
+			var ri := ro - thick * (minf(15.0, (ro - r_in) * 0.46) if layer == 0 else 2.2) - 0.3
 			pts.append(Vector2(cos(a), sin(a)) * ri)
 		poly.polygon = pts
-		poly.color = col if layer == 0 else Color(1, 1, 1, 0.9)
+		poly.color = Color(col, col.a * 0.33) if layer == 0 else Color(1, 0.97, 0.85, col.a * 0.69)
 		poly.use_parent_material = true
 		root.add_child(poly)
 	_fx(root)

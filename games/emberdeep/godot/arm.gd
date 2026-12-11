@@ -14,11 +14,13 @@ const OUT := Color(0.06, 0.05, 0.09)
 
 var sleeve := Color(0.10, 0.38, 0.33)
 var sleeve_hi := Color(0.20, 0.55, 0.47)
-var bracer := Color(0.55, 0.32, 0.17)
-var glove := Color(0.93, 0.76, 0.62)
+# Codex, 2026-12-11. Pixel gloves and cuff share the tunic palette.
+const Parts := preload("res://hero_parts.gd")
+var open := false
+var mirror := false
 var l1 := 6.5                           # shoulder to elbow
 var l2 := 6.5                           # elbow to wrist
-var width := 4.0
+
 var shown := true
 var shoulder := Vector2.ZERO            # where it ends up this frame (hero space)
 var elbow := Vector2.ZERO
@@ -41,7 +43,8 @@ func reach(sh: Vector2, to: Vector2, out: float) -> void:
 		var st := d / reach_max
 		k1 = l1 * st
 		k2 = l2 * st
-		d = reach_max
+		# At full reach the bones are collinear. Using the old reach here
+		# would put a spurious bend in even the longest straight thrust.
 	d = maxf(d, 0.5)
 	var u := (to - s) / maxf(s.distance_to(to), 0.001)
 	var a := (k1 * k1 - k2 * k2 + d * d) / (2.0 * d)
@@ -55,10 +58,24 @@ func reach(sh: Vector2, to: Vector2, out: float) -> void:
 		_bend = -1.0
 	elif _bend < 0.0 and sc1 > sc2 + 1.5:
 		_bend = 1.0
-	shoulder = s
+	shoulder = sh
 	hand = to
-	elbow = e1 if _bend > 0.0 else e2
+	var choice := e1 if _bend > 0.0 else e2
+	# Project the elbow under the shoulder for foreshortened poses.
+	# Fade the bend near the flip plane instead of popping between poles.
+	elbow = (s + to) * 0.5 + (choice - (s + to) * 0.5) * smoothstep(0.0, 5.0, absf(sc1 - sc2))
+	mirror = out < 0.0
 	queue_redraw()
+
+
+# Codex, 2026-12-11. Stamp on integer pixels along the bones. The dark
+# silhouette is a single pass so the elbow never gets a black seam.
+func _band(a: Vector2, b: Vector2, radius: int, col: Color) -> void:
+	var delta := (b - a).abs()
+	var n := maxi(1, ceili(maxf(delta.x, delta.y)))
+	for i in n + 1:
+		var at := a.lerp(b, float(i) / n).round()
+		draw_rect(Rect2(at - Vector2.ONE * radius, Vector2.ONE * (2 * radius + 1)), col)
 
 
 func _draw() -> void:
@@ -67,14 +84,14 @@ func _draw() -> void:
 	var s := shoulder.round()
 	var e := elbow.round()
 	var h := hand.round()
-	var w := width
-	draw_line(s, e, OUT, w + 2.0)                              # the outline first (as the painted body has one)
-	draw_line(e, h, OUT, w + 1.0)
-	draw_circle(e, w * 0.5 + 1.0, OUT)
-	draw_circle(h, 4.0, OUT)
-	draw_line(s, e, sleeve, w)                                 # the sleeve
-	draw_line(s + Vector2(0, -1), e + Vector2(0, -1), sleeve_hi, 1.0)
-	draw_circle(e, w * 0.5, sleeve)
-	draw_line(e, h, bracer, w - 1.0)                           # the bracer
-	draw_circle(h, 3.0, glove)                                 # the fist
-	draw_circle(h + Vector2(-1, -1), 1.2, glove.lightened(0.3))
+	var cuff := e.lerp(h, 0.62).round()
+	_band(s, e, 3, OUT)
+	_band(e, h, 2, OUT)
+	_band(s, e, 2, sleeve)
+	_band(s + Vector2(-1,-2), e + Vector2(0,-2), 0, sleeve_hi)
+	_band(s + Vector2(0,2), e + Vector2(0,2), 0, Color("0d3936"))
+	_band(e, h, 1, Color("703522"))
+	_band(e + Vector2.UP, h + Vector2.UP, 0, Color("bc7237"))
+	draw_texture(Parts.pixel(Parts.CUFF), cuff - Vector2(2,2))
+	draw_set_transform(h, 0, Vector2(-1 if mirror else 1, 1))
+	draw_texture(Parts.pixel(Parts.OPEN if open else Parts.MITT), Vector2(-3 if mirror else -2, -2))
