@@ -4016,24 +4016,46 @@ func _film_deep(dn, what: String) -> bool:
 						print("film leapt: landed past the pit, falls=%d hp=%d" % [dn.chasm_falls, int(combat.hp)])
 					return _film_t >= 432
 				return _film_t > 330 and _film_phase < 3
-			if _film_t == 8:                                # throw: two rats between you and the pit, then the charged heavy blow
-				put.call(mid + Vector2(-half.x - 2.3 * T, 0))
+			# throw: the side of a pit with the longest run-up, two rats at its rim_at, then the charged heavy blow
+			var out := Vector2(-1, 0)
+			var run := -1
+			for pr in dn.chasms:
+				for od in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+					var c0: Vector2i = pr.position + pr.size / 2
+					if od.x != 0:
+						c0.x = pr.position.x - 1 if od.x < 0 else pr.end.x
+					else:
+						c0.y = pr.position.y - 1 if od.y < 0 else pr.end.y
+					var n := 0
+					while n < 5 and dn.is_floor(c0.x + od.x * n, c0.y + od.y * n) and not dn._chasm_cells.has(c0 + od * n):
+						n += 1
+					if n > run:
+						run = n
+						out = Vector2(od)
+						cr = pr
+			mid = (Vector2(cr.position) + Vector2(cr.size) * 0.5) * T
+			half = Vector2(cr.size) * T * 0.5
+			var rim_at: Vector2 = mid + out * (absf(out.x) * half.x + absf(out.y) * half.y)
+			var side := Vector2(-out.y, out.x)
+			if _film_t == 8:
+				put.call(rim_at + out * minf(2.9, float(run) - 0.4) * T)
+				print("film throw: the pit %s, from %s, %d tiles of run-up" % [cr, out, run])
 			if _film_t == 10:                               # the place's own foes are cleared off the stage
 				for e in combat.enemies.duplicate():
 					if is_instance_valid(e) and not e.dead and e.global_position.distance_to(hero.global_position) < 520.0:
 						combat.dot(e, 999999.0, Color.WHITE)
 			if _film_t == 40:
 				for k in 2:
-					var fe2 = _spawn_enemy("rat", dn.global_position + mid + Vector2(-half.x - 0.75 * T, -14 + 28 * k), dn.level)
+					var fe2 = _spawn_enemy("rat", dn.global_position + rim_at + out * 10.0 + side * (-14.0 + 28.0 * k), dn.level)
 					if fe2 != null:
 						fe2.hp_max *= 30.0                        # so the blow throws it rather than killing it where it stands
 						fe2.hp = fe2.hp_max
 						fe2.afflict("stun", 8.0)
 			if _film_t == 50:
-				hero.face(Vector2.RIGHT)
-				hero.heavy_down(Vector2.RIGHT)
+				hero.face(-out)
+				hero.heavy_down(-out)
 			if _film_t > 50 and hero.heavy_held and hero.heavy_t >= 1.2:
-				hero.heavy_up(Vector2.RIGHT)
+				hero.heavy_up(-out)
 			if _film_t > 50 and _film_t % 30 == 0 and _film_phase == 1:
 				print("film throw: t=%d held=%s heavy_t=%.2f act=%s hp=%d" % [_film_t, hero.heavy_held, hero.heavy_t, hero.act, int(combat.hp)])
 			if dn.chasm_kills > 0 and _film_phase == 1:
