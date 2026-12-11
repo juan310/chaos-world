@@ -110,6 +110,11 @@ func run():
 			l.load_state(JSON.parse_string(JSON.stringify(l.save_state())))
 			assert(l.silk_cache.back().relic_id==id)
 			l.worn.weapon=l.silk_cache.pop_back()
+			var base_title: String=l.worn.weapon.name
+			l.worn.weapon.name+=" +3"
+			l.worn.weapon.plus=3
+			assert(H.Blade.kind_of(base_title)==H.Blade.kind_of(l.worn.weapon.name))
+			assert(H.Blade.artwork(H.Blade.kind_of(base_title),l.worn.weapon.name)==id)
 			l.apply()
 			assert(c.gear.element==id and c.gear.weapon_element==id)
 			seed(26)

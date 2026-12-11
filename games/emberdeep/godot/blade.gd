@@ -121,6 +121,7 @@ func _ready() -> void:
 
 ## which weapon it is: from a piece of loot's name ("Keen Axe of Ash" -> axe), or a plain sword
 static func kind_of(item_name: String) -> String:
+	item_name=FX.base_name(item_name)
 	if item_name=="Skybreaker": return "glaive"
 	if item_name=="Knellstar": return "mace"
 	var n := item_name.to_lower()
@@ -134,6 +135,7 @@ static func kind_of(item_name: String) -> String:
 
 ## the picture of a weapon (the bag draws it)
 static func artwork(k: String, title: String) -> String:
+	title=FX.base_name(title)
 	if title in ["Dawnspire","Skybreaker","Knellstar"] and k==kind_of(title): return FX.WEAPONS[title]
 	if k=="sword" and title=="Ashbringer": return "ashbringer"
 	if k=="axe" and title=="Gloamcleaver": return "gloamcleaver"
@@ -149,7 +151,7 @@ static func icon(k: String, r: int, title := "") -> Texture2D:
 
 
 func set_look(k: String, r: int, title := "") -> void:
-	element=FX.WEAPONS.get(title,"")
+	element=FX.element_of(title)
 	kind = k if k in LOOKS else "sword"
 	rarity = clampi(r, 0, 4)
 	if _spr == null:

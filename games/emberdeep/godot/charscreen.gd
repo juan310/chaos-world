@@ -770,8 +770,15 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 		["Gold", "%d" % play.gold],
 		["Foes slain", "%d" % combat.kills],
 	]
+	var element: String=combat.gear.get("element","")
+	if element!="":
+		var labels: Dictionary=preload("res://knight_fx.gd").LABEL
+		var both: bool=loot.Sets.RELICS.has(combat.gear.full_set) and combat.gear.weapon_element!=""
+		var mix: String=labels[element]
+		if both and element!=combat.gear.full_set: mix+=" / "+labels[combat.gear.full_set]
+		lines.insert(1,["Elements",mix+(" +20%" if both else " +10%")])
 	if pairs.size()==2:
-		lines[5]=["Set bonuses", " + ".join(pairs)]
+		lines[5 if element=="" else 6]=["Set bonuses", " + ".join(pairs)]
 	var sy := y + 58.0
 	for l in lines:
 		c.draw_string(f, Vector2(sx, sy), str(l[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, DIM)
@@ -812,7 +819,7 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 	c.draw_string(f, Vector2(x, by), "Weight  %d / %d" % [int(ceilf(have)), int(cap)], HORIZONTAL_ALIGNMENT_LEFT, -1, 17,
 		Color(1.0, 0.45, 0.35) if u > 0.9 else INK)
 	_bar(c, Rect2(x + 170.0, by - 13.0, COLS * step - 176.0, 12.0), u, Color(0.95, 0.35, 0.25) if u > 0.9 else Color(0.9, 0.72, 0.35))
-	c.draw_string(f, Vector2(x, by + 22.0), "Full bag? Boss sets go to Cache. Other finds may be sold.",
+	c.draw_string(f, Vector2(x, by + 22.0), "Full bag? Boss gear goes to Cache. Other finds may be sold.",
 		HORIZONTAL_ALIGNMENT_LEFT, COLS * step, 13, DIM)
 	c.draw_string(f, Vector2(x, by + 39.0), "Put points in Pack (Hero page) to carry more.",
 		HORIZONTAL_ALIGNMENT_LEFT, COLS * step, 13, DIM)
@@ -842,8 +849,8 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 		ly += 28.0
 	ly += 8.0
 	var fx=preload("res://knight_fx.gd")
-	if it.slot=="weapon" and fx.WEAPONS.has(it.name):
-		var school: String=fx.WEAPONS[it.name]
+	var school: String=fx.element_of(it.name)
+	if it.slot=="weapon" and school!="":
 		c.draw_string(f,Vector2(dx+20,ly+18),fx.LABEL[school]+"   +10% on direct hits",HORIZONTAL_ALIGNMENT_LEFT,dw-40,18,fx.TONE[school])
 		c.draw_string(f,Vector2(dx+20,ly+46),"Extra 15% "+fx.TRAIT[school],HORIZONTAL_ALIGNMENT_LEFT,dw-40,16,INK)
 		ly+=84

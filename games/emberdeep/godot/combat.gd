@@ -441,7 +441,8 @@ func _killed(e) -> void:
 	hero.freeze_t = maxf(hero.freeze_t, 0.12 if (e.elite or e.boss) else 0.05)
 	trauma = minf(1.0, trauma + (0.5 if e.boss else 0.25 if e.elite else 0.1))
 	var gain: int = (6 + 3 * e.level) * (15 if e.boss else 3 if e.elite else 1)
-	number(e.global_position + Vector2(0, -e.body_h - 18), "+%d xp" % gain, Color(0.75, 0.9, 1.0), false)
+	var spacing := 32.0 / maxf(0.5, cam.zoom.x if cam != null else 1.0)
+	number(foe_label_anchor(e) - Vector2(0,10+spacing), "+%d xp" % gain, Color(0.75, 0.9, 1.0), false)
 	give_xp(gain)
 	if calling != null:
 		calling.on_kill(e)

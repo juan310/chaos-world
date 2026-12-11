@@ -330,7 +330,7 @@ func apply() -> void:
 		var bonus: Dictionary = Sets.DATA[id].bonus
 		for key in bonus: combat.gear[key]+=bonus[key]
 		if count==5: combat.gear.full_set=id
-	var attuned: String=preload("res://knight_fx.gd").WEAPONS.get(worn.weapon.get("name",""),"")
+	var attuned: String=preload("res://knight_fx.gd").element_of(worn.weapon.get("name",""))
 	combat.gear["weapon_element"]=attuned
 	if attuned=="" and Sets.RELICS.has(combat.gear.full_set): attuned=combat.gear.full_set
 	combat.gear["element"]=attuned

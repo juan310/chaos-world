@@ -84,6 +84,8 @@ func knights(m,directory: String) -> bool:
 		for a in [m.pip,m.ione]:
 			if is_instance_valid(a): a.set_away(true)
 		m.combat.level=33
+	m._banner.hide()
+	m._banner_sub.hide()
 	if shot>=300:
 		print("Knight finish count ",m.combat.kills)
 		return true

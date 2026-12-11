@@ -1894,7 +1894,7 @@ func _film_setup() -> void:
 		]
 	if a.size() > 2 and a[2] == "knightgear":
 		_film_list = [["Wick's End",3.0,0.47,Vector2.ZERO,"Knight victories",{"outfit":"knights","wait":7600}]]
-		for page in ["wear","hero","orders"]:
+		for page in ["wear","hero","orders","relic"]:
 			_film_list.append(["Wick's End",1.4,0.45,Vector2.ZERO,"Knights "+page,{"loot":"silk","set":"dawn","page":page,"wait":65}])
 	if a.size() > 2 and a[2] == "bossgear":
 		_film_list = [["Wick's End",3.4,0.47,Vector2.ZERO,"Six boss sets",{"outfit":"sets","wait":7200}]]
@@ -2350,6 +2350,7 @@ func _film_step(_delta: float) -> void:
 				kit.bag.append(kit.make(26,"foe",slot,2))
 			play.sheet.show("hero" if s[5]["page"]=="hero" else "bag")
 			play.sheet.cell = play.sheet.COLS if s[5]["page"]=="collect" else 2
+			if s[5]["page"]=="relic": play.sheet.cell=0
 			if s[5]["page"] in ["guide","hunts","orders"]:
 				play.sheet.show("help")
 				play.sheet.page={"guide":2,"hunts":3,"orders":4}[s[5]["page"]]
