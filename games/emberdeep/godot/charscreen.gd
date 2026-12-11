@@ -91,6 +91,18 @@ const HELP := [
 		["Sorrowmere Crypts", "Duskthorn   /   Legendary   /   The Shroud Queen"],
 		["Two / five", "+20% critical damage   /   Direct kills heal 4% max HP"],
 	]],
+	["Knight orders", [
+		["Boss rematches", "40% armor, 20% weapon, 40% neither. Return to retry."],
+		["Sunken Chapel", "Sunward armor and Dawnspire, the sun sword"],
+		["The Storm Eye", "Stormguard armor and Skybreaker, the storm glaive"],
+		["Gravewatch", "Hollowguard armor and Knellstar, the void mace"],
+		["Direct hits", "Knight set (5) and weapon each add 10% damage."],
+		["Mixed elements", "Your weapon chooses the effect and bonus below."],
+		["Light", "15% extra against undead"],
+		["Lightning", "15% extra on critical hits"],
+		["Void", "15% extra below 35% enemy health. Also on Gloamcleaver."],
+		["Fire", "Ashbringer deals 15% extra on heavy strikes."]
+	]],
 	["Towns and people", [
 		["The inn", "a room for the night, food that helps for a while, bounties, rumours"],
 		["Companions", "people who will join you wait in inns, chapels and halls. Talk to them (E)."],
@@ -814,7 +826,7 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 	var it: Dictionary = s[0]
 	if it.is_empty():
 		c.draw_string(f, Vector2(dx, y + 60.0), "Boss set cache" if cell==COLS-1 else "An empty place.", HORIZONTAL_ALIGNMENT_CENTER, dw, 18, DIM)
-		c.draw_string(f, Vector2(dx, y + 90.0), "See F1 > Boss hunts for all six armor sets." if cell in [1,2,3,4,5,7] else "Find equipment in chests and markets.", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
+		c.draw_string(f, Vector2(dx, y + 90.0), "F1   ·   Boss hunts and Knight orders" if cell in [1,2,3,4,5,7] else "Find equipment in chests and markets.", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
 		c.draw_string(f, Vector2(dx, y + 110.0), "Each victory gives a 40% chance of a piece." if cell in [1,2,3,4,5,7] else "", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
 		return
 	var col: Color = loot.colour(it)
@@ -829,6 +841,12 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 		c.draw_string(f, Vector2(dx + 20.0, ly), bit, HORIZONTAL_ALIGNMENT_LEFT, dw - 40.0, 19, INK)
 		ly += 28.0
 	ly += 8.0
+	var fx=preload("res://knight_fx.gd")
+	if it.slot=="weapon" and fx.WEAPONS.has(it.name):
+		var school: String=fx.WEAPONS[it.name]
+		c.draw_string(f,Vector2(dx+20,ly+18),fx.LABEL[school]+"   +10% on direct hits",HORIZONTAL_ALIGNMENT_LEFT,dw-40,18,fx.TONE[school])
+		c.draw_string(f,Vector2(dx+20,ly+46),"Extra 15% "+fx.TRAIT[school],HORIZONTAL_ALIGNMENT_LEFT,dw-40,16,INK)
+		ly+=84
 	if loot.Sets.DATA.has(it.get("set_id")):
 		var data: Dictionary = loot.Sets.DATA[it.set_id]
 		var count: int = loot.set_count(it.set_id)
@@ -862,7 +880,7 @@ func _draw_help(c: Control, f: Font, b: Rect2) -> void:
 	var pg: Array = HELP[page]
 	# the pages down the left
 	for i in HELP.size():
-		_button(c, f, Rect2(x, y + i * 54.0, 230.0, 46.0), str(HELP[i][0]), true, "page", i - page, 16, i == page)
+		_button(c, f, Rect2(x, y + i * minf(54.0, b.size.y / HELP.size()), 230.0, minf(46.0, b.size.y / HELP.size()-5)), str(HELP[i][0]), true, "page", i - page, 16, i == page)
 	var tx := x + 260.0
 	var tw := b.end.x - tx
 	c.draw_string(f, Vector2(tx, y + 28.0), str(pg[0]), HORIZONTAL_ALIGNMENT_LEFT, tw, 26, GOLD)

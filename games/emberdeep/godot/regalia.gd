@@ -2,7 +2,7 @@ extends RefCounted
 ## Original, editable fittings for the hero. Each crest is one half, mirrored
 ## across the shell. Profile plumes, breastplates and buckles use their own grids.
 ## Palette follows Outfit.KEYS. Each row is one pixel high.
-const IDS := {"barrow":30, "bell":31, "forge":32, "rime":33, "rose":34}
+const IDS := {"dawn":35,"tempest":36,"eclipse":37,"barrow":30, "bell":31, "forge":32, "rime":33, "rose":34}
 const INK := {
 	30:["150f20","281431","4a263a","8d3941","dea13f","ffda74","fff5c6","42cbb7","baffdf","b38050"],
 	31:["0c1426","0e223a","153f58","146379","30afae","89eee3","e6fff2","e5a552","ffec97","ad7845"],

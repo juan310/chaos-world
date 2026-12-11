@@ -322,6 +322,8 @@ func nudge(v: Vector2) -> void:
 	kick = (kick + v).limit_length(9.0)
 
 
+const KnightFX = preload("res://knight_fx.gd")
+
 func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 	var dmg := hero_damage() * float(opts.get("mult", 1.0))
 	var suit: String = "" if opts.get("ally",false) or opts.get("quiet",false) else gear.get("full_set","")
@@ -355,6 +357,9 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 		dmg *= 1.5
 	if opts.get("fire", false) and e.kind == "shade":
 		dmg *= 2.0
+	var element: String="" if opts.get("ally",false) or opts.get("quiet",false) else gear.get("element","")
+	if element!="":
+		dmg*=1.0+KnightFX.bonus(element,suit,gear.get("weapon_element","")!="",crit,opts.get("id",""),e)
 	dmg = roundf(dmg * randf_range(0.92, 1.08))
 	var stop: int = opts.get("stop", 3) + (3 if crit else 0)
 	if e.has_method("break_poise") and not opts.get("ally", false):
@@ -382,13 +387,21 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 		joint.on_hit(e, opts, dir)
 	var col := Color(1.0, 0.62, 0.2) if opts.get("fire", false) else Color(1.0, 0.95, 0.8)
 	var p: Vector2 = e.global_position + Vector2(0, -e.body_h * 0.5)
+	if element!="" and dmg>0:
+		col=KnightFX.TONE[element]
+		var sigil:=KnightFX.new()
+		sigil.school=element
+		sigil.fatal=killed
+		sigil.position=p
+		_fx(sigil)
+		bloom(p,54.0 if killed else 20.0,col,0.37 if killed else 0.12)
 	sfx("crit" if crit else "hit", 1.0, -7.0 if opts.get("ally", false) else 0.0)
 	sparks(p, dir, col, 14 if crit else 6, 1.5 if crit else 1.0)
 	if crit:
 		ring(p, 30.0, Color(1.0, 0.82, 0.3), 0.22, 3.0, 0.3)
 		trauma = minf(1.0, trauma + 0.12)
 	number(foe_label_anchor(e) + Vector2(0, -10), ("CRIT " if crit else "") + str(int(dmg)) + ("!" if crit else ""),
-		Color(1.0, 0.85, 0.3) if crit else (Color(1.0, 0.75, 0.45) if broken else Color(1, 1, 1)), crit)
+		col.lightened(0.28) if element!="" else Color(1.0, 0.85, 0.3) if crit else (Color(1.0, 0.75, 0.45) if broken else Color(1, 1, 1)), crit)
 	if killed:
 		_killed(e)
 

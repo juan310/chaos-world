@@ -1892,6 +1892,10 @@ func _film_setup() -> void:
 			["Ashford Mill", 1.6, 0.45, Vector2.ZERO, "critical hits (Agility 60 for the film)", {"pack": ["skel", "skel", "rat"], "crit": true, "wait": 260}],
 			["Coldbrook", 1.6, 0.50, Vector2.ZERO, "a charged heavy blow breaks a Hollow Knight's guard", {"pack": ["knight"], "heavy": true, "guard": true, "wait": 300}],
 		]
+	if a.size() > 2 and a[2] == "knightgear":
+		_film_list = [["Wick's End",3.0,0.47,Vector2.ZERO,"Knight victories",{"outfit":"knights","wait":7600}]]
+		for page in ["wear","hero","orders"]:
+			_film_list.append(["Wick's End",1.4,0.45,Vector2.ZERO,"Knights "+page,{"loot":"silk","set":"dawn","page":page,"wait":65}])
 	if a.size() > 2 and a[2] == "bossgear":
 		_film_list = [["Wick's End",3.4,0.47,Vector2.ZERO,"Six boss sets",{"outfit":"sets","wait":7200}]]
 		for page in ["wear","hero","hunts"]:
@@ -2336,6 +2340,7 @@ func _film_step(_delta: float) -> void:
 			kit.bag.clear()
 			for slot in ["weapon","charm"]:
 				kit.worn[slot] = kit.make(33,"boss",slot,3)
+			if s[5].get("set","")=="dawn": kit.worn.weapon=kit.Sets.weapon("dawn",33)
 			for slot in kit.SILK:
 				kit.worn[slot]={}
 				var piece: Dictionary = kit.Sets.piece(s[5].get("set","widow"),slot,33)
@@ -2345,9 +2350,9 @@ func _film_step(_delta: float) -> void:
 				kit.bag.append(kit.make(26,"foe",slot,2))
 			play.sheet.show("hero" if s[5]["page"]=="hero" else "bag")
 			play.sheet.cell = play.sheet.COLS if s[5]["page"]=="collect" else 2
-			if s[5]["page"] in ["guide","hunts"]:
+			if s[5]["page"] in ["guide","hunts","orders"]:
 				play.sheet.show("help")
-				play.sheet.page=2 if s[5]["page"]=="guide" else 3
+				play.sheet.page={"guide":2,"hunts":3,"orders":4}[s[5]["page"]]
 		elif s[5]["loot"] in ["bag", "item"]:
 			play.loot.bag.clear()
 			for r in [4, 3, 2, 2, 1, 1, 0, 3]:
@@ -2535,6 +2540,7 @@ func _film_lord(f: Dictionary) -> bool:
 func _film_fight(f: Dictionary) -> bool:
 	if f.has("outfit"):
 		if not f.has("trial"): f.trial = preload("res://outfit_film.gd").new()
+		if str(f.outfit)=="knights": return f.trial.knights(self,_shots_dir)
 		if str(f.outfit)=="sets": return f.trial.show_sets(self,_shots_dir)
 		return f.trial.frame(self,_shots_dir)
 	if f.has("story"):                              # Claude, 2026-12-07: the scene holds still; nothing to wait for
@@ -3499,7 +3505,7 @@ func _enter_dungeon(d: Array) -> void:
 	play._banner(pname.to_upper(), "%s   ·   level %d%s" % [dn.kind_label, dn.level, "   ·   cleared" if dn.cleared else ""])
 	if Dungeon.Sets.PLACE.has(pname):
 		var set_name: String = Dungeon.Sets.DATA[Dungeon.Sets.PLACE[pname]].title
-		_say(("Boss rematch" if dn.set_rematch else ("Dread hunt" if dn.dread else "Boss hunt")) + "   ·   40% chance of " + set_name + " armor.")
+		_say(("Boss rematch" if dn.set_rematch else ("Dread hunt" if dn.dread else "Boss hunt")) + "   ·   40% chance of " + set_name + (" armor, 20% weapon." if Dungeon.Sets.RELICS.has(Dungeon.Sets.PLACE[pname]) else " armor."))
 	elif dn.dread:
 		_say("A dread place: its monsters are far beyond this land. Walk back down the steps to flee.")
 	else:

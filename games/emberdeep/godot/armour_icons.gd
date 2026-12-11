@@ -53,7 +53,7 @@ static func fitted(it: Dictionary) -> Texture2D:
 	match slot:
 		"helmet":
 			layers=[["visor",2,5]]
-			if Outfit.Regalia.DRAW.has(style):
+			if Outfit.Regalia.DRAW.has(style) or Outfit.Knights.DRAW.has(style):
 				layers.append_array([["crest",4,0],["crest",16,0,true]])
 		"armour": layers=[["skirt",6,20],["front",6,6],["arm",0,5],["arm",22,5,true]]
 		"waist": layers=[["belt",4,10]]

@@ -97,10 +97,39 @@ func run():
 				assert(is_equal_approx(c.hp,hp*0.5))
 				c._strike(dummy,Vector2.RIGHT,{})
 				assert(is_equal_approx(c.hp,hp*0.54))
+		if l.Sets.RELICS.has(id):
+			assert(c.gear.element==id and c.gear.weapon_element=="")
+			var weapons:=0
+			var plates:=0
+			for i in 5000:
+				var drop=l.roll_hunt(id,33)
+				if drop.get("relic_id")==id: weapons+=1
+				if drop.get("set_id")==id: plates+=1
+			assert(weapons>850 and weapons<1150 and plates>1850 and plates<2150)
+			l.give(l.Sets.weapon(id,33),h.position)
+			l.load_state(JSON.parse_string(JSON.stringify(l.save_state())))
+			assert(l.silk_cache.back().relic_id==id)
+			l.worn.weapon=l.silk_cache.pop_back()
+			l.apply()
+			assert(c.gear.element==id and c.gear.weapon_element==id)
+			seed(26)
+			c._strike(dummy,Vector2.RIGHT,{"crit":-1.0})
+			var paired=dummy.damage
+			for flag in ["ally","quiet"]:
+				seed(26)
+				c._strike(dummy,Vector2.RIGHT,{"crit":-1.0,flag:true})
+				assert(absf(paired-dummy.damage*1.2)<1.2)
+			print("PASS ",id," per 5000 hunts, relics ",weapons," armor ",plates)
 		l.bag.clear()
 		l.take_off(l.worn.helmet)
 		assert(c.gear.full_set=="" and not h._parts.kit.has("helmet"))
 		print("PASS ",id," equipment, JSON, powers, cache. Drops per 5000 = ",n)
+	dummy.kind="skel"
+	dummy.hp=34
+	for school in ["dawn","tempest","eclipse","fire"]:
+		assert(is_equal_approx(C.KnightFX.bonus(school,"",true,true,"h1",dummy),0.25))
+		assert(is_equal_approx(C.KnightFX.bonus(school,"dawn",true,true,"h1",dummy),0.35))
+	print("PASS four conditional powers and mixed elements")
 	dummy.free()
 	l.load_state({})
 	for slot in ["legs","arms"]: l.worn[slot]=l.Sets.piece("barrow",slot,10)
@@ -111,7 +140,7 @@ func run():
 	for place in l.Sets.PLACE:
 		for again in [false,true]:
 			check_room(m,place,again)
-	print("PASS first clear and rematch for all six bosses")
+	print("PASS first clear and rematch for all nine bosses")
 	p.free()
 	quit()
 
@@ -122,6 +151,9 @@ class Target:
 	var boss:=false
 	var elite:=false
 	var damage:=0.0
+	var kind:="rat"
+	var hp:=100.0
+	var hp_max:=100.0
 	var guard:=0.0
 	var fire:=0.0
 	var cold:=0

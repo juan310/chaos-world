@@ -208,6 +208,7 @@ func set_weapon(it: Dictionary) -> void:
 	if combat != null and combat.calling != null:      # Claude, 2026-12-10: a calling's own weapon (staff, bow, dagger, mace)
 		kind = combat.calling.weapon_look(kind)
 	_blade.set_look(kind, int(it.get("r",0)), str(it.get("name","")))
+	if combat!=null and _blade.element=="": _blade.element=combat.gear.get("element","")
 
 
 # One pose for the equipment screen, drawn only when the outfit changes.

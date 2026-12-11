@@ -3,6 +3,23 @@ extends RefCounted
 ## X is ink, h/s/m are metal values, g and b brass, v is the rarity stone.
 const METAL := {"x":"191521","h":"fffbea","s":"becfdf","m":"7284a4","p":"3a425f","g":"ffcd65","b":"aa5a32","w":"87472f","t":"57283a","f":"fff99e","o":"ff752b","r":"c62c29","a":"56fff5","u":"994dcc"}
 const HEAD := {
+"dawn":[7,0,36,[
+	"g","hg","bhg...h",".bhg.ghh","..ghhghhhh........h",
+	"..bgfhggfhhhhhhhhhhhhhhhhh","..ghggffffffffffffffffffhhhhh",
+	".ghfgbbbgggggggoooggggggggghh","gfhhfghhfffofffofffoffffgggghh",
+	".bgfgbbbgggggggoooggggggggghh","..bggooooooooooooooooooffhhhh",
+	"..bgfhggfhhhhhhhhhhhhhhhhh","..ghhghhhh........h",".bhg.ghh","bhg...h","gg","g"]],
+"tempest":[35,0,59,[
+	"...h","...shh............h","....sash........hah",
+	".....hhaah....haash","..h...shahhhhaahmp","..hsh..paahhahpppmhh",
+	".shshhahppaaapmmsshahh","gppmsssaahhhahhhhaaaahh",
+	"gvvpaaahhaaaahaaahhaaaahh","bppmshhhahpppmssssshh",
+	"..hshmphaapmmhhh","...s..hmahhhs",".....haahh","....hah","...shh","...h"]],
+"eclipse":[23,0,40,[
+	"........h......h",".......sh.....sm","..h....phh..hhmp","..mh...pmuhhmup",
+	"..pmhhhmuuuuup","...pmuhuppppumph","..hpsuupphuuppumsh","ggbppumphahauppug",
+	"guvvghuphahahpuugh","bgppmuupphuuppumsh","..pmuhmuppppumph",
+	"..mh...pmuuuup","..h....mmuhhmup",".......phh..hhmp",".......sh.....sm","........h......h"]],
 "sword":[8,2,36,[
 	"g","hg","bgb",".bgsh","..ghshhhhhhhhhhhhhhhhhhh",
 	".gghsssssssssssssssssssssh","gvgbmppvmmmmmmmmmmmmmsssshshh",

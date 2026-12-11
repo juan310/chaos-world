@@ -1,0 +1,92 @@
+extends RefCounted
+## Knight fittings drawn for the 28 x 58 hero, using Outfit.KEYS.
+## Each front and rear row is half a frame. Profiles face right.
+const SUN := 35
+const STORM := 36
+const HOLLOW := 37
+const INK := {
+	SUN:["201322","4c2941","965133","b78a50","dad4bd","fff3c9","ffffff","ffaf16","fffba3","7f4326"],
+	STORM:["0c1228","181f43","213a73","3764a0","739bcf","c3e3ff","ffffff","09d6ff","a7ffff","885936"],
+	HOLLOW:["0c0819","1b1028","352048","563364","88548a","d99baf","fff9e1","c043ff","ffbaff","8d4c4c"]
+}
+const DRAW := {
+	SUN:{
+	"visor":[
+	"...........xxx","........xxxtsh","......xxshhthw",".....xhhsssthw","....xhsssmmthw",
+	"...xhsssmmtthw","..xhhssmmttshw","..xssmmttshwhw",".xhhhhhhhhhthw",
+	".xmtpppppptshw","xhhmmtttttthwh","xsthhhhhhshtof","xpttmmmmttpmho",
+	"xmpxxxxxxxxmhw","xhhxoffffooxhw","xtppxxxxxxpshw","xmshhhhhhhhtsh",
+	"xptsmstmmshmth",".xssmmpttmhmth",".xhmtptptphmth","..xhtptptphmth",
+	"..xstptptphmth","...xmsmmttsmth","....xtshhhhmth",".....xptsmshsh",
+	"......xxpttmmh","........xxxxpp"],
+	"temple":[
+	".............xxxxxxx............","..........xxxhhhhssmxx..........","........xxhwhsssmmmhhsxx........",
+	".......xhwhhssmmmmthhhshx.......","......xhhhssmmmmttpshsshx.......",".....xhhssmmmtttptmswhhshx......",
+	"....xhssmmmttpppthmthwhshx......","....xhmmmmttptshhhhtthhhshx.....","...xshhhhhhshhhmtpphhshhshx.....",
+	"...xhmttpppmtppptssshhhsshhx....","..xptshhhsshhstphhwwwwwwhshhx...","..xhsmmtttthfmhmmttttttthhohx...",
+	"..xttpppppmhommptpppppppthshx...","..xpphhssshhmthhxxxxxxxxxxthhx..","..xsmttpppmtthhhxooffffooxmthx..",
+	".xhtppppttptpxmshxxxxxxxxpxshhx.",".xhhhhhhhhhhmpptshhhhhhhhhhshhx.",".xstpttttpptshpptpmstmmmsmshhx..",
+	".xhshhhshshhmtxptthmtptpmthshx..","xpttpppppppppx.xtphmtptpmthshx..","xhhhhhhhhhhhmx..xptmtptpmthhx...",
+	"xtttttppppppx....xpttptpmshhx...","xxxxxxxxxxxx......xpmsmmshhx....","...................xpthhhhx.....",
+	"....................xptsmx......",".....................xxxx......."],
+	"crest":["............","x...........","hwx.........","xshx........","xwhhx.......",".xhswhx.....",".xwhsswx....","..xshwhsx...","..xhhshhsx..","...xmshhhsh.","....xshmtmhx",".....xptmthx"],
+	"fin":["x.............","hhxx..........","shwwxx........","xshhhwhx......","xhhssshhxx....",".xmhhhhhssxx..",".xwhsssshshhx.","..xmhhwhhhhshx","...xhsmmthhssx","....xmhshsthhx",".....xxmthhhx.",".......xxmmx.."],
+	"front":["...xxxxxxxx","..xhsshhmhh",".xhhshsmths","xhhsmmthmmh","xmssttptthh","xhhttshhhho","xphhhhsmhof","xmtmshhhhoo",".xhhssmptsh",".xptttmhmth","..xhwhhssmh","..xshshhmth","..xmtppptsh","..xhhhhhhhm","..xmtssmmth"],
+	"spine":["...xxxxxxxxx","..xshhhmttsh",".xhhhhshhmth","xhmttssshhth","xshhmtppptmh","xtmmthhhhhof","xppthhsmmhff","xhmhpppmthof","xsmhpmthhpmh",".xhmptshpthh",".xhmpttmppth","..xhtptpppth","..xhhhtttthh","...xpphhhhhp"],
+	"flank":["..xxxxxxxxxxx...",".xhhhhsshmthhx..","xhssmmttshmmshx.","xhmtttphhmsphhhx","xshhhhhssmphsofx","xtmshsmtphmmhfox","xhhmtpthhmptshhx",".xtshhhstthhmtx.",".xhsmtttpshsshx.","..xpthhhhsmtsx..","..xshhsmtpmhhx..","..xmtppthhssx...","...xhhhhhhmx....","....xxxxxxx....."],
+	"arm":["..xxxxxx..",".whhhhhsxx","xhwsssmshx","xsmmtmmphx","xhhhhhhhsh","xtshhhssmt","xhhhmtmshx",".xpphhhhx.","..xxxxxx.."],
+	"shin":[".xhhhx...",".hwshhxx.","xhsomhhhx","xhsshhstx","xtphhmmhx",".xthhmtx.",".xthhmtx.",".xhhsmhx.","xhhhhhshx","xmtpttpmx","xxxxxxxxx"],
+	"belt":["............","..........xx","xxxxxxxxxxmh","xhshsshshxhs","xtpttthhmhof","xhshsshshxho","xxxxxxptpxhs","......xhhspt",".......xpttm","........xhhm",".........xpt","..........xh"]},
+	STORM:{
+	"visor":[
+	"............xx","..........xxhh","........xxhhsm","......xxhhsmpt",".....xhhmsmptp",
+	"....xhhmtmptph","...xhsmttppthm","..xshmttppthmo","..xhmptppthmof",".xhmtppthhmofp",
+	".xtpphhhmmoopt","xshhhmmstpoptp","xmtppppppptphm","xhmxxxxxxxxppm","xthhxoofffffxh",
+	"xmtmshxooooxsm","xhmptshhxxshmm",".xmshtpmhhmtth",".xptmshptmpphh","..xhtsmhptpxhs",
+	"..xptmmshxtphm","...xptmmhxtphm","....xptshxphtp",".....xptmmhmpt","......xptshmtt",
+	".......xxpmsth",".........xpppp"],
+	"temple":[
+	"..................xxxx..........","................xxshhhx.........",".............xxxhhssmshx........",
+	"...........xxshhsmmtpsshx.......",".........xxshhsmttppmsmhx.......","........xhhsmttpppmmttmhhx......",
+	"......xxhsmmmppthhhmtphhsx......",".....xhhmmptphhhsmmpphhsmmx.....",".....xsmpttshhsmpptphhsmhox.....",
+	"....xhtppxhhmmtpppshhsmhfox.....","...xsmpshhmpppptshhsmmhopmx.....","...xhhhmmmtshhhhhmsmmtptshhx....",
+	"..xmmttshhhmmmmttpppppxpmshhx...","..xhhhhmmttpppmxxxxxxxxxxpphhx..","..xsmttpxhhhhhmmxxofffffffxxhx..",
+	".xptpxshhmmsmmhhhsxxooooxxhmx...","xhsshhmmtppttttmshhhxxxxshmx....",".xmmttptshhhhspmptmshhhhmshhx...",
+	"..xpshhhsmmtppxptppmhptmshmx....",".xshhmmmtppppx.xptpmmxtpmmhx....","xhhmmttpppppx...xptshxtpmshx....",
+	".xxmppppxxxx.....xptmxtphhx.....","...xxxxx..........xphxpmhx......","...................xthshx.......",
+	"....................xpmhx.......",".....................xxx........"],
+	"crest":["......x.....",".....xhx....","....xhox....","...xhfox....","..xhfox.....",".xhhhoox....","xhhhmofx....","xpmttfox....",".xxpofx.....","...xohx.....","..xhhx......","..xxx......."],
+	"fin":["..........xxxx",".......xxxhffx",".....xxhfoohx.","...xxhffoohx..",".xxhhfoohhx...","xhhmtttxxx....","xxxhfoohhx....","..xhofhhx.....",".xhohhxx......","xhshxx........","xxx..........."],
+	"front":["..xxxxxx..",".xhhmmshxx","xhsmtphmhh","xmtpptpmsh","xhsppshmmo","xmhhhsmpof","xtpppshofh",".xhhmpphho",".xmshhmtof","..xptmshoh","..xhhtptsh","..xsmshhmt","..xttpsmsh","...xhhmmmt"],
+	"spine":["...xxxxxxxxx","..xhhsmmhssh",".xhmmptphtps","xhssmthpsmpt","xmpthhshptpo","xshhmtmhhpof","xtmpppthhofh","xptshmptppto","xhhmtpmmhpof",".xmpshmmhomm",".xphmppthhpt","..xtphhsmmtm","..xhhmmttshh","...xxpttpppt"],
+	"flank":["....xxxxxxxxx...","..xxhhsmmmmshx..",".xhhmmtpshhmshx.","xshmpphhsmtthmhx","xppthhmmppthmofx","xhhmmtpthhhmofhx","xmpptshhmptphohx",".xshmmptpshmoox.",".xmppthhhmptshx.","..xhhsmtpptshx..","..xmmptshhhmx...","..xhshhmttppx...","...xxmmshhhx....",".....xxxxxx....."],
+	"arm":["......xx..","..xxxhshx.","xxhshmthhx","xhhmptphmx","xmmthhhohx","xshhmptomx",".xpshhhtpx","..xmttshx.","...xxxxx.."],
+	"shin":[".xshxxx..","xhshmmhx.","xhmptohhx","xsmthfomx","xpphotsmx",".xhothpx.",".xhmthpx.",".xmmhshx.","xhhmmttsx","xtpshhhpx","xxxxxxxxx"],
+	"belt":["............","..........xx","xxxxxxxxxxhh","xhshhmmtxhmp","xmtptshhxhof","xhmhhmmmxopf","xxxxxhspxhho",".....xhhmpoh","......xpmtxh",".......xhhmo","........xxhf","..........xo"]},
+	HOLLOW:{
+	"visor":[
+	"............xx","..........xxhs","........xxhmth","......xxhmtpth",".....xhsmtxxmh",
+	"....xhsmtxpmth","...xhsmtxpmptm","..xhsmttppxpmh","..xhmttppxptmh",".xhmtpxxxptmhh",
+	"xhhmxxhmmphhmo","xmhhhmptphhmof","xpmtmshhptmhoo","xhmppptthhtpxm","xtthxooxxoooox",
+	"xmtpxoofffffox","xhpptxxxxxxptm","xtshmppthshxts","xpthhhhpxhphxs",".xmmxxshxpxpxs",
+	".xtphxpmxxmxxs","..xptxthxpmxps","..xpmxxmxxmxps","...xtpxpxtmxps","....xxptxxxpts",
+	"......xxpptxph","........xxxppm"],
+	"temple":[
+	"...............xxxxx............",".............xxhhsmmxx..........","..........xxxhsmtthmmhxx........",
+	"........xxhmttppthmmmtphx.......",".......xhsmtppphhmppptmmhx......","......xhmptppphmtppttmhmmx......",
+	".....xhmtpthhmmtpppxxhtptmx.....","....xhmpthhmmtpxxxshhpttmshx....","...xhmpphmmtpxshhmtpppthhhmx....",
+	"...xhpphmmxxhmttppptshhmmthx....","..xhmthmxhmtpppthhhmmmtpthhsx...","..xhtmxhmppthhhhmmpttphhhmmohx..",
+	".xhhmhmpxhhmmtpppthhhmmpptofhx..","xhmxmptshmmppphhhmpppptphhhshx..","xppmptxhmpttshmxxxxxxxxxxxxmshx.",
+	".xmhxhmptppphmmxxoofffffoxhmpx..","xhhxhmmtxhhmhmmhhxxxxxxxxphmx...","xmxhmptxhmmtphppshhhmtppptmmhx..",
+	".xhhmtxhmptpphhptppmxphxxhpmhx..",".xhmppmmxxppxpmhmmmxxhmxxmpphx..","xhmptmmxppxx..xptpmxxtpxxmxxhx..",
+	".xpthxxpxx.....xmptxxhpxxmxxhx..","..xhmxxx........xxmxxhpxxtpxx...","..xxx.............xpxmxxptxx....",
+	"...................xxpxppmx.....",".....................xxxxx......"],
+	"crest":["x...........","hx..........","shx.........","xthx........","xmmhx.......","xptmhx......","xpttshhx....",".xpmhmhhx...",".xpttthmhx..","..xxpthsmx..","....xhhpmx..","......xxxx.."],
+	"fin":["xx............","xhxx..........","xsmhxx........",".xmmshxx......",".xpttmhhx.....","..xptmmshxx...","...xpmhhtshx..","....xpmshhshx.",".....xxpmhhmx.",".......xxppmx.",".........xxx.."],
+	"front":["...xxxxxxx",".xxhmhhtpx","xhmtmptshh","xtppphmtmx","xhhmptpmho","xtmshhpxof","xptxphhmof","xshmptsmho",".xphhpttph",".xmttshhpm","..xhhmtphx","..xmtshhpm","..xhhmtphx","...xptmshm"],
+	"spine":["...xxxxxxxxx","..xhmthhmptm",".xhmpptmhhpo","xhmthmppthof","xptphhhtpmho","xhhpmpshhpmt","xpmhhpxpthhh","xmpptshhmpth","xhhmptpphhph",".xpthhmptphh",".xmtppphhpmh","..xphhmptshh","...xptshhpmh","....xppptmth"],
+	"flank":["...xxxxxxxxx....","..xhhmtmptshxx..",".xhmpphhmppthhx.","xmtphhptmshppmhx","xphhmphmppmhphox","xmpptpmmhmphxofx","xhmthhhmtphpphox","xpphmppthmthphtx",".xhptphhpptpmhx.",".xppshpttshhpmx.","..xhmptphmpphx..","..xppshptphhx...","...xhhpshmpx....",".....xxxxxx....."],
+	"arm":["x.........","hhx..xxxx.","xhhxhshmhx","xthhhmmptx",".xpthphohx","xhmptmofmx",".xphhhophx","..xptmhmx.","...xxxxx.."],
+	"shin":["x......x.","hhx..xhhx","xmhxxhmhx","xphhhophx","xmpmfohmx",".xthohpx.",".xmphmtx.",".xhhshhx.","xhppmtpmx","xphhsmthx","xxxxxxxxx"],
+	"belt":["............",".........x..","xxxxxxxxxhxx","xhmttphhxmhx","xpphhmppxhpo","xhmptphhxhof","xxxxxxxxthpo",".......xphmx",".......xmhpx","........xpho",".........xho","..........xx"]}
+}

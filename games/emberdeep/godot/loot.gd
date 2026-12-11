@@ -72,6 +72,13 @@ func silk_piece(slot: String, lv: int) -> Dictionary:
 func roll_silk(lv: int) -> Dictionary:
 	return roll_set("widow",lv)
 
+func roll_hunt(id: String, lv: int) -> Dictionary:
+	var item := roll_set(id,lv)
+	# A third of the remaining 60% gives a relic. Never award both.
+	if item.is_empty() and Sets.RELICS.has(id) and randf()<1.0/3.0:
+		return Sets.weapon(id,lv)
+	return item
+
 func roll_set(id: String, lv: int) -> Dictionary:
 	if not Sets.DATA.has(id) or randf() >= Sets.CHANCE: return {}
 	var missing := SILK.keys()
@@ -251,6 +258,9 @@ func drop_from(e) -> void:
 	give(it, e.global_position)
 
 
+func _hunt_item(it: Dictionary) -> bool:
+	return Sets.DATA.has(it.get("set_id")) or Sets.RELICS.has(it.get("relic_id"))
+
 func give(it: Dictionary, at: Vector2) -> void:
 	var col := colour(it)
 	combat.sfx("pickup", 1.0 + 0.12 * int(it["r"]))     # Claude, 2026-12-10: rarer rings higher
@@ -260,14 +270,14 @@ func give(it: Dictionary, at: Vector2) -> void:
 	if int(it["r"]) >= 3:
 		combat.trauma = minf(1.0, combat.trauma + 0.2)
 	found += 1
-	if not fits(it) and Sets.DATA.has(it.get("set_id")):
+	if not fits(it) and _hunt_item(it):
 		silk_cache.append(it)
 		play._say("%s saved in Bag > Cache. Make room to collect it." % it["name"])
 		return
 	if not fits(it):         # too heavy (or no room): the plainest piece is sold on the spot
 		var low := -1
 		for i in bag.size():
-			if Sets.DATA.has(bag[i].get("set_id")): continue
+			if _hunt_item(bag[i]): continue
 			if low<0 or int(bag[i]["value"]) < int(bag[low]["value"]):
 				low = i
 		if low>=0 and int(bag[low]["value"]) < int(it["value"]) and carried() - weight(bag[low]) + weight(it) <= carry_max() + 0.001:
@@ -320,6 +330,10 @@ func apply() -> void:
 		var bonus: Dictionary = Sets.DATA[id].bonus
 		for key in bonus: combat.gear[key]+=bonus[key]
 		if count==5: combat.gear.full_set=id
+	var attuned: String=preload("res://knight_fx.gd").WEAPONS.get(worn.weapon.get("name",""),"")
+	combat.gear["weapon_element"]=attuned
+	if attuned=="" and Sets.RELICS.has(combat.gear.full_set): attuned=combat.gear.full_set
+	combat.gear["element"]=attuned
 	combat.gear.webproof=combat.gear.full_set=="widow"
 	if combat.gear.webproof: combat.gear.dmg+=0.10
 	combat.gear.harm=minf(0.35,combat.gear.harm)
@@ -465,7 +479,7 @@ func load_state(d: Dictionary) -> void:
 	bag.clear()
 	silk_cache.clear()
 	for it in d.get("silk_cache", []):
-		if it is Dictionary and Sets.DATA.has(it.get("set_id")): silk_cache.append(_fix(it))
+		if it is Dictionary and _hunt_item(it): silk_cache.append(_fix(it))
 	for it in d.get("bag", []):
 		if it is Dictionary:
 			bag.append(_fix(it))

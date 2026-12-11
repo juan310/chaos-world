@@ -75,6 +75,48 @@ func show_sets(m,directory: String) -> bool:
 		shot+=1
 	return false
 
+var engaged := false
+
+func knights(m,directory: String) -> bool:
+	var h=m.hero
+	var l=m.play.loot
+	if last_set<0:
+		for a in [m.pip,m.ione]:
+			if is_instance_valid(a): a.set_away(true)
+		m.combat.level=33
+	if shot>=300:
+		print("Knight finish count ",m.combat.kills)
+		return true
+	seconds+=m.get_process_delta_time()
+	var row:=mini(4,int(seconds/3.0))
+	var phase:=seconds-row*3.0
+	if row!=last_set:
+		var id: String=["dawn","tempest","eclipse","forge","rose"][row]
+		for slot in ORDER: l.worn[slot]=l.Sets.piece(id,slot,33)
+		l.worn.weapon=l.Sets.weapon(id,33) if row<3 else {"name":"Ashbringer" if row==3 else "Gloamcleaver","r":4,"aff":{}}
+		l.apply()
+		h.face(Vector2.DOWN)
+		m.combat.streak=0
+		engaged=false
+		last_set=row
+		print("Knight ",id," ",m.combat.gear.element," ",h.weapon_kind()," kills ",m.combat.kills)
+	var move:=Vector2.ZERO
+	if phase>0.42 and phase<0.81: move=Vector2.UP
+	elif phase>=0.81 and phase<1.20: move=Vector2.DOWN
+	elif phase>=1.2 and phase<1.47: move=Vector2.RIGHT
+	elif phase>=1.47 and not engaged:
+		var e=m._spawn_enemy("skel",h.global_position+Vector2(49,0),1)
+		e.hp=1
+		e.dmg=0
+		m._film_pack.append(e)
+		engaged=true
+		h.want_attack(Vector2.RIGHT)
+	h.set_move_input(move)
+	if seconds>=float(shot)/20.0:
+		_capture(m.get_viewport(),directory,shot)
+		shot+=1
+	return false
+
 func _capture(vp: Viewport, directory: String, index: int) -> void:
 	await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()

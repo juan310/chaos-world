@@ -234,6 +234,7 @@ const KEEL := [
 const HAUBERK := [
 	"..xxxxxxpx",".xshhhhhhs","xhmtpsmtps","xtphsptthp","xhhptshppt","xttshptshp","xhpptshppt",
 	"xtpshptshp",".xshptshpt",".xpthshtpt","..xptpshpt","..xhhptshp","..xtpshptt","..xpttptss"]
+const Knights = preload("res://knight_art.gd")
 const SILK := 5
 const WARDEN := 20
 const CINDERS := 21
@@ -268,6 +269,16 @@ static func build(worn: Dictionary) -> Dictionary:
 					break
 	return kit
 
+static func light() -> Texture2D:
+	if not _textures.has("light"):
+		var img:=Image.create_empty(25,25,false,Image.FORMAT_RGBA8)
+		for y in 25:
+			for x in 25:
+				var falloff:=maxf(0.0,1.0-Vector2(x-12,y-12).length()/12.0)
+				img.set_pixel(x,y,Color(1,1,1,falloff*falloff))
+		_textures["light"]=ImageTexture.create_from_image(img)
+	return _textures["light"]
+
 static func art(id: String, style: int) -> Texture2D:
 	var key := id + str(style)
 	if _textures.has(key): return _textures[key]
@@ -281,6 +292,8 @@ static func art(id: String, style: int) -> Texture2D:
 		pattern=STEEL.get(id,pattern)
 		if style==WARDEN: pattern=MIST.get(id,pattern)
 		elif style==CINDERS: pattern=FIRE.get(id,pattern)
+		elif Knights.DRAW.has(style):
+			pattern=Knights.DRAW[style].get(id,pattern)
 		elif Regalia.DRAW.has(style):
 			if style in [31,33,34]: pattern=RINGS.get(id,pattern)
 			pattern=Regalia.DRAW[style].get(id,pattern)
@@ -297,7 +310,7 @@ static func art(id: String, style: int) -> Texture2D:
 		WARDEN: palette=SHADOW
 		CINDERS: palette=EMBER
 		_:
-			var tier := style%SOFT
+			var tier := 0 if Knights.INK.has(style) else style%SOFT
 			palette[4]=GRADES[tier]
 			palette[7]=TRIM[tier]
 			if tier==3:
@@ -312,6 +325,7 @@ static func art(id: String, style: int) -> Texture2D:
 				palette[4]="e0a643"
 				palette[5]="ffe794"
 	if Regalia.INK.has(style): palette=Regalia.INK[style]
+	elif Knights.INK.has(style): palette=Knights.INK[style]
 	for y in pattern.size():
 		for x in w:
 			var c: String = pattern[y][x]

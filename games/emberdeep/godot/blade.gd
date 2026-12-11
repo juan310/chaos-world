@@ -17,6 +17,8 @@ const Art = preload("res://arms_art.gd")
 
 static var _cache := {}
 
+const FX = preload("res://knight_fx.gd")
+var element := ""
 var kind := "sword"
 var rarity := 0
 var reach := 36.0                      # grip to tip, px
@@ -60,6 +62,7 @@ func _draw() -> void:
 	# translucent at the heel and bright only at the outer edge.
 	draw_set_transform_matrix(transform.affine_inverse())
 	var tint := Color("ffb758") if _hot else Color("a6dbff")
+	if element!="": tint=FX.TONE[element]
 	var life := 0.094 if _hot else 0.068
 	for i in range(1, _stroke.size()):
 		var prev := _stroke[i-1]
@@ -118,6 +121,8 @@ func _ready() -> void:
 
 ## which weapon it is: from a piece of loot's name ("Keen Axe of Ash" -> axe), or a plain sword
 static func kind_of(item_name: String) -> String:
+	if item_name=="Skybreaker": return "glaive"
+	if item_name=="Knellstar": return "mace"
 	var n := item_name.to_lower()
 	for k in KINDS:
 		if n.find(k) >= 0:
@@ -129,6 +134,7 @@ static func kind_of(item_name: String) -> String:
 
 ## the picture of a weapon (the bag draws it)
 static func artwork(k: String, title: String) -> String:
+	if title in ["Dawnspire","Skybreaker","Knellstar"] and k==kind_of(title): return FX.WEAPONS[title]
 	if k=="sword" and title=="Ashbringer": return "ashbringer"
 	if k=="axe" and title=="Gloamcleaver": return "gloamcleaver"
 	return k
@@ -143,6 +149,7 @@ static func icon(k: String, r: int, title := "") -> Texture2D:
 
 
 func set_look(k: String, r: int, title := "") -> void:
+	element=FX.WEAPONS.get(title,"")
 	kind = k if k in LOOKS else "sword"
 	rarity = clampi(r, 0, 4)
 	if _spr == null:
@@ -172,6 +179,10 @@ func flare(col: Color, power: float) -> void:
 	_flare_col = col
 	var base := 0.34 if rarity >= 2 else 0.0
 	var gc: Color = RCOL[rarity]
+	if element!="":
+		col=FX.TONE[element]
+		_flare=maxf(_flare,0.3+0.14*sin(Time.get_ticks_msec()*0.006))
+		base=0.36
 	if _flare > 0.01:
 		_glow.visible = true
 		_glow.modulate = Color(col.r, col.g, col.b, minf(1.0, base + 0.75 * _flare))
@@ -198,7 +209,7 @@ static func _soft() -> Texture2D:
 
 
 static func _paint(k: String, r: int) -> Array:
-	var img := Art.paint(k,RCOL[r])
+	var img := Art.paint(k,FX.TONE.get(k,RCOL[r]))
 	var tip := int(Art.HEAD[k][2])
 	var out := img.duplicate()                                  # a dark line round it all, so it reads on any ground
 	for y in H:

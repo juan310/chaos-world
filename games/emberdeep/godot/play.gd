@@ -1669,7 +1669,7 @@ func dungeon_cleared(place: String, what: String) -> void:
 	var id: String=Loot.Sets.PLACE.get(place,"")
 	if id!="" and main._dun!=null and is_instance_valid(main._dun.boss) and main._dun.place_name==place:
 		var lord = main._dun.boss
-		var piece: Dictionary = loot.roll_set(id,lord.level)
+		var piece: Dictionary = loot.roll_hunt(id,lord.level)
 		if not piece.is_empty():
 			var stored: int = loot.silk_cache.size()
 			loot.give(piece, lord.global_position+Vector2(0,-30))

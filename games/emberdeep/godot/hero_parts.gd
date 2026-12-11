@@ -335,16 +335,20 @@ func _leg_piece(id: String, bare: Array) -> Texture2D:
 func _helm(hood: Texture2D, side: bool, back: bool) -> void:
 	var style: int = kit.helmet
 	var origin := Vector2(-hood.get_width()*0.5,-25)
-	if not back:
+	var closed := Outfit.Knights.DRAW.has(style)
+	if not back and not closed:
 		# Keep the original eyes, hair and jaw under the visor.
 		var face := Rect2(18,10,11,11) if side else Rect2(5,11,18,15)
 		draw_texture_rect_region(hood,Rect2(origin+face.position,face.size),face)
 	var shell := "temple" if side else ("nape" if back else "visor")
 	draw_texture(Outfit.art(shell,style),origin)
-	if side:
+	if closed and not back:
+		var iris:=Vector2(23,15) if side else Vector2(14,14)
+		_gleam(style,origin+iris,10.0)
+	if side and not closed:
 		# Profile eye and jaw at the edge of the cheek guard.
 		draw_texture(pixel([".xxx",".xpx",".xxx","....","....","....","xxx."]),origin+Vector2(23,14))
-	if Outfit.Regalia.DRAW.has(style):
+	if Outfit.Regalia.DRAW.has(style) or closed:
 		if side:
 			draw_texture(Outfit.art("fin",style),origin+Vector2(5,-4))
 		else:
@@ -359,6 +363,12 @@ func _helm(hood: Texture2D, side: bool, back: bool) -> void:
 			draw_texture_rect(horn,Rect2(origin+Vector2(2,-4),Vector2(-6,10)),false)
 			draw_texture(horn,origin+Vector2(20,-4))
 
+
+func _gleam(style: int, center: Vector2, diameter: float) -> void:
+	var tone := Color(Outfit.Knights.INK[style][7])
+	var pulse := 0.7+0.25*sin(Time.get_ticks_msec()*0.004)
+	draw_texture_rect(Outfit.light(),Rect2(center-Vector2.ONE*diameter,Vector2.ONE*diameter*2),false,Color(tone,pulse*0.75))
+	draw_rect(Rect2(center.round(),Vector2(1,1)),Color.WHITE)
 
 func _leg(i: int, shade: Color) -> void:
 	var toe: Vector2 = _feet[i]
@@ -425,6 +435,8 @@ func _draw() -> void:
 		draw_set_transform(_hip, _lean, scale_x)
 		if kit.has("armour"):
 			draw_texture(Outfit.art("spine",kit.armour),Vector2(-12,-18))
+	if kit.has("armour") and Outfit.Knights.INK.has(kit.armour):
+		_gleam(kit.armour,Vector2(8 if side else 0,-11),8)
 	if kit.has("waist"):
 		var sash := Outfit.art("sash" if side else "belt",kit.waist)
 		var cut := Vector2(sash.get_width(),5 if seated else sash.get_height())
