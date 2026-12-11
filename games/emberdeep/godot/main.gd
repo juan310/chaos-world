@@ -2077,6 +2077,11 @@ func _film_setup() -> void:
 			["Gallowsport", 3.0, 0.92, Vector2.ZERO, "the shell beetle by night: its glow", {"city": "at", "which": "lumen", "to": [45.5, 46.6], "do": "mount:beetle", "wait": 130}],
 			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Great Lift", {"lc": "lift", "wait": 400}],
 		]
+	if a.size() > 2 and a[2] == "lumclear":                # Claude, 2026-12-11: just the clear-a-place errand, to look at it alone
+		_film_list = [
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "arrived in Lumenhollow", {"city": "arrive", "which": "lumen", "wait": 60}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "an errand to clear a place: down, the keeper falls", {"lc": "errand", "kind": "clear_dungeon", "real": true, "wait": 20000}],
+		]
 	if a.size() > 2 and a[2] == "lumkill":
 		# Claude, 2026-12-11: what lumcheck could not do: the errands finished by really killing (the hero's own blade), the Star Well
 		# reached on foot, Corvin walking in the party, every part of the save reloaded, the phone's Mount button tapped.
@@ -4371,27 +4376,32 @@ func _lk_errand() -> void:
 				ione.global_position = hero.global_position + Vector2(30, 30)
 				cam.position = hero.global_position
 				cam.reset_smoothing()
-			elif _lk_t == 150 and typ == "clear":
+			elif typ == "clear" and _lk_t >= 150 and _lk_door.is_empty() and _lk_t % 30 == 0:
 				var nd := 1e18
+				var near := ""
 				for cell in _doors:
 					for d in _doors[cell]:
-						if d.size() > 4 and d[4] is Dictionary and str(d[4].get("name", "")) == str(b["place"]):
+						if d.size() > 4 and d[4] is Dictionary:
 							var dd2: float = d[0].distance_squared_to(hero.global_position)
-							if dd2 < nd:
+							if str(d[4].get("name", "")) == str(b["place"]) and dd2 < nd:
 								nd = dd2
 								_lk_door = d
-				if _lk_door.is_empty():
-					_lc("quest %s: the place '%s' has a door in the world" % [id, str(b.get("place", ""))], false)
+							elif dd2 < 1000000.0:
+								near += "%s (%.0f px), " % [str(d[4].get("name", "")), sqrt(dd2)]
+				if not _lk_door.is_empty():
+					hero.global_position = _lk_door[0] + Vector2(0, 34)
+					cam.position = hero.global_position
+					cam.reset_smoothing()
+					_lk_made = _lk_t                              # (the door found: in 50 frames the hero goes down)
+				elif _lk_t >= 450:
+					_lc("quest %s: the place '%s' has a door in the world" % [id, str(b.get("place", ""))], false, "target %s, hero %s; ways down within 1000 px: %s" % [str(b["target"]), str(hero.global_position), near])
 					b["lkfail"] = true
 					play._complete(b)
 					_lk_ph = 3
 					return
-				hero.global_position = _lk_door[0] + Vector2(0, 34)
-				cam.position = hero.global_position
-				cam.reset_smoothing()
-			elif _lk_t == 200 and typ == "clear":
+			elif typ == "clear" and not _lk_door.is_empty() and _lk_t == _lk_made + 50:
 				_enter_dungeon(_lk_door)
-			if (typ == "hunt" and _lk_t >= 60) or (typ == "slay" and _lk_t >= 70) or (typ == "clear" and _lk_t >= 210) or (typ not in ["hunt", "slay", "clear"] and _lk_t >= 60):
+			if (typ == "hunt" and _lk_t >= 60) or (typ == "slay" and _lk_t >= 70) or (typ == "clear" and _dun != null) or (typ not in ["hunt", "slay", "clear"] and _lk_t >= 60):
 				_lk_ph = 2
 				_lk_t = 0
 		2:
@@ -4402,7 +4412,17 @@ func _lk_errand() -> void:
 				return
 			if _lk_t > 5000:
 				b["lkfail"] = true
-				_lc("quest %s: errand '%s' killed for real" % [id, str(b["title"])], false, "timed out after %d swings, %d foes made" % [_lk_sw, _lk_made])
+				var why := ""
+				if _dun != null:
+					var kb = _dun.boss
+					why = "; in the dungeon (dread %s, level %d, hero level %d)" % [str(_dun.dread), int(_dun.level), int(combat.level)]
+					if kb != null and is_instance_valid(kb):
+						why += "; keeper '%s' hp %.0f/%.0f, state %s, %.0f px away, dead %s" % [str(kb.display_name), float(kb.hp), float(kb.hp_max), str(kb.state), kb.global_position.distance_to(hero.global_position), str(kb.dead)]
+					else:
+						why += "; no keeper standing (boss %s)" % str(kb)
+				else:
+					why = "; hero at %s (not in a dungeon), door %s" % [str(hero.global_position), str(_lk_door.size())]
+				_lc("quest %s: errand '%s' killed for real" % [id, str(b["title"])], false, "timed out after %d swings, %d foes made%s" % [_lk_sw, _lk_made, why])
 				play._complete(b)
 				return
 			if typ == "hunt":
