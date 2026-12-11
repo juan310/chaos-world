@@ -4394,7 +4394,18 @@ func _lk_errand() -> void:
 					cam.reset_smoothing()
 					_lk_made = _lk_t                              # (the door found: in 50 frames the hero goes down)
 				elif _lk_t >= 450:
-					_lc("quest %s: the place '%s' has a door in the world" % [id, str(b.get("place", ""))], false, "target %s, hero %s; ways down within 1000 px: %s" % [str(b["target"]), str(hero.global_position), near])
+					var ring: Array = []
+					for cell in _doors:
+						for d in _doors[cell]:
+							if d.size() > 4 and d[4] is Dictionary:
+								ring.append([d[0].distance_to(hero.global_position), str(d[4].get("name", "")), str(d[4].get("kind", "")), d[0]])
+					ring.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
+					var rs := ""
+					for q in mini(4, ring.size()):
+						rs += "%s [%s] %.0f px at %s; " % [str(ring[q][1]), str(ring[q][2]), float(ring[q][0]), str(ring[q][3])]
+					print("LK the place: %s" % JSON.stringify(world.place(str(b["place"]))))
+					print("LK in the play list: %s" % str(play._places.filter(func(p): return str(p[0]) == str(b["place"]))))
+					_lc("quest %s: the place '%s' has a door in the world" % [id, str(b.get("place", ""))], false, "target %s, hero %s; ways down within 1000 px: %s; the nearest ways down anywhere: %s (%d known)" % [str(b["target"]), str(hero.global_position), near, rs, ring.size()])
 					b["lkfail"] = true
 					play._complete(b)
 					_lk_ph = 3
