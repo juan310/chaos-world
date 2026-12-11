@@ -4857,7 +4857,10 @@ func _film_ride(f: Dictionary) -> bool:
 				cam.position = hero.global_position
 				cam.reset_smoothing()
 		if id != "":
-			mounts.give(id, "film")
+			if id in ["horse","grey"] and what == "walk":
+				mounts.owned[id] = true # keep the unlock banner clear of the rider in stride captures
+			else:
+				mounts.give(id, "film")
 			mounts.choose(id)
 		else:                                          # the stable as a newcomer sees it
 			mounts.owned.clear()
@@ -4931,7 +4934,8 @@ func _film_ride(f: Dictionary) -> bool:
 func _ride_grab(id: String, frame: int) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
-	var at := Vector2i(hero.get_global_transform_with_canvas().origin)
+	var canvas_size := get_viewport().get_visible_rect().size
+	var at := Vector2i(hero.get_global_transform_with_canvas().origin * Vector2(img.get_size()) / canvas_size)
 	var src := Rect2i(at - Vector2i(180,272),Vector2i(360,320))
 	if frame % 24 == 0:
 		_ride_sheet = Image.create_empty(6*360,4*320,false,img.get_format())
