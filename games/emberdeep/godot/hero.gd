@@ -990,9 +990,10 @@ func _combat_ready() -> bool:
 		if combat != null and _look_t <= 0.0 and _armed_t <= 0.4:
 			_look_t = 0.10
 			for e in combat.enemies:
-				if not is_instance_valid(e) or e.dead or e.foe != null:
+				if not is_instance_valid(e) or e.dead or e.get("foe") != null:
 					continue
-				if e.state in ["chase","tell","attack"] and global_position.distance_squared_to(e.global_position) < 150.0 * 150.0:
+				var reach := 228.0 if e.get("kind") == "hoarwing" else 150.0
+				if e.state in ["chase","tell","attack","fight","act","roar"] and global_position.distance_squared_to(e.global_position) < reach * reach:
 					_armed_t = 1.0
 					break
 	return _armed_t > 0.0

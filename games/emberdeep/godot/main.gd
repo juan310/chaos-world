@@ -1079,8 +1079,25 @@ func _update_dragon() -> void:
 
 
 func _nest_at(keep: Vector2) -> Vector2:
-	var ft: Vector2i = world._free_tile(Vector2i(int(keep.x / T), int(keep.y / T)) + Vector2i(0, 8))
-	return (Vector2(ft) + Vector2(0.5, 0.5)) * T if ft.x >= 0 else keep + Vector2(0, 8.0 * T)
+	# The gate is walkable under its arch, but would hide the dragon.
+	# Look for an open apron beyond the towers with room to circle her.
+	var gate := Vector2i(keep / T)
+	var best := gate + Vector2i(0, 17)
+	var score := -1
+	for y in range(16, 25):
+		for x in [0, -2, 2, -4, 4, -6, 6]:
+			var tile := gate + Vector2i(x, y)
+			if world._free_tile(tile) != tile: continue
+			var clear := 0
+			for dy in range(-3, 5):
+				for dx in range(-4, 5):
+					if not world._solid(tile.x + dx, tile.y + dy): clear += 1
+			if clear > score:
+				best = tile
+				score = clear
+			if clear == 72: break
+		if score == 72: break
+	return (Vector2(best) + Vector2(0.5, 0.5)) * T
 
 
 func _spawn_dragon(at: Vector2):
@@ -2502,6 +2519,7 @@ func _film_dragon_setup(f: Dictionary, keep: Vector2) -> void:
 
 ## the film's autopilot for a dragon shot
 func _film_dragon(f: Dictionary) -> bool:
+	play._banner_t = 0.0
 	if _dragon == null or not is_instance_valid(_dragon):
 		return _film_wait <= 1
 	var d = _dragon
