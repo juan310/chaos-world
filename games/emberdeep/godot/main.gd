@@ -2084,6 +2084,8 @@ func _film_setup() -> void:
 		_film_list = [
 			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "arrived in Lumenhollow", lk],
 			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "every quest again, the errands by real kills, the Star Well on foot", {"lc": "quests", "real": true, "wait": 60000}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "an errand to hunt: the foes come, the blade fells them", {"lc": "errand", "kind": "hunt_many", "real": true, "wait": 20000}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "an errand to clear a place: down, the keeper falls", {"lc": "errand", "kind": "clear_dungeon", "real": true, "wait": 20000}],
 			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Corvin walks with you", {"lc": "corvin", "wait": 900}],
 			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "every part of the save reloaded", {"lc": "save2", "wait": 400}],
 			["Gallowsport", 2.0, 0.45, Vector2.ZERO, "the phone's Mount button: no beast, no button", {"lc": "touch0", "wait": 300}],
@@ -3860,6 +3862,29 @@ func _film_lc(f: Dictionary) -> bool:
 			return _lc_ride()
 		"doors":
 			return _lc_doors()
+		"errand":                                             # (an errand made by the world's own maker, of the kind named; the quests' own were slay-errands)
+			if _film_t == 12:
+				var at0: Vector2 = outside_at()
+				var reg0: int = _region_at(at0)
+				var eb: Dictionary = society._task_of(str(f["kind"]), at0, reg0, play._region_level(reg0))
+				if eb.is_empty():
+					_lc("an errand of kind '%s' can be made" % str(f["kind"]), false)
+					return true
+				eb["title"] = "Check: " + str(eb["title"])
+				play._add_bounty(eb)
+				_lk_b = eb
+				_lk_kind = "errand"
+				_lk_id = ""
+				_lk_ph = 0
+				_lk_t = 0
+				_lk_made = 0
+				_lk_sw = 0
+				_lk_door = []
+				return false
+			if _film_t > 12:
+				_lk_drive()
+				return _lk_kind == ""
+			return false
 		"corvin":
 			return _lk_corvin()
 		"save2":
@@ -4339,11 +4364,22 @@ func _lk_errand() -> void:
 				hero.global_position = (Vector2(ft) + Vector2(0.5, 0.5)) * T if ft.x >= 0 else b["target"]
 				cam.position = hero.global_position
 				cam.reset_smoothing()
-			elif _lk_t == 60 and typ == "clear":
+			elif _lk_t == 60 and typ == "clear":              # (the way down is only in the world once the land round it has streamed in)
+				var ft3: Vector2i = world._free_tile(Vector2i(int(b["target"].x / T), int(b["target"].y / T)) + Vector2i(0, 4))
+				hero.global_position = (Vector2(ft3) + Vector2(0.5, 0.5)) * T if ft3.x >= 0 else b["target"]
+				pip.global_position = hero.global_position + Vector2(-30, 30)
+				ione.global_position = hero.global_position + Vector2(30, 30)
+				cam.position = hero.global_position
+				cam.reset_smoothing()
+			elif _lk_t == 150 and typ == "clear":
+				var nd := 1e18
 				for cell in _doors:
 					for d in _doors[cell]:
 						if d.size() > 4 and d[4] is Dictionary and str(d[4].get("name", "")) == str(b["place"]):
-							_lk_door = d
+							var dd2: float = d[0].distance_squared_to(hero.global_position)
+							if dd2 < nd:
+								nd = dd2
+								_lk_door = d
 				if _lk_door.is_empty():
 					_lc("quest %s: the place '%s' has a door in the world" % [id, str(b.get("place", ""))], false)
 					b["lkfail"] = true
@@ -4353,9 +4389,9 @@ func _lk_errand() -> void:
 				hero.global_position = _lk_door[0] + Vector2(0, 34)
 				cam.position = hero.global_position
 				cam.reset_smoothing()
-			elif _lk_t == 110 and typ == "clear":
+			elif _lk_t == 200 and typ == "clear":
 				_enter_dungeon(_lk_door)
-			if (typ == "hunt" and _lk_t >= 60) or (typ == "slay" and _lk_t >= 70) or (typ == "clear" and _lk_t >= 120) or (typ not in ["hunt", "slay", "clear"] and _lk_t >= 60):
+			if (typ == "hunt" and _lk_t >= 60) or (typ == "slay" and _lk_t >= 70) or (typ == "clear" and _lk_t >= 210) or (typ not in ["hunt", "slay", "clear"] and _lk_t >= 60):
 				_lk_ph = 2
 				_lk_t = 0
 		2:
@@ -4403,8 +4439,11 @@ func _lk_errand() -> void:
 		5:
 			if _lk_t < 40:
 				return
-			var adv: bool = L.q_at(id) > _lk_st or L.q_done(id)
-			_lc("quest %s: the real kill moved the quest on" % id, _in_city and _city_id == "lumen" and adv and not L.flags.has("t_" + id), "step %d -> %d, back in the city: %s" % [_lk_st, L.q_at(id), str(_in_city)])
+			if id != "":
+				var adv: bool = L.q_at(id) > _lk_st or L.q_done(id)
+				_lc("quest %s: the real kill moved the quest on" % id, _in_city and _city_id == "lumen" and adv and not L.flags.has("t_" + id), "step %d -> %d, back in the city: %s" % [_lk_st, L.q_at(id), str(_in_city)])
+			else:
+				_lc("back down in Lumenhollow after the errand", _in_city and _city_id == "lumen")
 			hero.global_position = city.global_position + Vector2(45.5, 46.6) * T
 			cam.position = hero.global_position
 			cam.reset_smoothing()
