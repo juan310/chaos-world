@@ -84,14 +84,14 @@ func _draw() -> void:
 	var s := shoulder.round()
 	var e := elbow.round()
 	var h := hand.round()
-	var cuff := e.lerp(h, 0.62).round()
 	_band(s, e, 3, OUT)
 	_band(e, h, 2, OUT)
 	_band(s, e, 2, sleeve)
 	_band(s + Vector2(-1,-2), e + Vector2(0,-2), 0, sleeve_hi)
 	_band(s + Vector2(0,2), e + Vector2(0,2), 0, Color("0d3936"))
-	_band(e, h, 1, Color("703522"))
-	_band(e + Vector2.UP, h + Vector2.UP, 0, Color("bc7237"))
-	draw_texture(Parts.pixel(Parts.CUFF), cuff - Vector2(2,2))
+	# Codex, 2026-12-11. A continuous slate wrap, with only one warm
+	# leather silhouette at the end. A second gold stamp read as a fist.
+	_band(e, h, 1, Color("26343e"))
+	_band(e + Vector2.UP, h + Vector2.UP, 0, Color("506672"))
 	draw_set_transform(h, 0, Vector2(-1 if mirror else 1, 1))
 	draw_texture(Parts.pixel(Parts.OPEN if open else Parts.MITT), Vector2(-3 if mirror else -2, -2))

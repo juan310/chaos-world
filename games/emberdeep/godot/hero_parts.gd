@@ -93,9 +93,8 @@ const BOOT := [
 	"..xxxxxx."
 ]
 const THIGH := ["..xxxx..",".xnnbnx.","xnbwwbnx","xnbwwbnx","xnbwbbnx","xnbbbbnx","xnnbbbnx",".xnnnnx.","..xxxx.."]
-const MITT := [".xxx.","xgsrx","xrwbs","xsbwx",".xxx."]
+const MITT := [".xxx.","xgsrx","xrwbx","xsbwx",".xxx."]
 const OPEN := ["..xx.","x.xsx","xrwrx","xswbx",".xxx."]
-const CUFF := [".xxx.","xgsrx","xswbx","xrbbx",".xxx."]
 
 static var _art := {}
 static func pixel(rows: Array) -> Texture2D:
@@ -115,10 +114,37 @@ static func pixel(rows: Array) -> Texture2D:
 # the cloak. In the front view the off hand opens away from the chest.
 #                 ready       draw         cut          carry
 const KEYS := {
-	"hero_side": [Vector2(6,-19), Vector2(-5,-37), Vector2(18,-26), Vector2(10,-15)],
-	"hero_down": [Vector2(-9,-20), Vector2(-17,-33), Vector2(-10,-14), Vector2(5,-20)],
-	"hero_up":   [Vector2(10,-20), Vector2(18,-24), Vector2(16,-39), Vector2(9,-42)]
+	"hero_side": [Vector2(6,-19), Vector2(-11,-34), Vector2(18,-26), Vector2(10,-15)],
+	"hero_down": [Vector2(-9,-20), Vector2(-17,-30), Vector2(-10,-14), Vector2(5,-20)],
+	"hero_up":   [Vector2(14,-20), Vector2(20,-24), Vector2(16,-39), Vector2(12,-41)]
 }
+
+# Codex, 2026-12-11. Side hem folds away at the trailing corner.
+const TAIL := [
+	".........xxxxxx..",
+	".......xkdmttmdx.",
+	"......xkdttmmddkx",
+	".....xkdtlmmdkkkx",
+	"....xkdtlmmdkkddx",
+	"....xdtmmmdkkdmdx",
+	"...xktmmmdkkdmmdx",
+	"...xdtmmdkkdmmdkx",
+	"..xktmmdkkdmmddkx",
+	"..xdmmdkkdmmddkkx",
+	".xktmmdkdmmddkkdx",
+	".xdmmdkdmmmdkkdmx",
+	"xktmdkdmmmdkkdmdx",
+	"xdmmdkdtmdkkdmddx",
+	"xlmdkdtmddkdmddkx",
+	"xmdkdtlmddkdmddkx",
+	".xkdtmmdkkdmmddkx",
+	"..xkmmddkkdmdkkkx",
+	"...xkddkxdmmdkkx.",
+	"....xkkxxkmddkx..",
+	".....xx..xkddkx..",
+	"..........xkkx...",
+	"...........xx...."
+]
 
 var _hood := {}
 var _back: Texture2D
@@ -132,15 +158,36 @@ var _feet := [Vector2.ZERO, Vector2.ZERO]
 var _knees := [Vector2.ZERO, Vector2.ZERO]
 
 
+# Codex, 2026-12-11. Every body under the two moving gloves must be
+# handless, including the walking frames, dash ghosts and seated crop.
+# Copy only the head and the boots from the painted front and profile.
+static func unarmed(view: String, source: Image) -> Image:
+	var im := source.duplicate() as Image
+	im.convert(Image.FORMAT_RGBA8)
+	if view == "hero_up":
+		return im # the rear painting is already a solid cape
+	var side := view == "hero_side"
+	if side:
+		_teal(im)
+	var body := Image.create_empty(im.get_width(), im.get_height(), false, Image.FORMAT_RGBA8)
+	var cloak := pixel(TAIL if side else MANTLE).get_image()
+	var tunic := pixel(PROFILE if side else COAT).get_image()
+	body.blit_rect(cloak, cloak.get_used_rect(), Vector2i(0 if side else 2,24))
+	var feet := Rect2i(12,43,16,15) if side else Rect2i(6,43,16,15)
+	body.blend_rect(im, feet, feet.position)
+	body.blend_rect(tunic, Rect2i(Vector2i.ZERO, tunic.get_size()), Vector2i(10 if side else 4,25))
+	body.blend_rect(im, Rect2i(0,0,im.get_width(),26), Vector2i.ZERO)
+	return body
+
+
 # Match the side cowl to the two teal views, preserving the original
 # luminance detail. Leave the trim, scarf, hair, skin and boots alone.
-static func teal(im: Image) -> ImageTexture:
+static func _teal(im: Image) -> void:
 	for y in im.get_height():
 		for x in im.get_width():
 			var c := im.get_pixel(x, y)
 			if c.a > 0.0 and c.g > c.r and c.g > c.b:
 				im.set_pixel(x, y, Color(c.g * 0.46, c.g * 1.36, c.g * 1.24, c.a))
-	return ImageTexture.create_from_image(im)
 
 
 func prepare(view: String, tex: Texture2D) -> void:
@@ -201,7 +248,7 @@ func _draw() -> void:
 	if not back:
 		draw_set_transform(shoulder.round(), cloth, scale_x)
 		if side:
-			draw_texture_rect_region(pixel(MANTLE), Rect2(-17,-3,17,24), Rect2(0,0,9,24))
+			draw_texture(pixel(TAIL), Vector2(-16,-3))
 		else:
 			draw_texture(pixel(MANTLE), Vector2(-12,-3))
 	var far := 0 if _mirror > 0 else 1

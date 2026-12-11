@@ -169,19 +169,22 @@ func _ready() -> void:
 	super._ready()
 	var tex: Texture2D = load(SHEET)
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites.json"))
+	# Codex, 2026-12-11. Regenerate steps from the handless master.
+	# Never modify Walk's shared atlas cache (also used by other actors).
+	var sheet := tex.get_image()
+	if sheet.is_compressed():
+		sheet.decompress()
 	for k in ["hero_down", "hero_up", "hero_side"]:
 		var r: Array = meta[k]
+		var base := Parts.unarmed(k, sheet.get_region(Rect2i(r[0], r[1], r[2], r[3])))
 		var at := AtlasTexture.new()
-		at.atlas = tex
-		at.region = Rect2(r[0], r[1], r[2], r[3])
-		_walk[k] = Walk.frames(tex, Rect2i(r[0], r[1], r[2], r[3]), "side" if k == "hero_side" else "fb")
-		if k == "hero_side":
-			for i in _walk[k].size():
-				_walk[k][i] = Parts.teal(_walk[k][i].get_image())
-			at.atlas = _walk[k][4]
-			at.region.position = Vector2.ZERO
+		at.atlas = ImageTexture.create_from_image(base)
+		at.region = Rect2(0, 0, r[2], r[3])
 		_frames[k] = at
-		_parts.prepare(k, _walk[k][4])
+		_walk[k] = []
+		for frame in Walk._build(base, "side" if k == "hero_side" else "fb"):
+			_walk[k].append(ImageTexture.create_from_image(frame))
+		_parts.prepare(k, at.atlas)
 	_shadow = Polygon2D.new()
 	var pts := PackedVector2Array()
 	for i in 20:
@@ -490,6 +493,13 @@ func _finisher_at(aim: Vector2) -> bool:
 	return false
 
 
+# Codex, 2026-12-11. Draw to the outside of the silhouette. A vertical
+# strike starts on the sword side, so the edge clears the face and hood.
+func _swing_direction(id: String) -> float:
+	var side := 1.0 if facing in [0, 3, 5] else -1.0
+	return -side if id == "a2" else side
+
+
 func _begin(id: String, aim: Vector2) -> void:
 	act = id
 	if combat != null and id != "guard":            # Claude, 2026-12-10: the blade through the air, or a skill's breath
@@ -523,7 +533,7 @@ func _begin(id: String, aim: Vector2) -> void:
 	# Codex, 2026-12-11. A cut, a return cut, then a descending finish.
 	_sweep = -_sweep
 	if id in ["a1", "a2", "a3", "h1", "h2", "fin"]:
-		_sweep = (-1.0 if _aim.x < -0.4 else 1.0) * (-1.0 if id == "a2" else 1.0)
+		_sweep = _swing_direction(id)
 	if _ad.has("leap"):                            # Claude, 2026-12-10: where the jump comes down (never inside a wall)
 		_leap_from = global_position
 		var far: float = _ad["leap"]
@@ -820,6 +830,8 @@ func _pick() -> String:
 func _show() -> void:
 	if _spr == null:
 		return
+	if heavy_held and act == "" and _heavy_aim.length() > 0.1:
+		facing = posmod(roundi(_heavy_aim.angle() / (PI / 4.0)), 8)
 	var k := _pick()
 	var t: AtlasTexture = _frames[k]
 	var stepping := moving and _dash_t <= 0.0 and act == "" and _hurt_t <= 0.0 and ride_lift <= 0.0
@@ -1041,7 +1053,7 @@ func _pose_blade(view: String) -> void:
 	elif heavy_held:                                 # a charging blow: drawn back over the shoulder, glowing
 		var g := clampf(heavy_t / HEAVY_T2, 0.0, 1.0)
 		var av := _heavy_aim if _heavy_aim.length() > 0.1 else _facing_vec()
-		ang = av.angle() - (-1.0 if av.x < -0.4 else 1.0) * 1.65
+		ang = av.angle() - _swing_direction("h1") * 1.65
 		hand = keys[1] * mirror
 		flare_col = Color(1.0, 0.75, 0.4) if g < 1.0 else Color(1.0, 0.5, 0.2)
 		flare = 0.25 + 0.9 * g if heavy_t >= 0.12 else 0.0
@@ -1065,11 +1077,13 @@ func _pose_blade(view: String) -> void:
 		_blade_hand = _blade_hand.lerp(hand, k)
 	var tipy := sin(_blade_ang)
 	var behind := tipy < -0.3 or (act == "" and not heavy_held and _dash_t <= 0.0 and view == "hero_up")
+	if view == "hero_up" and (act != "" or heavy_held):
+		behind = true
 	var hb := _body_tf(_blade_hand).round()
 	_blade.pose(hb, _blade_ang, behind)
 	_blade.flare(flare_col, flare)
 	_blade.modulate = _spr.modulate
-	_pose_arms(view, hb, behind)
+	_pose_arms(view, hb)
 
 
 ## Claude, 2026-12-11: a point of the resting body, as the body is now (squashed, turned, stepped) - hero space.
@@ -1084,7 +1098,7 @@ func _body_tf(p: Vector2) -> Vector2:
 ## arm reaches out to it through the whole swing. The free hand counterweights a one-hand blow (it trails the body, so it
 ## drags and settles after each step) and closes on the weapon for the two-handed ones (glaive, warpick, staff) and for
 ## heavy blows and finishers (a hand behind the grip on the hilt).
-func _pose_arms(view: String, hb: Vector2, behind: bool) -> void:
+func _pose_arms(view: String, hb: Vector2) -> void:
 	if _arm == null:
 		return
 	var side_view := view == "hero_side"
@@ -1097,8 +1111,9 @@ func _pose_arms(view: String, hb: Vector2, behind: bool) -> void:
 			d = -d
 	# Codex, 2026-12-11. Counterbalance outside the cloak. Lock the
 	# second glove to the pommel until the heavy blow recovers.
-	var sh_main := Vector2(d * 2.5, -30.0) if side_view else Vector2(d * 8.0, -31.0)
-	var sh_free := Vector2(-d * 3.0, -29.0) if side_view else Vector2(-d * 8.0, -31.0)
+	var shoulder_x := 11.0 if view == "hero_up" else 8.0
+	var sh_main := Vector2(d * 2.5, -30.0) if side_view else Vector2(d * shoulder_x, -30.0)
+	var sh_free := Vector2(-d * 3.0, -29.0) if side_view else Vector2(-d * shoulder_x, -30.0)
 	var two: bool = _blade.kind in ["glaive", "warpick", "staff"]
 	var hv := heavy_held or act in ["h1", "h2", "fin"]
 	var want := 1.0 if (two or hv) else 0.0
@@ -1109,6 +1124,9 @@ func _pose_arms(view: String, hb: Vector2, behind: bool) -> void:
 	var rest := Vector2(-d * 8.0, -20.0) if side_view else Vector2(-d * 12.0, -21.0)
 	var brace := Vector2(d * 7.0, -26.0) if side_view else Vector2(-d * 9.0, -25.0)
 	var extend := Vector2(-d * 16.0, -26.0) if side_view else Vector2(-d * 19.0, -28.0)
+	if view == "hero_up":
+		rest.x = -d * 14.0
+		brace.x = -d * 15.0
 	var free := _body_tf(rest.lerp(brace, _load_back).lerp(extend, _drive))
 	var on_weapon := hb + dir * (8.0 if two else -5.0)
 	var free_sh := _body_tf(sh_free)
@@ -1126,7 +1144,7 @@ func _pose_arms(view: String, hb: Vector2, behind: bool) -> void:
 	_arm2.reach(free_sh, support, -d)
 	# Keep palms above the grip even when the edge passes behind the hood.
 	var p: Node = _arm.get_parent()
-	if p != null:
+	if p != null and (_arm.get_index() != p.get_child_count() - 1 or _arm2.get_index() != p.get_child_count() - 2):
 		p.move_child(_arm2, p.get_child_count() - 1)
 		p.move_child(_arm, p.get_child_count() - 1)
 
