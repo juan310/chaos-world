@@ -3789,6 +3789,10 @@ func _film_lc(f: Dictionary) -> bool:
 		combat.level = maxi(combat.level, 30)
 		combat.hp_max = 5000.0
 		combat.hp = 5000.0
+		_lc_door = 0                                      # (each stage starts clean: the ride's leftovers must not reach the doors)
+		_lc_dt = 0
+		_lc_dist = {}
+		_lc_spot = ""
 		if stage != "doors" and stage != "ride":
 			hero.global_position = city.global_position + Vector2(45.5, 46.6) * T
 			cam.position = hero.global_position
