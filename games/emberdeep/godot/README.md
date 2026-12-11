@@ -89,6 +89,8 @@ fifths of its health and crawls out stunned. Lords and flying things do not fall
 A city in a great cavern under the mountain, lit by its own lake, crystals and giant mushrooms; never quite dark, bluer at
 night. Like Solmere it is its own map (112 x 84 tiles), so the world and old saves are untouched.
 
+- **Checks** (2026-12-11): `tools/cloud_tests/` holds headless scripts for its houses, rent, all twelve quests, companions, save/load, the Lift and a walk to every door; the film mode `lumcheck` (main.gd) runs the same inside the real game.
+
 - **Getting there and back**: any pier's menu has a line "Lumenhollow, the City Below" (a river barge, 40 gold; it only
   shows when `assets/under.png` is there). Ferryman Noll at the dock takes you back to any port. Once Garrow's quest is
   done the Great Lift also goes up.
@@ -144,7 +146,7 @@ night. Like Solmere it is its own map (112 x 84 tiles), so the world and old sav
 | Zoom | Mouse wheel or +/- | |
 | Map | M | |
 | Lantern | L | |
-| Mount / dismount | X | |
+| Mount / dismount | X | On a phone: the "Ride / Down" button above the potion (shown once you own a mount) |
 | Use / talk (inside) | E or left click | X |
 | Healing potion | H | D-pad up |
 | Bag | I or B | D-pad right |

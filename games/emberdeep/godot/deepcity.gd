@@ -32,6 +32,7 @@ const BOARDS := {"home_moss": Vector2(23.2, 63.8), "home_violet": Vector2(36.8, 
 var _estate := {}                    # house -> {"tag": the sign's Label, "door": its entry in doors, "board": sprite, "talk": its entry in _talk}
 var _est_t := 0.0
 var _lantern: Sprite2D               # the party's own light
+var _lantern_s0 := Vector2.ZERO      # Claude, 2026-12-11: its size to begin with (a glow jar and the shell beetle make it wider)
 var _keep_out: Array = []            # where nothing may be scattered (tiles)
 var _wish_n := -1
 
@@ -783,6 +784,14 @@ func _light(sky: Array) -> float:
 func step(delta: float) -> String:
 	if _lantern != null:
 		_lantern.position = main.hero.global_position - global_position + Vector2(0, -22.0)
+		if _lantern_s0 == Vector2.ZERO:
+			_lantern_s0 = _lantern.scale
+		var wide := 1.0
+		if solmere != null and solmere.flags.has("glowjar"):                          # Moth's jar of glowbugs
+			wide = 1.2
+		if main.get("mounts") != null and main.mounts.riding and bool(main.mounts.trait_of("glow", false)):   # the shell beetle
+			wide *= 1.25
+		_lantern.scale = _lantern_s0 * wide
 	_est_t -= delta
 	if _est_t <= 0.0:
 		_est_t = 1.0

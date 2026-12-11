@@ -3889,6 +3889,8 @@ func _lc_quests() -> bool:
 	var id := str(L.QUEST_ORDER[_lc_q])
 	var Q: Dictionary = L.QUESTS[id]
 	if L.q_done(id):
+		if _lc_spot != "":
+			_lc("quest %s: standing on '%s' finds it (the city's own trigger)" % [id, _lc_spot], true)
 		_lc("quest %s - %s" % [id, str(Q["name"])], true, "gold now %d" % play.gold)
 		_lc_q += 1
 		_lc_guard = 0
@@ -3902,6 +3904,9 @@ func _lc_quests() -> bool:
 		_lc_guard = 0
 		return false
 	var st: int = L.q_at(id)
+	if _lc_spot != "" and st > _lc_st:                     # the city noticed the party standing on it
+		_lc("quest %s: standing on '%s' finds it (the city's own trigger)" % [id, _lc_spot], true)
+		_lc_spot = ""
 	var who: String = str(Q["giver"]) if st < 0 else str(L._who(id))
 	var r := ""
 	if st < 0:
