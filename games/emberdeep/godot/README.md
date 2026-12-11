@@ -63,6 +63,70 @@ godot --path godot -- film <folder> loot                       # gear drops, the
 - **The journal** (Tab) counts bounties, places, shrines, beacons, chests and dragons.
 - **Saving** is automatic: every minute, at every door, after bounties and level-ups, and when you quit.
 
+## Mounts (2026-12-11): `mounts.gd`
+Seven beasts to ride: Hazel the chestnut mare (350 gold), Boulder the hill ram (600; charges a third harder), Mistral the
+grey courser (900; the fastest), Ashfang the dire wolf (1600; charges half again as hard, needs level 20), Skitter the cave
+strider (800; water, bog and snow do not slow it), Lantern the shell beetle (700; armoured, never unseated, glows at
+night) and the Moonstag (not sold: a Lumenhollow quest; it mends its rider on the road).
+
+- **X** whistles for the mount and you are in the saddle; **X** again and you are down, and the beast waits where you left
+  it for a while. A mount will not go into rooms or dungeons.
+- **Attack in the saddle is a charge**: it needs a run-up, then throws what is in its path. A skill, a heavy blow, the guard
+  or a dash puts you back on your feet. A blow that lands throws you off and the beast bolts for a few seconds.
+- **Stables**: every innkeeper's menu ("The inn's stable"), and Jessa at the Glowstable in Lumenhollow, who also sells the
+  two cave beasts. O (party), then "Mounts ...", chooses which one answers the whistle.
+- Saved under `"mounts"`. Pictures: `assets/under.png` (`m_*`); how high the rider sits is `mounts.SEAT`.
+- **Film**: `lum_run.ps1 -Modes ride` (each beast under the saddle, a charge, the beast left waiting, the pages).
+
+## Pits in the floor (2026-12-10): `dungeon.gd` (`_chasms`, `_chasm_step`)
+In about four big rooms of ten a dungeon has a pit, two or three tiles wide, always with a way round. Walk into it and you
+fall: a sixth of your health, and you climb out where you last stood. **A dash carries you over.** Foes walk round pits,
+but a blow that throws a foe (a heavy blow, a mount's charge, a blast) slides it in: a plain foe is gone, an elite loses two
+fifths of its health and crawls out stunned. Lords and flying things do not fall. The Ember Pit arena has none.
+**Film**: `lum_run.ps1 -Modes chasm`.
+
+## Lumenhollow, the City Below (2026-12-11): `deepcity.gd`, `lumen.gd`
+A city in a great cavern under the mountain, lit by its own lake, crystals and giant mushrooms; never quite dark, bluer at
+night. Like Solmere it is its own map (112 x 84 tiles), so the world and old saves are untouched.
+
+- **Getting there and back**: any pier's menu has a line "Lumenhollow, the City Below" (a river barge, 40 gold; it only
+  shows when `assets/under.png` is there). Ferryman Noll at the dock takes you back to any port. Once Garrow's quest is
+  done the Great Lift also goes up.
+- **The map** (`deepcity.gd`, extends `city.gd`): the dock and Hollow Way up to **Lantern Square** (font: half your health
+  and Ember once a day; the Founder's statue; stalls), the **Mirrormere** (a glowing lake with a causeway to the island
+  Shrine of the First Lamp, rowing boats, lily pads, a boathouse and a restaurant on the shore), **Glowcap Park** (pond,
+  gazebo), the **Cap Gardens**, the **Glimmerwood** (a forest of glowing trees with paths to an old glade), a stream with
+  plank bridges down to the river, Crystal Row, Lamp Row, Lampwick Lane, Low Street and the Great Lift's yard.
+- **Buildings you can enter** (`lumen.HOUSES`): the Capstool Inn (tea room, rooms), the **Mirrormere Table** (Chef
+  Tibalt: four dishes that give a lasting boon) and the **Slurping Eel** noodle bar, the Reeve's Counting House (and
+  vault), the Deepwatch Keep (guard hall, armoury, Captain's office), Lume & Daughters the glasswrights (gems for
+  sockets), the Shrine, the Undermarket, the Glowstable, the Steamwell Baths, Echo Hall, the Star Well, the Lamphall,
+  ordinary homes, and the five houses for sale.
+- **Houses to buy** (`lumen.ESTATES`): Mosslight Cottage 600 gold (lets for 28 a day), Violet Cap Cottage 900 (40), the
+  Slate House 1400 (62), the Stalagmite House 1900 (85), Mirrormere Manor 4200 (190). A board stands by each door; **Reeve
+  Pell** at the Counting House sells them. A house can be your **home** (your own bed, free, and you wake rested; one home
+  at a time), **let** to a tenant (rent every dawn; the Reeve holds up to 7 days of it until you collect), or left empty.
+  **Furnishing** (three steps, 12% of the price each) fills the rooms with more furniture and raises the rent a quarter
+  each step. A house sells back for 60%. Signs over the doors change ("for sale", "your home", "let").
+- **People** (`lumen.NPCS`, 21 named): Captain Ysolde, Reeve Pell, Master Orla, Warden Fern, Vesper of the First Lamp, Chef
+  Tibalt, Hobb the noodle-man, Madam Sorrel, Lampmother Enna, Jessa of the Glowstable, Lyra the glass-bard, Old Tubb, Old
+  Wick the fisher, Garrow the liftman, Ferryman Noll, Moth (a child counting lanterns), Dunmore the tinker, Foreman
+  Dagna, and three **companions to win**: Brannoch Deepdelve (an old Deepwatch soldier, in the Slurping Eel), Sela
+  Windglass (a dancer, in Echo Hall) and Corvin Ashlock (a deserter, upstairs at the Capstool).
+- **Soldiers**: the **Deepwatch** in teal armour patrol the Row, the Way, the Shore, Low Street and the Square **in pairs**
+  (one at the other's shoulder), stand sentry at the Lamphall, Keep, Lift, dock and causeway; lone **Deepscouts** walk the
+  parks and the east road.
+- **Quests** (12, `lumen.QUESTS`): The Pale Pike, Three Rare Caps, The Moonstag (a mount), The Missing Ledger, The Deep
+  Oath, The Twelfth Note, Every Lantern in the City, The Star Well, Four Hundred Fathoms, A Deserter's Debt, A Roof for
+  Dunmore, and Lantern-Bearer of Lumenhollow. **Factions** (3): the Deepwatch, the Glasswrights, the Mosswardens, each
+  with missions, four ranks and a lasting gift per rank.
+- **Pictures**: SightForge drew them on the PC (`world/gen_under_art.py`), the chosen ones were packed
+  (`world/under_pack.py`, `under_picks.json`) and `tools/sightforge/city/cut_under.py` cuts them into `assets/under.png`
+  + `under.json` (103 pictures: 26 buildings, street and park furniture, glowing trees, 20 people, 7 mounts, ground) and
+  adds the three companions to `assets/sprites.png`.
+- **Film**: `lum_run.ps1 -Modes lumen` (the barge, streets by day and night, lake, parks, rooms, people, the houses'
+  pages). The PC sync copies only scripts; `lum_run.ps1` also copies `under.png/json` and `sprites.png/json`.
+
 ## Controls
 
 | Action | Keyboard / mouse | Gamepad |
@@ -80,6 +144,7 @@ godot --path godot -- film <folder> loot                       # gear drops, the
 | Zoom | Mouse wheel or +/- | |
 | Map | M | |
 | Lantern | L | |
+| Mount / dismount | X | |
 | Use / talk (inside) | E or left click | X |
 | Healing potion | H | D-pad up |
 | Bag | I or B | D-pad right |
