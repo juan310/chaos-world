@@ -2138,6 +2138,11 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "first steps, and a tip", {"teach": "steps", "wait": 140}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the help pages (F1)", {"teach": "help", "wait": 90}],
 		]
+	if a.size() > 2 and a[2] == "feel":                      # Claude, 2026-12-11: (Sir: "the player combat looks very dull stiff") a strip of the combo
+		_film_list = [
+			["Wick's End", 2.5, 0.50, Vector2.ZERO, "the hero's combo, frame by frame", {"feel": 1, "wait": 2400}],
+			["Wick's End", 2.5, 0.50, Vector2.ZERO, "the heavy blow, frame by frame", {"feel": 2, "wait": 2400}],
+		]
 	if a.size() > 2 and a[2] == "touch":
 		# Claude, 2026-12-07: the phone controls over the game
 		_film_list = [
@@ -2499,6 +2504,8 @@ func _film_fight(f: Dictionary) -> bool:
 	if f.has("storyplay"):                          # the story runs itself (story.update); the hero stands still
 		hero.set_move_input(Vector2.ZERO)
 		return false
+	if f.has("feel"):                                # Claude, 2026-12-11: the hero's combo, frame by frame
+		return _film_feel(f)
 	if f.has("dragon"):
 		return _film_dragon(f)
 	if f.has("inside") or f.has("door"):
@@ -2662,6 +2669,88 @@ func _film_fight(f: Dictionary) -> bool:
 	if f.has("skill") and hero.act == str(f["skill"]) and hero.act_t >= hero._s + float(f.get("after", 0.05)):
 		return true
 	return false
+
+
+var _feel_crops: Array = []
+var _feel_starts := 0
+var _feel_act := ""
+var _feel_idle := 0
+var _feel_foe = null
+
+
+## Claude, 2026-12-11: film mode "feel". The hero fights a skeleton that cannot hurt him, the game runs at a quarter of its
+## speed, and every 6th frame a crop of the screen round the hero is kept; the crops are laid out in strips
+## (feel_<row>_<n>.png, 6 across, 4 down) to look at the swing pose by pose. feel 1: three light blows; feel 2: a heavy.
+func _film_feel(f: Dictionary) -> bool:
+	var t := _film_t
+	hero.set_move_input(Vector2.ZERO)
+	if t == 1:
+		Engine.time_scale = 0.25
+		combat.hp_max = 5000.0
+		combat.hp = 5000.0
+		_feel_crops = []
+		_feel_starts = 0
+		_feel_act = ""
+		_feel_idle = 0
+		hero.face(Vector2.RIGHT)
+	if t == 6:
+		_feel_foe = _spawn_enemy("skel", hero.global_position + Vector2(46, 0), 1)
+		_feel_foe.dmg = 0.0
+		_feel_foe.hp_max = 99999.0
+		_feel_foe.hp = 99999.0
+	if t < 60:
+		return false
+	var heavy: bool = int(f["feel"]) == 2
+	if heavy:
+		if t == 60:
+			hero.heavy_down(Vector2.RIGHT)
+		if t == 60 + 170:                                   # held 0.7 s of game time (a quarter speed: 4 ms a frame)
+			hero.heavy_up(Vector2.RIGHT)
+	elif _feel_starts < 3 and hero._buf == "":
+		hero.want_attack(Vector2.RIGHT)
+	if hero.act != _feel_act:
+		if hero.act != "":
+			_feel_starts += 1
+		_feel_act = hero.act
+	if t % 6 == 0:
+		_feel_grab()
+	if _feel_act == "" and _feel_starts >= (1 if heavy else 3):
+		_feel_idle += 1
+	if _feel_idle > 90 or t > 2300:
+		_feel_finish(f)
+		return true
+	return false
+
+
+func _feel_grab() -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var sp: Vector2 = get_viewport().get_canvas_transform() * (hero.global_position + Vector2(0, -34))
+	var w := 240
+	var h := 220
+	var x := clampi(int(sp.x) - w / 2, 0, maxi(0, img.get_width() - w))
+	var y := clampi(int(sp.y) - h / 2, 0, maxi(0, img.get_height() - h))
+	_feel_crops.append(img.get_region(Rect2i(x, y, w, h)))
+
+
+func _feel_finish(f: Dictionary) -> void:
+	Engine.time_scale = 1.0
+	var n := _feel_crops.size()
+	var per := 24
+	var sheets := int(ceil(float(n) / per))
+	for sh in sheets:
+		var sheet := Image.create(6 * 240, 4 * 220, false, Image.FORMAT_RGBA8)
+		sheet.fill(Color(0, 0, 0, 1))
+		for k in per:
+			var i := sh * per + k
+			if i >= n:
+				break
+			sheet.blit_rect(_feel_crops[i], Rect2i(0, 0, 240, 220), Vector2i((k % 6) * 240, (k / 6) * 220))
+		sheet.save_png("%s/feel_%d_%d.png" % [_shots_dir, int(f["feel"]), sh])
+	print("FEEL %d: %d crops in %d sheets; blows begun %d" % [int(f["feel"]), n, sheets, _feel_starts])
+	if _feel_foe != null and is_instance_valid(_feel_foe):
+		_feel_foe.queue_free()
+	_feel_foe = null
 
 
 func _film_snap() -> void:
