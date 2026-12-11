@@ -13,6 +13,7 @@ extends Node2D
 # Codex, 2026-12-11. One shoulder, one cuff, one palm. Roll the
 # highlights around the outside of the elbow as it bends.
 const Parts := preload("res://hero_parts.gd")
+var armor_style := -1
 var open := false
 var mirror := false
 var l1 := 6.5                           # shoulder to elbow
@@ -83,8 +84,14 @@ func _draw() -> void:
 	var s := shoulder.round()
 	var e := elbow.round()
 	var h := hand.round()
-	_segment(Parts.pixel(Parts.SLEEVE), s, e, 2.0)
-	_segment(Parts.pixel(Parts.BRACER), e, h, 1.0)
-	var glove := Parts.pixel(Parts.OPEN if open else Parts.MITT)
+	var glove: Texture2D
+	if armor_style>=0:
+		_segment(Parts.Outfit.art("arm",armor_style),s,e,2.5)
+		_segment(Parts.Outfit.art("bracer",armor_style),e,h,1.0)
+		glove = Parts.Outfit.art("palm" if open else "fist",armor_style)
+	else:
+		_segment(Parts.pixel(Parts.SLEEVE), s, e, 2.0)
+		_segment(Parts.pixel(Parts.BRACER), e, h, 1.0)
+		glove = Parts.pixel(Parts.OPEN if open else Parts.MITT)
 	draw_set_transform(h, 0, Vector2(-1 if mirror else 1, 1))
 	draw_texture(glove, Vector2(-3, -3))

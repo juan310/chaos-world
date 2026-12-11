@@ -251,6 +251,8 @@ const TAIL := [
 	"........xxxx....."
 ]
 
+const Outfit = preload("res://outfit.gd")
+var kit := {}
 var _hood := {}
 var brace := 1.0
 var slide := Vector2.ZERO
@@ -326,6 +328,31 @@ func pose(view: String, flip: bool, hip: Vector2, lean: float, aim: Vector2,
 	queue_redraw()
 
 
+func _leg_piece(id: String, bare: Array) -> Texture2D:
+	return Outfit.art(id,kit.legs) if kit.has("legs") else pixel(bare)
+
+
+func _helm(hood: Texture2D, side: bool, back: bool) -> void:
+	var style: int = kit.helmet
+	var origin := Vector2(-hood.get_width()*0.5,-25)
+	if not back:
+		# Keep the original eyes, hair and jaw under the visor.
+		var face := Rect2(18,10,11,11) if side else Rect2(5,11,18,15)
+		draw_texture_rect_region(hood,Rect2(origin+face.position,face.size),face)
+	var shell := "temple" if side else ("nape" if back else "visor")
+	draw_texture(Outfit.art(shell,style),origin)
+	if side:
+		# Profile eye and jaw at the edge of the cheek guard.
+		draw_texture(pixel([".xxx",".xpx",".xxx","....","....","....","xxx."]),origin+Vector2(23,14))
+	if style==Outfit.SILK:
+		if side:
+			draw_texture(Outfit.art("fin",style),origin+Vector2(3,-3))
+		else:
+			var horn := Outfit.art("crest",style)
+			draw_texture_rect(horn,Rect2(origin+Vector2(2,-4),Vector2(-6,10)),false)
+			draw_texture(horn,origin+Vector2(20,-4))
+
+
 func _leg(i: int, shade: Color) -> void:
 	var toe: Vector2 = _feet[i]
 	var knee: Vector2 = _knees[i]
@@ -335,13 +362,13 @@ func _leg(i: int, shade: Color) -> void:
 	var shin := ankle - knee
 	var boot_flip := _mirror if _view == "hero_side" else (-1.0 if i == 0 else 1.0)
 	draw_set_transform(socket, (knee - socket).angle() - PI * 0.5, Vector2(1, (socket.distance_to(knee) + 5) / 9))
-	draw_texture(pixel(THIGH), Vector2(-4, -2), shade)
+	draw_texture(_leg_piece("thigh",THIGH), Vector2(-4, -2), shade)
 	draw_set_transform(ankle, shin.angle() - PI * 0.5, Vector2(boot_flip, (shin.length() + 2) / 11))
-	draw_texture(pixel(BOOT), Vector2(-4, -11), shade)
+	draw_texture(_leg_piece("shin",BOOT), Vector2(-4, -11), shade)
 	if profile:
 		var heel := clampf((toe.x - socket.x) * _mirror * -0.028,0,0.34)
 		draw_set_transform(toe - Vector2(0, roundf(heel * 4)), heel * _mirror, Vector2(boot_flip,1))
-		draw_texture(pixel(SOLE), Vector2(-6,-6), shade)
+		draw_texture(_leg_piece("sole",SOLE), Vector2(-6,-6), shade)
 
 
 func _draw() -> void:
@@ -357,7 +384,7 @@ func _draw() -> void:
 		if side:
 			# The collar rides the shoulder. The fold opens progressively
 			# down the mantle, keeping its hem a few pixels behind the hip.
-			var cloth_art := pixel(TAIL)
+			var cloth_art := Outfit.art("cape",kit.armour) if kit.has("armour") else pixel(TAIL)
 			var drag := -_drag.x * _mirror
 			for y in cloth_art.get_height():
 				var u := y / 22.0
@@ -365,22 +392,42 @@ func _draw() -> void:
 				var strip := Rect2(0,y,cloth_art.get_width(),1)
 				draw_texture_rect_region(cloth_art, Rect2(Vector2(-16 - dx,y - 3),strip.size),strip)
 		else:
-			draw_texture(pixel(MANTLE), Vector2(-12,-3))
+			if kit.has("armour"):
+				draw_texture(Outfit.art("back",kit.armour),Vector2(-12,-3))
+			else:
+				draw_texture(pixel(MANTLE), Vector2(-12,-3))
 	var far := 0 if _mirror > 0 else 1
 	if not seated:
 		_leg(far, Color(0.72,0.71,0.78))
 		_leg(1 - far, Color.WHITE)
 	draw_set_transform(_hip, _lean, scale_x)
 	var tunic := pixel(PROFILE if side else COAT)
-	var span := Vector2(tunic.get_width(), 12 if seated else tunic.get_height())
+	var span := Vector2(tunic.get_width(), 12 if seated or kit.has("armour") else tunic.get_height())
 	draw_texture_rect_region(tunic, Rect2(Vector2(-7 if side else -10,-17), span), Rect2(Vector2.ZERO, span))
-	if in_saddle:
-		draw_texture(pixel(SEATED_LEG),Vector2(-5,-6))
+	if kit.has("armour"):
+		if not seated:
+			draw_texture(Outfit.art("skirt",kit.armour),Vector2(-10,-3))
+		draw_texture(Outfit.art("flank" if side else "front",kit.armour),Vector2(-6 if side else -10,-17))
+		if not kit.has("waist"):
+			draw_texture_rect_region(tunic,Rect2(-7 if side else -10,-5,span.x,4),Rect2(0,12,span.x,4))
 	if back:
 		draw_set_transform(shoulder.round(), cloth, scale_x)
-		var cape := Vector2(24, 14 if seated else 25)
-		draw_texture_rect_region(pixel(BACK), Rect2(Vector2(-12,-4 + roundf(_drag.y * 0.4)), cape), Rect2(Vector2.ZERO, cape))
+		var cloak := Outfit.art("back",kit.armour) if kit.has("armour") else pixel(BACK)
+		var cape := Vector2(24, 14 if seated else cloak.get_height())
+		draw_texture_rect_region(cloak, Rect2(Vector2(-12,-4 + roundf(_drag.y * 0.4)), cape), Rect2(Vector2.ZERO, cape))
+		draw_set_transform(_hip, _lean, scale_x)
+		if kit.has("armour"):
+			draw_texture(Outfit.art("spine",kit.armour),Vector2(-12,-18))
+	if kit.has("waist"):
+		var sash := Outfit.art("sash" if side else "belt",kit.waist)
+		var cut := Vector2(sash.get_width(),5 if seated else sash.get_height())
+		draw_texture_rect_region(sash,Rect2(Vector2(-6 if side else -12,-7),cut),Rect2(Vector2.ZERO,cut))
+	if in_saddle:
+		draw_texture(_leg_piece("rider",SEATED_LEG),Vector2(-5,-6))
 	var head := _hip + Vector2(0, -15 + _pitch).rotated(_lean)
 	var hood: Texture2D = _hood[_view]
 	draw_set_transform(head.round(), _lean * 0.54, scale_x)
-	draw_texture(hood, Vector2(-hood.get_width() * 0.5, -25))
+	if kit.has("helmet"):
+		_helm(hood,side,back)
+	else:
+		draw_texture(hood, Vector2(-hood.get_width() * 0.5, -25))

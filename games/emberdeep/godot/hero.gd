@@ -195,6 +195,8 @@ func _ready() -> void:
 	visual.add_child(_arm2)
 	_arm = Arm.new()
 	visual.add_child(_arm)
+	for arm in [_arm,_arm2]:
+		arm.armor_style = _parts.kit.get("arms",-1)
 	_show()
 
 
@@ -207,6 +209,53 @@ func set_weapon(it: Dictionary) -> void:
 		kind = combat.calling.weapon_look(kind)
 	_blade.set_look(kind, 0 if it.is_empty() else int(it.get("r", 0)))
 
+
+# One pose for the equipment screen, drawn only when the outfit changes.
+# It uses the same rig pieces and sleeve sockets without creating a second hero.
+var _portrait: SubViewport
+var _doll: Node2D
+var _gloves := []
+
+func set_armour(worn: Dictionary) -> void:
+	var next := Parts.Outfit.build(worn)
+	if _parts.kit == next: return
+	_parts.kit = next
+	_parts.queue_redraw()
+	if _arm==null: return
+	for arm in [_arm,_arm2]:
+		arm.armor_style = next.get("arms",-1)
+		arm.queue_redraw()
+	if _portrait!=null: _update_portrait()
+
+func _update_portrait() -> void:
+	_doll.kit = _parts.kit
+	_doll.queue_redraw()
+	for arm in _gloves:
+		arm.armor_style = _parts.kit.get("arms",-1)
+		arm.queue_redraw()
+	_portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func portrait() -> Texture2D:
+	if _portrait==null:
+		_portrait=SubViewport.new()
+		_portrait.size=Vector2i(48,64)
+		_portrait.transparent_bg=true
+		_portrait.disable_3d=true
+		_portrait.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+		add_child(_portrait)
+		_doll=Parts.new()
+		_doll._hood=_parts._hood
+		_doll.position=Vector2(24,60)
+		_portrait.add_child(_doll)
+		_doll.pose("hero_down",false,Vector2(0,-14),0,Vector2.DOWN,0,0,0,0,0,1)
+		for side in [-1,1]:
+			var arm := Arm.new()
+			arm.position=_doll.position
+			_portrait.add_child(arm)
+			arm.reach(Vector2(side*8,-30),Vector2(side*13,-19),side)
+			_gloves.append(arm)
+		_update_portrait()
+	return _portrait.get_texture()
 
 func weapon_kind() -> String:
 	return _blade.kind if _blade != null else "sword"

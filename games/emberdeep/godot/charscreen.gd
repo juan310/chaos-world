@@ -61,6 +61,21 @@ const HELP := [
 		["The sky", "rain and fog shorten how far foes see; ash feeds your Ember; in a storm, lightning falls where a circle shows"],
 		["Esc", "save and leave. The game also saves by itself, often."],
 	]],
+	["Armor and sets", [
+		["Five slots", "Helmet, chest, arms, waist and legs. Mix them freely."],
+		["Rarity", "Common, Magic, Rare, Epic, Legendary."],
+		["Ordinary armor", "Higher ranks can roll more powers. Compare before swapping."],
+		["Legendary chests", "Each of these works on its own."],
+		["The Warden's Shroud", "Reduces damage and earns more Ember on hit."],
+		["Cinderplate", "Reduces damage and makes your attacks hit harder."],
+		["Widowweave", "Hunt the Brine Widow in the Saltgrave Sea Caves."],
+		["Each victory", "40% chance of a piece. Missing pieces come first."],
+		["Widowveil / Venom Grips", "The helm adds critical chance. The grips add damage."],
+		["Carapace / Greaves", "Both reduce incoming damage."],
+		["Spinner's Sash", "Gain extra Ember when you hit an enemy."],
+		["Wear any two", "Take 6% less damage."],
+		["Wear all five", "Also deal 10% more damage and cut through floor webs."],
+	]],
 	["Towns and people", [
 		["The inn", "a room for the night, food that helps for a while, bounties, rumours"],
 		["Companions", "people who will join you wait in inns, chapels and halls. Talk to them (E)."],
@@ -651,15 +666,13 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 	var x := b.position.x
 	var y := b.position.y
 	# the hero, level and gear on the left
-	var pr: Array = main._meta["hero_down"]
-	var k := 3.0
-	var pw := float(pr[2]) * k
-	var ph := float(pr[3]) * k
+	var pw := 144.0
+	var ph := 192.0
 	var box := Rect2(x, y, 250.0, b.size.y)
 	c.draw_rect(box, Color(0.05, 0.035, 0.045, 0.9))
 	c.draw_rect(box, EDGE.darkened(0.45), false, 1.0)
-	c.draw_texture_rect_region(main._sheet, Rect2(x + (250.0 - pw) * 0.5, y + 14.0, pw, ph), Rect2(pr[0], pr[1], pr[2], pr[3]))
-	var ly := y + ph + 44.0
+	c.draw_texture_rect(play.hero.portrait(), Rect2(x + (250.0 - pw) * 0.5, y + 6.0, pw, ph), false)
+	var ly := y + ph + 32.0
 	c.draw_string(f, Vector2(x, ly), "Level %d   %s" % [combat.level, play.calling.title()], HORIZONTAL_ALIGNMENT_CENTER, 250.0, 24, GOLD)
 	_bar(c, Rect2(x + 24.0, ly + 12.0, 202.0, 8.0), float(combat.xp) / float(combat.xp_need()), Color(0.55, 0.75, 1.0))
 	c.draw_string(f, Vector2(x, ly + 38.0), "%d / %d to the next level" % [combat.xp, combat.xp_need()], HORIZONTAL_ALIGNMENT_CENTER, 250.0, 13, DIM)

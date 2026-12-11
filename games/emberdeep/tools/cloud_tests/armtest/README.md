@@ -1,6 +1,6 @@
 Draws the hero's arm (arm.gd) and a sword (blade.gd) on the hero's side-view sprite in six poses, and saves a PNG. Needs no world data.
 
-    D=$(mktemp -d); cp -r tools/cloud_tests/armtest/* $D/; cp godot/arm.gd godot/hero_parts.gd godot/blade.gd $D/; mkdir $D/assets; cp godot/assets/sprites.png godot/assets/sprites.json $D/assets/
+    D=$(mktemp -d); cp -r tools/cloud_tests/armtest/* $D/; cp godot/arm.gd godot/hero_parts.gd godot/outfit.gd godot/blade.gd $D/; mkdir $D/assets; cp godot/assets/sprites.png godot/assets/sprites.json $D/assets/
     xvfb-run -a -s "-screen 0 800x400x24" godot --rendering-driver opengl3 --path $D     # writes the PNG named in t.gd (it writes /tmp/armtest.png)
 
 For the side-swing regression, copy cape_check.gd into a scratch copy of the
@@ -13,3 +13,12 @@ same scratch project with its imported under.png atlas. Run
 godot --headless --path <copy> -s res://ride_check.gd --quit-after 20.
 Check for PASS and no script errors. The test builds its own hero without
 loading the game or writing any save.
+
+### Visible armor checks
+
+Copy outfit_check.gd and widow_gear_check.gd into a disposable, imported copy of the full Godot project. Run these commands from the copy. The first test writes Armour-Fittings.png one directory above it. The second uses synthetic save data.
+
+    godot --rendering-driver opengl3 --resolution 1390x920 --audio-driver Dummy -s res://outfit_check.gd --quit-after 120
+    godot --headless --fixed-fps 60 -s res://widow_gear_check.gd --quit-after 100
+
+The Acer film modes widowgear and outfit show the UI and a 15 fps sequence of the five armor changes, walking, melee and riding.

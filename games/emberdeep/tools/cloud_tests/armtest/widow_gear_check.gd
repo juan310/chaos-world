@@ -66,6 +66,7 @@ func run():
 		ui.cell=ui.COLS
 		ui._confirm()
 		assert(l.silk_count()==i+1)
+		assert(h._parts.kit.size()==i+1 and h._parts.kit[item.slot]==h._parts.Outfit.SILK)
 		assert(c.gear.webproof==(i==4))
 		assert(is_equal_approx(c.gear.harm,l.total("harm")+(0.06 if i>=1 else 0.0)))
 	var full=c.hp_max
@@ -75,6 +76,7 @@ func run():
 		ui.cell=l.SLOTS.find(slot)
 		ui._confirm()
 		assert(l.silk_count()==4 and not c.gear.webproof)
+		assert(not h._parts.kit.has(slot))
 		ui.cell=ui.COLS
 		ui._confirm()
 		assert(l.silk_count()==5 and c.hp_max==full)
@@ -82,6 +84,7 @@ func run():
 	assert(l.bag.size()+l.silk_cache.size()==50 and not l.silk_cache.is_empty())
 	var data=JSON.parse_string(JSON.stringify(l.save_state()))
 	l.load_state(data)
+	assert(h._parts.kit.size()==5 and h._arm.armor_style==h._parts.Outfit.SILK)
 	assert(l.bag.size()+l.silk_cache.size()==50 and c.hp_max==full and c.gear.webproof)
 	ui.cell=ui.COLS-1
 	var count=l.silk_cache.size()

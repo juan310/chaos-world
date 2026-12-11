@@ -329,6 +329,7 @@ func apply() -> void:
 	_hp_given = hp
 	if play != null and play.hero != null and play.hero.has_method("set_weapon"):   # Claude, 2026-12-09: it shows in the hand
 		play.hero.set_weapon(worn["weapon"])
+		if play.hero.has_method("set_armour"): play.hero.set_armour(worn)
 
 
 # ------------------------------------------------------------------------------------------------ the bag

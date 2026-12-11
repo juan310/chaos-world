@@ -1892,9 +1892,11 @@ func _film_setup() -> void:
 			["Ashford Mill", 1.6, 0.45, Vector2.ZERO, "critical hits (Agility 60 for the film)", {"pack": ["skel", "skel", "rat"], "crit": true, "wait": 260}],
 			["Coldbrook", 1.6, 0.50, Vector2.ZERO, "a charged heavy blow breaks a Hollow Knight's guard", {"pack": ["knight"], "heavy": true, "guard": true, "wait": 300}],
 		]
+	if a.size() > 2 and a[2] == "outfit":
+		_film_list = [["Wick's End",3.0,0.48,Vector2.ZERO,"Armor in motion",{"outfit":true,"wait":3500}]]
 	if a.size() > 2 and a[2] == "widowgear":
 		_film_list = []
-		for page in ["collect","wear","hero"]:
+		for page in ["collect","wear","hero","guide"]:
 			_film_list.append(["Wick's End",1.4,0.45,Vector2.ZERO,"Widowweave "+page,{"loot":"silk","page":page,"wait":65}])
 	if a.size() > 2 and a[2] == "loot":
 		# Claude, 2026-12-07: gear: a drop's beam, the bag, a piece compared, a town's market at its stall
@@ -2339,6 +2341,9 @@ func _film_step(_delta: float) -> void:
 				kit.bag.append(kit.make(26,"foe",slot,2))
 			play.sheet.show("hero" if s[5]["page"]=="hero" else "bag")
 			play.sheet.cell = play.sheet.COLS if s[5]["page"]=="collect" else 2
+			if s[5]["page"]=="guide":
+				play.sheet.show("help")
+				play.sheet.page=2
 		elif s[5]["loot"] in ["bag", "item"]:
 			play.loot.bag.clear()
 			for r in [4, 3, 2, 2, 1, 1, 0, 3]:
@@ -2524,6 +2529,9 @@ func _film_lord(f: Dictionary) -> bool:
 
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
+	if f.has("outfit"):
+		if not f.has("trial"): f.trial = preload("res://outfit_film.gd").new()
+		return f.trial.frame(self,_shots_dir)
 	if f.has("story"):                              # Claude, 2026-12-07: the scene holds still; nothing to wait for
 		return false
 	if f.has("storyplay"):                          # the story runs itself (story.update); the hero stands still
