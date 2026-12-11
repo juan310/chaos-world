@@ -47,6 +47,18 @@ var _roar_t := 0.0
 var _aura: Polygon2D
 
 
+const LordArt=preload("res://lord_art.gd")
+const LordRig=preload("res://lord_rig.gd")
+const Ordeal=preload("res://lord_trial.gd")
+var model: LordRig
+var ordeal: Ordeal
+var _stone:=1.0
+var _ordinary:=0
+var _challenge_due:=true
+var _last_pos:=Vector2.ZERO
+var _watch_dir:=Vector2.DOWN
+var _rig_acc:=0.0
+
 ## after setup(): make this critter the boss that `d` describes
 func crown(d: Dictionary) -> void:
 	def = d
@@ -83,6 +95,74 @@ func crown(d: Dictionary) -> void:
 	_aura.z_index = -1
 	add_child(_aura)
 	move_child(_aura, 0)
+	# The Widow owns her own stage, spider AI and ascent checks.
+	if has_method("silk_guard"): return
+	var design:=LordArt.design(display_name,kind)
+	# Apply stone resistance before the phase limit so rounding cannot stall a threshold.
+	_stone=K.get("armor",1.0)
+	K.erase("armor")
+	ordeal=Ordeal.new()
+	add_child(ordeal)
+	ordeal.setup(self,design)
+	ordeal.global_position=Vector2.ZERO
+	_spr.hide()
+	modulate=Color.WHITE
+	var beast:bool=design[0] in ["wolf","rat"]
+	body_h=clampf(body_h,67 if beast else 88,88 if beast else 120)
+	if design[0]=="giant": body_h=125
+	_last_pos=global_position
+	_build_model(design)
+
+func _build_model(design: Array) -> void:
+	model=LordRig.new()
+	model.design=design
+	add_child(model)
+	var pixel:=body_h/(28.0 if model.beast else 37.0)
+	model.scale=Vector2.ONE*pixel*76.0/128.0
+	model.position.y=-pixel*16.35
+
+func _motion(dt:float) -> void:
+	var delta_pos:=global_position-_last_pos
+	_last_pos=global_position
+	if is_instance_valid(hero) and hero.global_position.distance_squared_to(global_position)>1450*1450: return
+	_rig_acc+=dt
+	if _rig_acc<1.0/42.0 and state=="wander": return
+	var beat:=_rig_acc
+	_rig_acc=0
+	var key:=0.0
+	var travel:=minf(1,delta_pos.length()/maxf(.001,dt*60))
+	if state=="tell" or state=="attack": _watch_dir=_dir
+	elif state=="chase": _watch_dir=global_position.direction_to(_tpos())
+	elif delta_pos.length()>.01: _watch_dir=delta_pos.normalized()
+	if state=="tell":
+		key=2*minf(1,_st/_mt)
+		if ordeal.live: key=minf(1.64,_st*2.1)+.36*pow(_st/_mt,6)
+	elif state=="attack": key=2+minf(1,_st/.09)+.77*minf(1,_st/float(K.act))
+	elif state=="recover": key=3.77+1.23*minf(1,_st/.46)
+	if _roar_t>0: key=1.8
+	var down:=clampf(broken_t*4,0,1)
+	if down>0: key=0
+	var action:String=ordeal.key if ordeal.live else _move
+	model.position.x=_spr.offset.x
+	model.modulate.a=0.57 if _over_grip else 1.0
+	model.animate(beat,_watch_dir,travel,action,key,_hop*128.0/(76*model.scale.y),down,_flash,1 if state=="tell" else 0)
+
+func cap_blow(amount:float) -> float:
+	if ordeal==null: return amount
+	if _roar_t>0: return 0
+	# Catch a lethal critical at the phase threshold, even on damage over time.
+	var floor_hp:=ceilf(hp_max*(.66 if phase==1 else .33)) if phase<3 else 0.0
+	var resist:=_stone if broken_t<=0 else 1.0
+	var hit:=maxf(1,roundf(amount*resist*(.22 if ordeal.live else 1.0))) if amount>0 else 0.0
+	return clampf(hit,0,maxf(0,hp-floor_hp))
+
+func challenge_hit(opts:Dictionary) -> void:
+	if ordeal!=null and ordeal.live and not opts.get("ally",false) and not opts.get("quiet",false):
+		ordeal.strike()
+
+func break_poise(amount:float) -> void:
+	if ordeal!=null and (ordeal.live or _roar_t>0): return
+	super.break_poise(amount)
 
 
 func moves_now() -> Array:
@@ -108,6 +188,7 @@ func _tell_time() -> float:
 
 func _drop_tel() -> void:
 	super._drop_tel()
+	if is_instance_valid(ordeal): ordeal.cancel()
 	for t in _tels:
 		if t != null and is_instance_valid(t):
 			t.queue_free()
@@ -119,6 +200,13 @@ func _process(delta: float) -> void:
 	if dead:
 		_pools.clear()
 		return
+	if model!=null:
+		if ordeal.live:
+			if state!="tell" or not is_instance_valid(hero) or combat.hp<=0 or hero.global_position.distance_to(global_position)>550:
+				ordeal.cancel()
+				_to_state("chase")
+			elif freeze_t<=0: ordeal.step(delta)
+		_motion(delta)
 	_roar_t = maxf(0.0, _roar_t - delta)
 	if _aura != null:
 		_aura.color.a = 0.16 + 0.08 * sin(_t * 3.0) + (0.25 if _roar_t > 0.0 else 0.0)
@@ -152,6 +240,8 @@ func calm() -> void:
 	if not dead and def.size() > 0:                # left alone, it mends and forgets how far the fight had gone
 		hp = hp_max
 		phase = 1
+		_challenge_due=true
+		_ordinary=0
 		spd_mul = 1.0
 		K["cd"] = float(def.get("cd", 1.25))
 		_pools.clear()
@@ -220,6 +310,16 @@ func _free_spot(want: Vector2, back_to: Vector2) -> Vector2:
 func _begin_tell(to_h: Vector2) -> void:
 	_dir = to_h.normalized() if to_h.length() > 1.0 else Vector2.DOWN
 	_spr.flip_h = _dir.x < 0.0
+	if ordeal!=null and (_challenge_due or _ordinary>=4) and to_h.length()<302 and foe==null:
+		_challenge_due=false
+		_ordinary=0
+		_move="trial"
+		K.act=.32
+		K.rec=1.1
+		_to_state("tell")
+		_mt=ordeal.begin()
+		return
+	_ordinary+=1
 	_move = _pick(to_h.length())
 	_last = _move
 	var M: Array = MOVES[_move]
@@ -304,6 +404,10 @@ func _begin_tell(to_h: Vector2) -> void:
 
 # ------------------------------------------------------------------------------------------------ the strike
 func _attack_start() -> void:
+	if _move=="trial":
+		if ordeal.live: ordeal.timeout()
+		else: _to_state("recover")
+		return
 	_did_hit = false
 	_tel = null
 	_tels.clear()
@@ -454,6 +558,7 @@ func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float
 	var died: bool = super.take_hit(amount, dir, kb, stagger, stop)
 	if not died and not dead:
 		var want := 1 if hp > hp_max * 0.66 else (2 if hp > hp_max * 0.33 else 3)
+		if ordeal!=null: want=1 if hp>ceilf(hp_max*.66) else (2 if hp>ceilf(hp_max*.33) else 3)
 		if want > phase:
 			_enter_phase(want)
 	return died
@@ -461,6 +566,7 @@ func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float
 
 func _enter_phase(n: int) -> void:
 	phase = n
+	_challenge_due=true
 	_roar_t = 1.3
 	_drop_tel()
 	_next = ""
@@ -496,6 +602,10 @@ func _die(dir: Vector2) -> void:
 	_drop_tel()
 	if _aura != null:
 		_aura.visible = false
+	if model!=null:
+		var tw:=create_tween().set_parallel(true)
+		tw.tween_property(model.root3,"rotation:x",1.28,.53).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(model,"modulate:a",0.0,.78).set_delay(.47)
 	super._die(dir)
 
 

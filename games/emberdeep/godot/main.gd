@@ -1318,6 +1318,13 @@ func _draw_bars() -> void:
 				c.draw_string(f, Vector2(br.position.x, gr.end.y + 18.0), "GUARD BROKEN - strike now!", HORIZONTAL_ALIGNMENT_CENTER, w, 16,
 					Color(1.0, 0.85, 0.4))
 
+		if b.get("ordeal")!=null and b.ordeal.live:
+			var msg: String=b.ordeal.prompt()
+			var width:=minf(vp.x-40.0, f.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+38)
+			var slot:=Rect2((vp.x-width)*.5,98,width,30)
+			c.draw_rect(slot,Color(.04,.025,.065,.9))
+			c.draw_string(f,slot.position+Vector2(0,21),msg,HORIZONTAL_ALIGNMENT_CENTER,width,17,Color("ffeab2"))
+			c.draw_line(slot.position+Vector2(0,30),slot.position+Vector2(width*(1-b.ordeal.elapsed/b.ordeal.total),30),Color("68f5d6"),2)
 
 func _meter(c: Control, r: Rect2, u: float, col: Color, text: String) -> void:
 	c.draw_rect(r.grow(2.0), Color(0.03, 0.02, 0.03, 0.85))
@@ -2153,6 +2160,10 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "first steps, and a tip", {"teach": "steps", "wait": 140}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the help pages (F1)", {"teach": "help", "wait": 90}],
 		]
+	if a.size()>2 and a[2]=="lords":
+		_film_list=[]
+		for dest in ["The Sunken Forges","The Drowned Bell","The Ice Caves","Gravewatch"]:
+			_film_list.append([dest,1.65,0.45,Vector2.ZERO,dest,{"dun":"trial","wait":4500,"want":"crypt" if dest=="Gravewatch" else "dungeon"}])
 	if a.size() > 2 and a[2] == "widow":
 		_film_list = [[Dungeon.Widow.CAVE, 2.0, 0.5, Vector2.ZERO, "the Brine Widow", {"dun":"widow","wait":9000}]]
 	if a.size() > 2 and a[2] == "feel":                      # Claude, 2026-12-11: (Sir: "the player combat looks very dull stiff") a strip of the combo
@@ -5023,7 +5034,7 @@ func _film_dungeon(f: Dictionary) -> bool:
 		var bd := 1e18
 		for cell in _doors:
 			for d in _doors[cell]:
-				if d.size() > 4 and (str(_bld[d[1]]["room"]) == str(f.get("want", "dungeon")) or (need != "" and str(_bld[d[1]]["room"]) in ["dungeon", "crypt"])):
+				if d.size() > 4 and ((f.get("dun")=="trial" and d[4].name==_film_list[_film_i][0]) or str(_bld[d[1]]["room"]) == str(f.get("want", "dungeon")) or (need != "" and str(_bld[d[1]]["room"]) in ["dungeon", "crypt"])):
 					var dd: float = d[0].distance_squared_to(hero.global_position)
 					if dd < bd:
 						bd = dd
@@ -5067,6 +5078,9 @@ func _film_dungeon(f: Dictionary) -> bool:
 	var dn = _dun
 	if dn == null:
 		return _film_t > 60
+	if what=="trial":
+		if not f.has("trial"): f.trial=preload("res://lords_film.gd").new()
+		return f.trial.frame(self,dn,_shots_dir,_film_i)
 	if what == "widow":
 		if not f.has("trial"):
 			f.trial = preload("res://widow_film.gd").new()

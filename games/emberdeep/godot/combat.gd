@@ -364,6 +364,7 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 	var stop: int = opts.get("stop", 3) + (3 if crit else 0)
 	if e.has_method("break_poise") and not opts.get("ally", false):
 		e.break_poise(float(opts.get("poise", 8.0)) * (1.5 if crit else 1.0) * (1.4 if suit=="barrow" else 1.0))
+	if e.has_method("challenge_hit"): e.challenge_hit(opts)
 	if e.has_method("cap_blow"):
 		dmg = e.cap_blow(dmg)
 	var killed: bool = e.take_hit(dmg, dir, float(opts.get("kb", 60.0)) * (1.25 if crit else 1.0), bool(opts.get("stagger", true)), stop / 60.0)
