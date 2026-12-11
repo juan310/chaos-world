@@ -2077,6 +2077,19 @@ func _film_setup() -> void:
 			["Gallowsport", 3.0, 0.92, Vector2.ZERO, "the shell beetle by night: its glow", {"city": "at", "which": "lumen", "to": [45.5, 46.6], "do": "mount:beetle", "wait": 130}],
 			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Great Lift", {"lc": "lift", "wait": 400}],
 		]
+	if a.size() > 2 and a[2] == "lumkill":
+		# Claude, 2026-12-11: what lumcheck could not do: the errands finished by really killing (the hero's own blade), the Star Well
+		# reached on foot, Corvin walking in the party, every part of the save reloaded, the phone's Mount button tapped.
+		var lk := {"city": "arrive", "which": "lumen", "wait": 60}
+		_film_list = [
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "arrived in Lumenhollow", lk],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "every quest again, the errands by real kills, the Star Well on foot", {"lc": "quests", "real": true, "wait": 60000}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Corvin walks with you", {"lc": "corvin", "wait": 900}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "every part of the save reloaded", {"lc": "save2", "wait": 400}],
+			["Gallowsport", 2.0, 0.45, Vector2.ZERO, "the phone's Mount button: no beast, no button", {"lc": "touch0", "wait": 300}],
+			["Gallowsport", 2.0, 0.45, Vector2.ZERO, "the phone's Mount button, tapped: in the saddle", {"lc": "touch1", "wait": 300}],
+			["Gallowsport", 2.0, 0.45, Vector2.ZERO, "the phone's Mount button, tapped again: down", {"lc": "touch2", "wait": 300}],
+		]
 	if a.size() > 2 and a[2] == "ride":
 		# Claude, 2026-12-11: mounts, in the open: each beast under the saddle, a charge, the beast left waiting, the pages
 		_film_list = [["Wick's End", 1.6, 0.45, Vector2.ZERO, "an inn's stable: beasts for sale", {"ride": "", "do": "stable", "where": "world", "wait": 100}]]
@@ -3722,6 +3735,18 @@ var _lc_guard := 0
 var _lc_hold := 0
 var _lc_spot := ""
 var _lc_st := -1
+var _lk_on := false                       # Claude, 2026-12-11: the real-kill checks (film mode "lumkill")
+var _lk_kind := ""                        # "errand" (up to the surface, the foes killed) or "look" (the Star Well, on foot)
+var _lk_b = null
+var _lk_id := ""
+var _lk_st := 0
+var _lk_t := 0
+var _lk_ph := 0
+var _lk_made := 0
+var _lk_sw := 0
+var _lk_door: Array = []
+var _lk_p0 := Vector2.ZERO
+var _lk_far := 0.0
 var _lc_door := 0
 var _lc_dist: Dictionary = {}
 var _lc_dt := 0
@@ -3783,7 +3808,8 @@ func _film_lc(f: Dictionary) -> bool:
 		hero.set_move_input(Vector2.ZERO)
 		return false
 	if _film_t == 12:
-		if not _in_city or _city_id != "lumen":
+		var phone := stage.begins_with("touch")           # (the phone's button is looked at in the open, not in the city)
+		if not phone and (not _in_city or _city_id != "lumen"):
 			_lc("in Lumenhollow for the check '%s'" % stage, false, "city=%s in_city=%s" % [_city_id, str(_in_city)])
 			return true
 		combat.level = maxi(combat.level, 30)
@@ -3793,7 +3819,9 @@ func _film_lc(f: Dictionary) -> bool:
 		_lc_dt = 0
 		_lc_dist = {}
 		_lc_spot = ""
-		if stage != "doors" and stage != "ride":
+		_lk_on = bool(f.get("real", false))
+		_lk_kind = ""
+		if stage != "doors" and stage != "ride" and not phone:
 			hero.global_position = city.global_position + Vector2(45.5, 46.6) * T
 			cam.position = hero.global_position
 			cam.reset_smoothing()
@@ -3808,8 +3836,12 @@ func _film_lc(f: Dictionary) -> bool:
 			if _film_t == 12:
 				play.gold = 20000
 				L.add_pts("watch", 0)
+				if _lk_on:
+					_film_estate("estate:moss:let:2")             # (the Roof for Dunmore wants a house to let)
 			hero.set_move_input(Vector2.ZERO)
-			var fin := _lc_quests()
+			var fin := false
+			if not _lk_drive():
+				fin = _lc_quests()
 			if fin:
 				_lc("moonstag: the stag is in the stable", mounts.has("stag"))
 				for fl in ["pike", "reeve_friend", "encore", "glowjar", "lampfree", "lift", "goodtenant", "bearer"]:
@@ -3828,6 +3860,14 @@ func _film_lc(f: Dictionary) -> bool:
 			return _lc_ride()
 		"doors":
 			return _lc_doors()
+		"corvin":
+			return _lk_corvin()
+		"save2":
+			if _film_t == 12:
+				_lk_save()
+			return _film_t >= 30
+		"touch0", "touch1", "touch2":
+			return _lk_touch(stage)
 		"lift":
 			if _film_t == 12:
 				play._menu_open = false
@@ -3945,6 +3985,13 @@ func _lc_quests() -> bool:
 				L.found(_lc_spot)
 			_lc_spot = ""
 		"look":
+			if _lk_on:                                        # (walk up the street, in at the Spire's door, to the telescope)
+				_lk_kind = "look"
+				_lk_id = id
+				_lk_st = st
+				_lk_ph = 0
+				_lk_t = 0
+				return false
 			day_t = 0.5
 			var q0: int = L.q_at(id)
 			L.room_use("lum:starwell")
@@ -3966,8 +4013,19 @@ func _lc_quests() -> bool:
 				for b in play.bounties.duplicate():
 					if str(b.get("sq", "")) == id:
 						made = true
-						play._complete(b)
-				_lc("quest %s: the errand became a bounty that finishes the step" % id, made)
+						if _lk_on:                                # (up to the surface, and the foes are really killed)
+							_lk_b = b
+							_lk_kind = "errand"
+							_lk_id = id
+							_lk_st = st
+							_lk_ph = 0
+							_lk_t = 0
+							_lk_made = 0
+							_lk_sw = 0
+							_lk_door = []
+						else:
+							play._complete(b)
+				_lc("quest %s: the errand became a bounty%s" % [id, "" if _lk_on else " that finishes the step"], made)
 		_:
 			L.talk(who)
 			r = _lc_pick(str(s.get("row", "")))
@@ -4128,6 +4186,8 @@ func _lc_doors() -> bool:
 	var zone: Rect2 = d[0]
 	if _room != null:
 		_lc("door '%s' (%s): walked up and in" % [str(d[1]), str(d[2])], true, "%d frames" % _lc_dt)
+		if _lk_kind == "look":                            # (the Star Well check stays inside, to use the telescope)
+			return true
 		_leave()
 		_lc_door += 1
 		_lc_dt = 0
@@ -4196,6 +4256,369 @@ func _lc_doors() -> bool:
 		hero.set_move_input((tgt - loc).normalized())
 		_push_up = false
 	return false
+
+
+## Claude, 2026-12-11: film mode "lumkill". While an errand or the Star Well is under way this has the party's frames.
+func _lk_drive() -> bool:
+	if not _lk_on:
+		return false
+	if _lk_kind == "errand":
+		_lk_errand()
+		return true
+	if _lk_kind == "look":
+		_lk_look()
+		return true
+	return false
+
+
+## the hero walks at the nearest foe (or the dungeon's keeper) and swings his own blade at it every 12th frame
+func _lk_fight(keeper_first: bool) -> void:
+	var tgt = null
+	if keeper_first and _dun != null and _dun.boss != null and is_instance_valid(_dun.boss) and not _dun.boss.dead:
+		tgt = _dun.boss
+		_dun.boss.engage()
+	else:
+		var bd := 900.0
+		for e in combat.enemies:
+			if is_instance_valid(e) and not e.dead:
+				var dd: float = e.global_position.distance_to(hero.global_position)
+				if dd < bd:
+					bd = dd
+					tgt = e
+	if tgt == null:
+		hero.set_move_input(Vector2.ZERO)
+		return
+	var to: Vector2 = tgt.global_position - hero.global_position
+	if to.length() > 48.0:
+		hero.set_move_input(to.normalized() * 0.9)
+	else:
+		hero.set_move_input(Vector2.ZERO)
+		if _lk_t % 12 == 0:
+			hero.want_attack(to.normalized())
+			_lk_sw += 1
+
+
+## a hunt's foes come three at a time, made the way the world makes them (so the kill is counted as a real one)
+func _lk_feed(b: Dictionary) -> void:
+	var alive := 0
+	for e in combat.enemies:
+		if is_instance_valid(e) and not e.dead and str(e.get("kind")) == str(b["kind"]):
+			alive += 1
+	var left: int = int(b["need"]) - int(b["have"])
+	if alive < mini(3, left) and _lk_made < int(b["need"]) + 8 and _lk_t % 20 == 0:
+		var k := _lk_made % 4
+		var pos: Vector2 = hero.global_position + Vector2(110.0 + 20.0 * k, -50.0 + 33.0 * k)
+		var ft: Vector2i = world._free_tile(Vector2i(int(pos.x / T), int(pos.y / T)))
+		if ft.x >= 0:
+			pos = (Vector2(ft) + Vector2(0.5, 0.5)) * T
+		var e = _spawn_enemy(str(b["kind"]), pos, play._region_level(_region_at(pos)))
+		if e != null:
+			_film_pack.append(e)
+			_lk_made += 1
+
+
+## an errand of the Deepwatch: up to the surface, the foes really killed, back down; the quest must have moved on
+func _lk_errand() -> void:
+	var L = lumen
+	var b: Dictionary = _lk_b
+	var id := _lk_id
+	var typ := str(b.get("type", ""))
+	_lk_t += 1
+	combat.hp = combat.hp_max                             # (the errand is on trial, not the hero's health)
+	match _lk_ph:
+		0:
+			play._menu_open = false
+			hero.set_move_input(Vector2.ZERO)
+			if _in_city:
+				leave_city(_city_from[0], str(_city_from[1]))
+			_lk_ph = 1
+			_lk_t = 0
+		1:
+			if _lk_t == 60 and typ == "slay":
+				var ft: Vector2i = world._free_tile(Vector2i(int(b["target"].x / T), int(b["target"].y / T)) + Vector2i(0, 2))
+				hero.global_position = (Vector2(ft) + Vector2(0.5, 0.5)) * T if ft.x >= 0 else b["target"]
+				cam.position = hero.global_position
+				cam.reset_smoothing()
+			elif _lk_t == 60 and typ == "clear":
+				for cell in _doors:
+					for d in _doors[cell]:
+						if d.size() > 4 and d[4] is Dictionary and str(d[4].get("name", "")) == str(b["place"]):
+							_lk_door = d
+				if _lk_door.is_empty():
+					_lc("quest %s: the place '%s' has a door in the world" % [id, str(b.get("place", ""))], false)
+					b["lkfail"] = true
+					play._complete(b)
+					_lk_ph = 3
+					return
+				hero.global_position = _lk_door[0] + Vector2(0, 34)
+				cam.position = hero.global_position
+				cam.reset_smoothing()
+			elif _lk_t == 110 and typ == "clear":
+				_enter_dungeon(_lk_door)
+			if (typ == "hunt" and _lk_t >= 60) or (typ == "slay" and _lk_t >= 70) or (typ == "clear" and _lk_t >= 120) or (typ not in ["hunt", "slay", "clear"] and _lk_t >= 60):
+				_lk_ph = 2
+				_lk_t = 0
+		2:
+			if not play.bounties.has(b):
+				_lk_ph = 3
+				_lk_t = 0
+				hero.set_move_input(Vector2.ZERO)
+				return
+			if _lk_t > 5000:
+				b["lkfail"] = true
+				_lc("quest %s: errand '%s' killed for real" % [id, str(b["title"])], false, "timed out after %d swings, %d foes made" % [_lk_sw, _lk_made])
+				play._complete(b)
+				return
+			if typ == "hunt":
+				_lk_feed(b)
+			if typ == "clear" and _dun != null and _lk_t == 25:
+				var dn = _dun
+				hero.global_position = dn.global_position + dn.room_centre(1) + Vector2(0, 3.5 * T)
+				pip.global_position = hero.global_position + Vector2(-26, 14)
+				ione.global_position = hero.global_position + Vector2(26, 14)
+				cam.position = hero.global_position
+				cam.reset_smoothing()
+			_lk_fight(typ == "clear")
+		3:
+			var how := ""
+			match typ:
+				"hunt":
+					how = "%d of %d %s slain" % [int(b.get("have", 0)), int(b.get("need", 0)), str(b.get("kind", ""))]
+				"slay":
+					var n = b.get("node")
+					how = "%s felled" % str(b.get("name", "")) if n == null or not is_instance_valid(n) or n.dead else "(its foe still stands?)"
+				"clear":
+					how = "%s cleared: %s" % [str(b.get("place", "")), str(play.cleared.has(str(b.get("place", ""))))]
+			if not b.has("lkfail"):
+				_lc("quest %s: errand '%s' (%s) finished by real kills" % [id, str(b["title"]), typ], _lk_sw > 0, "%s; %d swings, %d foes made" % [how, _lk_sw, _lk_made])
+			if _dun != null:
+				_leave_dungeon()
+			_lk_ph = 4
+			_lk_t = 0
+		4:
+			if _lk_t >= 20:
+				enter_city("Gallowsport", true, "lumen")
+				_lk_ph = 5
+				_lk_t = 0
+		5:
+			if _lk_t < 40:
+				return
+			var adv: bool = L.q_at(id) > _lk_st or L.q_done(id)
+			_lc("quest %s: the real kill moved the quest on" % id, _in_city and _city_id == "lumen" and adv and not L.flags.has("t_" + id), "step %d -> %d, back in the city: %s" % [_lk_st, L.q_at(id), str(_in_city)])
+			hero.global_position = city.global_position + Vector2(45.5, 46.6) * T
+			cam.position = hero.global_position
+			cam.reset_smoothing()
+			_lk_kind = ""
+			_lk_b = null
+			_lc_guard = 0
+			_lc_hold = 20
+
+
+## the Star Well, the way a player gets to it: up the street, in at the Spire's door, to the telescope, E by day and by night
+func _lk_look() -> void:
+	var L = lumen
+	var id := _lk_id
+	_lk_t += 1
+	match _lk_ph:
+		0:
+			hero.set_move_input(Vector2.ZERO)
+			day_t = 0.5
+			_lk_made = -1
+			for i in city.doors.size():
+				if str(city.doors[i][1]) == "spire":
+					_lk_made = i
+			if _lk_made < 0:
+				_lc("quest %s: the Star Spire has a door" % id, false)
+				_lk_kind = ""
+				L.room_use("lum:starwell")
+				return
+			_lc_door = _lk_made
+			_lc_dt = 0
+			_lc_dist = {}
+			_lk_ph = 1
+			_lk_t = 0
+		1:
+			var inside := _lc_doors()
+			if _room != null and inside:
+				_push_up = false
+				hero.set_move_input(Vector2.ZERO)
+				_lk_ph = 2
+				_lk_t = 0
+			elif _lc_door != _lk_made:                      # (the walk gave up: it has said so)
+				_lk_kind = ""
+				day_t = 0.96
+				L.room_use("lum:starwell")
+				day_t = 0.5
+		2:
+			var found := false
+			var tgt := Vector2.ZERO
+			for u in _room.uses:
+				if str(u[1]) == "lum:starwell":
+					tgt = _room.global_position + u[0]
+					found = true
+			if not found:
+				_lc("quest %s: the Spire has a telescope to look through" % id, false)
+				_leave()
+				_lk_kind = ""
+				return
+			if not _use_here.is_empty() and str(_use_here[1]) == "lum:starwell":
+				hero.set_move_input(Vector2.ZERO)
+				_lk_ph = 3
+				_lk_t = 0
+			elif _lk_t > 500:
+				_lc("quest %s: walked to the telescope" % id, false, "hero %s, telescope %s" % [str(hero.global_position), str(tgt)])
+				_leave()
+				_lk_kind = ""
+			else:
+				hero.set_move_input((tgt - hero.global_position).normalized() * 0.8)
+		3:
+			day_t = 0.5
+			var q0: int = L.q_at(id)
+			_use()
+			_lc("the Star Well shows nothing by day (walked to the telescope, E)", L.q_at(id) == q0, "hint was '%s'" % str(_hint.text))
+			day_t = 0.96
+			_use()
+			_lc("the Star Well shows a star by night (walked to the telescope, E)", L.q_at(id) > q0, "step %d -> %d" % [q0, L.q_at(id)])
+			day_t = 0.5
+			_leave()
+			_lc_door = 0
+			_lc_dt = 0
+			_lc_dist = {}
+			_push_up = false
+			hero.global_position = city.global_position + Vector2(45.5, 46.6) * T
+			cam.position = hero.global_position
+			cam.reset_smoothing()
+			_lk_kind = ""
+			_lc_guard = 0
+			_lc_hold = 20
+
+
+## Corvin: won through the menus, put in the party through the party page, then seen walking with the hero
+func _lk_corvin() -> bool:
+	var L = lumen
+	var t := _film_t
+	if t == 12:
+		play._menu_open = false
+		L.talk("corvin")
+		var r := _lc_pick("Ask Corvin")
+		var r2 := _lc_pick("Ask Corvin to join you")
+		_lc("Corvin can be won (the deserter's debt is paid)", r2 == "ok" and society.recruited.has("corvin"), "rows %s / %s" % [r, r2])
+		play._menu_open = false
+		society.party_menu()
+		var r3 := _lc_pick("Corvin")
+		play._menu_open = false
+		_lc("the party page puts Corvin in a slot", r3 == "ok" and society.party.has("corvin") and society.party.size() == 2, "%s, party %s" % [r3, str(society.party)])
+		var slot = ione if society.party.size() > 1 and str(society.party[1]) == "corvin" else pip
+		_lc("the slot takes Corvin's face", str(slot.sprite_name) == "corvin" and slot._meta.has("corvin") and not slot.away and slot.visible, "sprite '%s'" % str(slot.sprite_name))
+		_lk_door = [slot]
+	elif t == 16:
+		_lk_p0 = _lk_door[0].global_position
+		_lk_far = 0.0
+	elif t > 16 and t <= 200:
+		var dir := Vector2(1, 0) if t < 110 else Vector2(-1, 0)
+		hero.set_move_input(dir * 0.8)
+		_lk_far = maxf(_lk_far, _lk_door[0].global_position.distance_to(_lk_p0))
+	elif t == 201:
+		hero.set_move_input(Vector2.ZERO)
+		var gap: float = _lk_door[0].global_position.distance_to(hero.global_position)
+		_lc("Corvin follows the hero through the streets", _lk_far > 40.0 and gap < 140.0, "moved %.0f px, ends %.0f px from the hero" % [_lk_far, gap])
+	return t >= 215
+
+
+## every part of the save reloaded from what it wrote, then the whole saved again: the two saves must agree
+func _lk_save() -> void:
+	var keep: String = play._save_path
+	play._save_path = "user://emberdeep_save_test.json"             # never Sir's own save
+	var path: String = play._save_path
+	play.save_game(true)
+	var d1 = JSON.parse_string(FileAccess.get_file_as_string(path))
+	_lc("the whole game writes a save", d1 is Dictionary, "%d keys" % (d1.size() if d1 is Dictionary else 0))
+	if d1 is Dictionary:
+		var mods := {"lumen": lumen, "solmere": solmere, "society": society, "pets": pets, "mounts": mounts, "forage": play.forage, "fish": play.fish,
+			"joint": play.joint, "gems": play.gems, "calling": play.calling, "tips": play.tutor, "loot": play.loot}
+		for k in mods:
+			var m = mods[k]
+			if m == null or not m.has_method("save_state") or not m.has_method("load_state"):
+				_lc("part '%s' can be saved and loaded" % k, false)
+				continue
+			var a = _lc_norm(m.save_state())
+			m.load_state(_lc_norm(a))
+			var b = _lc_norm(m.save_state())
+			_lc("part '%s' comes back whole from what it wrote" % k, _lc_same(a, b))
+		play.save_game(true)
+		var d2 = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var bad: Array = []
+		if d2 is Dictionary:
+			for k in d1:
+				if not d2.has(k) or not _lc_same(d1[k], d2[k]):
+					bad.append(str(k))
+		var hard: Array = bad.filter(func(k): return k != "day")        # (the clock runs between the two saves)
+		_lc("a second save, after every part reloaded, agrees with the first", d2 is Dictionary and hard.is_empty() and d2.size() == d1.size(), "differing: %s" % str(bad))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	play._save_path = keep
+	play._menu_open = false
+
+
+## a finger on the phone's screen: a real touch event, handed to the controls' own input code (which the film otherwise skips)
+func _lk_tap(id: String) -> bool:
+	touch._layout()
+	var at := Vector2.ZERO
+	for b in touch._buttons:
+		if str(b[0]) == id:
+			at = b[1]
+	if at == Vector2.ZERO:
+		return false
+	var was := _film
+	_film = false
+	var dn := InputEventScreenTouch.new()
+	dn.index = 0
+	dn.position = at
+	dn.pressed = true
+	touch._input(dn)
+	var up := InputEventScreenTouch.new()
+	up.index = 0
+	up.position = at
+	up.pressed = false
+	touch._input(up)
+	_film = was
+	return true
+
+
+func _lk_touch(stage: String) -> bool:
+	var t := _film_t
+	var has := false
+	if t == 12:
+		play._menu_open = false
+		if _in_city:
+			leave_city(_city_from[0], str(_city_from[1]))
+		if stage == "touch0":
+			if mounts.riding:
+				mounts.dismount(true)
+			mounts.owned.clear()
+			mounts.out = ""
+		elif stage == "touch1":
+			mounts.give("horse", "check")
+			mounts.choose("horse")
+		touch.film_show(Vector2.ZERO)
+		touch._layout()
+		for b in touch._buttons:
+			if str(b[0]) == "mount":
+				has = true
+		if stage == "touch0":
+			_lc("the phone shows no Mount button before you own a beast", not has)
+		elif stage == "touch1":
+			_lc("the phone shows a Mount button once you own a beast", has)
+	elif t == 30 and stage != "touch0":
+		_lc("before the tap the hero is %s" % ("on foot" if stage == "touch1" else "in the saddle"), mounts.riding == (stage == "touch2"))
+		var ok := _lk_tap("mount")
+		_lc("a touch lands on the Mount button", ok)
+	elif t == 50 and stage != "touch0":
+		if stage == "touch1":
+			_lc("the tap puts the hero in the saddle", mounts.riding and hero.mount_mul > 1.0, "riding=%s, mount_mul=%s" % [str(mounts.riding), str(hero.mount_mul)])
+		else:
+			_lc("the second tap takes the hero down again", not mounts.riding and hero.mount_mul == 1.0, "riding=%s" % str(mounts.riding))
+			print("LC DONE  pass=%d  fail=%d" % [_lc_pass, _lc_fail])
+	return t >= 80
 
 
 ## Claude, 2026-12-11: "estate:<house>:<use>:<furnishing>": the film owns a Lumenhollow house (the test save only)
