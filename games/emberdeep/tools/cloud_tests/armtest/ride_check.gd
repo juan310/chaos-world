@@ -25,6 +25,7 @@ func check():
 	c.hero = h
 	h.combat = c
 	root.add_child(c)
+	c.snd = null # run hundreds of movement ticks without scheduling audio
 	c.level = 30
 	var m = Mounts.new()
 	root.add_child(m)
@@ -42,35 +43,34 @@ func check():
 		m.toggle()
 		assert(m.riding and not h._blade.visible)
 		assert(h.mount_mul == Mounts.MOUNTS[id][3])
-		if id in ["horse","grey"]:
-			assert(m._spr is Mounts.Horse)
-			for dir in [Vector2.RIGHT,Vector2.UP,Vector2.LEFT,Vector2.DOWN]:
-				h.set_move_input(dir)
-				var at = h.position
-				for k in 30:
-					h.step(DT)
-					m._process(DT)
-					assert(not h._blade.visible)
-					assert(h._parts.horseback and h.ride_bob == roundf(m._spr.rise))
-				assert((h.position - at).dot(dir) > 30.0)
-				if dir.x != 0: assert(m._left == (dir.x < 0))
-			h.want_attack(Vector2.DOWN)
-			assert(m._charge_t > 0)
-			for k in 32:
+		assert(m._spr is Mounts.MountPose)
+		for dir in [Vector2.RIGHT,Vector2.UP,Vector2.LEFT,Vector2.DOWN]:
+			h.set_move_input(dir)
+			var at = h.position
+			for k in 30:
 				h.step(DT)
 				m._process(DT)
-			assert(m._charge_t <= 0 and not h._blade.visible)
-			h.set_move_input(Vector2.ZERO)
-			for k in 30: h.step(DT)
-			var beat = m._spr.cycle
+				assert(not h._blade.visible)
+				assert(h._parts.in_saddle and h.ride_bob == roundf(m._spr.rise))
+			assert((h.position - at).dot(dir) > 30.0)
+			if dir.x != 0: assert(m._left == (dir.x < 0))
+		h.want_attack(Vector2.DOWN)
+		assert(m._charge_t > 0)
+		for k in 32:
 			h.step(DT)
-			assert(m._spr.cycle == beat and m._spr.effort == 0)
-			m._charge_cd = 0
+			m._process(DT)
+		assert(m._charge_t <= 0 and not h._blade.visible)
+		h.set_move_input(Vector2.ZERO)
+		for k in 30: h.step(DT)
+		var beat = m._spr.cycle
+		h.step(DT)
+		assert(m._spr.cycle == beat and m._spr.effort == 0)
+		m._charge_cd = 0
 		m.toggle()
 		h.step(DT)
 		assert(not m.riding and not h._blade.visible and not h._parts.seated)
-		if id in ["horse","grey"]: assert(m._stand is Mounts.Horse)
-	print("All seven mounts OK. Both horse gaits, charge, rest and dismount OK.")
+		assert(m._stand is Mounts.MountPose)
+	print("All seven mounts OK. All gaits, charge, rest and dismount OK.")
 	var e = Foe.new()
 	e.position = h.position + Vector2(95,0)
 	c.enemies.append(e)

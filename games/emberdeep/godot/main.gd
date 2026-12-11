@@ -4857,7 +4857,7 @@ func _film_ride(f: Dictionary) -> bool:
 				cam.position = hero.global_position
 				cam.reset_smoothing()
 		if id != "":
-			if id in ["horse","grey"] and what == "walk":
+			if what == "walk":
 				mounts.owned[id] = true # keep the unlock banner clear of the rider in stride captures
 			else:
 				mounts.give(id, "film")
@@ -4925,7 +4925,7 @@ func _film_ride(f: Dictionary) -> bool:
 				hero.want_attack(dir)
 			return mounts._charge_t > 0.0 and mounts._charge_t < 0.16
 	hero.set_move_input(dir * 0.8)
-	if id in ["horse","grey"] and dir == Vector2.RIGHT and _film_t >= 40 and _film_t < 88:
+	if dir == Vector2.RIGHT and _film_t >= 40 and _film_t < 88:
 		_ride_grab(id, _film_t - 40)
 	return false
 

@@ -956,11 +956,11 @@ func _show() -> void:
 	var k := _pick()
 	_mirror_view = facing in [3,4,5]
 	_parts.seated = ride_lift > 0.0
-	_parts.horseback = _parts.seated and mounts != null and mounts.horse_pose(_dt)
-	if _parts.horseback:
+	_parts.in_saddle = _parts.seated and mounts != null and mounts.rider_pose(_dt)
+	if _parts.in_saddle:
 		k = "hero_side"
 		_mirror_view = mounts._left
-	_shadow.scale = Vector2(2.9,1.55) if _parts.horseback else Vector2.ONE
+	_shadow.scale = mounts.shadow_scale() if _parts.in_saddle else Vector2.ONE
 	_blade.visible = _combat_ready()
 	_parts.walking = moving and _dash_t <= 0.0 and act == "" and _hurt_t <= 0.0 and not _parts.seated
 	_parts.stride_phase = phase
@@ -1032,7 +1032,7 @@ func _show() -> void:
 	if ride_lift > 0.0:
 		off.y -= ride_lift + ride_bob
 	_body_rot = rot if (act != "" or _hurt_t > 0.0 or heavy_held or _dash_t > 0.0) else (deg_to_rad(_lean * 3.0) if moving and ride_lift <= 0.0 else 0.0)
-	if _parts.horseback:
+	if _parts.in_saddle:
 		_body_rot = (-1.0 if _mirror_view else 1.0) * mounts.rider_lean()
 	if _red_t > 0.0:
 		_parts.modulate = Color(1.7, 0.55, 0.5, 1.0)

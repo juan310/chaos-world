@@ -16,6 +16,8 @@ extends Node
 ## The pictures are SightForge's (assets/under.png), drawn from the side.
 
 ## id -> [name, picture, price (0: not sold), pace, stable ("world", "deep", ""), its way in words, traits]
+const MountPose := preload("res://mount_pose.gd")
+const Field := preload("res://field_mount.gd")
 const Horse := preload("res://horse.gd")
 var _last_hoof := Vector2.ZERO
 var _portraits := {}
@@ -49,7 +51,6 @@ var _spr: Sprite2D                     # the beast under the rider
 var _stand: Sprite2D                   # the beast waiting where you left it
 var _stand_t := 0.0
 var _left := false
-var _bob := 0.0
 var _charge_t := 0.0
 var _charge_cd := 0.0
 var _charge_dir := Vector2.RIGHT
@@ -197,7 +198,7 @@ func _refresh() -> void:
 
 
 func _lift() -> float:
-	if _spr is Horse:
+	if _spr is MountPose:
 		return _spr.atlas_h - _spr.art.saddle - 18.0
 	var pic := str(MOUNTS[out][1])
 	if not rects.has(pic):
@@ -216,14 +217,17 @@ func _tex() -> AtlasTexture:
 func _mount_art() -> Sprite2D:
 	var tex := _tex()
 	var pic := str(MOUNTS[out][1])
-	if out in ["horse","grey"] and tex.get_size() == (Vector2(73,72) if out == "horse" else Vector2(80,76)):
+	var equine := out in ["horse","grey"]
+	var expected: Vector2 = (Vector2(73,72) if out == "horse" else Vector2(80,76)) if equine else Field.ART[out].size
+	if tex.get_size() == expected:
 		if not _portraits.has(pic):
 			_portraits[pic] = tex.get_image()
 		if _portraits[pic] != null:
-			var horse := Horse.new()
-			horse.fit(_portraits[pic],out == "grey")
-			horse.advance(0.0,0.0,_left,false)
-			return horse
+			var mount = Horse.new() if equine else Field.new()
+			mount.fit(_portraits[pic],out)
+			mount.advance(0.0,0.0,_left,false)
+			return mount
+	# Keep an older or replacement atlas usable until it has matching cut lines.
 	var sprite := Sprite2D.new()
 	sprite.texture = tex
 	sprite.centered = false
@@ -238,13 +242,13 @@ func _make_spr() -> void:
 	_spr = _mount_art()
 	hero.visual.add_child(_spr)
 	hero.visual.move_child(_spr, 1)                  # over the shadow, under the rider
-	if not (_spr is Horse):
+	if not (_spr is MountPose):
 		_place(_spr, 0.0)
 
 
 # Called after movement and before posing the hero, in the same tick.
-func horse_pose(delta: float) -> bool:
-	if not riding or not is_instance_valid(_spr) or not (_spr is Horse):
+func rider_pose(delta: float) -> bool:
+	if not riding or not is_instance_valid(_spr) or not (_spr is MountPose):
 		return false
 	var step: Vector2 = hero.global_position - _last_hoof
 	_last_hoof = hero.global_position
@@ -257,9 +261,14 @@ func horse_pose(delta: float) -> bool:
 	return true
 
 
+func shadow_scale() -> Vector2:
+	var width: float = 32.0 if _spr is Horse else _spr.art.size.x*0.36
+	return Vector2(width/11.0,1.55)
+
+
 func rider_lean() -> float:
-	var horse := _spr as Horse
-	return 0.035 + horse.run * 0.105 + horse.lean * 0.5 + (0.11 if _charge_t > 0.0 else 0.0)
+	var mount := _spr as MountPose
+	return 0.035 + mount.run * 0.105 + mount.lean * 0.5 + (0.11 if _charge_t > 0.0 else 0.0)
 
 
 func _place(s: Sprite2D, bob: float) -> void:
@@ -276,7 +285,7 @@ func _leave_stand(at: Vector2) -> void:
 	if par == null or out == "" or not ready_art():
 		return
 	_stand = _mount_art()
-	if _stand is Horse:
+	if _stand is MountPose:
 		_stand.waiting = true
 	else:
 		_stand.flip_h = _left
@@ -338,7 +347,7 @@ func _process(delta: float) -> void:
 				or _stand.global_position.distance_to(hero.global_position) > 620.0:
 			_drop_stand()                              # it wanders off to graze; a whistle brings it back
 		else:
-			if _stand is Horse:
+			if _stand is MountPose:
 				_stand.advance(delta,0.0,_left,false)
 			if _stand_t < 1.0:
 				_stand.modulate.a = _stand_t
@@ -349,25 +358,20 @@ func _process(delta: float) -> void:
 		return
 	if _spr == null or not is_instance_valid(_spr):
 		_make_spr()
-	if _spr is Horse:
+	if _spr is MountPose:
 		pass # facing already follows resolved movement
 	elif hero.velocity.x < -8.0:
 		_left = true
 	elif hero.velocity.x > 8.0:
 		_left = false
-	var sp: float = hero.ground_speed if _spr is Horse else hero.velocity.length()
+	var sp: float = hero.ground_speed if _spr is MountPose else hero.velocity.length()
 	if sp > 20.0:
-		_bob += delta * (7.0 + sp * 0.03)
 		_dust_t -= delta
 		if _dust_t <= 0.0 and sp > 150.0:
 			_dust_t = 0.16
 			combat.sparks(hero.global_position + Vector2(0, -2), -hero.velocity.normalized() + Vector2(0, -0.6), Color(0.75, 0.7, 0.6, 0.7), 2, 0.5)
-	else:
-		_bob = 0.0
-	if not (_spr is Horse):
-		var b := absf(sin(_bob)) * 2.5
-		_place(_spr, b)
-		hero.ride_bob = b
+	if not (_spr is MountPose):
+		_place(_spr, 0.0)
 	if _charge_t > 0.0:
 		_charging(delta)
 	var mend := float(trait_of("mend", 0.0))
