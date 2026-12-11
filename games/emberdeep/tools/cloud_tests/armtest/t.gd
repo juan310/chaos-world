@@ -13,7 +13,7 @@ func _ready():
 	bg.size = Vector2(720, 360); bg.color = Color(0.35, 0.33, 0.36)
 	add_child(bg)
 	# Side cuts use the same hilt and guard drawings as the game.
-	var poses: Array = Parts.KEYS["hero_side"]
+	var poses: Array = Parts.CUTS["hero_side"]
 	var free: Array = Parts.SIDE_GUARD
 	for i in 6:
 		var root := Node2D.new()
@@ -24,16 +24,21 @@ func _ready():
 		var body := Parts.new()
 		root.add_child(body)
 		body.prepare("hero_side", hood.duplicate())
-		body.pose("hero_side", false, Vector2(0,-14), 0, Vector2.RIGHT, 0,0,0,0,0,1)
+		var pose: Vector3 = poses[i / 3][[0,2,3][i % 3]]
+		var load_back := 1.0 if i == 0 else 0.0
+		var drive := 1.0 - load_back
+		var hip := Vector2(-1,-13) if i == 0 else Vector2(3,-14)
+		var lean := -0.06 if i == 0 else 0.12
+		body.pose("hero_side", false, hip, lean, Vector2.RIGHT, load_back,drive,0,drive,0,1)
 		var arm2 = Arm.new(); root.add_child(arm2)
 		var blade = Blade.new(); root.add_child(blade)
 		var arm = Arm.new(); root.add_child(arm)
-		var sh := Vector2(2.5, -30)
-		var hb: Vector2 = poses[[0,1,2,3,2,0][i]]
+		var sh := hip + Vector2(2.5 + drive * 2.0,-16).rotated(lean)
+		var hb := (hip + Vector2(pose.x,pose.y + 14).rotated(lean)).round()
 		arm.reach(sh, hb, 1.0)
-		arm2.reach(Vector2(1,-29), free[[0,1,2,2,2,0][i]], -1.0)
+		arm2.reach(Vector2(1,-29), free[1 if i == 0 else 2], -1.0)
 		root.move_child(arm2, 0)
-		blade.pose(hb, [0.62,-1.35,-0.08,1.08,0.08,0.62][i], false)
+		blade.pose(hb, deg_to_rad(pose.z), false)
 		root.move_child(arm, root.get_child_count() - 1)
 func _process(_d):
 	n += 1

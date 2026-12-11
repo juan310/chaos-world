@@ -33,11 +33,11 @@ const HEAVY_MIN := 0.45
 ## s startup, a active, r recovery (seconds); m damage x; reach px; arc degrees; kb knockback; stop hit-stop frames;
 ## lunge px/s; fin = a finisher (its startup cannot be dashed out of)
 const ACTS := {
-	"a1": {"s": 0.07, "a": 0.07, "r": 0.20, "m": 1.0, "reach": 58.0, "arc": 110.0, "kb": 60.0, "stop": 3, "lunge": 150.0},
+	"a1": {"s": 0.09, "a": 0.07, "r": 0.18, "m": 1.0, "reach": 58.0, "arc": 110.0, "kb": 60.0, "stop": 3, "lunge": 150.0},
 	"a2": {"s": 0.07, "a": 0.07, "r": 0.22, "m": 1.0, "reach": 58.0, "arc": 110.0, "kb": 60.0, "stop": 3, "lunge": 150.0},
 	"a3": {"s": 0.13, "a": 0.09, "r": 0.34, "m": 1.7, "reach": 66.0, "arc": 150.0, "kb": 240.0, "stop": 7, "lunge": 240.0, "fin": true},
-	"h1": {"s": 0.05, "a": 0.10, "r": 0.36, "m": 2.2, "reach": 74.0, "arc": 160.0, "kb": 300.0, "stop": 10, "lunge": 210.0, "fin": true},
-	"h2": {"s": 0.05, "a": 0.12, "r": 0.42, "m": 3.2, "reach": 86.0, "arc": 360.0, "kb": 380.0, "stop": 12, "lunge": 100.0, "fin": true},
+	"h1": {"s": 0.10, "a": 0.10, "r": 0.31, "m": 2.2, "reach": 74.0, "arc": 160.0, "kb": 300.0, "stop": 10, "lunge": 210.0, "fin": true},
+	"h2": {"s": 0.10, "a": 0.12, "r": 0.37, "m": 3.2, "reach": 86.0, "arc": 360.0, "kb": 380.0, "stop": 12, "lunge": 100.0, "fin": true},
 	"da": {"s": 0.03, "a": 0.08, "r": 0.22, "m": 1.2, "reach": 72.0, "arc": 70.0, "kb": 160.0, "stop": 5, "lunge": 340.0},
 	"cleave": {"s": 0.10, "a": 0.12, "r": 0.26, "m": 1.6, "reach": 86.0, "arc": 360.0, "kb": 220.0, "stop": 6, "lunge": 0.0},
 	"charge": {"s": 0.04, "a": 0.30, "r": 0.18, "m": 1.3, "reach": 30.0, "arc": 360.0, "kb": 260.0, "stop": 5, "lunge": 640.0, "fin": true},
@@ -87,6 +87,14 @@ var _settle := 0.0
 var _hip := Vector2.ZERO
 var _entry_hand := Vector2.ZERO
 var _entry_angle := 0.0
+var _enter_drive := 0.0
+var _enter_load := 0.0
+var _enter_hip := Vector2(0,-14)
+var _enter_rot := 0.0
+var _cut := -1
+var _step_from := Vector2.ZERO
+var _carry_step := Vector2.ZERO
+const CUT_INDEX := {"a1":0, "a2":1, "a3":2, "h1":3, "h2":3, "fin":3}
 var _shadow: Polygon2D
 var _dash_t := 0.0
 var _dash_cd := 0.0
@@ -242,6 +250,14 @@ func _act_def(id: String) -> Dictionary:
 		if cl.DEF.has(id):
 			return cl.act(id)
 		if ACTS.has(id) and id != "guard":
+			# Preserve the old bow and spell releases. Only melee moves
+			# 20 ms (opener) or 50 ms (heavy) from recovery to wind-up.
+			if cl.basic() != "melee" and id in ["a1", "h1", "h2"]:
+				var ranged: Dictionary = ACTS[id].duplicate()
+				var extra := 0.02 if id == "a1" else 0.05
+				ranged.s -= extra
+				ranged.r += extra
+				return cl.basic_act(id, ranged)
 			return cl.basic_act(id, ACTS[id])
 	return ACTS[id]
 
@@ -510,6 +526,12 @@ func _begin(id: String, aim: Vector2) -> void:
 					_lunge_k = minf(_lunge_k, clampf((along - e.radius - 14.0) / 30.0, 0.0, 1.0))
 	facing = posmod(int(roundf(_aim.angle() / (PI / 4.0))), 8)
 	velocity *= 0.25
+	_carry_step = _parts.slide if _drive > 0.22 else Vector2.ZERO
+	_step_from = global_position
+	_enter_drive = _drive
+	_enter_load = _load_back
+	_enter_hip = _hip
+	_enter_rot = _body_rot
 	_entry_hand = _blade_hand
 	_entry_angle = _blade_ang
 	# Codex, 2026-12-11. A cut, a return cut, then a descending finish.
@@ -682,15 +704,11 @@ func _on_blow(center: Vector2) -> void:
 			combat.streaks(center, _aim, reach, Color(1.0, 0.85, 0.4), 8)
 		"guard":
 			combat.ring(center + _aim * 14.0, 22.0, Color(0.9, 0.92, 1.0), 0.2, 3.0, 0.4)
-		"a1", "a2":
-			combat.slash(center, _aim, reach * 0.42, reach, float(_ad["arc"]) + 10.0, BLADE, 0.17, _sweep)
 		"a3":
-			combat.slash(center, _aim, reach * 0.36, reach + 6.0, 165.0, Color(1.0, 0.82, 0.45, 0.95), 0.24, _sweep)
 			combat.sparks(center + _aim * reach * 0.8, _aim, Color(1.0, 0.85, 0.5), 8, 1.1)
 		"da":
 			combat.slash(center + _aim * 10.0, _aim, reach * 0.3, reach, 80.0, Color(0.75, 0.92, 1.0, 0.95), 0.2, _sweep)
 		"h1":
-			combat.slash(center, _aim, reach * 0.3, reach + 8.0, 175.0, Color(1.0, 0.7, 0.35, 0.95), 0.28, _sweep)
 			# Codex, 2026-12-11. Light the far half of the edge, clear of both wrists.
 			combat.bloom(center + _aim * 47.0, 28.0, Color(1.0, 0.6, 0.25, 0.45), 0.16)
 		"h2":
@@ -807,6 +825,92 @@ func _pick() -> String:
 	return "hero_down"
 
 
+# A strike has separate clocks for the step, shoulder and cutting edge.
+# The lead foot gets there first. The cape and the weight of the upper
+# body keep travelling for a beat after the wrist starts coming down.
+func _swing_body(view: String, prep: float, live: float, recovery: float) -> Vector4:
+	var heavy := _cut == 3
+	var down := _cut >= 2
+	var side := view == "hero_side"
+	var axis := _aim * Vector2(1.0, 0.43)
+	var chain := _enter_drive > 0.22
+	var loaded := heavy and act != "fin" and heavy_t >= HEAVY_MIN
+	var coil := 0.0 if loaded else (0.23 if chain else 0.29)
+	var shift := smoothstep(coil * 0.5, 0.94, prep)
+	var plant := smoothstep(coil * 0.45, 0.86, prep)
+	var take := 1.0 if loaded else smoothstep(0.0, maxf(coil, 0.26), prep)
+	var relax := smoothstep(0.02, 0.98, recovery)
+	var unload := 1.0 - relax
+	var through := smoothstep(0.0, 0.84, live)
+	var swing := smoothstep(coil, 1.0, prep)
+	var lower := 3.0 if down else 1.4
+	var pull := -1.0 if chain else (3.0 if heavy else 1.6)
+	var lean := 0.19 if down else (0.085 if _cut == 1 else 0.135)
+	var twist := _aim.x if side else _sweep * 0.72
+	var wind := -axis * pull + Vector2(0, lower)
+	var land := axis * (5.0 if down else 3.5) + Vector2(0, 0.5 if down else 0.0)
+	var follow := axis * (1.8 if heavy else 0.8) + Vector2(0, [1.5,-1.0,2.2,3.0][_cut])
+	if not side:
+		# Across the screen the turn reads as a lateral weight transfer.
+		# The torso turns under the hood while the eyes stay on target.
+		wind.x -= 2.0 * _sweep
+		land.x += 1.0 * _sweep
+		follow.x += 1.0 * _sweep
+	var origin := _enter_hip + Vector2(0,14)
+	if loaded:
+		wind = origin
+	var travel := origin.lerp(wind, take).lerp(land, shift) + follow * through
+	var start_angle := _enter_rot if loaded else -twist * (0.06 if not down else 0.105)
+	var rotation_at_hit := lerpf(lerpf(_enter_rot, start_angle, take), twist * lean, swing)
+	var pitch := rotation_at_hit + twist * float([0.045,-0.06,0.055,0.075][_cut]) * through
+	_load_back = lerpf(_enter_load, 1.0, take) * (1.0 - shift)
+	_travel = through
+	_settle = relax
+	_drive = lerpf(_enter_drive, 1.0, plant) * (1.0 - smoothstep(0.16, 0.96, recovery))
+	# Keep the lead boot under load across a queued return cut.
+	var heel := sin(PI * plant) * (0.08 if chain else 0.92) + sin(PI * relax) * 0.45
+	_parts.slide = ((global_position - _step_from).limit_length(6.0) + _carry_step * (1.0 - plant)) * _drive
+	var lag := (shift - through * 0.68) * unload - 0.48 * sin(PI * relax)
+	_parts.brace = 1.0 + (0.42 if heavy else (0.23 if down else 0.0)) * _drive
+	_body_rot = pitch * unload
+	return Vector4(travel.x * unload, travel.y * unload, heel, lag)
+
+
+# Interpolate grip and edge separately. In particular, don't stop the
+# wrist on the contact pose or return to idle between queued attacks.
+func _swing_blade(view: String, mx: float, prep: float, live: float, recovery: float, ready: Vector2, rest: float) -> Vector3:
+	var poses: Array = Parts.CUTS[view][_cut]
+	var start: Vector3 = poses[0]
+	var lead: Vector3 = poses[1]
+	var contact: Vector3 = poses[2]
+	var carry: Vector3 = poses[3]
+	var aa := _aim.angle()
+	var begin := Vector3(_entry_hand.x * mx, _entry_hand.y, rad_to_deg(angle_difference(aa, _entry_angle)) * mx)
+	var release := 0.42 if _cut == 0 else 0.32
+	if _cut == 3 and act != "fin" and heavy_t >= HEAVY_MIN:
+		release = 0.0
+		start = begin
+	if absf(_aim.x) > 0.2 and view != "hero_side":
+		contact.x = _aim.x * mx * 16.0
+		contact.y = -24.0 + _aim.y * 14.0
+	var p: Vector3
+	if prep < release:
+		p = begin.lerp(start, smoothstep(0.0, release, prep))
+	else:
+		# A quadratic path rounds the corner at the elbow-leading key.
+		var u := (prep - release) / (1.0 - release)
+		var pull := u * (0.72 + 0.28 * u)
+		p = start.lerp(lead, pull).lerp(lead.lerp(contact, pull), pull)
+		var follow: float = 1.0 - pow(1.0 - live, 2.0)
+		p = p.lerp(carry, follow)
+	var grip := Vector2(p.x * mx, p.y)
+	var edge := aa + deg_to_rad(p.z * mx)
+	var home := smoothstep(0.18, 0.98, recovery)
+	grip = grip.lerp(ready, home)
+	edge = lerp_angle(edge, rest, smoothstep(0.25, 0.985, recovery))
+	return Vector3(grip.x, grip.y, edge)
+
+
 func _show() -> void:
 	if _blade == null:
 		return
@@ -817,6 +921,9 @@ func _show() -> void:
 	_parts.seated = ride_lift > 0.0
 	_parts.walking = moving and _dash_t <= 0.0 and act == "" and _hurt_t <= 0.0 and not _parts.seated
 	_parts.stride_phase = phase
+	_cut = -1 if _ad.get("shot",false) else CUT_INDEX.get(act, -1)
+	_parts.brace = 1.0
+	_parts.slide = Vector2.ZERO
 	var squash := 1.0
 	var off := Vector2.ZERO
 	var rot := 0.0
@@ -840,30 +947,38 @@ func _show() -> void:
 		var prep := clampf(act_t / maxf(_s, 0.001), 0.0, 1.0)
 		var live := clampf((act_t - _s) / maxf(a, 0.001), 0.0, 1.0)
 		var recovery := clampf((act_t - _s - a) / maxf(float(_ad["r"]), 0.001), 0.0, 1.0)
-		var weight := 0.0 if act == "guard" else 1.0
-		var advance := smoothstep(0.48, 1.0, prep)
-		_travel = smoothstep(0.06, 1.0, live)
-		_settle = smoothstep(0.12, 0.96, recovery)
-		_load_back = smoothstep(0.0, 0.50, prep) * (1.0 - advance)
-		if act in ["h1", "h2"]:
-			_load_back = 1.0 - advance
-		_drive = advance * (1.0 - _settle) * weight
-		lift = (sin(PI * prep) + 0.6 * sin(PI * _settle)) * weight
-		drag = _drive * (1.0 - _travel) - 0.6 * sin(PI * _settle)
-		var push := _drive * (1.0 + 0.12 * sin(PI * live))
-		var sideways := _aim.x if k == "hero_side" else _sweep * 0.45
-		var turn := deg_to_rad(minf(float(bp[2]), 18.0)) * sideways
-		rot = turn * (push - 0.7 * _load_back - 0.22 * sin(PI * recovery))
-		off = _aim * (float(bp[1]) * push - float(bp[0]) * _load_back) * Vector2(0.4, 0.25)
-		squash = 1.0 + (float(bp[3]) - 1.0) * _load_back + (float(bp[4]) - 1.0) * push * 0.35
-		if act == "guard":
-			squash = 0.94
+		if _cut >= 0:
+			var pose := _swing_body(k, prep, live, recovery)
+			off = Vector2(pose.x,pose.y)
+			rot = _body_rot
+			lift = pose.z
+			drag = pose.w
+		else:
+			var weight := 0.0 if act == "guard" else 1.0
+			var advance := smoothstep(0.48, 1.0, prep)
+			_travel = smoothstep(0.06, 1.0, live)
+			_settle = smoothstep(0.12, 0.96, recovery)
+			_load_back = smoothstep(0.0, 0.50, prep) * (1.0 - advance)
+			if act in ["h1", "h2"]:
+				_load_back = 1.0 - advance
+			_drive = advance * (1.0 - _settle) * weight
+			lift = (sin(PI * prep) + 0.6 * sin(PI * _settle)) * weight
+			drag = _drive * (1.0 - _travel) - 0.6 * sin(PI * _settle)
+			var push := _drive * (1.0 + 0.12 * sin(PI * live))
+			var sideways := _aim.x if k == "hero_side" else _sweep * 0.45
+			var turn := deg_to_rad(minf(float(bp[2]), 18.0)) * sideways
+			rot = turn * (push - 0.7 * _load_back - 0.22 * sin(PI * recovery))
+			off = _aim * (float(bp[1]) * push - float(bp[0]) * _load_back) * Vector2(0.4, 0.25)
+			squash = 1.0 + (float(bp[3]) - 1.0) * _load_back + (float(bp[4]) - 1.0) * push * 0.35
+			if act == "guard":
+				squash = 0.94
 	elif heavy_held:
 		axis = _heavy_aim.normalized() if _heavy_aim.length() > 0.1 else _facing_vec()
 		_load_back = smoothstep(0.0, 0.22, heavy_t)
 		squash = 1.0 - 0.12 * _load_back
 		off = -axis * 4.0 * _load_back
-		rot = -(axis.x if k == "hero_side" else 0.42) * deg_to_rad(12.0) * _load_back
+		rot = -(axis.x if k == "hero_side" else 0.42) * deg_to_rad(6.0) * _load_back
+		_parts.brace = 1.0 + 0.35 * _load_back
 	if _hurt_t > 0.0:                              # Claude, 2026-12-11: struck: thrown back, bent over, then up again
 		var hu := clampf(_hurt_t / 0.12, 0.0, 1.0)
 		var hd := _hurt_v.normalized() if _hurt_v.length() > 1.0 else Vector2.ZERO
@@ -893,6 +1008,11 @@ func _show() -> void:
 		axis = _facing_vec()
 	_hip = (off + Vector2(0, -14 + (1.0 - squash) * 22)).round()
 	var lead := signf(axis.x) if k == "hero_side" else -_sweep
+	if k != "hero_side" and (_cut >= 0 or heavy_held):
+		# The return cut reverses the edge, not the planted foot.
+		lead = -1.0 if k == "hero_up" else 1.0
+		if _mirror_view:
+			lead = -lead
 	_parts.pose(k, _mirror_view, _hip, _body_rot, axis, _load_back, _drive, lift, drag, _hop, lead)
 	_pose_blade(k)
 
@@ -985,44 +1105,43 @@ func _pose_blade(view: String) -> void:
 				hand = c + Vector2(0, -10.0 - 8.0 * us)
 				flare_col = Color(1.0, 0.9, 0.5)
 				flare = 0.4 + us
-			_: # Codex, 2026-12-11. Hilt and edge follow distinct arcs.
-				var returning := act == "a2"
-				var back: Vector2 = keys[3 if returning else 1] * mirror
-				var cut: Vector2 = keys[2] * mirror
-				var follow: Vector2 = keys[1 if returning else 3] * mirror
-				var wide := minf(half + 0.28, 1.65)
-				var drawn := aa - _sweep * wide
-				var impact := aa - _sweep * 0.08
-				var finish := aa + _sweep * minf(half + 0.16, 1.08)
-				if view == "hero_side" and act in ["h1", "h2", "fin"]:
-					back = Vector2(12.0 * mx, -34)
-					drawn = aa - mx * 1.36
-				if view == "hero_down":
-					impact = aa + mx * 0.30
-				elif view == "hero_up":
-					impact = aa + mx * 0.36
-					finish = aa + mx * (0.95 if returning else -0.38)
-				if absf(_aim.x) > 0.2 and view != "hero_side":
-					cut = c + _aim * 16.0
-				if act_t < _s:
-					var draw_u := smoothstep(0.0, 0.48, us)
-					var release := smoothstep(0.48, 1.0, us)
-					hand = _entry_hand.lerp(back, draw_u).lerp(cut, release)
-					ang = lerp_angle(lerp_angle(_entry_angle, drawn, draw_u), impact, release)
+			_:
+				if _cut >= 0:
+					var p := _swing_blade(view, mx, us, ua, ur, ready_hand, rest_angle)
+					hand = Vector2(p.x,p.y)
+					ang = p.z
 				else:
-					hand = cut.lerp(follow, _travel).lerp(ready_hand, _settle)
-					ang = lerp_angle(lerp_angle(impact, finish, _travel), rest_angle, _settle)
+					var back: Vector2 = keys[1] * mirror
+					var cut: Vector2 = keys[2] * mirror
+					var follow: Vector2 = keys[3] * mirror
+					var wide := minf(half + 0.28, 1.65)
+					var drawn := aa - _sweep * wide
+					var impact := aa - _sweep * 0.08
+					var finish := aa + _sweep * minf(half + 0.16, 1.08)
+					if view == "hero_down":
+						impact = aa + mx * 0.30
+					elif view == "hero_up":
+						impact = aa + mx * 0.36
+						finish = aa + mx * -0.38
+					if absf(_aim.x) > 0.2 and view != "hero_side":
+						cut = c + _aim * 16.0
+					if act_t < _s:
+						var draw_u := smoothstep(0.0, 0.48, us)
+						var release := smoothstep(0.48, 1.0, us)
+						hand = _entry_hand.lerp(back, draw_u).lerp(cut, release)
+						ang = lerp_angle(lerp_angle(_entry_angle, drawn, draw_u), impact, release)
+					else:
+						hand = cut.lerp(follow, _travel).lerp(ready_hand, _settle)
+						ang = lerp_angle(lerp_angle(impact, finish, _travel), rest_angle, _settle)
 				if act in ["h1", "h2", "a3", "fin"]:
 					flare_col = Color(1.0, 0.7, 0.35)
 					flare = (0.8 if act != "a3" else 0.45) * (1.0 - ur)
 	elif heavy_held:                                 # a charging blow: drawn back over the shoulder, glowing
 		var g := clampf(heavy_t / HEAVY_T2, 0.0, 1.0)
 		var av := _heavy_aim if _heavy_aim.length() > 0.1 else _facing_vec()
-		ang = av.angle() - _swing_direction("h1") * 1.65
-		hand = keys[1] * mirror
-		if view == "hero_side":
-			hand = Vector2(12.0 * mx, -34)
-			ang = av.angle() - mx * 1.36
+		var coil: Vector3 = Parts.CUTS[view][3][0]
+		ang = av.angle() + deg_to_rad(coil.z * mx)
+		hand = Vector2(coil.x * mx, coil.y + sin(heavy_t * 7.0) * 0.55)
 		flare_col = Color(1.0, 0.75, 0.4) if g < 1.0 else Color(1.0, 0.5, 0.2)
 		flare = 0.25 + 0.9 * g if heavy_t >= 0.12 else 0.0
 		snap = false
@@ -1052,7 +1171,20 @@ func _pose_blade(view: String) -> void:
 	if view == "hero_side" and act != "spin":
 		_blade_hand.x = mx * maxf(4.0, _blade_hand.x * mx)
 	var hb := _body_tf(_blade_hand).round()
+	if view == "hero_side" and _cut >= 0:
+		# The blade turns out along the floor at the end of a cut.
+		# Limit by the equipped blade length, with a soft last few degrees.
+		var angle := atan2(sin(_blade_ang), mx * cos(_blade_ang))
+		var floor_angle := asin(clampf((1.0 - hb.y) / _blade.reach,0.0,1.0))
+		if angle > floor_angle - 0.14 and angle < PI * 0.5:
+			var bend := (angle - floor_angle + 0.14) / 0.14
+			angle = floor_angle - 0.14 * exp(-bend)
+			_blade_ang = angle if mx > 0.0 else PI - angle
 	_blade.pose(hb, _blade_ang, behind)
+	var trace := _cut >= 0 and act_t >= _s * (0.0 if _cut == 3 else 0.40)
+	if trace:
+		trace = act_t <= _s + float(_ad["a"]) + 0.09
+	_blade.trace_edge(act_t, trace, _cut >= 2)
 	_blade.flare(flare_col, flare)
 	_blade.modulate = _parts.modulate
 	_pose_arms(view, hb)
@@ -1082,6 +1214,10 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 	# second glove to the pommel until the heavy blow recovers.
 	var shoulder_x := 11.0 if view == "hero_up" else 8.0
 	var sh_main := Vector2(d * 2.5, -30.0) if side_view else Vector2(d * shoulder_x, -30.0)
+	if _cut >= 0:
+		# Roll the shoulder socket through the swing before the elbow opens.
+		sh_main.x += d * (2.0 * _drive - 1.0 * _load_back) * (1.0 if side_view else 0.35)
+		sh_main.y += _travel * (1.5 if _cut != 1 else -1.5) * (1.0 - _settle)
 	var sh_free := Vector2(d * 1.0, -29.0) if side_view else Vector2(-d * shoulder_x, -30.0)
 	var two: bool = _blade.kind in ["glaive", "warpick", "staff"]
 	var hv := heavy_held or act in ["h1", "h2", "fin"]
@@ -1100,6 +1236,12 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 	if view == "hero_up":
 		rest.x = -d * 14.0
 		brace.x = -d * 15.0
+	if not side_view and _cut >= 0:
+		# Counter-rotate the far elbow, then fold back toward the belt.
+		# A raised hand fixed at full reach makes a rigid T silhouette.
+		var outwards := Vector2(-d * 17.0, -26.0)
+		var tucked := Vector2(-d * (14.0 if view == "hero_up" else 11.0), -22.0)
+		extend = outwards.lerp(tucked, _travel) if _cut == 1 else tucked.lerp(outwards, _travel)
 	var free := _body_tf(rest.lerp(brace, _load_back).lerp(extend, _drive))
 	var on_weapon := hb + dir * (8.0 if two else -5.0)
 	var free_sh := _body_tf(sh_free)

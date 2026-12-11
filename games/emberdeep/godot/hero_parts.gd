@@ -123,6 +123,16 @@ const BOOT := [
 	".xnnnnnnx",
 	"..xxxxxx."
 ]
+# Articulated sole. Let the shin pitch over the ankle, without
+# rotating the planted boot through the floor.
+const SOLE := [
+	".xxxxxx.....",
+	"xnbbwwbx....",
+	"xnbbbrwwxx..",
+	"xnbbbbbwwbx.",
+	"xnnnnnnnnbbx",
+	".xxxxxxxxxx."
+]
 const THIGH := ["..xxxx..",".xnnbnx.","xnbwwbnx","xnbwwbnx","xnbwbbnx","xnbbbbnx","xnnbbbnx",".xnnnnx.","..xxxx.."]
 # Fingers curl round the grip. The support hand opens on the backswing.
 const MITT := [".xxxx.","xjjyyx","xyuoux","xoyyux",".xoox.","..xx.."]
@@ -169,6 +179,31 @@ const KEYS := {
 	"hero_up":   [Vector2(14,-20), Vector2(20,-24), Vector2(16,-39), Vector2(12,-41)]
 }
 
+# Strike drawings, keyed in body pixels. Each Vector3 gives the grip
+# and edge angle, relative to the aim in the unmirrored view (degrees).
+# Columns: coil, lead with the elbow, contact, carry the edge through.
+# The second cut picks up low. The third lifts out of that cut.
+const CUTS := {
+	"hero_side": [
+		[Vector3(9,-28,-53),Vector3(14,-30,-38),Vector3(17,-28,-6),Vector3(12,-22,46)],
+		[Vector3(9,-22,43),Vector3(14,-21,43),Vector3(17,-26,8),Vector3(12,-32,-58)],
+		[Vector3(12,-35,-93),Vector3(15,-34,-58),Vector3(18,-29,-10),Vector3(11,-23,53)],
+		[Vector3(14,-35,-84),Vector3(16,-34,-59),Vector3(18,-28,-9),Vector3(12,-24,55)]
+	],
+	"hero_down": [
+		[Vector3(-16,-28,68),Vector3(-16,-22,42),Vector3(-9,-18,12),Vector3(2,-21,-54)],
+		[Vector3(2,-21,-56),Vector3(1,-18,-36),Vector3(-7,-17,-6),Vector3(-18,-27,62)],
+		[Vector3(-18,-33,85),Vector3(-18,-24,54),Vector3(-10,-17,8),Vector3(3,-19,-64)],
+		[Vector3(-14,-34,93),Vector3(-15,-25,55),Vector3(-8,-17,9),Vector3(2,-20,-57)]
+	],
+	"hero_up": [
+		[Vector3(20,-27,72),Vector3(20,-31,43),Vector3(16,-36,8),Vector3(15,-37,-36)],
+		[Vector3(15,-37,-40),Vector3(15,-37,-26),Vector3(16,-36,-6),Vector3(21,-27,64)],
+		[Vector3(21,-24,86),Vector3(21,-31,53),Vector3(16,-37,9),Vector3(14,-38,-44)],
+		[Vector3(19,-24,84),Vector3(20,-32,56),Vector3(16,-37,9),Vector3(14,-38,-41)]
+	]
+}
+
 # Codex, 2026-12-11. Side hem folds away at the trailing corner.
 # Fold the mantle into one dark wedge instead of sleeve-like stripes.
 const TAIL := [
@@ -198,6 +233,8 @@ const TAIL := [
 ]
 
 var _hood := {}
+var brace := 1.0
+var slide := Vector2.ZERO
 var seated := false
 var stride_phase := 0.0
 var walking := false
@@ -244,12 +281,14 @@ func pose(view: String, flip: bool, hip: Vector2, lean: float, aim: Vector2,
 	for i in 2:
 		var sign_x := -1.0 if i == 0 else 1.0
 		var forward := (sign_x == lead)
-		var step := (8.0 * strike + 2.0 * load_back) if forward else (-4.0 * strike - 3.0 * load_back)
+		var coil := load_back * (1.0 - strike)
+		var step := (8.0 * strike * brace + 3.0 * coil) if forward else (-4.0 * strike * brace - 3.0 * coil)
 		var toe := Vector2(sign_x * (3.0 if side else 5.0), 2.0 - hop)
 		toe += aim * step * Vector2(1.0, 0.56)
+		toe -= slide * (1.0 if forward else 0.45)
 		toe.y -= lift * (4.0 if forward else 0.0)
 		if not side:
-			toe.x += sign_x * 2.0 * (strike + load_back)
+			toe.x += sign_x * 2.0 * (strike + coil)
 		if walking:
 			var stride := stride_phase * TAU + i * PI
 			var swing := sin(stride)
@@ -262,7 +301,7 @@ func pose(view: String, flip: bool, hip: Vector2, lean: float, aim: Vector2,
 		_feet[i] = toe.round()
 		var socket := _hip + Vector2(sign_x * 3.0, -1)
 		var knee := socket.lerp(toe - Vector2(0, 7), 0.67)
-		knee.x += (aim.x if side else sign_x) * (1.0 + 2.0 * load_back + lift)
+		knee.x += (aim.x if side else sign_x) * (1.0 + 2.0 * load_back + lift + (brace - 1.0) * 6.0)
 		_knees[i] = knee.round()
 	queue_redraw()
 
@@ -271,12 +310,18 @@ func _leg(i: int, shade: Color) -> void:
 	var toe: Vector2 = _feet[i]
 	var knee: Vector2 = _knees[i]
 	var socket := _hip + Vector2(-3 if i == 0 else 3, -1)
-	var shin := toe - knee
+	var profile := _view == "hero_side"
+	var ankle := toe - Vector2(0, 3 if profile else 0)
+	var shin := ankle - knee
 	var boot_flip := _mirror if _view == "hero_side" else (-1.0 if i == 0 else 1.0)
 	draw_set_transform(socket, (knee - socket).angle() - PI * 0.5, Vector2(1, (socket.distance_to(knee) + 5) / 9))
 	draw_texture(pixel(THIGH), Vector2(-4, -2), shade)
-	draw_set_transform(toe, shin.angle() - PI * 0.5, Vector2(boot_flip, (shin.length() + 2) / 11))
+	draw_set_transform(ankle, shin.angle() - PI * 0.5, Vector2(boot_flip, (shin.length() + 2) / 11))
 	draw_texture(pixel(BOOT), Vector2(-4, -11), shade)
+	if profile:
+		var heel := clampf((toe.x - socket.x) * _mirror * -0.028,0,0.34)
+		draw_set_transform(toe - Vector2(0, roundf(heel * 4)), heel * _mirror, Vector2(boot_flip,1))
+		draw_texture(pixel(SOLE), Vector2(-6,-6), shade)
 
 
 func _draw() -> void:
@@ -290,7 +335,15 @@ func _draw() -> void:
 	if not back and not seated:
 		draw_set_transform(shoulder.round(), cloth, scale_x)
 		if side:
-			draw_texture(pixel(TAIL), Vector2(-16,-3))
+			# The collar rides the shoulder. The fold opens progressively
+			# down the mantle, keeping its hem a few pixels behind the hip.
+			var cloth_art := pixel(TAIL)
+			var drag := -_drag.x * _mirror
+			for y in cloth_art.get_height():
+				var u := y / 22.0
+				var dx := roundf(drag * u * u * 0.85)
+				var strip := Rect2(0,y,cloth_art.get_width(),1)
+				draw_texture_rect_region(cloth_art, Rect2(Vector2(-16 - dx,y - 3),strip.size),strip)
 		else:
 			draw_texture(pixel(MANTLE), Vector2(-12,-3))
 	var far := 0 if _mirror > 0 else 1

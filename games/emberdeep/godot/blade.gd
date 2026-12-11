@@ -31,6 +31,75 @@ var _flare := 0.0
 var _flare_col := Color.WHITE
 
 
+# The ribbon samples only the last part of the moving edge. No hilt,
+# body or glove is ever copied. Time belongs to the swing, so the
+# stroke also holds during hit stop and clears on a cancel.
+var _stroke: Array[Vector4] = []
+var _hot := false
+
+
+func trace_edge(t: float, active: bool, hot: bool) -> void:
+	if not active:
+		if not _stroke.is_empty():
+			_stroke.clear()
+			queue_redraw()
+		return
+	_hot = hot
+	if not _stroke.is_empty():
+		if t == _stroke[-1].w:
+			return
+		if t < _stroke[-1].w:
+			_stroke.clear()
+	var life := 0.094 if hot else 0.068
+	while not _stroke.is_empty() and t - _stroke[0].w > life:
+		_stroke.pop_front()
+	_stroke.append(Vector4(position.x, position.y, rotation, t))
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _stroke.size() < 2:
+		return
+	# Subdivide fast arcs between physics samples. Two narrow bands,
+	# translucent at the heel and bright only at the outer edge.
+	draw_set_transform_matrix(transform.affine_inverse())
+	var tint := Color("ffb758") if _hot else Color("a6dbff")
+	var life := 0.094 if _hot else 0.068
+	for i in range(1, _stroke.size()):
+		var prev := _stroke[i-1]
+		var cur := _stroke[i]
+		var delta_angle := angle_difference(prev.z, cur.z)
+		var energy := clampf(absf(delta_angle) / maxf(0.001, cur.w - prev.w) / 10.0, 0, 1)
+		if energy < 0.05:
+			continue
+		var steps := maxi(1, ceili(absf(delta_angle) * 9))
+		var a := Vector2(prev.x, prev.y)
+		var u := Vector2.from_angle(prev.z)
+		for j in steps:
+			var f := float(j + 1) / steps
+			var b := Vector2(prev.x, prev.y).lerp(Vector2(cur.x, cur.y), f)
+			var v := Vector2.from_angle(prev.z + f * delta_angle)
+			var t0 := lerpf(prev.w, cur.w, float(j) / steps)
+			var t1 := lerpf(prev.w, cur.w, f)
+			var span := maxf(0.001, _stroke[-1].w - _stroke[0].w)
+			var wa := sqrt((t0 - _stroke[0].w) / span)
+			var wb := sqrt((t1 - _stroke[0].w) / span)
+			var strength := energy * (1.0 - (_stroke[-1].w - t1) / life) * wb
+			var tip_a := a + u * reach
+			var tip_b := b + v * reach
+			for layer in 2:
+				var width := reach * 0.37 if layer == 0 else 1.5
+				var ink := Color(tint, 0.50 * strength) if layer == 0 else Color(1,0.97,0.86,0.88 * strength)
+				var inside := Color(ink, 0.0) if layer == 0 else ink
+				var base_a := tip_a - u * width * wa
+				var base_b := tip_b - v * width * wb
+				# Triangles also handle a tight change of direction at the tip.
+				draw_primitive(PackedVector2Array([base_a,tip_a,tip_b]), PackedColorArray([inside,ink,ink]), PackedVector2Array())
+				draw_primitive(PackedVector2Array([base_a,tip_b,base_b]), PackedColorArray([inside,ink,inside]), PackedVector2Array())
+			a = b
+			u = v
+
+
 func _ready() -> void:
 	_glow = Sprite2D.new()
 	var add := CanvasItemMaterial.new()
