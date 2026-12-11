@@ -16,6 +16,9 @@ extends Node
 ## The pictures are SightForge's (assets/under.png), drawn from the side.
 
 ## id -> [name, picture, price (0: not sold), pace, stable ("world", "deep", ""), its way in words, traits]
+const Horse := preload("res://horse.gd")
+var _last_hoof := Vector2.ZERO
+var _portraits := {}
 const MOUNTS := {
 	"horse": ["Hazel the chestnut mare", "m_horse", 350, 1.45, "world", "steady and willing", {}],
 	"ram": ["Boulder the hill ram", "m_ram", 600, 1.40, "world", "its charge hits a third harder", {"charge": 1.35}],
@@ -147,6 +150,9 @@ func mount_up() -> void:
 	hero.mount_mul = float(MOUNTS[out][3])
 	hero.sure_foot = bool(trait_of("sure", false))
 	hero.ride_lift = _lift()
+	hero.ride_bob = 0.0
+	_last_hoof = hero.global_position
+	hero._show()
 	combat.sfx("dash", 0.7, -4.0)
 	combat.bloom(hero.global_position + Vector2(0, -16), 34.0, Color(1.0, 0.95, 0.8), 0.35)
 	_refresh()
@@ -163,6 +169,7 @@ func dismount(quiet := false) -> void:
 	hero.mount_mul = 1.0
 	hero.sure_foot = false
 	hero.ride_lift = 0.0
+	hero.ride_bob = 0.0
 	if _spr != null:
 		_spr.queue_free()
 		_spr = null
@@ -190,6 +197,8 @@ func _refresh() -> void:
 
 
 func _lift() -> float:
+	if _spr is Horse:
+		return _spr.atlas_h - _spr.art.saddle - 18.0
 	var pic := str(MOUNTS[out][1])
 	if not rects.has(pic):
 		return 18.0
@@ -204,16 +213,53 @@ func _tex() -> AtlasTexture:
 	return at
 
 
+func _mount_art() -> Sprite2D:
+	var tex := _tex()
+	var pic := str(MOUNTS[out][1])
+	if out in ["horse","grey"] and tex.get_size() == (Vector2(73,72) if out == "horse" else Vector2(80,76)):
+		if not _portraits.has(pic):
+			_portraits[pic] = tex.get_image()
+		if _portraits[pic] != null:
+			var horse := Horse.new()
+			horse.fit(_portraits[pic],out == "grey")
+			horse.advance(0.0,0.0,_left,false)
+			return horse
+	var sprite := Sprite2D.new()
+	sprite.texture = tex
+	sprite.centered = false
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return sprite
+
+
 func _make_spr() -> void:
 	if _spr != null:
 		_spr.queue_free()
-	_spr = Sprite2D.new()
-	_spr.texture = _tex()
-	_spr.centered = false
-	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_left = hero.facing in [3,4,5]
+	_spr = _mount_art()
 	hero.visual.add_child(_spr)
 	hero.visual.move_child(_spr, 1)                  # over the shadow, under the rider
-	_place(_spr, 0.0)
+	if not (_spr is Horse):
+		_place(_spr, 0.0)
+
+
+# Called after movement and before posing the hero, in the same tick.
+func horse_pose(delta: float) -> bool:
+	if not riding or not is_instance_valid(_spr) or not (_spr is Horse):
+		return false
+	var step: Vector2 = hero.global_position - _last_hoof
+	_last_hoof = hero.global_position
+	if step.length() > 520.0 * delta:
+		step = Vector2.ZERO # warp or change of area
+	if absf(step.x) > 8.0 * delta:
+		_left = step.x < 0
+	_spr.advance(delta,step.length(),_left,_charge_t > 0.0)
+	hero.ride_bob = roundf(_spr.rise)
+	return true
+
+
+func rider_lean() -> float:
+	var horse := _spr as Horse
+	return 0.035 + horse.run * 0.105 + horse.lean * 0.5 + (0.11 if _charge_t > 0.0 else 0.0)
 
 
 func _place(s: Sprite2D, bob: float) -> void:
@@ -229,12 +275,12 @@ func _leave_stand(at: Vector2) -> void:
 	var par: Node = hero.get_parent()
 	if par == null or out == "" or not ready_art():
 		return
-	_stand = Sprite2D.new()
-	_stand.texture = _tex()
-	_stand.centered = false
-	_stand.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_stand.flip_h = _left
-	_stand.offset = Vector2(-float(_stand.texture.get_width()) * 0.5, -float(_stand.texture.get_height()) + 4.0)
+	_stand = _mount_art()
+	if _stand is Horse:
+		_stand.waiting = true
+	else:
+		_stand.flip_h = _left
+		_stand.offset = Vector2(-float(_stand.texture.get_width()) * 0.5, -float(_stand.texture.get_height()) + 4.0)
 	par.add_child(_stand)
 	_stand.global_position = at + Vector2(26.0 if _left else -26.0, 2.0)
 	_stand_t = 40.0
@@ -291,8 +337,11 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(_stand) or _stand.get_parent() != par or _stand_t <= 0.0 \
 				or _stand.global_position.distance_to(hero.global_position) > 620.0:
 			_drop_stand()                              # it wanders off to graze; a whistle brings it back
-		elif _stand_t < 1.0:
-			_stand.modulate.a = _stand_t
+		else:
+			if _stand is Horse:
+				_stand.advance(delta,0.0,_left,false)
+			if _stand_t < 1.0:
+				_stand.modulate.a = _stand_t
 	if not riding:
 		return
 	if main._room != null or main._dun != null or combat.hp <= 0.0:
@@ -300,11 +349,13 @@ func _process(delta: float) -> void:
 		return
 	if _spr == null or not is_instance_valid(_spr):
 		_make_spr()
-	if hero.velocity.x < -8.0:
+	if _spr is Horse:
+		pass # facing already follows resolved movement
+	elif hero.velocity.x < -8.0:
 		_left = true
 	elif hero.velocity.x > 8.0:
 		_left = false
-	var sp: float = hero.velocity.length()
+	var sp: float = hero.ground_speed if _spr is Horse else hero.velocity.length()
 	if sp > 20.0:
 		_bob += delta * (7.0 + sp * 0.03)
 		_dust_t -= delta
@@ -313,9 +364,10 @@ func _process(delta: float) -> void:
 			combat.sparks(hero.global_position + Vector2(0, -2), -hero.velocity.normalized() + Vector2(0, -0.6), Color(0.75, 0.7, 0.6, 0.7), 2, 0.5)
 	else:
 		_bob = 0.0
-	var b := absf(sin(_bob)) * 2.5
-	_place(_spr, b)
-	hero.ride_bob = b
+	if not (_spr is Horse):
+		var b := absf(sin(_bob)) * 2.5
+		_place(_spr, b)
+		hero.ride_bob = b
 	if _charge_t > 0.0:
 		_charging(delta)
 	var mend := float(trait_of("mend", 0.0))

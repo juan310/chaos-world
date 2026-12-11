@@ -229,6 +229,7 @@ var town                          # the city the party is in (solmere or lumen);
 var _film_try := 0                   # Claude, 2026-12-11: the film's search for a dungeon with a pit: places tried,
 var _film_need_at := ""              # the dungeon that has one,
 var _film_need_pos := Vector2.ZERO   # and where the party stood outside it
+var _ride_sheet: Image
 var _film_ride_door: Array = []      # Claude, 2026-12-11: the film's mount shot: the door it rides up to
 var _cities := {}                 # "solmere" / "lumen" -> the streets, once built
 var _city_id := "solmere"
@@ -4921,7 +4922,23 @@ func _film_ride(f: Dictionary) -> bool:
 				hero.want_attack(dir)
 			return mounts._charge_t > 0.0 and mounts._charge_t < 0.16
 	hero.set_move_input(dir * 0.8)
+	if id in ["horse","grey"] and dir == Vector2.RIGHT and _film_t >= 40 and _film_t < 88:
+		_ride_grab(id, _film_t - 40)
 	return false
+
+
+# Film only. Keep the original stills, plus two short strips of each gait.
+func _ride_grab(id: String, frame: int) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var at := Vector2i(hero.get_global_transform_with_canvas().origin)
+	var src := Rect2i(at - Vector2i(180,272),Vector2i(360,320))
+	if frame % 24 == 0:
+		_ride_sheet = Image.create_empty(6*360,4*320,false,img.get_format())
+	_ride_sheet.blit_rect(img,src,Vector2i(frame%6*360,frame%24/6*320))
+	if frame % 24 == 23:
+		_ride_sheet.save_png("%s/stride_%s_%d.png" % [_shots_dir,id,frame/24])
+		_ride_sheet = null
 
 
 ## Claude, 2026-12-11: the film's party set down at a named place (or at a spot it stood at before)

@@ -154,6 +154,8 @@ var mounts                            # Claude, 2026-12-10: mounts.gd - the beas
 var mount_mul := 1.0                  # its pace
 var sure_foot := false                # the cave strider: water, bog and snow do not slow it
 var ride_lift := 0.0                  # > 0: in the saddle (how far the rider sits above the ground)
+var _armed_t := 0.0
+var _look_t := 0.0
 var ride_bob := 0.0
 
 
@@ -921,6 +923,31 @@ func _swing_blade(view: String, mx: float, prep: float, live: float, recovery: f
 	return Vector3(grip.x, grip.y, edge)
 
 
+# Keep the equipped item and all of its bonuses. Only the hand pose and
+# the held art change. Nearby pursuers prompt a draw before the first hit.
+func _combat_ready() -> bool:
+	if ride_lift > 0.0:
+		_armed_t = 0.0
+		_look_t = 0.0
+		return false
+	if act != "" or heavy_held or _red_t > 0.0:
+		_armed_t = 2.0
+	elif combat != null and combat.in_fight():
+		_armed_t = maxf(_armed_t - _dt,0.2)
+	else:
+		_armed_t = maxf(0.0,_armed_t - _dt)
+		_look_t -= _dt
+		if combat != null and _look_t <= 0.0 and _armed_t <= 0.4:
+			_look_t = 0.10
+			for e in combat.enemies:
+				if not is_instance_valid(e) or e.dead or e.foe != null:
+					continue
+				if e.state in ["chase","tell","attack"] and global_position.distance_squared_to(e.global_position) < 150.0 * 150.0:
+					_armed_t = 1.0
+					break
+	return _armed_t > 0.0
+
+
 func _show() -> void:
 	if _blade == null:
 		return
@@ -929,6 +956,12 @@ func _show() -> void:
 	var k := _pick()
 	_mirror_view = facing in [3,4,5]
 	_parts.seated = ride_lift > 0.0
+	_parts.horseback = _parts.seated and mounts != null and mounts.horse_pose(_dt)
+	if _parts.horseback:
+		k = "hero_side"
+		_mirror_view = mounts._left
+	_shadow.scale = Vector2(2.9,1.55) if _parts.horseback else Vector2.ONE
+	_blade.visible = _combat_ready()
 	_parts.walking = moving and _dash_t <= 0.0 and act == "" and _hurt_t <= 0.0 and not _parts.seated
 	_parts.stride_phase = phase
 	_cut = -1 if _ad.get("shot",false) else CUT_INDEX.get(act, -1)
@@ -999,6 +1032,8 @@ func _show() -> void:
 	if ride_lift > 0.0:
 		off.y -= ride_lift + ride_bob
 	_body_rot = rot if (act != "" or _hurt_t > 0.0 or heavy_held or _dash_t > 0.0) else (deg_to_rad(_lean * 3.0) if moving and ride_lift <= 0.0 else 0.0)
+	if _parts.horseback:
+		_body_rot = (-1.0 if _mirror_view else 1.0) * mounts.rider_lean()
 	if _red_t > 0.0:
 		_parts.modulate = Color(1.7, 0.55, 0.5, 1.0)
 	elif invulnerable:
@@ -1165,6 +1200,19 @@ func _pose_blade(view: String) -> void:
 		if moving:
 			ang += sin(phase * TAU) * 0.14
 			hand.y += 1.0 if (anim_frame == 0 or anim_frame == 2) else 0.0
+	if not _blade.visible:
+		# Empty hands oppose the legs on foot and hold the reins in the saddle.
+		var stride_arm := sin(phase * TAU) if _parts.walking else 0.0
+		if _parts.seated:
+			hand = Vector2(12 * mx,-22) if view == "hero_side" else Vector2(7 * mx,-23)
+		elif view == "hero_side":
+			hand = Vector2((4.0 - 5.0 * stride_arm) * mx,-18.0 - 2.0 * absf(stride_arm))
+		else:
+			hand = Vector2(13.0 if view == "hero_up" else -12.0,-19.0 + 2.0 * stride_arm) * mirror
+		ang = rest_angle
+		snap = false
+	elif _armed_t < 0.18 and act == "" and not heavy_held:
+		hand = hand.lerp(Vector2(mx * (6 if view != "hero_down" else -6),-18), 1.0 - _armed_t / 0.18)
 	if snap:
 		_blade_ang = ang
 		_blade_hand = hand
@@ -1178,7 +1226,7 @@ func _pose_blade(view: String) -> void:
 		behind = true
 	# Keep even the first frame after a turn on the sword side of
 	# the rib cage. A full spin deliberately crosses the body.
-	if view == "hero_side" and act != "spin":
+	if view == "hero_side" and act != "spin" and _blade.visible:
 		_blade_hand.x = mx * maxf(4.0, _blade_hand.x * mx)
 	var hb := _body_tf(_blade_hand).round()
 	if view == "hero_side" and _cut >= 0:
@@ -1215,7 +1263,7 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 	var side_view := view == "hero_side"
 	var d := 1.0                                     # which side the sword hand is on
 	if side_view:
-		d = -1.0 if facing == 4 else 1.0
+		d = -1.0 if _mirror_view else 1.0
 	else:
 		d = 1.0 if _mirror_view else -1.0
 		if view == "hero_up":
@@ -1229,7 +1277,7 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 		sh_main.x += d * (2.0 * _drive - 1.0 * _load_back) * (1.0 if side_view else 0.35)
 		sh_main.y += _travel * (1.5 if _cut != 1 else -1.5) * (1.0 - _settle)
 	var sh_free := Vector2(d * 1.0, -29.0) if side_view else Vector2(-d * shoulder_x, -30.0)
-	var two: bool = _blade.kind in ["glaive", "warpick", "staff"]
+	var two: bool = _blade.visible and _blade.kind in ["glaive", "warpick", "staff"]
 	var hv := heavy_held or act in ["h1", "h2", "fin"]
 	var want := 1.0 if (two or hv) else 0.0
 	_grip2 = move_toward(_grip2, want, _dt * 10.0)
@@ -1241,6 +1289,8 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 	if _parts.walking:
 		rest.x += d * 3.0 * sin(phase * TAU)
 		rest.y -= absf(sin(phase * TAU))
+	if _parts.seated:
+		rest = Vector2(10.0 * d,-23) if side_view else Vector2(-7.0 * d,-23)
 	var brace := Parts.SIDE_GUARD[1] * profile if side_view else Vector2(-d * 9.0, -25.0)
 	var extend := Parts.SIDE_GUARD[2] * profile if side_view else Vector2(-d * 19.0, -28.0)
 	if view == "hero_up":
@@ -1261,7 +1311,7 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 		_hand2_on = true
 	_hand2 = _hand2.lerp(free, 1.0 - exp(-32.0 * _dt))
 	_hand2 = free_sh + (_hand2 - free_sh).limit_length(14.0)
-	var support := _hand2.lerp(on_weapon, _grip2)
+	var support := _hand2.lerp(on_weapon, _grip2) if _blade.visible else _hand2
 	# The far shoulder rolls forward on a two-hand grip, but its
 	# elbow stays below the sword arm instead of crossing the cloak.
 	if side_view:

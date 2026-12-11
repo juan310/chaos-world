@@ -133,6 +133,25 @@ const SOLE := [
 	"xnnnnnnnnbbx",
 	".xxxxxxxxxx."
 ]
+# Near riding leg, heel and stirrup. The far leg sits behind the horse.
+const SEATED_LEG := [
+	"..xxxxxxxx...",
+	".xvcccccavx..",
+	"xvvvcccvvvax.",
+	"xavvvvvvvaax.",
+	".xaavvvvaaax.",
+	"..xxaaaannx..",
+	"....xnnwwbx..",
+	"....xnrrwbx..",
+	"...xnbwwbnx..",
+	"...xnbwwbnx..",
+	"...xnbbbbnx..",
+	"..xgnbwwbnx..",
+	"..xgnbbbbwxx.",
+	"..xgnnnnnbwnx",
+	"...xgggggggx.",
+	"....xxxxxxx.."
+]
 const THIGH := ["..xxxx..",".xnnbnx.","xnbwwbnx","xnbwwbnx","xnbwbbnx","xnbbbbnx","xnnbbbnx",".xnnnnx.","..xxxx.."]
 # Fingers curl round the grip. The support hand opens on the backswing.
 const MITT := [".xxxx.","xjjyyx","xyuoux","xoyyux",".xoox.","..xx.."]
@@ -236,6 +255,7 @@ var _hood := {}
 var brace := 1.0
 var slide := Vector2.ZERO
 var seated := false
+var horseback := false
 var stride_phase := 0.0
 var walking := false
 var _view := ""
@@ -354,6 +374,8 @@ func _draw() -> void:
 	var tunic := pixel(PROFILE if side else COAT)
 	var span := Vector2(tunic.get_width(), 12 if seated else tunic.get_height())
 	draw_texture_rect_region(tunic, Rect2(Vector2(-7 if side else -10,-17), span), Rect2(Vector2.ZERO, span))
+	if horseback:
+		draw_texture(pixel(SEATED_LEG),Vector2(-5,-6))
 	if back:
 		draw_set_transform(shoulder.round(), cloth, scale_x)
 		var cape := Vector2(24, 14 if seated else 25)
