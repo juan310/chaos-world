@@ -990,7 +990,7 @@ func _pose_blade(view: String) -> void:
 		var g := clampf(heavy_t / HEAVY_T2, 0.0, 1.0)
 		var av := _heavy_aim if _heavy_aim.length() > 0.1 else _facing_vec()
 		ang = av.angle() + _sweep * (PI * 0.6 + 0.35 * g) + (randf_range(-0.06, 0.06) if g >= 1.0 else 0.0)
-		hand = c + Vector2.from_angle(ang) * 6.0
+		hand = c + Vector2.from_angle(ang) * 8.0 + Vector2(0, -3.0 * g)
 		flare_col = Color(1.0, 0.75, 0.4) if g < 1.0 else Color(1.0, 0.5, 0.2)
 		flare = 0.25 + 0.9 * g if heavy_t >= 0.12 else 0.0
 		snap = false
@@ -1069,25 +1069,27 @@ func _pose_arms(view: String, hb: Vector2, behind: bool) -> void:
 	else:
 		var rate := 1.0 - exp(-(10.0 + 30.0 * _grip2) * _dt)      # a held grip does not lag; a free hand does
 		_hand2 += (goal - _hand2) * rate
+	var free_sh := _body_tf(sh_free)
+	_hand2 = free_sh + (_hand2 - free_sh).limit_length(12.0)     # an arm only reaches so far: the hand trails, it is never left behind
 	var mod: Color = _spr.modulate
 	for ar in [_arm, _arm2]:
 		ar.sleeve = sleeve
 		ar.sleeve_hi = sleeve_hi
 		ar.modulate = mod
 	_arm.reach(_body_tf(sh_main), hb, d)
-	_arm2.reach(_body_tf(sh_free), _hand2, -d)
+	_arm2.reach(free_sh, _hand2, -d)
 	# who is in front: the sword arm goes where the blade goes; the free arm is in front when we face the viewer
 	var p: Node = _arm.get_parent()
 	if p == null:
 		return
-	if behind:
+	if behind and view == "hero_up":
 		p.move_child(_arm, 1 if p.get_child_count() > 1 else 0)
 	else:
 		p.move_child(_arm, p.get_child_count() - 1)
 	if side_view or view == "hero_up":
 		p.move_child(_arm2, 0)
 	else:
-		p.move_child(_arm2, p.get_child_count() - 2 if not behind else p.get_child_count() - 1)
+		p.move_child(_arm2, p.get_child_count() - 2)
 
 
 func _ghost() -> void:
