@@ -4046,7 +4046,7 @@ func _film_deep(dn, what: String) -> bool:
 						combat.dot(e, 999999.0, Color.WHITE)
 			if _film_t == 40:
 				for k in 2:
-					var fe2 = _spawn_enemy("rat", dn.global_position + rim_at + out * 10.0 + side * (-14.0 + 28.0 * k), dn.level)
+					var fe2 = dn._foe("rat", rim_at + out * 10.0 + side * (-14.0 + 28.0 * k), dn.level, false)   # the dungeon's own foe: it knows the pit
 					if fe2 != null:
 						fe2.hp_max *= 30.0                        # so the blow throws it rather than killing it where it stands
 						fe2.hp = fe2.hp_max
