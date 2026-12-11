@@ -226,6 +226,9 @@ var city = null                   # Claude, 2026-12-10: Solmere's streets (city.
 var solmere                       # its people, quests, factions and rooms (solmere.gd)
 var lumen                         # Claude, 2026-12-10: Lumenhollow's people, quests, factions, rooms and houses (lumen.gd)
 var town                          # the city the party is in (solmere or lumen); city is its streets
+var _film_try := 0                   # Claude, 2026-12-11: the film's search for a dungeon with a pit: places tried,
+var _film_need_at := ""              # the dungeon that has one,
+var _film_need_pos := Vector2.ZERO   # and where the party stood outside it
 var _film_ride_door: Array = []      # Claude, 2026-12-11: the film's mount shot: the door it rides up to
 var _cities := {}                 # "solmere" / "lumen" -> the streets, once built
 var _city_id := "solmere"
@@ -2059,7 +2062,7 @@ func _film_setup() -> void:
 				row[5].merge(lu)
 	if a.size() > 2 and a[2] == "ride":
 		# Claude, 2026-12-11: mounts, in the open: each beast under the saddle, a charge, the beast left waiting, the pages
-		_film_list = []
+		_film_list = [["Wick's End", 1.6, 0.45, Vector2.ZERO, "an inn's stable: beasts for sale", {"ride": "", "do": "stable", "where": "world", "wait": 100}]]
 		for mid in ["horse", "grey", "ram", "wolf", "lizard", "beetle", "stag"]:
 			_film_list.append(["Wick's End", 2.4, 0.45, Vector2.ZERO, "in the saddle: %s" % mid, {"ride": mid, "away": 9, "wait": 120}])
 		_film_list.append_array([
@@ -2069,16 +2072,15 @@ func _film_setup() -> void:
 			["Wick's End", 2.0, 0.45, Vector2.ZERO, "down from the saddle: the beast waits where you left it", {"ride": "horse", "away": 9, "do": "stand", "wait": 170}],
 			["Wick's End", 2.0, 0.90, Vector2.ZERO, "the shell beetle's glow at night", {"ride": "beetle", "away": 9, "wait": 120}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the mounts' page (O, then Mounts)", {"ride": "horse", "do": "menu", "wait": 100}],
-			["Wick's End", 1.6, 0.45, Vector2.ZERO, "an inn's stable: beasts for sale", {"ride": "", "do": "stable", "where": "world", "wait": 100}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "no beast goes indoors", {"ride": "horse", "do": "indoors", "wait": 150}],
 		])
 	if a.size() > 2 and a[2] == "chasm":
 		# Claude, 2026-12-11: the pits in a dungeon's floor: one seen, one fallen into, a foe thrown in, a dash across
 		_film_list = [
-			["The Rat Warrens", 1.6, 0.55, Vector2.ZERO, "a pit in the floor, lit from below", {"dun": "chasm", "want": "dungeon", "wait": 500}],
-			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "walk into it: you fall, and climb out bruised", {"dun": "fall", "want": "dungeon", "wait": 500}],
-			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a heavy blow throws a foe in", {"dun": "throw", "want": "dungeon", "wait": 700}],
-			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a dash carries you over", {"dun": "leap", "want": "dungeon", "wait": 500}],
+			["The Rat Warrens", 1.6, 0.55, Vector2.ZERO, "a pit in the floor, lit from below", {"dun": "chasm", "want": "dungeon", "need": "chasm", "wait": 1200}],
+			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "walk into it: you fall, and climb out bruised", {"dun": "fall", "want": "dungeon", "need": "chasm", "wait": 500}],
+			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a heavy blow throws a foe in", {"dun": "throw", "want": "dungeon", "need": "chasm", "wait": 700}],
+			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a dash carries you over", {"dun": "leap", "want": "dungeon", "need": "chasm", "wait": 500}],
 		]
 	if a.size() > 2 and a[2] == "foes":
 		# Claude, 2026-12-10: the foes with a job of their own (critter.gd), each caught in its warning
@@ -3735,6 +3737,9 @@ func _film_ride(f: Dictionary) -> bool:
 		if id != "":
 			mounts.give(id, "film")
 			mounts.choose(id)
+		else:                                          # the stable as a newcomer sees it
+			mounts.owned.clear()
+			mounts.out = ""
 		match what:
 			"menu":
 				mounts.menu()
@@ -3762,7 +3767,7 @@ func _film_ride(f: Dictionary) -> bool:
 				var bd := 1e18
 				for cell in _doors:
 					for d in _doors[cell]:
-						if is_instance_valid(d[3]) and str(_bld[d[1]]["room"]) == "inn":
+						if is_instance_valid(d[3]) and str(_bld[d[1]]["room"]) == "tavern":
 							var dd: float = d[0].distance_squared_to(hero.global_position)
 							if dd < bd:
 								bd = dd
@@ -3798,30 +3803,71 @@ func _film_ride(f: Dictionary) -> bool:
 	return false
 
 
+## Claude, 2026-12-11: the film's party set down at a named place (or at a spot it stood at before)
+func _film_goto(pname: String) -> void:
+	var p: Dictionary = world.place(pname)
+	var pos: Vector2 = _film_need_pos
+	if not p.is_empty():
+		pos = Vector2(p["x"], p["y"])
+		var ft: Vector2i = world._free_tile(Vector2i(int(pos.x / T), int(pos.y / T)) + Vector2i(0, 4))
+		if ft.x >= 0:
+			pos = (Vector2(ft) + Vector2(0.5, 0.5)) * T
+	elif pos == Vector2.ZERO:
+		return
+	hero.global_position = pos
+	hero.velocity = Vector2.ZERO
+	pip.global_position = pos + Vector2(-30, 30)
+	ione.global_position = pos + Vector2(30, 30)
+	cam.position = pos
+	cam.reset_smoothing()
+
+
 func _film_dungeon(f: Dictionary) -> bool:
 	_film_t += 1
 	hero.set_move_input(Vector2.ZERO)
 	if _film_phase == 0:
+		var need := str(f.get("need", ""))          # Claude, 2026-12-11: "need": "chasm" looks from place to place for a dungeon with a pit
+		if need != "" and _film_t == 1 and _film_need_at != "":
+			_film_goto(_film_need_at)
 		if _film_t < 50:
 			return false
 		var best: Array = []
 		var bd := 1e18
 		for cell in _doors:
 			for d in _doors[cell]:
-				if d.size() > 4 and str(_bld[d[1]]["room"]) == str(f.get("want", "dungeon")):
+				if d.size() > 4 and (str(_bld[d[1]]["room"]) == str(f.get("want", "dungeon")) or (need != "" and str(_bld[d[1]]["room"]) in ["dungeon", "crypt"])):
 					var dd: float = d[0].distance_squared_to(hero.global_position)
 					if dd < bd:
 						bd = dd
 						best = d
-		if best.is_empty():
+		if best.is_empty() and need == "":
 			return _film_t > 160
 		if f["dun"] == "door":
 			hero.global_position = best[0] + Vector2(0, 34)
 			cam.position = hero.global_position
 			cam.reset_smoothing()
 		else:
-			play.cleared.erase(str(best[4]["name"]))
-			_enter_dungeon(best)
+			if not best.is_empty():
+				play.cleared.erase(str(best[4]["name"]))
+				_enter_dungeon(best)
+			if need == "chasm" and (_dun == null or _dun.chasms.is_empty()) and _film_need_at == "":
+				var tried := "nothing here" if best.is_empty() else str(best[4]["name"])
+				if _dun != null:
+					_leave_dungeon()
+				var more := ["Emberdeep", "Old Barrow", "Rotfen Hollow", "The Ice Caves", "Solace, the Buried City", "Coldbrook", "Briarhome", "Gallowsport"]
+				print("film: no pit in %s" % tried)
+				if _film_try < more.size():
+					_film_goto(more[_film_try])
+					_film_try += 1
+					_film_t = 0
+					return false
+				return true
+			if need == "chasm" and _dun != null and _film_need_at == "":
+				_film_need_at = str(best[4]["name"])
+				_film_need_pos = best[0] + Vector2(0, 40)
+				print("film: pits in %s: %s" % [_film_need_at, _dun.chasms])
+			if _dun == null:
+				return true
 			combat.hp_max = 400.0 if not _dun.dread else 9000.0
 			combat.hp = combat.hp_max
 		_film_phase = 1

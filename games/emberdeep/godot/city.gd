@@ -20,6 +20,7 @@ const Walk = preload("res://walk.gd")
 var ARRIVE := Vector2(55.5, 75.5)
 var HOME_WORDS := "a Solmere home"
 var WINDOW := Color(1.0, 0.75, 0.42)             # lit windows and door lamps
+var _win_k := 1.0                                 # Claude, 2026-12-11: _building_more may dim (0: put out) one building's window and door glows
 ## the buildings: [picture, feet x, feet y (tiles), house in solmere.HOUSES ("" = none), sign]
 var BUILDINGS := [
 	["c_palace", 56.0, 19.0, "palace", "Palace of the Sun"],
@@ -654,6 +655,7 @@ func _building(b: Array) -> void:
 		w = s.texture.get_size().x
 		h = s.texture.get_size().y
 	var house := str(b[3])
+	_win_k = 1.0
 	if _building_more(name, feet, w, h):
 		return
 	var deep := clampf(h * 0.42, 40.0, 190.0)
@@ -661,9 +663,10 @@ func _building(b: Array) -> void:
 	if s != null:
 		_fade.append([s, Rect2(feet.x - w * 0.5, feet.y - h, w, h - deep - 4.0)])
 	# lit windows after dark, and a lamp over the door
-	_glow(feet + Vector2(0, -22.0), 90.0, WINDOW, 0.75)
-	_glow(feet + Vector2(-w * 0.26, -deep * 0.9), 110.0, WINDOW.lightened(0.08), 0.6)
-	_glow(feet + Vector2(w * 0.26, -deep * 0.9), 110.0, WINDOW.lightened(0.08), 0.6)
+	if _win_k > 0.0:
+		_glow(feet + Vector2(0, -22.0), 90.0, WINDOW, 0.75 * _win_k)
+		_glow(feet + Vector2(-w * 0.26, -deep * 0.9), 110.0, WINDOW.lightened(0.08), 0.6 * _win_k)
+		_glow(feet + Vector2(w * 0.26, -deep * 0.9), 110.0, WINDOW.lightened(0.08), 0.6 * _win_k)
 	if str(b[4]) != "":
 		_sign(str(b[4]), feet + Vector2(0, -minf(h - 14.0, 96.0)))
 	if house != "":

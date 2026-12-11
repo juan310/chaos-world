@@ -111,64 +111,6 @@ func _data() -> void:
 		["u_shroom_a", 17.8, 20.6, "tree"], ["u_tree_pink", 8.8, 13.6, "tree"], ["u_tree_teal", 26.4, 13.4, "tree"],
 		["u_shroom_c", 12.6, 14.4, "prop"], ["u_shroom_c", 24.4, 9.4, "prop"], ["u_fern", 36.0, 13.8, "prop"], ["u_fern", 20.6, 19.6, "prop"],
 		# the Cap Gardens (between Crystal Row and the backs of Lamp Row)
-		["u_shroom_a", 10.6, 37.4, "tree"], ["u_shroom_b", 18.4, 36.4, "tree"], ["u_tree_gold_b", 27.0, 37.2, "tree"], ["u_shroom_a", 33.0, 36.6, "tree"],
-		["u_tree_pink", 36.2, 38.0, "tree"], ["u_flowerbed", 14.0, 35.0, "flat"], ["u_flowerbed", 29.6, 35.0, "flat"], ["u_bench", 19.6, 34.6, "prop"],
-		["u_fountain_b", 23.0, 36.6, "big"], ["u_table", 13.6, 37.6, "prop"], ["u_shroom_c", 25.4, 38.0, "prop"], ["u_fern", 30.4, 38.0, "prop"],
-		["u_hedge", 16.4, 38.2, "prop"], ["u_lamp_c", 21.0, 37.6, "prop"], ["u_lamp_c", 25.2, 35.4, "prop"],
-		# Lamp Row
-		["u_inn", 12.5, 50.0, "inn", "The Capstool Inn"],
-		["u_market", 23.5, 50.0, "market", "The Glass Market"],
-		["u_house_b", 33.0, 50.0, "home_violet", "Violet Cap Cottage"],
-		# the lake
-		["u_shrine", 76.0, 46.2, "shrine", "Shrine of the First Lamp"],
-		["u_rest_a", 64.0, 58.0, "table", "The Mirrormere Table"],
-		["u_boathouse", 85.5, 58.0, "", "The Boathouse"],
-		# the Glimmerwood
-		["u_house_a", 19.0, 63.0, "home_moss", "Mosslight Cottage"],
-		# Low Street
-		["u_rest_b", 54.0, 72.0, "eel", "The Slurping Eel"],
-		["u_house_d", 62.6, 72.0, "home_stalag", "The Stalagmite House"],
-		["u_house_f", 69.4, 72.0, "house", ""],
-		["u_keep", 80.0, 72.0, "keep", "The Deepwatch Keep"],
-		["u_stable", 98.0, 72.0, "stable", "The Glowstable"],
-	]
-	PROPS = [
-		# the Lamphall's court
-		["u_brazier", 40.4, 15.4, "prop"], ["u_brazier", 49.6, 15.4, "prop"], ["u_banner", 41.0, 18.6, "post"], ["u_banner", 49.0, 18.6, "post"],
-		["u_pillar", 38.6, 18.9, "big"], ["u_pillar", 51.4, 18.9, "big"], ["u_lamp", 43.4, 23.0, "post"], ["u_lamp", 47.6, 23.0, "post"],
-		["u_lamp", 50.8, 16.4, "post"],
-		# Lantern Square
-		["u_fountain", 45.5, 44.6, "big"], ["u_statue", 41.0, 39.8, "big"], ["u_board", 50.6, 39.4, "prop"],
-		["u_stall_a", 40.6, 48.0, "big"], ["u_stall_b", 50.6, 48.2, "big"], ["u_table", 49.6, 43.2, "prop"], ["u_table", 41.2, 44.0, "prop"],
-		["u_bench", 45.5, 40.2, "prop"], ["u_bench", 45.5, 48.6, "prop"], ["u_lamp_b", 38.6, 37.8, "post"], ["u_lamp_b", 52.4, 37.8, "post"],
-		["u_lamp_b", 38.6, 49.6, "post"], ["u_lamp_b", 52.4, 49.6, "post"], ["u_flowerbed", 48.6, 37.9, "flat"], ["u_flowerbed", 42.6, 49.4, "flat"],
-		["u_tree_gold", 52.0, 45.6, "tree"],
-		# Hollow Way
-		["u_lamp", 43.4, 26.6, "post"], ["u_lamp", 47.6, 33.6, "post"], ["u_lamp", 43.4, 55.0, "post"], ["u_lamp", 47.6, 62.0, "post"],
-		["u_lamp", 43.4, 67.6, "post"], ["u_banner", 47.6, 55.0, "post"], ["u_banner", 43.4, 62.0, "post"], ["u_lamp", 47.4, 76.2, "post"],
-		# Crystal Row
-		["u_lamp", 9.0, 32.4, "post"], ["u_lamp", 18.0, 32.4, "post"], ["u_lamp", 27.0, 32.4, "post"], ["u_lamp", 36.0, 32.4, "post"],
-		["u_lamp", 50.0, 32.4, "post"], ["u_lamp", 61.0, 32.4, "post"], ["u_lamp", 73.5, 32.4, "post"], ["u_lamp", 87.0, 32.4, "post"],
-		["u_lamp", 100.6, 32.4, "post"], ["u_crystal_b", 17.6, 29.4, "prop"], ["u_crystal_a", 8.6, 29.2, "prop"], ["u_cart", 18.6, 31.9, "prop"],
-		["u_crystal_a", 34.6, 29.5, "prop"], ["u_crystal_c", 27.6, 29.4, "prop"], ["u_crates", 60.6, 29.4, "prop"], ["u_banner", 62.0, 29.2, "post"],
-		["u_banner", 72.4, 29.2, "post"], ["u_bench", 74.4, 29.4, "prop"], ["u_flowerbed", 86.6, 29.5, "flat"], ["u_hedge", 88.6, 29.6, "prop"],
-		["u_hedge", 99.6, 29.6, "prop"], ["u_tree_pink", 38.6, 28.6, "tree"], ["u_tree_gold", 49.0, 28.4, "tree"], ["u_shroom_b", 40.6, 34.4, "tree"],
-		# Lampwick Lane and the lift yard
-		["u_lamp_b", 54.0, 19.4, "post"], ["u_lamp_b", 62.4, 19.4, "post"], ["u_lamp_b", 70.8, 19.4, "post"], ["u_lamp_b", 79.0, 19.4, "post"],
-		["u_lamp_b", 87.0, 19.4, "post"], ["u_lamp_b", 95.4, 19.4, "post"], ["u_shroom_c", 62.4, 17.2, "prop"], ["u_fern", 70.8, 17.2, "prop"],
-		["u_shroom_c", 87.2, 17.2, "prop"], ["u_cart", 98.6, 14.6, "prop"], ["u_cart", 107.0, 17.6, "prop"], ["u_crates", 99.6, 16.4, "prop"],
-		["u_crystal_a", 97.0, 11.6, "prop"], ["u_crystal_b", 100.2, 10.4, "prop"], ["u_crystal_a", 106.8, 12.6, "prop"], ["u_crystal_c", 98.6, 12.8, "prop"],
-		["u_brazier", 100.6, 15.6, "prop"], ["u_brazier", 105.4, 15.6, "prop"], ["u_crystal_b", 107.0, 24.0, "prop"], ["u_stalag", 99.6, 24.6, "big"],
-		["u_rock_b", 52.6, 11.0, "prop"], ["u_crystal_a", 54.4, 14.0, "prop"], ["u_stalag", 95.0, 12.0, "big"],
-		# Glowcap Park and the Glasspond
-		["u_gazebo", 30.0, 13.4, "arch"], ["u_arch", 37.6, 16.9, "arch"], ["u_bench", 14.0, 14.6, "prop"], ["u_bench", 22.0, 14.6, "prop"],
-		["u_bench", 33.6, 17.9, "prop"], ["u_lamp_c", 10.0, 17.6, "prop"], ["u_lamp_c", 18.0, 17.6, "prop"], ["u_lamp_c", 26.0, 17.6, "prop"],
-		["u_lamp_c", 34.6, 14.6, "prop"], ["u_flowerbed", 12.6, 18.4, "flat"], ["u_flowerbed", 22.6, 18.6, "flat"], ["u_flowerbed", 30.6, 18.6, "flat"],
-		["u_lily", 15.4, 11.0, "sea"], ["u_lily", 20.8, 12.2, "sea"], ["u_hedge", 8.6, 19.8, "prop"], ["u_hedge", 26.2, 19.6, "prop"],
-		["u_shroom_a", 26.0, 9.8, "tree"], ["u_shroom_b", 9.4, 10.2, "tree"], ["u_shroom_a", 35.4, 10.6, "tree"], ["u_shroom_b", 35.8, 20.6, "tree"],
-		["u_shroom_a", 17.8, 20.6, "tree"], ["u_tree_pink", 8.8, 13.6, "tree"], ["u_tree_teal", 26.4, 13.4, "tree"],
-		["u_shroom_c", 12.6, 14.4, "prop"], ["u_shroom_c", 24.4, 9.4, "prop"], ["u_fern", 36.0, 13.8, "prop"], ["u_fern", 20.6, 19.6, "prop"],
-		# the Cap Gardens (between Crystal Row and the backs of Lamp Row)
 		["u_shroom_a", 10.6, 37.6, "tree"], ["u_shroom_b", 18.0, 36.6, "tree"], ["u_tree_gold", 25.0, 37.2, "tree"], ["u_shroom_a", 31.6, 36.4, "tree"],
 		["u_tree_pink", 35.6, 39.6, "tree"], ["u_flowerbed", 14.0, 35.4, "flat"], ["u_flowerbed", 28.0, 35.0, "flat"], ["u_bench", 21.6, 35.2, "prop"],
 		["u_table", 13.0, 39.6, "prop"], ["u_shroom_c", 23.0, 39.6, "prop"], ["u_fern", 30.0, 39.4, "prop"], ["u_hedge", 17.4, 39.8, "prop"],
@@ -573,8 +515,9 @@ func _building_more(name: String, feet: Vector2, w: float, h: float) -> bool:
 			_sign("The Boathouse", feet + Vector2(0, -minf(h - 14.0, 96.0)))
 			return true
 		"u_shrine":
-			_glow(feet + Vector2(0, -h * 0.72), 420.0, ICE, 0.55)
-			_glow(feet + Vector2(0, -h * 0.86), 130.0, Color(1, 1, 1), 0.4)
+			_win_k = 0.0                                               # Claude, 2026-12-11: no window lamps: it stands in the lake's own light,
+			_glow(feet + Vector2(0, -h * 0.72), 320.0, ICE, 0.26)      # and has less of its own
+			_glow(feet + Vector2(0, -h * 0.86), 110.0, Color(1, 1, 1), 0.14)
 		"u_spire":
 			_glow(feet + Vector2(0, -h + 30.0), 360.0, ICE, 0.85)
 			_glow(feet + Vector2(0, -h * 0.5), 220.0, TEAL, 0.5)
@@ -630,11 +573,11 @@ func _prop_more(name: String, feet: Vector2, w: float, h: float) -> void:
 		"u_shroom_c":
 			_glow(feet + Vector2(0, -h * 0.5), 70.0, Color(1.0, 0.6, 0.3), 0.6)
 		"u_tree_glow", "u_tree_glow_b", "u_tree_teal":
-			_glow(feet + Vector2(0, -h * 0.6), 220.0, ICE, 0.6)
+			_glow(feet + Vector2(0, -h * 0.6), 210.0, ICE, 0.42)
 		"u_tree_pink":
-			_glow(feet + Vector2(0, -h * 0.66), 200.0, PINK, 0.6)
+			_glow(feet + Vector2(0, -h * 0.66), 190.0, PINK, 0.42)
 		"u_tree_gold", "u_tree_gold_b":
-			_glow(feet + Vector2(0, -h * 0.66), 200.0, GOLD, 0.6)
+			_glow(feet + Vector2(0, -h * 0.66), 190.0, GOLD, 0.42)
 		"u_fern":
 			_glow(feet + Vector2(0, -h * 0.5), 80.0, GREEN, 0.45)
 		"u_crystal_a":
@@ -756,8 +699,7 @@ func _motes(at: Vector2, half: Vector2, n: int, col: Color, rise: float, size: f
 func _scenery() -> void:
 	# the Mirrormere glows from below; so, more softly, do the pond, the stream and the river
 	for q in [Vector2(-12, 0), Vector2(-4, 5), Vector2(9, 4), Vector2(11, -4), Vector2(-3, -6)]:
-		_glow((LAKE + q) * T, 460.0, Color(0.25, 0.85, 0.9), 0.36)
-	_glow(ISLE * T, 380.0, ICE, 0.15)
+		_glow((LAKE + q) * T, 460.0, Color(0.25, 0.85, 0.9), 0.30)
 	_glow(POND * T, 300.0, Color(0.3, 0.9, 0.8), 0.4)
 	for i in 7:
 		_glow(Vector2(10.0 + i * 15.5, 80.0) * T, 420.0, Color(0.2, 0.55, 0.85), 0.26)

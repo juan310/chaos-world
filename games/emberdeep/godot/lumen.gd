@@ -962,7 +962,8 @@ func journal_lines() -> Array:
 	var out: Array = []
 	if visits <= 0:
 		return out
-	out.append("Lumenhollow:  Deepwatch %s  ·  Glasswrights %s  ·  Mosswardens %s" % [TIERS[tier("watch")], TIERS[tier("glass")], TIERS[tier("moss")]])
+	out.append("Lumenhollow:  Deepwatch %s  ·  Glasswrights %s" % [TIERS[tier("watch")], TIERS[tier("glass")]])
+	out.append("   Mosswardens %s" % TIERS[tier("moss")])
 	var done := 0
 	var open: Array = []
 	for id in QUEST_ORDER:
@@ -970,14 +971,16 @@ func journal_lines() -> Array:
 			done += 1
 		elif q_at(id) >= 0:
 			open.append(str(QUESTS[id]["name"]))
-	out.append("   its people's quests: %d of %d done%s" % [done, QUEST_ORDER.size(), ("  ·  under way: " + ", ".join(open)) if not open.is_empty() else ""])
+	out.append("   its people's quests: %d of %d done" % [done, QUEST_ORDER.size()])
+	for k in range(0, open.size(), 2):               # two to a line, so none runs off the page
+		out.append("      under way: " + ", ".join(open.slice(k, k + 2)))
 	if not own.is_empty():
 		var home := ""
 		for id in own:
 			if str(own[id]["use"]) == "home":
 				home = str(ESTATES[id]["name"])
-		out.append("   houses: %d of %d%s  ·  rents %d gold a day, %d waiting at the Reeve's  ·  %d collected in all" % [own.size(), ESTATES.size(),
-			("  ·  home: " + home) if home != "" else "", daily(), due_all(), rents])
+		out.append("   houses: %d of %d%s" % [own.size(), ESTATES.size(), ("  ·  home: " + home) if home != "" else ""])
+		out.append("   rents: %d gold a day  ·  %d waiting at the Reeve's  ·  %d collected in all" % [daily(), due_all(), rents])   # Claude, 2026-12-11: two lines: one ran off the page
 	return out
 
 
