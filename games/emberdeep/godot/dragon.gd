@@ -46,6 +46,9 @@ var _phase2 := false
 var _phase3 := false
 var _rimefall_done := false
 var _no_mercy := false
+const Drake=preload("res://drake_rig.gd")
+var drake: Drake
+var _previous:=Vector2.ZERO
 var _spr: Sprite2D
 var _mat: ShaderMaterial
 var _shadow: Polygon2D
@@ -118,6 +121,15 @@ void fragment() {
 	_mat.shader = sha
 	_spr.material = _mat
 	add_child(_spr)
+	_spr.hide()
+	drake=Drake.new()
+	drake.design=Drake.Art.DRAKE
+	add_child(drake)
+	drake.scale=Vector2.ONE*(_w/55.0)*100.0/192
+	drake.position.y=-16.35*(_w/55.0)
+	drake.turn=1.23
+	drake.fold=1
+	_previous=position
 	_breath = CPUParticles2D.new()
 	_breath.emitting = false
 	_breath.amount = 140
@@ -253,6 +265,15 @@ func _process(delta: float) -> void:
 				_calm_t = maxf(0.0, _calm_t - delta)
 	_pose()
 	_see_through()
+	drake.play_pose(self,delta,position.distance_to(_previous)>.01)
+	drake.modulate.a=_spr.modulate.a
+	if _breath.emitting:
+		_breath.position=snout()
+	_previous=position
+
+func snout() -> Vector2:
+	var px:=drake.stage.get_camera_3d().unproject_position(drake.tip.global_position)
+	return drake.position+(px-Vector2(drake.stage.size)*.5)*drake.scale
 
 
 func _fight(delta: float, to_h: Vector2, dist: float) -> void:
@@ -505,6 +526,7 @@ func _die(dir: Vector2) -> void:
 	combat.screen_flash(Color(0.85, 0.95, 1.0, 0.5), 0.8)
 	combat.number(position + Vector2(0, -_h - 30), "Hoarwing's Heart", Color(0.8, 0.95, 1.0), true)
 	var tw := create_tween().set_parallel(true)
+	tw.tween_property(drake,"rotation",_face*1.02,.9).set_ease(Tween.EASE_IN)
 	tw.tween_property(_spr, "rotation", deg_to_rad(80.0) * (1.0 if dir.x >= 0.0 else -1.0), 0.9).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "modulate:a", 0.0, 2.5).set_delay(1.0)
 	tw.chain().tween_callback(queue_free)

@@ -139,10 +139,13 @@ func _motion(dt:float) -> void:
 		if ordeal.live: key=minf(1.64,_st*2.1)+.36*pow(_st/_mt,6)
 	elif state=="attack": key=2+minf(1,_st/.09)+.77*minf(1,_st/float(K.act))
 	elif state=="recover": key=3.77+1.23*minf(1,_st/.46)
+	if ordeal.live and ordeal.key=="oath":
+		key=minf(2,_st*1.16) if _st<1.75 else minf(4,2+(_st-1.75)*10)
 	if _roar_t>0: key=1.8
 	var down:=clampf(broken_t*4,0,1)
 	if down>0: key=0
 	var action:String=ordeal.key if ordeal.live else _move
+	if action=="oath": action="sweep"
 	model.position.x=_spr.offset.x
 	model.modulate.a=0.57 if _over_grip else 1.0
 	model.animate(beat,_watch_dir,travel,action,key,_hop*128.0/(76*model.scale.y),down,_flash,1 if state=="tell" else 0)
@@ -612,6 +615,12 @@ func _die(dir: Vector2) -> void:
 # ================================================================================================= the roster
 ## name, the picture it wears (a monster kind), size, colours, how hard (hp, dmg: 1 = a fair fight at its level),
 ## moves by phase, what it shouts at phases two and three
+const DUELS := {
+	"morrow":{"name":"Morrow, the Regent's Knight","kind":"knight","size":1.45,"kin":false,
+		"moves":[["charge","sweep"],["blink","cross"],["pull","slam"]],"col":Color("ff664a")},
+	"regent":{"name":"Maelis, the Regent of Ash","kind":"lich","size":1.55,"kin":false,
+		"moves":[["nova","rain"],["fan","spiral"],["doom","pools"]],"col":Color("ffa33a")}
+}
 const DEEP := {
 	"Emberdeep": {"name": "The Gloam Warden", "kind": "warden", "size": 1.0, "col": Color(0.75, 0.45, 1.0), "hp": 0.8, "dmg": 0.8,
 		"moves": [["slam", "sweep", "nova"], ["charge"], ["rain"]],

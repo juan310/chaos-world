@@ -2,6 +2,10 @@ extends RefCounted
 ## Editable pixel drawings. Front elevations read from left edge to centre seam.
 ## Name | build | regalia | enamel, rim, gem | encounter | crown and face rows
 const SHEETS = {
+	"Morrow, the Regent's Knight":["knight","oath","403848 9e9bac ff3817","oath",
+		"x...... x.m.... xmms... xdmsdmm xdmssmsg xmdmdmsg xdmdmmg xmdxxdg xdxeexa xmdwwww xddxwwx xmdxxd xmdmd"],
+	"Maelis, the Regent of Ash":["wraith","royal","403238 c49142 ff8945","regent",
+		"...g..g ..ggggg ..ggegag xwwsssw xwwsswws xwsswwsw xswsppsw xwspxppw xspxxppr xswppppp xsmpppp xmdppp xmdx xdx"],
 	"The Gloam Warden":["giant","cleaver","6441a9 cda5ff b956ff","seal",
 		"x....... xg.....x xsg...xg xsg.xxgm xmsgmmgm xdmsgmme xdmgggea xsmddxxx mdxxeeeo sgmmddxg xgmdggdg xmdxdxdg xdxmdxmg xxxddxdg xxgg"],
 	"Mother Skrit, the Nest Queen":["rat","cubs","885247 f7b58c cff65c","nest",
@@ -72,6 +76,9 @@ const PLATES = {
 }
 # Heraldry on the reverse, also used on the floor during each ordeal.
 const CRESTS = {
+ "oath":"g... .g.. .ag. ..gg gagg ..ag g..g",
+ "regent":"...g ..ga g.gg agge gggg ..ga ..gg",
+ "drake":"...e g.ag .geg ..ee .geg g.ag ...e",
  "seal":"g..g .ggg .gea ggeo .gea .ggg g..g",
  "nest":"..g. .g.. .ga. gea. .gae ..ge ...g",
  "crown":"...g g..g gage ggeg .ggg .gag .ggg",
@@ -102,7 +109,18 @@ const CRESTS = {
  "wind":"..gg .g.. g..a .ggg ..ga .g.. g...",
  "pearl":"..gg .gaa gaee gaee gaee .gaa ..gg"
 }
+# Hoarwing's swept wing web, brow, snout and crystal keel, based on the
+# existing SightForge portrait. The two spars fold about separate shoulders.
+const DRAKE=["wolf","drake","668ec2 99e5ff 64ffff","drake",
+	"w........ sw......s xsw....ss xmswwsws xmsmsss xsmmsms xsmmssm xsmxrxs xmsxxsm xsdmss xswssm xwxxw"]
 const PART = {
+	"wingweb":"xgs xgsm xggmm xsgdmm xsmdmmm xsgmddmm xsgmdmdmm xsgmdmmdmm xsgmddmddmm xsgmddmdddmm xsgmdmdmdddmm xsgmddmmddddmm xsgmmddmddddmmm xsmgmmddmddddmmm xsmggmmddmmdddmmm xssmgggmddmddddmmm xssmmggmmddmddddmmm xwsssmggmmdmdddddmmm xwwsssmggmmdmmddddmmx ..xwwssmmgmmmdmdddxx ....xwwssgmmdmmmdx ......xwssggmmmxx ........xwsmmxx ..........xwx",
+	"scale":"xxss xssm xmsm xsem xsee xmee xssa xmee xssa",
+	"iris":"x rw rx",
+	"webspike":"s ss ss sm sm sm ms sm sm dm dm md",
+	"drakejaw":"ss sss xswss xmsmms xmdxxm .w.w",
+	"drakehorn":"w ws ws ss sm sm sm ms sm mm xsm xmd xmm",
+	"rib":"ws sm sm ms ms ms ms ms ms ms ms ms ms ms ms ms md md md md md xd xd xd",
 	"mantle":"..xggmg .xggmma xsgssgm ggmmsmd xggmmdd ..xgxx",
 	"bracer":"xggg xmsm xmmg xdmg xggg xdmm xmdm xdd",
 	"boot":"xgg xms xmg xdm xsmg xggg xddd",
@@ -133,6 +151,6 @@ static func design(title: String, kind: String) -> Array:
 static func inks(d: Array) -> Dictionary:
 	var hues: PackedStringArray=d[2].split(" ")
 	var base:=Color(hues[0])
-	return {"x":Color("150f21"),"d":base.darkened(0.48),"m":base,"s":Color(hues[1]),
+	return {"p":Color("ffceb0"),"r":Color("c9886a"),"x":Color("150f21"),"d":base.darkened(0.48),"m":base,"s":Color(hues[1]),
 		"w":Color("fff3d1"),"g":Color(hues[1]).lerp(Color("ffa538"),0.4),
 		"a":Color(hues[2]).darkened(0.32),"e":Color(hues[2]),"o":Color("fffbc5")}

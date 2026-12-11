@@ -54,7 +54,7 @@ func _carve(pattern: String, depth: float, mask: bool) -> ArrayMesh:
 			var section:=sqrt(maxf(0.05,1.0-pow((x+0.5)/w,2)-0.72*pow((2.0*y+1)/height-1,2)))
 			var mass:=maxf(0.5,roundf(depth*section*2)*0.5)
 			var lip:=0.5 if code in ["g","s","w"] else (-0.25 if code=="x" else 0.0)
-			if mask and y>=height*0.6 and x<3: lip+=1.0
+			if mask and y>=height*0.6 and x<3 and trim!="royal": lip+=1.0
 			for side in [-1,1]:
 				surface[Vector2i(x if side>0 else -1-x,-y)]=[mass+lip,-mass,code]
 	buf=SurfaceTool.new()
@@ -74,6 +74,7 @@ func _carve(pattern: String, depth: float, mask: bool) -> ArrayMesh:
 			var offset:=p+Vector3(1 if dir.x>0 or dir.y<0 else 0,1 if dir.y>0 or dir.x>0 else 0,0)
 			var edge:=Vector3(dir.y,-dir.x,0)
 			var shade: Color=ink["m"] if span[2] in ["a","e","o"] else color
+			if trim=="drake" and depth>=2: shade=shade.lerp(ink.s,.25)
 			if a>nb[0]: _face(offset+Vector3.BACK*a,edge,Vector3.FORWARD*(a-nb[0]),shade)
 			if b<nb[1]: _face(offset+Vector3.BACK*nb[1],edge,Vector3.FORWARD*(nb[1]-b),back)
 	buf.index()
@@ -119,7 +120,7 @@ uniform float flash;
 uniform float energy;
 uniform vec3 eye;
 void fragment(){
-	float l = .49+.17*floor(3.95*max(dot(normalize(NORMAL),normalize(vec3(-.46,.76,.61))),0.));
+	float l = .56+.16*floor(3.95*max(dot(normalize(NORMAL),normalize(vec3(-.46,.76,.61))),0.));
 	vec3 c=COLOR.rgb*l;
 	if(distance(COLOR.rgb,eye)<.035) c=COLOR.rgb*(1.2+energy*.75);
 	if(abs(NORMAL.z)<.14)c*=.76;
@@ -136,6 +137,11 @@ void fragment(){
 		for s in [-1,1]:
 			var crest:=piece(head,"stone",Vector3(s*5,8,-3),1.5,Vector3(.55,1.65,.8))
 			crest.rotation=Vector3(-.59,0,-s*.53)
+	if trim=="oath":
+		ink.s=Color("ad241c")
+		ink.m=Color("4c141a")
+		ink.d=Color("270f14")
+		piece(head,"stone",Vector3(0,7,-4),2,Vector3(.55,1.32,1)).rotation.x=-.75
 	if beast: _quadruped()
 	else: _upright()
 	animate(0,Vector2.DOWN,0,"call",0,0,0,0,0)
@@ -176,6 +182,7 @@ func _upright() -> void:
 	if build!="wing":
 		piece(train,"sigil",Vector3(0,-7,-1.8),.5,Vector3(1.24,1.24,1)).rotation.y=PI
 		piece(train,"cape",Vector3(0,-9,0),1.4,Vector3(1.08,1.15,1))
+		if trim=="oath": ink=Art.inks(design)
 	if build=="wraith":
 		piece(chest,"robe",Vector3(0,-4,0),5.4)
 	for s in [-1,1]:
@@ -200,6 +207,7 @@ func _upright() -> void:
 			wings.append([wing,s])
 		if s==1 and trim=="shield":
 			piece(hand,"target",Vector3(0,0,3),2,Vector3(1,1.8,1))
+		if trim=="oath": ink.s=Color("dbe7ff")
 		if s==-1 and build in ["giant","knight","brute"]:
 			var prop: String={"hammer":"hammer","axe":"axe","cleaver":"axe","hook":"axe","thorn":"hammer","fang":"axe"}.get(trim,"blade")
 			var tool:=piece(hand,prop,Vector3(0,0,6),1.45,Vector3(.76,1.35 if trim=="lance" else 1,1))

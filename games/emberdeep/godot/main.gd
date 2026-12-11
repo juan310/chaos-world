@@ -1125,7 +1125,7 @@ func _boss_camera(delta: float) -> void:
 
 
 func _spawn_enemy(kind: String, pos: Vector2, lv: int, skin := "") -> Node2D:
-	var cr = Critter.new()
+	var cr = Boss.new() if Boss.DUELS.has(skin) or kind=="warden" else Critter.new()
 	cr.world = world
 	cr.hero = hero
 	cr.combat = combat
@@ -1137,6 +1137,14 @@ func _spawn_enemy(kind: String, pos: Vector2, lv: int, skin := "") -> Node2D:
 	cr.host = self                                  # Claude, 2026-12-07: answers its summon() outdoors
 	world._entities.add_child(cr)
 	cr.setup(_sheet, _meta)
+	if cr is Boss:
+		# The story sets the duel multipliers just after spawning.
+		var base_hp:float=cr.hp_max
+		var base_damage:float=cr.dmg
+		cr.crown(Boss.DUELS.get(skin,Boss.DEEP.Emberdeep))
+		cr.hp_max=base_hp
+		cr.hp=base_hp
+		cr.dmg=base_damage
 	return cr
 
 

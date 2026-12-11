@@ -15,6 +15,7 @@ func frame(m,dn,folder: String,row:int) -> bool:
 	var o=b.ordeal
 	if time==0:
 		index=row
+		m.play._banner_t=0
 		for ally in [m.pip,m.ione]: ally.set_away(true)
 		dn._open_gate("boss")
 		h.global_position=b.global_position+Vector2(0,108)

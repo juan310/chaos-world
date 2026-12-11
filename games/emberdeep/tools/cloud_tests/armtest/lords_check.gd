@@ -19,7 +19,7 @@ func run():
 	var atlas=load("res://assets/sprites.png")
 	var data=JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites.json"))
 	var n:=0
-	for def in B.DEEP.values()+B.LORDS.values():
+	for def in B.DEEP.values()+B.LORDS.values()+B.DUELS.values():
 		if def.kind=="spider": continue
 		var b=B.new()
 		b.kind=def.kind
@@ -48,10 +48,13 @@ func run():
 				match o.key:
 					"seal","verdict": h.position=o.sites[0]
 					"ebb","lantern": h.position=o.moving()
-					"bell","roots","nest","crown","heartfire","gnaw":
+					"bell","roots","nest","crown","heartfire","gnaw","regent":
 						if o.count<o.need: h.position=o.sites[o.count]
 						else: b.challenge_hit({})
 					"tears","pearl": h.position=o.pearl(o.count)
+					"oath":
+						h.position=o.center+Vector2.RIGHT*60
+						if o.lock: b.challenge_hit({})
 					"glass": h.position=o.sites[o.true_index]
 					"rod","quench","wreck":
 						h.position=o.sites[0] if not o.lock else o.center
@@ -97,6 +100,6 @@ func run():
 		n+=1
 		b.free()
 		for i in 2: await process_frame
-	assert(n==29)
-	print("ALL 29 PASSED")
+	assert(n==31)
+	print("ALL 31 PASSED")
 	quit()

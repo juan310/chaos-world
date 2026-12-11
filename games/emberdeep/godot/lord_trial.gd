@@ -6,6 +6,8 @@ const SAFE:=Color("64ffe1")
 const HOT:=Color("ff6045")
 const GOLD:=Color("ffd370")
 const RULES={
+	"oath":["Oathbreaker","Dodge his cleave, then strike while his sword is down",5.5],
+	"regent":["Ashen court","Break the two crowns, then strike Maelis",6.8],
 	"seal":["Twilight seal","Stand in the seal until it shines",5.0],
 	"nest":["Hatch rush","Trample the eggs before they hatch",6.8],
 	"crown":["King's ransom","Collect the gold from both tombs",5.6],
@@ -123,8 +125,8 @@ func begin() -> float:
 	hazards.clear()
 	need=1
 	match key:
-		"nest","bell","roots","glass","crown","heartfire":
-			need=3 if key in ["bell","glass"] or (tier==3 and key!="crown") else 2
+		"nest","bell","roots","glass","crown","heartfire","regent":
+			need=3 if key in ["bell","glass"] or (tier==3 and key not in ["crown","regent"]) else 2
 			for i in need:
 				sites.append(site([-0.96,0.93,0.0][i],138 if i==2 else 104))
 			if key=="glass":
@@ -157,7 +159,7 @@ func prompt() -> String:
 	if not live: return ""
 	var msg:String=rule[1]
 	if key in ["quench","rod","wreck"] and lock: msg="Clear the red impact!"
-	if (key in ["heart","gnaw"] and count>0) or (key=="heartfire" and count==need): msg="Strike the exposed heart!"
+	if (key in ["heart","gnaw"] and count>0) or (key in ["heartfire","regent"] and count==need): msg="Strike the exposed heart!"
 	var score: String="   %d/%d"%[count,need] if need>1 else ""
 	return "%s    %.1fs%s   ·   %s" % [rule[0],maxf(0,total-elapsed),score,msg]
 
@@ -171,6 +173,8 @@ func strike() -> void:
 	if not live or hit_lock>0: return
 	var v:Vector2=boss.hero.global_position-center
 	match key:
+		"oath":
+			if lock and not miss: resolve(true)
 		"flank":
 			if v.normalized().dot(axis)<-.28: resolve(true)
 		"briar","duel","ossuary":
@@ -178,7 +182,7 @@ func strike() -> void:
 			_take(center+Vector2.UP*boss.body_h*.56)
 			hit_lock=.24 if key=="duel" else .16
 			if count>=need: resolve(true)
-		"heart","heartfire","gnaw":
+		"heart","heartfire","gnaw","regent":
 			if count==need: resolve(true)
 
 func pearl(idx: int) -> Vector2:
@@ -205,12 +209,18 @@ func step(dt: float) -> void:
 			var inside:=p.distance_to(target)<40 and (key!="verdict" or motion<dt*18)
 			progress=clampf(progress+(dt if inside else -dt*.65),0,2)
 			if progress>=(1.3 if key=="lantern" else .84): resolve(true)
-		"bell","roots","nest","crown","heartfire","gnaw","tears","pearl":
+		"bell","roots","nest","crown","heartfire","regent","gnaw","tears","pearl":
 			if count<need:
 				var goal:=pearl(count) if key in ["tears","pearl"] else sites[count]
 				if p.distance_to(goal)<30:
 					_take(goal)
-					if count==need and key not in ["heartfire","gnaw"]: resolve(true)
+					if count==need and key not in ["heartfire","gnaw","regent"]: resolve(true)
+		"oath":
+			if elapsed>=1.75 and not lock:
+				lock=true
+				boss.combat.slash(center+Vector2.UP*32,axis,22,159,145,HOT,.28)
+				miss=r<159 and (p-center).normalized().dot(axis)>.30 and not boss.hero.invulnerable
+				if miss: resolve(false)
 		"glass":
 			if elapsed>1.2:
 				for i in sites.size():
@@ -318,11 +328,11 @@ func _draw() -> void:
 				var p:=pearl(i)
 				draw_dashed_line(p,center,Color(glow,.6),1.8,8)
 				rune(p,25 if i==count else 16,SAFE if i==count else glow)
-		"nest","bell","crown","roots","heartfire","gnaw","glass":
+		"nest","bell","crown","roots","heartfire","regent","gnaw","glass":
 			for i in range(count,sites.size()):
 				var active:=i==count
 				if key=="glass": active=elapsed<1.2 and i==true_index
-				if i>0 and key in ["bell","roots","heartfire"]:
+				if i>0 and key in ["bell","roots","heartfire","regent"]:
 					draw_dashed_line(sites[i-1],sites[i],Color(glow,.64),2,8)
 				rune(sites[i],28,SAFE if active else glow,1-t if active else 0.0)
 		"rod","quench","wreck":
@@ -343,6 +353,12 @@ func _draw() -> void:
 			for i in 12:
 				var q:=center+spine.rotated(sin(i*3.8)*.84)*fposmod(i*17+elapsed*93,85)
 				draw_line(q,q+spine*11,Color(glow,.8),2)
+		"oath":
+			if not lock:
+				draw_arc(center,159,axis.angle()-1.27,axis.angle()+1.27,42,HOT,4)
+				for s in [-1,1]:
+					draw_line(center,center+axis.rotated(s*1.27)*159,HOT,2)
+			else: rune(center,42,SAFE)
 		"flank":
 			draw_arc(center,61,axis.angle()-1.86,axis.angle()+1.86,36,HOT,7)
 			draw_arc(center,61,axis.angle()+1.86,axis.angle()+TAU-1.86,36,SAFE,6)
