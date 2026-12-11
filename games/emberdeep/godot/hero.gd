@@ -743,17 +743,19 @@ func _on_blow(center: Vector2) -> void:
 
 func _charge_glow(delta: float) -> void:
 	_charge_fx -= delta
+	# Codex, 2026-12-11. Keep embers off the wrists and belt. The old
+	# emitter generated glove-sized highlights on both sides of the torso.
 	var before := heavy_t - delta
+	var tip: Vector2 = _blade.to_global(Vector2(_blade.reach - 2, 0))
 	if before < HEAVY_MIN and heavy_t >= HEAVY_MIN:
-		combat.bloom(global_position + Vector2(0, -26), 26.0, Color(1.0, 0.75, 0.4), 0.2)
+		combat.bloom(tip, 20.0, Color(1.0, 0.75, 0.4), 0.2)
 	if before < HEAVY_T2 and heavy_t >= HEAVY_T2:
-		combat.bloom(global_position + Vector2(0, -26), 46.0, Color(1.0, 0.55, 0.2), 0.3)
-		combat.sparks(global_position + Vector2(0, -26), Vector2.UP, Color(1.0, 0.7, 0.3), 12, 1.0)
-	if _charge_fx <= 0.0:
-		_charge_fx = 0.09
-		var a := randf() * TAU
-		combat.sparks(global_position + Vector2(cos(a), sin(a) * 0.5) * 22.0 + Vector2(0, -18), -Vector2(cos(a), sin(a)),
-			Color(1.0, 0.75, 0.35) if heavy_t < HEAVY_T2 else Color(1.0, 0.5, 0.2), 2, 0.4)
+		combat.bloom(tip, 32.0, Color(1.0, 0.55, 0.2), 0.3)
+		combat.sparks(tip, Vector2.UP, Color(1.0, 0.7, 0.3), 9, 0.7)
+	if heavy_t >= 0.15 and _charge_fx <= 0.0:
+		_charge_fx = 0.14
+		combat.sparks(tip, Vector2.UP,
+			Color(1.0, 0.75, 0.35) if heavy_t < HEAVY_T2 else Color(1.0, 0.5, 0.2), 2, 0.35)
 
 
 func _terrain() -> void:
@@ -992,6 +994,9 @@ func _pose_blade(view: String) -> void:
 				var drawn := aa - _sweep * wide
 				var impact := aa - _sweep * 0.08
 				var finish := aa + _sweep * minf(half + 0.16, 1.08)
+				if view == "hero_side" and act in ["h1", "h2", "fin"]:
+					back = Vector2(12.0 * mx, -34)
+					drawn = aa - mx * 1.36
 				if view == "hero_down":
 					impact = aa + mx * 0.30
 				elif view == "hero_up":
@@ -1015,12 +1020,15 @@ func _pose_blade(view: String) -> void:
 		var av := _heavy_aim if _heavy_aim.length() > 0.1 else _facing_vec()
 		ang = av.angle() - _swing_direction("h1") * 1.65
 		hand = keys[1] * mirror
+		if view == "hero_side":
+			hand = Vector2(12.0 * mx, -34)
+			ang = av.angle() - mx * 1.36
 		flare_col = Color(1.0, 0.75, 0.4) if g < 1.0 else Color(1.0, 0.5, 0.2)
 		flare = 0.25 + 0.9 * g if heavy_t >= 0.12 else 0.0
 		snap = false
 	elif _dash_t > 0.0:                              # trailing behind the dash
 		ang = (-_dash_dir).angle() + 0.5 * (1.0 if _dash_dir.x >= 0.0 else -1.0)
-		hand = c + Vector2(-6.0 * mx, 2.0) if view == "hero_side" else ready_hand + Vector2(0,-2)
+		hand = c + Vector2(4.0 * mx, 4.0) if view == "hero_side" else ready_hand + Vector2(0,-2)
 	else:                                            # at rest, in the hand
 		snap = false
 		hand = ready_hand
@@ -1039,6 +1047,10 @@ func _pose_blade(view: String) -> void:
 	var behind := tipy < -0.3 or (act == "" and not heavy_held and _dash_t <= 0.0 and view == "hero_up")
 	if view == "hero_up" and (act != "" or heavy_held):
 		behind = true
+	# Keep even the first frame after a turn on the sword side of
+	# the rib cage. A full spin deliberately crosses the body.
+	if view == "hero_side" and act != "spin":
+		_blade_hand.x = mx * maxf(4.0, _blade_hand.x * mx)
 	var hb := _body_tf(_blade_hand).round()
 	_blade.pose(hb, _blade_ang, behind)
 	_blade.flare(flare_col, flare)
@@ -1052,8 +1064,8 @@ func _body_tf(p: Vector2) -> Vector2:
 
 
 ## Claude, 2026-12-11: the arms. The sword hand IS the grip the blade was posed at; its shoulder is on the body, so the
-## arm reaches out to it through the whole swing. The free hand counterweights a one-hand blow (it trails the body, so it
-## drags and settles after each step) and closes on the weapon for the two-handed ones (glaive, warpick, staff) and for
+## arm reaches out to it through the whole swing. The free hand guards the chest in profile,
+## balances the strike from the front and back, and closes on the weapon for the two-handed ones (glaive, warpick, staff) and for
 ## heavy blows and finishers (a hand behind the grip on the hilt).
 func _pose_arms(view: String, hb: Vector2) -> void:
 	if _arm == null:
@@ -1070,7 +1082,7 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 	# second glove to the pommel until the heavy blow recovers.
 	var shoulder_x := 11.0 if view == "hero_up" else 8.0
 	var sh_main := Vector2(d * 2.5, -30.0) if side_view else Vector2(d * shoulder_x, -30.0)
-	var sh_free := Vector2(-d * 3.0, -28.0) if side_view else Vector2(-d * shoulder_x, -30.0)
+	var sh_free := Vector2(d * 1.0, -29.0) if side_view else Vector2(-d * shoulder_x, -30.0)
 	var two: bool = _blade.kind in ["glaive", "warpick", "staff"]
 	var hv := heavy_held or act in ["h1", "h2", "fin"]
 	var want := 1.0 if (two or hv) else 0.0
@@ -1078,25 +1090,32 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 	if hv and act != "" and act_t >= _s:
 		_grip2 = 1.0
 	var dir := Vector2.from_angle(_blade_ang)
-	var rest := Vector2(-d * 9.0, -18.0) if side_view else Vector2(-d * 13.0, -21.0)
+	var profile := Vector2(d, 1)
+	var rest := Parts.SIDE_GUARD[0] * profile if side_view else Vector2(-d * 13.0, -21.0)
 	if _parts.walking:
 		rest.x += d * 3.0 * sin(phase * TAU)
 		rest.y -= absf(sin(phase * TAU))
-	var brace := Vector2(d * 7.0, -26.0) if side_view else Vector2(-d * 9.0, -25.0)
-	var extend := Vector2(-d * 17.0, -23.0) if side_view else Vector2(-d * 19.0, -28.0)
+	var brace := Parts.SIDE_GUARD[1] * profile if side_view else Vector2(-d * 9.0, -25.0)
+	var extend := Parts.SIDE_GUARD[2] * profile if side_view else Vector2(-d * 19.0, -28.0)
 	if view == "hero_up":
 		rest.x = -d * 14.0
 		brace.x = -d * 15.0
 	var free := _body_tf(rest.lerp(brace, _load_back).lerp(extend, _drive))
 	var on_weapon := hb + dir * (8.0 if two else -5.0)
 	var free_sh := _body_tf(sh_free)
-	if not _hand2_on or _hand2.distance_to(free) > 32:
+	# Don't drag a glove across the cape on a change of facing.
+	if not _hand2_on or _hand2.distance_to(free) > 32 or (side_view and (_hand2.x - _hip.x) * d < 0.0):
 		_hand2 = free
 		_hand2_on = true
 	_hand2 = _hand2.lerp(free, 1.0 - exp(-32.0 * _dt))
 	_hand2 = free_sh + (_hand2 - free_sh).limit_length(14.0)
 	var support := _hand2.lerp(on_weapon, _grip2)
-	free_sh += (support - free_sh).limit_length(6.0) * _grip2
+	# The far shoulder rolls forward on a two-hand grip, but its
+	# elbow stays below the sword arm instead of crossing the cloak.
+	if side_view:
+		free_sh += Vector2(d * 2.0, 1.5) * _grip2
+	else:
+		free_sh += (support - free_sh).limit_length(5.0) * _grip2
 	for ar in [_arm, _arm2]:
 		ar.modulate = _parts.modulate
 	_arm2.open = _grip2 < 0.5 and _drive > 0.3
@@ -1105,9 +1124,16 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 	_arm2.reach(free_sh, support, -d)
 	# Keep palms above the grip even when the edge passes behind the hood.
 	var p: Node = _arm.get_parent()
-	if p != null and (_arm.get_index() != p.get_child_count() - 1 or _arm2.get_index() != p.get_child_count() - 2):
-		p.move_child(_arm2, p.get_child_count() - 1)
+	if p == null:
+		return
+	if _arm.get_index() != p.get_child_count() - 1:
 		p.move_child(_arm, p.get_child_count() - 1)
+	if side_view and _grip2 < 0.5:
+		# The torso occludes the far sleeve and glove during a cut.
+		if _arm2.get_index() > _parts.get_index():
+			p.move_child(_arm2, _parts.get_index())
+	elif _arm2.get_index() != p.get_child_count() - 2:
+		p.move_child(_arm2, p.get_child_count() - 2)
 
 
 # Codex, 2026-12-11. A short slipstream instead of duplicate bodies.

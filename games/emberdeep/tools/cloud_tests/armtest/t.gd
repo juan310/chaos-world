@@ -12,12 +12,13 @@ func _ready():
 	var bg := ColorRect.new()
 	bg.size = Vector2(720, 360); bg.color = Color(0.35, 0.33, 0.36)
 	add_child(bg)
-	# six poses: hand target relative to shoulder (side view, facing right)
-	var poses := [Vector2(10, 6), Vector2(18, -2), Vector2(-14, 4), Vector2(0, 18), Vector2(26, -10), Vector2(6, -12)]
-	for i in poses.size():
+	# Side cuts use the same hilt and guard drawings as the game.
+	var poses: Array = Parts.KEYS["hero_side"]
+	var free: Array = Parts.SIDE_GUARD
+	for i in 6:
 		var root := Node2D.new()
 		root.position = Vector2(90 + i % 3 * 240, 151 + floor(i / 3.0) * 179)
-		root.scale = Vector2(2.5, 2.5)
+		root.scale = Vector2(2.2, 2.2)
 		root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(root)
 		var body := Parts.new()
@@ -28,10 +29,11 @@ func _ready():
 		var blade = Blade.new(); root.add_child(blade)
 		var arm = Arm.new(); root.add_child(arm)
 		var sh := Vector2(2.5, -30)
-		var hb: Vector2 = sh + poses[i]
+		var hb: Vector2 = poses[[0,1,2,3,2,0][i]]
 		arm.reach(sh, hb, 1.0)
-		arm2.reach(Vector2(-1.5, -30), Vector2(-8 - i * 2.0, -20 + i), -1.0)
-		blade.pose(hb, 0.3 * i - 0.5, false)
+		arm2.reach(Vector2(1,-29), free[[0,1,2,2,2,0][i]], -1.0)
+		root.move_child(arm2, 0)
+		blade.pose(hb, [0.62,-1.35,-0.08,1.08,0.08,0.62][i], false)
 		root.move_child(arm, root.get_child_count() - 1)
 func _process(_d):
 	n += 1

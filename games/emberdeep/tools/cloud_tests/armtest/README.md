@@ -2,3 +2,8 @@ Draws the hero's arm (arm.gd) and a sword (blade.gd) on the hero's side-view spr
 
     D=$(mktemp -d); cp -r tools/cloud_tests/armtest/* $D/; cp godot/arm.gd godot/hero_parts.gd godot/blade.gd $D/; mkdir $D/assets; cp godot/assets/sprites.png godot/assets/sprites.json $D/assets/
     xvfb-run -a -s "-screen 0 800x400x24" godot --rendering-driver opengl3 --path $D     # writes the PNG named in t.gd (it writes /tmp/armtest.png)
+
+For the side-swing regression, copy cape_check.gd into a scratch copy of the
+full Godot project and run godot --headless --path <copy> -s res://cape_check.gd.
+It checks both facings through light, heavy and finisher transitions. The
+weapon hand stays forward and the loose arm must render behind the torso.

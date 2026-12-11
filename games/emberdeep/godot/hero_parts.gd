@@ -161,37 +161,40 @@ static func pixel(rows: Array) -> Texture2D:
 # Grip keys in hero pixels. The back-view hand travels around the edge of
 # the cloak. In the front view the off hand opens away from the chest.
 #                 ready       draw         cut          carry
+# The far hand guards the chest on the draw, then folds into the ribs.
+const SIDE_GUARD := [Vector2(4,-19), Vector2(11,-25), Vector2(2,-23)]
 const KEYS := {
-	"hero_side": [Vector2(10,-21), Vector2(-10,-36), Vector2(19,-27), Vector2(11,-16)],
+	"hero_side": [Vector2(10,-21), Vector2(8,-31), Vector2(19,-27), Vector2(11,-16)],
 	"hero_down": [Vector2(-11,-21), Vector2(-18,-31), Vector2(-11,-15), Vector2(3,-19)],
 	"hero_up":   [Vector2(14,-20), Vector2(20,-24), Vector2(16,-39), Vector2(12,-41)]
 }
 
 # Codex, 2026-12-11. Side hem folds away at the trailing corner.
+# Fold the mantle into one dark wedge instead of sleeve-like stripes.
 const TAIL := [
-	".........xxxxxx..",
-	".......xkdmttmdx.",
-	"......xkdttmmddkx",
-	".....xkdtlmmdkkkx",
-	"....xkdtlmmdkkddx",
-	"....xdtmmmdkkdmdx",
-	"...xktmmmdkkdmmdx",
-	"...xdtmmdkkdmmdkx",
-	"..xktmmdkkdmmddkx",
-	"..xdmmdkkdmmddkkx",
-	".xktmmdkdmmddkkdx",
-	".xdmmdkdmmmdkkdmx",
-	"xktmdkdmmmdkkdmdx",
-	"xdmmdkdtmdkkdmddx",
-	"xlmdkdtmddkdmddkx",
-	"xmdkdtlmddkdmddkx",
-	".xkdtmmdkkdmmddkx",
-	"..xkmmddkkdmdkkkx",
-	"...xkddkxdmmdkkx.",
-	"....xkkxxkmddkx..",
-	".....xx..xkddkx..",
-	"..........xkkx...",
-	"...........xx...."
+	"..........xxxxx..",
+	".........xkdddkx.",
+	"........xkmmmddkx",
+	".......xkdmmdkkkx",
+	".......xdmmddkkkx",
+	"......xkmmddkkkdx",
+	"......xdmmdkkkddx",
+	".....xkdmdkkkkddx",
+	".....xdmddkkkddkx",
+	"....xkdmdkkkkddkx",
+	"....xdmddkkkddkkx",
+	"...xkdmddkkkddkkx",
+	"...xdmddkkkddkkkx",
+	"..xkdmddkkkddkkkx",
+	"..xdmddkkkddkkkdx",
+	".xkdmddkkkddkkddx",
+	".xdmddkkkddkkddkx",
+	"xkdmddkkkddkddkkx",
+	"xkkddkkkddkddkkx.",
+	".xxkkddkkkddkkx..",
+	"...xxkkddkkkkx...",
+	".....xxxkkkkx....",
+	"........xxxx....."
 ]
 
 var _hood := {}
@@ -283,7 +286,7 @@ func _draw() -> void:
 	var back := _view == "hero_up"
 	var scale_x := Vector2(_mirror, 1)
 	var shoulder := _hip + Vector2(0, -15).rotated(_lean)
-	var cloth := _lean - atan2(_drag.x, 24.0)
+	var cloth := 0.65 * _lean - atan2(_drag.x, 32.0)
 	if not back and not seated:
 		draw_set_transform(shoulder.round(), cloth, scale_x)
 		if side:
