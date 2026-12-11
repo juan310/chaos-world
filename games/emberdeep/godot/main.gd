@@ -2079,8 +2079,9 @@ func _film_setup() -> void:
 		_film_list = [
 			["The Rat Warrens", 1.6, 0.55, Vector2.ZERO, "a pit in the floor, lit from below", {"dun": "chasm", "want": "dungeon", "need": "chasm", "wait": 1200}],
 			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "walk into it: you fall, and climb out bruised", {"dun": "fall", "want": "dungeon", "need": "chasm", "wait": 500}],
-			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a heavy blow throws a foe in", {"dun": "throw", "want": "dungeon", "need": "chasm", "wait": 700}],
-			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a dash carries you over", {"dun": "leap", "want": "dungeon", "need": "chasm", "wait": 500}],
+			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a heavy blow throws a foe in", {"dun": "throw", "want": "dungeon", "need": "chasm", "wait": 1100}],
+			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a dash carries you over: in the air", {"dun": "leap", "want": "dungeon", "need": "chasm", "wait": 700}],
+			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a dash carries you over: landed, unhurt", {"dun": "leapt", "want": "dungeon", "need": "chasm", "wait": 900}],
 		]
 	if a.size() > 2 and a[2] == "foes":
 		# Claude, 2026-12-10: the foes with a job of their own (critter.gd), each caught in its warning
@@ -3879,7 +3880,7 @@ func _film_dungeon(f: Dictionary) -> bool:
 	var dn = _dun
 	if dn == null:
 		return _film_t > 60
-	if what in ["traps", "lever", "ambush", "gate", "elite", "key", "shrine", "phase", "chasm", "fall", "throw", "leap"]:
+	if what in ["traps", "lever", "ambush", "gate", "elite", "key", "shrine", "phase", "chasm", "fall", "throw", "leap", "leapt"]:
 		return _film_deep(dn, what)
 	if _film_t == 8:
 		var at := Vector2.ZERO
@@ -3974,7 +3975,7 @@ func _film_deep(dn, what: String) -> bool:
 			if _film_t == 40:
 				lv.hit(Vector2.RIGHT, {})
 			return _film_t >= 52
-		"chasm", "fall", "throw", "leap":               # Claude, 2026-12-11: the pits (dungeon.gd)
+		"chasm", "fall", "throw", "leap", "leapt":      # Claude, 2026-12-11: the pits (dungeon.gd)
 			if dn.chasms.is_empty():
 				print("film %s: this dungeon has no pit" % what)
 				return _film_t > 30
@@ -3992,37 +3993,54 @@ func _film_deep(dn, what: String) -> bool:
 				if _film_t > 20 and dn.chasm_falls == 0:
 					hero.set_move_input(Vector2(0, -0.8))
 				return (dn.chasm_falls > 0 and dn._clock > dn._chasm_until - 0.45) or _film_t > 240
-			if what == "leap":
+			if what in ["leap", "leapt"]:                   # run at the rim, dash: one picture in the air, one landed
+				var rim := mid.x - half.x - 14.0
+				var hx: float = hero.global_position.x - dn.global_position.x
 				if _film_t == 8:
-					put.call(mid + Vector2(-half.x - 1.6 * T, 0))
-				if _film_t > 20:
+					put.call(mid + Vector2(-half.x - 1.8 * T, 0))
+				if _film_t > 60 and _film_phase == 1:
 					hero.set_move_input(Vector2(1, 0))
-				if _film_t == 34:
-					hero.want_dash()
-				var over: bool = hero.global_position.x - dn.global_position.x > mid.x - 6.0
-				if over and _film_t < 200:
-					print("film leap: over the pit, dashing=%s falls=%d" % [hero.dashing(), dn.chasm_falls])
-					_film_t = 200
-				return _film_t >= 202 or (_film_t > 120 and _film_t < 200)
+					if hx >= rim:
+						hero.want_dash()
+						_film_phase = 2
+				elif _film_phase == 2:
+					hero.set_move_input(Vector2(1, 0))
+					if what == "leap" and hx > mid.x - 8.0:
+						print("film leap: over the middle, dashing=%s falls=%d" % [hero.dashing(), dn.chasm_falls])
+						return true
+					if hx > mid.x + half.x + 20.0:
+						_film_phase = 3
+						_film_t = 400
+				elif _film_phase == 3:
+					if _film_t == 430:
+						print("film leapt: landed past the pit, falls=%d hp=%d" % [dn.chasm_falls, int(combat.hp)])
+					return _film_t >= 432
+				return _film_t > 330 and _film_phase < 3
 			if _film_t == 8:                                # throw: two rats between you and the pit, then the charged heavy blow
 				put.call(mid + Vector2(-half.x - 2.3 * T, 0))
-			if _film_t == 14:
+			if _film_t == 10:                               # the place's own foes are cleared off the stage
+				for e in combat.enemies.duplicate():
+					if is_instance_valid(e) and not e.dead and e.global_position.distance_to(hero.global_position) < 520.0:
+						combat.dot(e, 999999.0, Color.WHITE)
+			if _film_t == 40:
 				for k in 2:
 					var fe2 = _spawn_enemy("rat", dn.global_position + mid + Vector2(-half.x - 0.75 * T, -14 + 28 * k), dn.level)
 					if fe2 != null:
 						fe2.hp_max *= 30.0                        # so the blow throws it rather than killing it where it stands
 						fe2.hp = fe2.hp_max
-						fe2.afflict("stun", 6.0)
-			if _film_t == 20:
+						fe2.afflict("stun", 8.0)
+			if _film_t == 50:
 				hero.face(Vector2.RIGHT)
 				hero.heavy_down(Vector2.RIGHT)
-			if _film_t == 150:
+			if _film_t > 50 and hero.heavy_held and hero.heavy_t >= 1.2:
 				hero.heavy_up(Vector2.RIGHT)
+			if _film_t > 50 and _film_t % 30 == 0 and _film_phase == 1:
+				print("film throw: t=%d held=%s heavy_t=%.2f act=%s hp=%d" % [_film_t, hero.heavy_held, hero.heavy_t, hero.act, int(combat.hp)])
 			if dn.chasm_kills > 0 and _film_phase == 1:
 				_film_phase = 2
-				_film_t = 300
+				_film_t = 600
 				print("film throw: %d into the pit" % dn.chasm_kills)
-			return (_film_phase == 2 and _film_t >= 308) or (_film_phase == 1 and _film_t > 270)
+			return (_film_phase == 2 and _film_t >= 606) or (_film_phase == 1 and _film_t > 500)
 		"ambush":
 			if dn.ambush_room < 0:
 				return _film_t > 30

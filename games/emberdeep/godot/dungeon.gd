@@ -1173,7 +1173,7 @@ func _chasm_step(hl: Vector2) -> void:
 				c.dot(e, float(e.hp) + 1.0, Color(1.0, 0.7, 0.4))
 	if not near:
 		_chasm_safe = hl
-	if in_one and not hero.dashing() and _clock > _chasm_until and c.hp > 0.0:
+	if in_one and not hero.dashing() and hero._since_dash > 0.15 and _clock > _chasm_until and c.hp > 0.0:   # Claude, 2026-12-11: a dash's last stride still carries
 		_chasm_until = _clock + 1.0
 		chasm_falls += 1
 		if _chasm_safe == Vector2.ZERO:

@@ -118,7 +118,7 @@ func _data() -> void:
 		["u_lamp_b", 9.0, 53.4, "post"], ["u_lamp_b", 18.4, 53.4, "post"], ["u_lamp_b", 28.6, 53.4, "post"], ["u_lamp_b", 40.4, 53.4, "post"],
 		["u_table", 17.6, 50.6, "prop"], ["u_crates", 28.6, 50.6, "prop"], ["u_cart", 30.0, 52.6, "prop"], ["u_shroom_c", 8.4, 50.4, "prop"],
 		# the Mirrormere: the island, the shores, the boats
-		["u_tree_glow_b", 71.2, 43.4, "tree"], ["u_tree_glow_b", 81.0, 43.6, "tree"], ["u_lamp", 73.0, 47.6, "post"], ["u_lamp", 79.0, 47.6, "post"],
+		["u_tree_glow_b", 71.2, 43.4, "tree"], ["u_tree_glow_b", 81.0, 43.6, "tree"],
 		["u_flowerbed", 72.0, 46.4, "flat"], ["u_brazier", 74.0, 46.6, "prop"], ["u_brazier", 78.0, 46.6, "prop"], ["u_shroom_c", 81.0, 46.2, "prop"],
 		["u_lily", 60.0, 40.0, "sea"], ["u_lily", 66.0, 49.4, "sea"], ["u_lily", 86.0, 40.6, "sea"], ["u_lily", 88.4, 49.0, "sea"], ["u_lily", 70.0, 37.4, "sea"],
 		["u_lily", 81.0, 52.0, "sea"], ["u_boat", 62.0, 46.6, "sea"], ["u_boat", 84.0, 51.6, "sea"], ["u_boat", 88.0, 43.0, "sea"], ["u_boat", 69.0, 52.6, "sea"],
@@ -610,7 +610,7 @@ func _prop_more(name: String, feet: Vector2, w: float, h: float) -> void:
 		"u_statue":
 			_glow(feet + Vector2(0, -h + 14.0), 150.0, GOLD, 0.8)
 		"u_brazier":
-			_glow(feet + Vector2(0, -h + 6.0), 150.0, Color(0.45, 0.7, 1.0), 0.9)
+			_glow(feet + Vector2(0, -h + 6.0), 150.0, Color(0.45, 0.7, 1.0), 0.7)
 			var f := CPUParticles2D.new()             # blue flames
 			f.amount = 14
 			f.lifetime = 0.6
