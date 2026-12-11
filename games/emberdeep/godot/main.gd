@@ -2081,6 +2081,7 @@ func _film_setup() -> void:
 		_film_list = [
 			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "arrived in Lumenhollow", {"city": "arrive", "which": "lumen", "wait": 60}],
 			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "an errand to clear a place: down, the keeper falls", {"lc": "errand", "kind": "clear_dungeon", "real": true, "wait": 20000}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "a second errand to clear a place (the first one's place skipped)", {"lc": "errand", "kind": "clear_dungeon", "real": true, "skip": ["Saltgrave Sea Caves"], "wait": 20000}],
 		]
 	if a.size() > 2 and a[2] == "lumkill":
 		# Claude, 2026-12-11: what lumcheck could not do: the errands finished by really killing (the hero's own blade), the Star Well
@@ -3869,6 +3870,8 @@ func _film_lc(f: Dictionary) -> bool:
 			return _lc_doors()
 		"errand":                                             # (an errand made by the world's own maker, of the kind named; the quests' own were slay-errands)
 			if _film_t == 12:
+				for sk in f.get("skip", []):                          # Claude, 2026-12-11: places already tried by an earlier stage
+					play._given[str(sk)] = true
 				var at0: Vector2 = outside_at()
 				var reg0: int = _region_at(at0)
 				var eb: Dictionary = society._task_of(str(f["kind"]), at0, reg0, play._region_level(reg0))
@@ -4433,8 +4436,18 @@ func _lk_errand() -> void:
 						why += "; no keeper standing (boss %s)" % str(kb)
 				else:
 					why = "; hero at %s (not in a dungeon), door %s" % [str(hero.global_position), str(_lk_door.size())]
-				_lc("quest %s: errand '%s' killed for real" % [id, str(b["title"])], false, "timed out after %d swings, %d foes made%s" % [_lk_sw, _lk_made, why])
+				_lc("quest %s: errand '%s' killed for real" % [id, str(b["title"])], false, "timed out after %d swings%s%s" % [_lk_sw, (", %d foes made" % _lk_made) if typ == "hunt" else "", why])
 				play._complete(b)
+				return
+			if typ == "clear" and play.cleared.has(str(b.get("place", ""))):
+				# the keeper fell (the hoard and the "cleared" banner): the bounty pays once the hero is out in the open, as it does
+				# for a player (play._update_bounties only looks outdoors), so walk out, then wait for it
+				hero.set_move_input(Vector2.ZERO)
+				if not b.has("lkclr"):
+					b["lkclr"] = _lk_t
+					_lc("quest %s: the keeper of '%s' fell to the hero's blade" % [id, str(b.get("place", ""))], _lk_sw > 0, "%d swings" % _lk_sw)
+				elif _dun != null and _lk_t >= int(b["lkclr"]) + 90:
+					_leave_dungeon()
 				return
 			if typ == "hunt":
 				_lk_feed(b)
@@ -4457,7 +4470,7 @@ func _lk_errand() -> void:
 				"clear":
 					how = "%s cleared: %s" % [str(b.get("place", "")), str(play.cleared.has(str(b.get("place", ""))))]
 			if not b.has("lkfail"):
-				_lc("quest %s: errand '%s' (%s) finished by real kills" % [id, str(b["title"]), typ], _lk_sw > 0, "%s; %d swings, %d foes made" % [how, _lk_sw, _lk_made])
+				_lc("quest %s: errand '%s' (%s) finished by real kills" % [id, str(b["title"]), typ], _lk_sw > 0, "%s; %d swings%s" % [how, _lk_sw, (", %d foes made" % _lk_made) if typ == "hunt" else ""])
 			if _dun != null:
 				_leave_dungeon()
 			_lk_ph = 4
