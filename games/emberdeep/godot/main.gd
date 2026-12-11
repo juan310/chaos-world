@@ -2142,6 +2142,8 @@ func _film_setup() -> void:
 		_film_list = [
 			["Wick's End", 2.5, 0.50, Vector2.ZERO, "the hero's combo, frame by frame", {"feel": 1, "wait": 2400}],
 			["Wick's End", 2.5, 0.50, Vector2.ZERO, "the heavy blow, frame by frame", {"feel": 2, "wait": 2400}],
+			["Wick's End", 2.5, 0.50, Vector2.ZERO, "light blows facing the viewer", {"feel": 3, "dx": 0.0, "dy": 1.0, "wait": 2400}],
+			["Wick's End", 2.5, 0.50, Vector2.ZERO, "light blows facing away", {"feel": 4, "dx": 0.0, "dy": -1.0, "wait": 2400}],
 		]
 	if a.size() > 2 and a[2] == "touch":
 		# Claude, 2026-12-07: the phone controls over the game
@@ -2675,6 +2677,7 @@ var _feel_crops: Array = []
 var _feel_starts := 0
 var _feel_act := ""
 var _feel_idle := 0
+var _feel_cx := 40
 var _feel_foe = null
 
 
@@ -2693,13 +2696,14 @@ func _film_feel(f: Dictionary) -> bool:
 		_feel_starts = 0
 		_feel_act = ""
 		_feel_idle = 0
-		hero.face(Vector2.RIGHT)
+		_feel_cx = 40 if absf(_feel_dir(f).x) > 0.5 else 0
+		hero.face(_feel_dir(f))
 		for a in [pip, ione]:                                 # (the party walks on top of the hero: send it out of the picture)
 			if a != null and is_instance_valid(a):
 				a.visible = false
 				a.global_position += Vector2(0, 900)
 	if t == 6:
-		_feel_foe = _spawn_enemy("skel", hero.global_position + Vector2(46, 0), 1)
+		_feel_foe = _spawn_enemy("skel", hero.global_position + _feel_dir(f) * 46.0, 1)
 		_feel_foe.dmg = 0.0
 		_feel_foe.hp_max = 99999.0
 		_feel_foe.hp = 99999.0
@@ -2708,11 +2712,11 @@ func _film_feel(f: Dictionary) -> bool:
 	var heavy: bool = int(f["feel"]) == 2
 	if heavy:
 		if t == 60:
-			hero.heavy_down(Vector2.RIGHT)
+			hero.heavy_down(_feel_dir(f))
 		if t == 60 + 170:                                   # held 0.7 s of game time (a quarter speed: 4 ms a frame)
-			hero.heavy_up(Vector2.RIGHT)
+			hero.heavy_up(_feel_dir(f))
 	elif _feel_starts < 3 and hero._buf == "":
-		hero.want_attack(Vector2.RIGHT)
+		hero.want_attack(_feel_dir(f))
 	if hero.act != _feel_act:
 		if hero.act != "":
 			_feel_starts += 1
@@ -2727,12 +2731,16 @@ func _film_feel(f: Dictionary) -> bool:
 	return false
 
 
+func _feel_dir(f: Dictionary) -> Vector2:
+	return Vector2(float(f.get("dx", 1.0)), float(f.get("dy", 0.0)))
+
+
 func _feel_grab() -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	var w := 240
 	var h := 220
-	var x := clampi(img.get_width() / 2 - w / 2 + 40, 0, maxi(0, img.get_width() - w))      # (the camera keeps the hero in the middle)
+	var x := clampi(img.get_width() / 2 - w / 2 + _feel_cx, 0, maxi(0, img.get_width() - w))      # (the camera keeps the hero in the middle)
 	var y := clampi(img.get_height() / 2 - h / 2 - 30, 0, maxi(0, img.get_height() - h))
 	_feel_crops.append(img.get_region(Rect2i(x, y, w, h)))
 
