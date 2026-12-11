@@ -527,7 +527,7 @@ const DEEP := {
 		"tint": Color(0.75, 1.0, 0.95), "hp": 1.0, "dmg": 1.05, "speed": 78,
 		"moves": [["sweep", "charge", "fan"], ["summon", "blink"], ["cross"]],
 		"cries": ["\"All hands!\" The dead crew climbs the rigging.", "\"I went down with her. So will you.\""]},
-	"Saltgrave Sea Caves": {"name": "The Brine Widow", "kind": "spider", "size": 2.4, "col": Color(0.85, 0.9, 0.95), "hp": 1.05, "dmg": 1.0,
+	"Saltgrave Sea Caves": {"name": "The Brine Widow", "kind": "spider", "size": 2.4, "col": Color(0.85, 0.9, 0.95), "hp": 1.365, "dmg": 1.2,
 		"speed": 80, "chill": 1.8, "moves": [["fan", "slam", "summon"], ["pools", "charge"], ["rain"]],
 		"cries": ["Egg-sacs split along the ceiling.", "The Widow drops her web across the whole cave."]},
 	"The Sunken Forges": {"name": "Forgemaster Ulric, the Slag-Bound", "kind": "knight", "size": 1.8, "col": Color(1.0, 0.55, 0.15),

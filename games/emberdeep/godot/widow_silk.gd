@@ -63,8 +63,11 @@ func _draw():
 	for i in 2:
 		_pearl(q.pearls[i]-at,q.mode=="perch" and q._cool[i]<=0,1-q._cool[i]/5)
 	if q.high():
-		for i in q.grip:
-			var end := Vector2(100*(i-0.5*(q.grip-1)),h.position.y-at.y-71)
+		# Keep anchors fixed to stone as she strafes. Snap outside strands first.
+		var wall: Vector2 = q.anchors[q.phase-2]-at
+		var torn: int = q.tethers-q.grip
+		for i in range(ceili(torn*0.5),q.tethers-floori(torn*0.5)):
+			var end := Vector2(wall.x+44*(i-0.5*(q.tethers-1)),h.position.y-at.y-71)
 			_lace(Vector2(0,-37),end,4,INK,6)
 			_lace(Vector2(0,-37),end,4,AQUA,3)
 			draw_circle(end,7,INK)

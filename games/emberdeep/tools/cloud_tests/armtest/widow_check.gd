@@ -58,41 +58,57 @@ func run():
 	h.position=mid+Vector2(0,100)
 	h.face(Vector2.UP)
 	var seen={}
-	for i in 1550:
-		if i==612:
-			assert(w.brood.size()>0 or w.eggs.size()>0)
+	var hits := [0,0,0,0]
+	var sent := [0,0,0,0]
+	var falls := 0
+	var prev := ""
+	var remaining := 0
+	var next_shot := 0
+	print("Stats ",w.level," ",w.hp_max," ",w.dmg)
+	for i in 2100:
+		if i==612: assert(w.brood.size()>0 or w.eggs.size()>0)
 		if i==635: c.dot(w,w.hp_max,Color.WHITE)
-		if i==750:
-			assert(w.grip==2 and w.phase==2)
+		if w.mode=="perch" and prev!="perch":
+			remaining=4 if w.phase==2 else 6
+			assert(w.grip==remaining)
 			var hp=w.hp
 			c.hit_arc(w.position-Vector2(0,26),Vector2.UP,54,360,{"mult":100})
-			assert(w.hp==hp and w.grip==2)
-			h.position=w.pearls[0]
-		if i==830:
-			assert(w.grip==1)
-			var at=h.position-Vector2(0,20)
-			c.bolt(at,at.direction_to(w.position-Vector2(0,32)),780,0,true,Color.WHITE,{"arrow":true,"pierce":true})
-		if i==943:
+			c.hit_arc(w.position-Vector2(0,26),Vector2.UP,54,360,{"airborne":true,"ally":true})
+			assert(w.hp==hp and w.grip==remaining)
+			next_shot=i+10
+		if prev=="perch" and w.grip!=remaining:
+			assert(w.grip==remaining-1)
+			hits[w.phase]+=1
+			remaining=w.grip
+			assert(w.mode==("perch" if remaining>0 else "drop"))
+		if w.mode=="perch" and i>=next_shot:
+			assert(sent[w.phase]==hits[w.phase])
+			if w.phase==2 and w.grip==4:
+				h.position=w.pearls[0]
+			else:
+				var at=h.position-Vector2(0,22)
+				var dir=at.direction_to(w.position-Vector2(0,32))
+				# Simultaneous overpowered arrows must still tear only one strand.
+				for j in (3 if w.phase==2 else 1):
+					c.bolt(at,dir,780,0,true,Color.WHITE,{"arrow":w.phase==2,"fire":w.phase==3,"pierce":true,"mult":100})
+			sent[w.phase]+=1
+			next_shot=i+60
+		if w.mode=="drop" and prev=="perch":
+			falls+=1
+			print("Drop ",falls," hits ",hits[w.phase])
 			h.position=mid+Vector2(0,90)
-			assert(w.is_broken())
+		if w.is_broken() and w.elapsed>0.4:
 			c.dot(w,w.hp_max,Color.WHITE)
-		if i in [1050,1100,1150]:
-			print(i," ",w.phase," ",w.grip," ",w.mode," ",w.hp/w.hp_max)
-			assert(w.grip>0 and w.phase==3)
-			var at=h.position-Vector2(0,20)
-			c.bolt(at,at.direction_to(w.position-Vector2(0,32)),520,0,true,Color.ORANGE,{"fire":true,"pierce":true})
-		if i==1290:
-			assert(w.is_broken())
-			c.dot(w,w.hp_max,Color.WHITE)
-			assert(dn.cleared and m.cleared==1 and dn.chests[-1][2])
-			print("PASS three phases, spiderlings, wall immunity, pearl, arrow, fire spells, two knockdowns, clear and great chest")
-			break
+			if falls==2:
+				assert(dn.cleared and m.cleared==1 and dn.chests[-1][2])
+				break
+		prev=w.mode
+		seen[w.mode]=true
 		h.step(1.0/60)
-		if not seen.has(w.mode):
-			print(i," ",w.mode," ",w.phase," ",w.grip)
-			seen[w.mode]=true
 		dn.shade(h.position-dn.position,true)
 		await process_frame
 	assert(seen.has("hatch") and seen.has("spit") and seen.has("spin_web") and seen.has("pounce"))
+	assert(falls==2 and hits==[0,0,4,6] and dn.cleared)
+	print("PASS 4 + 6 hits, melee and ally immunity, pearl, arrow volleys, spells, summons, two falls and chest")
 	m.play=null
 	quit()

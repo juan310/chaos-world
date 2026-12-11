@@ -1094,7 +1094,7 @@ class Bolt extends Node2D:
 		if by_hero:
 			var o: Dictionary = opts.duplicate()
 			o["airborne"] = true
-			o["once"] = _once if pierce else {}
+			o["once"] = _once # A slow bolt touching silk must not tear another strand next tick.
 			if combat.calling != null:
 				o["mult"] = float(o.get("mult", 1.0)) * combat.calling.range_mult(self)
 			if combat.hit_arc(position, vel.normalized(), float(opts.get("size", 10.0)), 360.0, o) > 0:

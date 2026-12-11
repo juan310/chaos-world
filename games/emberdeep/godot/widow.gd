@@ -1,5 +1,5 @@
 extends "res://boss.gd"
-## Saltgrave Sea Caves. Break the two silk moorings, then punish the fall.
+## Saltgrave Sea Caves. Break each silk mooring, then punish the fall.
 const Rig = preload("res://widow_rig.gd")
 const Silk = preload("res://widow_silk.gd")
 const CAVE := "Saltgrave Sea Caves"
@@ -18,6 +18,7 @@ var eggs := []
 var brood := []
 var mode := "nest"
 var grip := 0
+var tethers := 0
 var elapsed := 0.0
 var span := 0.0
 var target := Vector2.ZERO
@@ -116,7 +117,8 @@ func _bound(p: Vector2) -> Vector2:
 
 func _enter_phase(n: int) -> void:
 	phase = n
-	grip = n
+	tethers = 4 if n == 2 else 6
+	grip = tethers
 	volley = 0
 	_cool = [0.0,0.0]
 	_standing = [false,false]
@@ -141,12 +143,12 @@ func silk_guard(opts: Dictionary) -> bool:
 	if not high() and mode != "nest":
 		return false
 	if mode == "perch" and opts.get("airborne",false) and not opts.get("ally",false) and _shot_lock <= 0:
-		_shot_lock = 0.27
+		_shot_lock = 0.34
 		grip -= 1
 		_flash = 0.86
 		combat.sfx("dash",1.6)
 		combat.burst(global_position-Vector2(0,35),ICE,17,32,true)
-		combat.number(global_position-Vector2(0,94),"SILK TORN" if grip else "FALLING!",ICE,true)
+		combat.number(global_position-Vector2(0,94),"%d LEFT" % grip if grip else "FALLING!",ICE,true)
 		if grip <= 0:
 			target = _bound(hall.get_center()+Vector2(0,12))
 			_begin_move("drop",0.64)
@@ -219,7 +221,7 @@ func _process(dt: float) -> void:
 		"stalk":
 			look = global_position.direction_to(player)
 			if global_position.distance_to(player)>73:
-				global_position = _bound(global_position.move_toward(player,dt*(73+phase*13)))
+				global_position = _bound(global_position.move_toward(player,dt*(82+phase*15)))
 			if u>=1:
 				match beat%4:
 					0:
@@ -251,7 +253,7 @@ func _process(dt: float) -> void:
 				combat.trauma = maxf(combat.trauma,0.29)
 				if player.distance_to(target) < 68:
 					combat.hurt_hero(dmg*1.35,source,self)
-				_begin_move("rest",0.94)
+				_begin_move("rest",0.78)
 		"rest","hatch","spin_web","spit":
 			_rear = sin(PI*minf(u*1.7,1.0))*0.65 if mode!="rest" else 0.0
 			_snap = 1-smooth if mode=="rest" else 0.0
@@ -275,7 +277,7 @@ func _process(dt: float) -> void:
 					1: _web(player)
 					3: _nest()
 				volley += 1
-				_emit_at += 2.4 if phase==2 else 1.9
+				_emit_at += 2.0 if phase==2 else 1.55
 		"drop":
 			global_position = source+(target-source)*Vector2(smooth,u*u)
 			on_rock = 1-smooth
@@ -287,7 +289,7 @@ func _process(dt: float) -> void:
 				for e in brood:
 					if is_instance_valid(e) and not e.dead and e.global_position.distance_to(target)<115:
 						combat.dot(e,e.hp+1,ICE)
-				_begin_move("dazed",3.65)
+				_begin_move("dazed",3.0)
 		"dazed":
 			if u>=1:
 				beat = 0

@@ -31,7 +31,7 @@ func frame(m,dn,folder: String) -> bool:
 		print("WIDOW START ",dn.place_name," ",w.hp)
 		return false
 	since+=dt
-	if since>=next and n<330:
+	if since>=next and n<465:
 		_grab(m.get_viewport(),folder,n)
 		n+=1
 		next+=0.1
@@ -41,7 +41,7 @@ func frame(m,dn,folder: String) -> bool:
 			print("WIDOW CLEAR ",dn.chests[-1][2]," frames ",n)
 			return true
 		return false
-	if since>36 or not is_instance_valid(w):
+	if since>46 or not is_instance_valid(w):
 		print("WIDOW TIMEOUT ",last)
 		return true
 	if last!=w.mode:
@@ -54,11 +54,11 @@ func frame(m,dn,folder: String) -> bool:
 	elif w.mode=="hatch" and w.elapsed>1.13 and w.phase==1:
 		c.dot(w,w.hp_max,Color.WHITE)
 	elif w.mode=="perch":
-		if w.phase==2 and w.grip==2 and w.elapsed<2.6:
+		if w.phase==2 and w.grip==w.tethers and w.elapsed<2.6:
 			var d: Vector2 = w.pearls[1]-h.global_position
 			if d.length()>10: h.set_move_input(d.normalized())
 		elif w.elapsed>2.1 and weapon_t<=since:
-			weapon_t=since+0.96
+			weapon_t=since+0.90
 			var at: Vector2 = h.global_position+Vector2(0,-22)
 			h.face(aim)
 			var dir := at.direction_to(w.position-Vector2(0,32))
