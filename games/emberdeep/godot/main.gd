@@ -2060,6 +2060,23 @@ func _film_setup() -> void:
 		for row in _film_list:
 			if str(row[5].get("city", "")) == "at":
 				row[5].merge(lu)
+	if a.size() > 2 and a[2] == "lumcheck":
+		# Claude, 2026-12-11: the things not yet tried: houses and rent, every quest to its end, the companions, save and load,
+		# riding in a city, every door walked to with the real hero, the Great Lift. Results are the "LC ..." lines in the log.
+		var lw := {"city": "arrive", "which": "lumen", "wait": 60}
+		_film_list = [
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "arrived in Lumenhollow", lw],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "houses: buy, let, rent, collect", {"lc": "houses", "wait": 400}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "all twelve quests to their end", {"lc": "quests", "wait": 9000}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the companions", {"lc": "companions", "wait": 400}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "save and load", {"lc": "save", "wait": 400}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "riding in the streets", {"lc": "ride", "wait": 1200}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "every door, walked to", {"lc": "doors", "wait": 14000}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the shrine's door, outside, by day", {"city": "at", "which": "lumen", "to": [75.5, 49.0], "wait": 110}],
+			["Gallowsport", 2.0, 0.92, Vector2.ZERO, "the shrine's door, outside, at night", {"city": "at", "which": "lumen", "to": [75.5, 49.0], "wait": 110}],
+			["Gallowsport", 3.0, 0.92, Vector2.ZERO, "the shell beetle by night: its glow", {"city": "at", "which": "lumen", "to": [45.5, 46.6], "do": "mount:beetle", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Great Lift", {"lc": "lift", "wait": 400}],
+		]
 	if a.size() > 2 and a[2] == "ride":
 		# Claude, 2026-12-11: mounts, in the open: each beast under the saddle, a charge, the beast left waiting, the pages
 		_film_list = [["Wick's End", 1.6, 0.45, Vector2.ZERO, "an inn's stable: beasts for sale", {"ride": "", "do": "stable", "where": "world", "wait": 100}]]
@@ -2469,6 +2486,8 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_dungeon(f)
 	if f.has("pit"):
 		return _film_pit(f)
+	if f.has("lc"):                                 # Claude, 2026-12-11: scripted checks of Lumenhollow (printed as "LC PASS/FAIL ...")
+		return _film_lc(f)
 	if f.has("city"):                               # Claude, 2026-12-10
 		return _film_city(f)
 	if f.has("ride"):                               # Claude, 2026-12-11
@@ -3692,6 +3711,481 @@ func _film_city(f: Dictionary) -> bool:
 		hero.set_move_input(f["walk"] * 0.7)
 	else:
 		hero.set_move_input(Vector2.ZERO)
+	return false
+
+
+## Claude, 2026-12-11: scripted checks of Lumenhollow, run through the game's own menus where the player would use them.
+var _lc_pass := 0
+var _lc_fail := 0
+var _lc_q := 0
+var _lc_guard := 0
+var _lc_hold := 0
+var _lc_spot := ""
+var _lc_st := -1
+var _lc_door := 0
+var _lc_dist: Dictionary = {}
+var _lc_dt := 0
+var _lc_x0 := 0.0
+var _lc_gold := 0
+
+
+func _lc(name: String, ok: bool, extra := "") -> void:
+	if ok:
+		_lc_pass += 1
+	else:
+		_lc_fail += 1
+	print("LC %s  %s   %s" % ["PASS" if ok else "FAIL", name, extra])
+
+
+## picks the row of the open menu whose words hold `part` (as a click would): "ok", "missing", "off" (greyed) or "poor"
+func _lc_pick(part: String) -> String:
+	for i in play._menu.size():
+		var o: Array = play._menu[i]
+		if o.size() > 3 and str(o[3]) != "none" and str(o[0]).findn(part) >= 0:
+			if not o[2]:
+				return "off"
+			if int(o[1]) > play.gold:
+				return "poor"
+			play._choose(i)
+			return "ok"
+	return "missing"
+
+
+func _lc_same(a, b) -> bool:
+	if a is Dictionary and b is Dictionary:
+		if a.size() != b.size():
+			return false
+		for k in a:
+			if not b.has(k) or not _lc_same(a[k], b[k]):
+				return false
+		return true
+	if a is Array and b is Array:
+		if a.size() != b.size():
+			return false
+		for i in a.size():
+			if not _lc_same(a[i], b[i]):
+				return false
+		return true
+	if (a is int or a is float) and (b is int or b is float):
+		return is_equal_approx(float(a), float(b))
+	return a == b
+
+
+func _lc_norm(v):
+	return JSON.parse_string(JSON.stringify(v))
+
+
+func _film_lc(f: Dictionary) -> bool:
+	_film_t += 1
+	var L = lumen
+	var stage := str(f["lc"])
+	if _film_t < 12:
+		hero.set_move_input(Vector2.ZERO)
+		return false
+	if _film_t == 12:
+		if not _in_city or _city_id != "lumen":
+			_lc("in Lumenhollow for the check '%s'" % stage, false, "city=%s in_city=%s" % [_city_id, str(_in_city)])
+			return true
+		combat.level = maxi(combat.level, 30)
+		combat.hp_max = 5000.0
+		combat.hp = 5000.0
+		if stage != "doors" and stage != "ride":
+			hero.global_position = city.global_position + Vector2(45.5, 46.6) * T
+			cam.position = hero.global_position
+			cam.reset_smoothing()
+	match stage:
+		"houses":
+			if _film_t == 12:
+				_lc_houses()
+			if _film_t == 70:
+				_lc_clock_check()
+			return _film_t >= 72
+		"quests":
+			if _film_t == 12:
+				play.gold = 20000
+				L.add_pts("watch", 0)
+			hero.set_move_input(Vector2.ZERO)
+			var fin := _lc_quests()
+			if fin:
+				_lc("moonstag: the stag is in the stable", mounts.has("stag"))
+				for fl in ["pike", "reeve_friend", "encore", "glowjar", "lampfree", "lift", "goodtenant", "bearer"]:
+					_lc("quest reward flag '%s'" % fl, L.flags.has(fl))
+				_lc("a hundred-percent: every quest done", _lc_q >= L.QUEST_ORDER.size())
+			return fin
+		"companions":
+			if _film_t == 12:
+				_lc_companions()
+			return _film_t >= 30
+		"save":
+			if _film_t == 12:
+				_lc_save()
+			return _film_t >= 30
+		"ride":
+			return _lc_ride()
+		"doors":
+			return _lc_doors()
+		"lift":
+			if _film_t == 12:
+				play._menu_open = false
+				L.talk("garrow")
+				var r := _lc_pick("Ride the Great Lift")
+				_lc("Garrow offers the Great Lift once the cog is cast", r == "ok", "row: " + r)
+				_lc("the lift carries you up out of Lumenhollow", not _in_city, "hero at %s, pier at %s" % [str(hero.global_position), str(_city_from[0])])
+				print("LC DONE  pass=%d  fail=%d" % [_lc_pass, _lc_fail])
+			return _film_t >= 40
+	return true
+
+
+## buying, letting, furnishing, collecting, and how the rent counts the days
+func _lc_houses() -> void:
+	var L = lumen
+	play.gold = 20000
+	L.talk("reeve")
+	_lc("the Reeve offers the houses", _lc_pick("Houses") == "ok")
+	var g0: int = play.gold
+	var r := _lc_pick("Buy Mosslight")
+	_lc("buy Mosslight Cottage from the Reeve's menu", r == "ok" and L.owns("moss"), "row %s, paid %d (price %d)" % [r, g0 - play.gold, L.price_of("moss")])
+	_lc("the price taken is the price shown", g0 - play.gold == L.price_of("moss"))
+	r = _lc_pick("Let it to a tenant")
+	_lc("let it to a tenant", r == "ok" and str(L.own["moss"]["use"]) == "let" and str(L.own["moss"]["who"]) != "", "tenant: %s" % str(L.own["moss"]["who"]))
+	var rent0: int = L.rent_of("moss")
+	r = _lc_pick("Furnish it")
+	_lc("furnish: rent goes up a quarter", r == "ok" and L.rent_of("moss") == int(round(28 * 1.25)), "rent %d -> %d" % [rent0, L.rent_of("moss")])
+	var d0 := day_n
+	day_n += 4
+	_lc("four days later four days of rent are waiting", L.due("moss") == 4 * L.rent_of("moss"), "due %d, rent %d a day" % [L.due("moss"), L.rent_of("moss")])
+	L.talk("reeve")
+	g0 = play.gold
+	var owed: int = L.due_all()
+	r = _lc_pick("Collect your rents")
+	_lc("collect the rent at the Reeve", r == "ok" and play.gold - g0 == owed and L.due("moss") == 0, "+%d gold (owed %d), left %d" % [play.gold - g0, owed, L.due("moss")])
+	day_n += 40
+	_lc("the Reeve holds at most a week of rent", L.due("moss") == L.RENT_DAYS * L.rent_of("moss"), "due %d after 40 days" % L.due("moss"))
+	day_n = d0 + 44
+	var rb: int = L.rents
+	L.collect()
+	_lc("rents collected, ever, adds up", L.rents > rb, "total %d" % L.rents)
+	# the real clock: a day turns at midnight, and the rent counts it
+	L.own["moss"]["from"] = day_n
+	var dn := day_n
+	day_t = 0.9995
+	_lc_x0 = float(dn)
+	play._menu_open = false
+
+
+func _lc_clock_check() -> void:
+	var L = lumen
+	_lc("midnight turns the day and the rent counts it", day_n == int(_lc_x0) + 1 and L.due("moss") == L.rent_of("moss"), "day %d -> %d, due %d" % [int(_lc_x0), day_n, L.due("moss")])
+
+
+## every quest, each step through the menu the player would use; a 'find' by standing on its spot
+func _lc_quests() -> bool:
+	var L = lumen
+	if _lc_hold > 0:
+		_lc_hold -= 1
+		return false
+	if _lc_q >= L.QUEST_ORDER.size():
+		return true
+	var id := str(L.QUEST_ORDER[_lc_q])
+	var Q: Dictionary = L.QUESTS[id]
+	if L.q_done(id):
+		_lc("quest %s - %s" % [id, str(Q["name"])], true, "gold now %d" % play.gold)
+		_lc_q += 1
+		_lc_guard = 0
+		_lc_spot = ""
+		play._menu_open = false
+		return false
+	_lc_guard += 1
+	if _lc_guard > 18:
+		_lc("quest %s - %s" % [id, str(Q["name"])], false, "stuck at step %d" % L.q_at(id))
+		_lc_q += 1
+		_lc_guard = 0
+		return false
+	var st: int = L.q_at(id)
+	var who: String = str(Q["giver"]) if st < 0 else str(L._who(id))
+	var r := ""
+	if st < 0:
+		if id == "bearer":
+			for fk in ["watch", "glass", "moss"]:
+				L.add_pts(fk, int(L.TIER_PTS[L.TIER_PTS.size() - 1]))
+		L.talk(who)
+		r = _lc_pick("Quest: " + str(Q["name"]))
+		if r != "ok":
+			_lc("quest %s begins at %s" % [id, who], false, "row: " + r)
+			_lc_q += 1
+			_lc_guard = 0
+		play._menu_open = false
+		return false
+	var s: Dictionary = L._step(id)
+	var kind := str(s.get("t", ""))
+	match kind:
+		"find":
+			if _lc_spot != str(s["spot"]):
+				_lc_spot = str(s["spot"])
+				_lc_st = st
+				if not city.SPOTS.has(_lc_spot):
+					_lc("quest %s: spot '%s' is on the city's map" % [id, _lc_spot], false)
+					L.found(_lc_spot)
+					return false
+				hero.global_position = city.global_position + city.SPOTS[_lc_spot] * T
+				cam.position = hero.global_position
+				_lc_hold = 90
+				return false
+			_lc("quest %s: standing on '%s' finds it" % [id, _lc_spot], L.q_at(id) > _lc_st)
+			if L.q_at(id) <= _lc_st:
+				L.found(_lc_spot)
+			_lc_spot = ""
+		"look":
+			day_t = 0.5
+			var q0: int = L.q_at(id)
+			L.room_use("lum:starwell")
+			_lc("the Star Well shows nothing by day", L.q_at(id) == q0)
+			day_t = 0.96
+			L.room_use("lum:starwell")
+			_lc("the Star Well shows a star by night", L.q_at(id) > q0)
+			day_t = 0.5
+		"bring":
+			for k in s["what"]:
+				play.forage.mats[k] = int(play.forage.mats.get(k, 0)) + int(s["what"][k])
+			L.talk(who)
+			r = _lc_pick("hand over")
+		"task":
+			L.talk(who)
+			r = _lc_pick("take the errand")
+			if r == "ok":
+				var made := false
+				for b in play.bounties.duplicate():
+					if str(b.get("sq", "")) == id:
+						made = true
+						play._complete(b)
+				_lc("quest %s: the errand became a bounty that finishes the step" % id, made)
+		_:
+			L.talk(who)
+			r = _lc_pick(str(s.get("row", "")))
+	if r != "" and r != "ok":
+		_lc("quest %s step %d (%s) with %s" % [id, st, kind, who], false, "menu row '%s': %s" % [str(s.get("row", "")), r])
+		_lc_q += 1
+		_lc_guard = 0
+	play._menu_open = false
+	return false
+
+
+func _lc_companions() -> void:
+	var L = lumen
+	var inn_has: bool = false
+	for g in L.guests("inn", "rooms"):
+		if str(g[2]) == "npc:corvin":
+			inn_has = true
+	_lc("Corvin waits in the inn's upper room", inn_has)
+	play.gold = 20000
+	L.talk("corvin")
+	var r := _lc_pick("Ask Corvin")
+	_lc("Corvin's menu offers to ask him", r == "ok", r)
+	r = _lc_pick("Ask Corvin to join you")
+	_lc("Corvin joins once his warrant is torn up", r == "ok" and society.recruited.has("corvin"), "row %s, party %s" % [r, str(society.party)])
+	var gone := true
+	for g in L.guests("inn", "rooms"):
+		if str(g[2]) == "npc:corvin":
+			gone = false
+	_lc("Corvin leaves the room once he walks with you", gone)
+	play._menu_open = false
+	for who in ["brannoch", "sela"]:
+		L.talk(who)
+		r = _lc_pick("Ask " + who.capitalize())
+		var r2 := _lc_pick("to join you")
+		_lc("%s can be won" % who.capitalize(), r2 == "ok" and society.recruited.has(who), "rows %s / %s" % [r, r2])
+		play._menu_open = false
+	_lc("a party of two and the rest resting", society.party.size() <= 2, str(society.party))
+	society.apply_party()
+
+
+func _lc_save() -> void:
+	var L = lumen
+	var keep: String = play._save_path
+	play._save_path = "user://emberdeep_save_test.json"             # never Sir's own save
+	var path: String = play._save_path
+	play.save_game(true)
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	_lc("the game writes a save while in Lumenhollow", d is Dictionary)
+	if d is Dictionary:
+		_lc("the save holds Lumenhollow and Solmere both", d.has("lumen") and d.has("solmere"), str(d.keys().size()) + " keys")
+		var c = d.get("city")
+		_lc("the save remembers the game was kept in the City Below", c is Array and c.size() >= 4 and str(c[3]) == "lumen", str(c))
+		var before_l = _lc_norm(L.save_state())
+		var before_s = _lc_norm(solmere.save_state())
+		L.own = {}
+		L.rents = 0
+		L.q = {}
+		L.flags = {}
+		L.pts = {"watch": 0, "glass": 0, "moss": 0}
+		solmere.q = {}
+		solmere.flags = {}
+		L.load_state(d["lumen"])
+		solmere.load_state(d["solmere"])
+		_lc("Lumenhollow comes back whole from the save (houses, quests, standing)", _lc_same(_lc_norm(L.save_state()), before_l), "own %s" % str(L.own.keys()))
+		_lc("Solmere comes back whole from the same save", _lc_same(_lc_norm(solmere.save_state()), before_s))
+		_lc("the houses, rents and quests survive: moss let, quests done", L.owns("moss") and L.q_done("moonstag") and L.q_done("deserter"))
+		if c is Array and c.size() >= 4:                             # the game is loaded: it puts you back in the city it was kept in
+			leave_city(_city_from[0], str(_city_from[1]))
+			enter_city(str(c[2]), true, str(c[3]))
+			_lc("resuming puts you back in Lumenhollow", _in_city and _city_id == "lumen")
+			hero.global_position = city.global_position + Vector2(45.5, 46.6) * T
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	play._save_path = keep
+	play._menu_open = false
+
+
+func _lc_ride() -> bool:
+	var T0 := _film_t
+	var L = lumen
+	var spot: Vector2 = city.global_position + Vector2(40.0, 47.0) * T
+	if T0 == 13:
+		mounts.give("horse", "check")
+		mounts.choose("horse")
+		hero.global_position = spot
+		cam.position = hero.global_position
+		cam.reset_smoothing()
+	elif T0 == 20:
+		if mounts.riding:
+			mounts.dismount(true)
+		_lc_x0 = hero.global_position.x
+	elif T0 > 20 and T0 <= 120:
+		hero.set_move_input(Vector2(1, 0))
+	elif T0 == 121:
+		var walked: float = hero.global_position.x - _lc_x0
+		_lc_gold = int(walked)
+		hero.set_move_input(Vector2.ZERO)
+		hero.global_position = spot
+		hero.velocity = Vector2.ZERO
+	elif T0 == 130:
+		mounts.toggle()
+		_lc("X puts you in the saddle in Lumenhollow's streets", mounts.riding, mounts.out)
+		_lc_x0 = hero.global_position.x
+	elif T0 > 130 and T0 <= 230:
+		hero.set_move_input(Vector2(1, 0))
+	elif T0 == 231:
+		var rode: float = hero.global_position.x - _lc_x0
+		_lc("in the saddle you cover more ground than on foot", rode > float(_lc_gold) * 1.15, "on foot %d px, mounted %d px in 100 frames" % [_lc_gold, int(rode)])
+		hero.set_move_input(Vector2.ZERO)
+		_lc("the rider stays on the streets (not in a wall or the lake)", city.walkable(hero.global_position - city.global_position), str(hero.global_position - city.global_position))
+		# the inn's door, mounted: where does the horse go?
+		for d in city.doors:
+			if str(d[1]) == "inn":
+				hero.global_position = city.global_position + d[3] + Vector2(0, 60)
+				hero.velocity = Vector2.ZERO
+				_lc_dist = {"door": d}
+	elif T0 > 231 and T0 <= 380:
+		if _room == null:
+			hero.set_move_input(Vector2(0, -1))
+			_push_up = true
+		else:
+			if _lc_dt == 0:
+				_lc_dt = T0
+				_lc("walking up to a house's door mounted still goes in", true, "after %d frames" % (T0 - 231))
+				_lc("the beast does not follow you indoors", not mounts.riding, "riding=%s" % str(mounts.riding))
+			hero.set_move_input(Vector2.ZERO)
+	elif T0 == 381:
+		_push_up = false
+		if _room == null:
+			_lc("walking up to a house's door mounted still goes in", false, "never entered")
+		else:
+			_leave()
+		_lc("back out in the street the beast is still yours", mounts.has("horse") and mounts.out == "horse")
+		mounts.toggle()
+		_lc("and you can mount again", mounts.riding)
+		hero.global_position = spot + Vector2(120, 0)
+		cam.position = hero.global_position
+		cam.reset_smoothing()
+		play._menu_open = false
+	return T0 >= 420
+
+
+## each door, walked to with the real hero by the street grid and pushed into; the shrine's included
+func _lc_doors() -> bool:
+	var L = lumen
+	var Lc = city
+	if _lc_door == 0 and _lc_dt == 0 and _lc_dist.is_empty():
+		L.add_pts("watch", 0)
+		for k in L.ESTATE_ORDER:
+			if not L.owns(str(k)):
+				play.gold = 20000
+				L.buy(str(k))                                   # every house stands open
+		if mounts.riding:
+			mounts.dismount(true)
+		day_t = 0.5
+	if _lc_door >= Lc.doors.size():
+		return true
+	var d: Array = Lc.doors[_lc_door]
+	var zone: Rect2 = d[0]
+	if _room != null:
+		_lc("door '%s' (%s): walked up and in" % [str(d[1]), str(d[2])], true, "%d frames" % _lc_dt)
+		_leave()
+		_lc_door += 1
+		_lc_dt = 0
+		_lc_dist = {}
+		_push_up = false
+		_door_cool = 0.0
+		play._menu_open = false
+		return false
+	if _lc_dist.is_empty():
+		var goal := Vector2i(int(floor(zone.get_center().x / T)), int(floor((zone.end.y - 6.0) / T)))
+		var seed_tile := goal
+		if not Lc.walkable((Vector2(goal) + Vector2(0.5, 0.5)) * T):
+			var found := false
+			for rr in range(1, 4):
+				for dy in range(-rr, rr + 1):
+					for dx in range(-rr, rr + 1):
+						var c := goal + Vector2i(dx, dy)
+						if not found and Lc.walkable((Vector2(c) + Vector2(0.5, 0.5)) * T):
+							seed_tile = c
+							found = true
+		var dist := {seed_tile: 0}
+		var q: Array = [seed_tile]
+		var far := seed_tile
+		while not q.is_empty():
+			var c: Vector2i = q.pop_front()
+			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n: Vector2i = c + o
+				if dist.has(n) or not Lc.walkable((Vector2(n) + Vector2(0.5, 0.5)) * T):
+					continue
+				dist[n] = int(dist[c]) + 1
+				q.append(n)
+				if int(dist[n]) <= 9:
+					far = n
+		_lc_dist = dist
+		_lc_dist["seed"] = seed_tile
+		hero.global_position = Lc.global_position + (Vector2(far) + Vector2(0.5, 0.5)) * T
+		hero.velocity = Vector2.ZERO
+		cam.position = hero.global_position
+		cam.reset_smoothing()
+		_lc_dt = 1
+		return false
+	_lc_dt += 1
+	if _lc_dt > 520:
+		_lc("door '%s' (%s): walked up and in" % [str(d[1]), str(d[2])], false, "stuck at %s, door zone %s" % [str(hero.global_position - Lc.global_position), str(zone)])
+		_lc_door += 1
+		_lc_dt = 0
+		_lc_dist = {}
+		_push_up = false
+		hero.set_move_input(Vector2.ZERO)
+		return false
+	var loc: Vector2 = hero.global_position - Lc.global_position
+	var here := Vector2i(int(floor(loc.x / T)), int(floor(loc.y / T)))
+	var seed_t: Vector2i = _lc_dist["seed"]
+	var best := here
+	var bd: int = int(_lc_dist.get(here, 9999))
+	for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var n2: Vector2i = here + o
+		if _lc_dist.has(n2) and n2 != Vector2i(0, 0) and int(_lc_dist[n2]) < bd:
+			bd = int(_lc_dist[n2])
+			best = n2
+	if here == seed_t or bd == 0:
+		hero.set_move_input(Vector2(0, -1))                  # at the door: push up into it
+		_push_up = true
+	else:
+		var tgt := (Vector2(best) + Vector2(0.5, 0.5)) * T
+		hero.set_move_input((tgt - loc).normalized())
+		_push_up = false
 	return false
 
 
