@@ -224,6 +224,16 @@ const MIST := {"front":SHROUD,"flank":SHROUD_SIDE,"spine":SHROUD_BACK}
 const FIRE := {"front":CINDER,"flank":CINDER_SIDE,"spine":CINDER_BACK}
 const SHADOW := ["120f21","11202e","1d3945","286367","42a6a3","7fe3c1","ffefd1","ecb45e","ffedac","c1804e"]
 const EMBER := ["140d17","2e1a29","55303a","8d4138","c3754d","ffc572","ffcf50","ff5420","fff3a6","de8c48"]
+const Regalia = preload("res://regalia.gd")
+const RIVETS := [
+	"...xxxxxxx","..xhsmmhpx",".xhhpoophs","xhmtoottpt","xstwthhotm","xtppttpttp",
+	"xhmommhomo","xtptpptpht","xhmmommtoo","xptmtpttpt",".xmommtohm",".xptppptpp","..xhhmhmhs","..xptttptp"]
+const KEEL := [
+	"..xxxxxxxx",".xhhshphts","xhsttshhmh","xmmptmmshh","xshhptttms","xtmshmmptm","xpttmsmshh",
+	"xpppttmhhs",".xhhhpttms",".xsmhhhpth","..xptmhhpt","..xmmmmhhs","..xppptmsh","..xhhhshhh"]
+const HAUBERK := [
+	"..xxxxxxpx",".xshhhhhhs","xhmtpsmtps","xtphsptthp","xhhptshppt","xttshptshp","xhpptshppt",
+	"xtpshptshp",".xshptshpt",".xpthshtpt","..xptpshpt","..xhhptshp","..xtpshptt","..xpttptss"]
 const SILK := 5
 const WARDEN := 20
 const CINDERS := 21
@@ -237,13 +247,20 @@ static func build(worn: Dictionary) -> Dictionary:
 		if item.is_empty(): continue
 		var rank := clampi(int(item.get("r",0)),0,4)
 		var title := str(item.get("name",""))
-		if item.get("set_id")=="widow":
+		if Regalia.IDS.has(item.get("set_id","")):
+			kit[slot]=Regalia.IDS[item.set_id]
+		elif item.get("set_id")=="widow":
 			kit[slot] = SILK
 		elif title.begins_with("The Warden's Shroud"):
 			kit[slot] = WARDEN
 		elif title.begins_with("Cinderplate"):
 			kit[slot] = CINDERS
 		else:
+			if slot=="armour":
+				for base in ["Brigandine","Cuirass","Hauberk"]:
+					if title.contains(base):
+						kit[slot]=int({"Brigandine":40,"Cuirass":50,"Hauberk":60}[base])+rank
+			if kit.has(slot): continue
 			kit[slot] = rank
 			for variant in ["Coif","Bracers","Hauberk","Mail","Sash","Greaves"]:
 				if title.contains(variant):
@@ -264,6 +281,12 @@ static func art(id: String, style: int) -> Texture2D:
 		pattern=STEEL.get(id,pattern)
 		if style==WARDEN: pattern=MIST.get(id,pattern)
 		elif style==CINDERS: pattern=FIRE.get(id,pattern)
+		elif Regalia.DRAW.has(style):
+			if style in [31,33,34]: pattern=RINGS.get(id,pattern)
+			pattern=Regalia.DRAW[style].get(id,pattern)
+		elif style>=40:
+			if style>=60: pattern=RINGS.get(id,pattern)
+			if id=="front": pattern=RIVETS if style<50 else (KEEL if style<60 else HAUBERK)
 		elif style>=SOFT: pattern=RINGS.get(id,pattern)
 	var symmetric := id in ["visor","nape","front","spine","skirt","back","belt"]
 	var w: int = pattern[0].length()
@@ -288,6 +311,7 @@ static func art(id: String, style: int) -> Texture2D:
 				palette[3]="ac652b"
 				palette[4]="e0a643"
 				palette[5]="ffe794"
+	if Regalia.INK.has(style): palette=Regalia.INK[style]
 	for y in pattern.size():
 		for x in w:
 			var c: String = pattern[y][x]

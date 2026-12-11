@@ -51,40 +51,36 @@ var _stock := {}                      # market name -> [ticket, items]
 var _pick := {}                       # the item a menu is about
 
 
-## Only the Saltgrave queen can grant this set. Keep the old "armour" ID
-## for all chest pieces so equipped gear, sockets and old saves survive.
-const SILK_CHANCE := 0.40
-const SILK := {
-	"helmet": ["Widowveil", {"hp":35.0,"crit":0.025}],
-	"armour": ["Widow's Carapace", {"hp":210.0,"harm":0.08}],
-	"arms": ["Venom Grips", {"hp":28.0,"dmg":0.08}],
-	"waist": ["Spinner's Sash", {"hp":35.0,"ember":0.09}],
-	"legs": ["Nightstalk Greaves", {"hp":55.0,"harm":0.04}]
-}
-# Unclaimed drops stay safe even at the carry limit.
+const Sets = preload("res://boss_sets.gd")
+const SILK_CHANCE := Sets.CHANCE
+const SILK = Sets.DATA["widow"]["items"]
+# Retain the original save key for the shared overflow cache.
 var silk_cache := []
 
-func silk_count() -> int:
+func set_count(id: String) -> int:
 	var n := 0
-	for s in SILK:
-		if worn[s].get("set_id") == "widow": n+=1
+	for slot in SILK:
+		if worn[slot].get("set_id") == id: n+=1
 	return n
 
+func silk_count() -> int:
+	return set_count("widow")
+
 func silk_piece(slot: String, lv: int) -> Dictionary:
-	var aff: Dictionary = SILK[slot][1].duplicate()
-	aff["hp"] = roundf(aff["hp"] * maxf(0.5,(lv+10.0)/43.0))
-	return {"name":SILK[slot][0],"slot":slot,"lv":lv,"aff":aff,"r":4,
-		"set_id":"widow","value":(lv+2)*30,"sock":2 if slot=="armour" else 1}
+	return Sets.piece("widow",slot,lv)
 
 func roll_silk(lv: int) -> Dictionary:
-	if randf() >= SILK_CHANCE: return {}
+	return roll_set("widow",lv)
+
+func roll_set(id: String, lv: int) -> Dictionary:
+	if not Sets.DATA.has(id) or randf() >= Sets.CHANCE: return {}
 	var missing := SILK.keys()
 	var owned := worn.values()+bag+silk_cache
-	if play.main != null and play.main.get("base") != null:
+	if play != null and play.main != null and play.main.get("base") != null:
 		owned.append_array(play.main.base.stash)
 	for it in owned:
-		if it.get("set_id")=="widow": missing.erase(it["slot"])
-	return silk_piece((SILK.keys() if missing.is_empty() else missing).pick_random(),lv)
+		if it.get("set_id")==id: missing.erase(it["slot"])
+	return Sets.piece(id,(SILK.keys() if missing.is_empty() else missing).pick_random(),lv)
 
 func claim_silk() -> bool:
 	if silk_cache.is_empty(): return false
@@ -198,7 +194,7 @@ func describe(it: Dictionary) -> String:
 			"crit": bits.append("+%.1f%% crit" % (v * 100.0))
 			"critx": bits.append("+%d%% crit dmg" % int(round(v * 100.0)))
 			"harm": bits.append("-%d%% harm" % int(round(v * 100.0)))
-			"ember": bits.append("+%d%% Ember" % int(round(v * 100.0)))
+			"ember": bits.append("+%d%% Ember on hit" % int(round(v * 100.0)))
 			"gold": bits.append("+%d%% gold" % int(round(v * 100.0)))
 	return ", ".join(bits)
 
@@ -264,14 +260,14 @@ func give(it: Dictionary, at: Vector2) -> void:
 	if int(it["r"]) >= 3:
 		combat.trauma = minf(1.0, combat.trauma + 0.2)
 	found += 1
-	if not fits(it) and it.get("set_id")=="widow":
+	if not fits(it) and Sets.DATA.has(it.get("set_id")):
 		silk_cache.append(it)
 		play._say("%s saved in Bag > Cache. Make room to collect it." % it["name"])
 		return
 	if not fits(it):         # too heavy (or no room): the plainest piece is sold on the spot
 		var low := -1
 		for i in bag.size():
-			if bag[i].get("set_id")=="widow": continue
+			if Sets.DATA.has(bag[i].get("set_id")): continue
 			if low<0 or int(bag[i]["value"]) < int(bag[low]["value"]):
 				low = i
 		if low>=0 and int(bag[low]["value"]) < int(it["value"]) and carried() - weight(bag[low]) + weight(it) <= carry_max() + 0.001:
@@ -315,14 +311,18 @@ func total(key: String) -> float:
 
 ## the worn pieces' powers into the fight
 func apply() -> void:
-	var count := silk_count()
-	combat.gear["webproof"] = count==5
-	combat.gear["dmg"] = total("dmg") + (0.10 if count==5 else 0.0)
-	combat.gear["crit"] = total("crit")
-	combat.gear["critx"] = total("critx")
-	combat.gear["ember"] = total("ember")
-	combat.gear["harm"] = minf(0.35, total("harm") + (0.06 if count>=2 else 0.0))
-	combat.gear["gold"] = total("gold")
+	for key in ["dmg","crit","critx","ember","harm","gold"]:
+		combat.gear[key] = total(key)
+	combat.gear["full_set"] = ""
+	for id in Sets.DATA:
+		var count := set_count(id)
+		if count<2: continue
+		var bonus: Dictionary = Sets.DATA[id].bonus
+		for key in bonus: combat.gear[key]+=bonus[key]
+		if count==5: combat.gear.full_set=id
+	combat.gear.webproof=combat.gear.full_set=="widow"
+	if combat.gear.webproof: combat.gear.dmg+=0.10
+	combat.gear.harm=minf(0.35,combat.gear.harm)
 	var hp := total("hp")
 	combat.hp_max += hp - _hp_given
 	combat.hp = minf(combat.hp, combat.hp_max)
@@ -465,7 +465,7 @@ func load_state(d: Dictionary) -> void:
 	bag.clear()
 	silk_cache.clear()
 	for it in d.get("silk_cache", []):
-		if it is Dictionary and it.get("set_id")=="widow": silk_cache.append(_fix(it))
+		if it is Dictionary and Sets.DATA.has(it.get("set_id")): silk_cache.append(_fix(it))
 	for it in d.get("bag", []):
 		if it is Dictionary:
 			bag.append(_fix(it))

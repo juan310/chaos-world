@@ -42,6 +42,39 @@ func frame(m, directory: String) -> bool:
 		shot+=1
 	return false
 
+var last_set: int = -1
+
+func show_sets(m,directory: String) -> bool:
+	var h=m.hero
+	var l=m.play.loot
+	if last_set<0:
+		for a in [m.pip,m.ione]:
+			if is_instance_valid(a): a.set_away(true)
+		m.combat.level=33
+	if shot>=360: return true
+	seconds+=m.get_process_delta_time()
+	var row:=mini(5,int(seconds/3.0))
+	var phase:=seconds-row*3.0
+	if row!=last_set:
+		var id: String=l.Sets.DATA.keys()[row]
+		for slot in ORDER: l.worn[slot]=l.Sets.piece(id,slot,33)
+		l.worn.weapon={"name":["Sword","Glaive","Falchion","Ashbringer","Warpick","Gloamcleaver"][row],"r":l.Sets.DATA[id].rank,"aff":{}}
+		l.apply()
+		h.face(Vector2.DOWN)
+		last_set=row
+		print("Set ",id," ",l.set_count(id)," ",h.weapon_kind())
+	var side:=Vector2.RIGHT if row%2==0 else Vector2.LEFT
+	var move:=Vector2.ZERO
+	if phase>0.48 and phase<0.93: move=Vector2.UP
+	elif phase>=0.93 and phase<1.38: move=Vector2.DOWN
+	elif phase>=1.38 and phase<1.78: move=side
+	elif phase>=1.78 and phase<2.40: h.want_attack(side)
+	h.set_move_input(move)
+	if seconds>=float(shot)/20.0:
+		_capture(m.get_viewport(),directory,shot)
+		shot+=1
+	return false
+
 func _capture(vp: Viewport, directory: String, index: int) -> void:
 	await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()

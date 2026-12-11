@@ -76,6 +76,21 @@ const HELP := [
 		["Wear any two", "Take 6% less damage."],
 		["Wear all five", "Also deal 10% more damage and cut through floor webs."],
 	]],
+	["Boss hunts", [
+		["Hunting sets", "Win for a 40% roll at a missing piece. Leave to reset."],
+		["Old Barrow", "Burial Gold   /   Rare   /   The Barrow King"],
+		["Two / five", "5% less harm   /   40% more guard damage"],
+		["The Drowned Bell", "Deep Chime   /   Epic   /   The Bell-Drowned Abbot"],
+		["Two / five", "15% more Ember on hit   /   22% more skill damage"],
+		["Saltgrave Sea Caves", "Widowweave   /   Legendary   /   The Brine Widow"],
+		["Two / five", "6% less harm   /   Cut floor webs and deal 10% more damage"],
+		["The Sunken Forges", "Slagheart   /   Epic   /   Forgemaster Ulric"],
+		["Two / five", "8% more damage   /   Charged strikes ignite enemies"],
+		["The Ice Caves", "Frostfang   /   Legendary   /   Rimefang"],
+		["Two / five", "+5% critical chance   /   Critical hits chill enemies"],
+		["Sorrowmere Crypts", "Duskthorn   /   Legendary   /   The Shroud Queen"],
+		["Two / five", "+20% critical damage   /   Direct kills heal 4% max HP"],
+	]],
 	["Towns and people", [
 		["The inn", "a room for the night, food that helps for a while, bounties, rumours"],
 		["Companions", "people who will join you wait in inns, chapels and halls. Talk to them (E)."],
@@ -579,13 +594,14 @@ func _icon(c: Control, it: Dictionary, r: Rect2) -> void:
 	var col: Color = loot.colour(it)
 	var mid := r.get_center()
 	if str(it["slot"]) in ArmourIcons.CUTS:
-		var side := floorf(r.size.x/26)*26.0
-		c.draw_texture_rect(ArmourIcons.icon(it["slot"],it.get("set_id")=="widow"),Rect2(mid-Vector2.ONE*side*0.5,Vector2.ONE*side),false)
+		var icon_tex := ArmourIcons.fitted(it)
+		var side := maxf(1,floorf(r.size.x/icon_tex.get_width()))*icon_tex.get_width()
+		c.draw_texture_rect(icon_tex,Rect2(mid-Vector2.ONE*side*0.5,Vector2.ONE*side),false)
 		return
 	match str(it["slot"]):
 		"weapon":
 			var kind: String = Blade.kind_of(str(it["name"]))
-			var tex: Texture2D = Blade.icon(kind, int(it["r"]))
+			var tex: Texture2D = Blade.icon(kind, int(it["r"]), str(it["name"]))
 			var k := r.size.x / 62.0
 			c.draw_set_transform(mid, -PI * 0.25, Vector2(k * (1.15 if kind == "glaive" else 1.55), k * 1.55))
 			c.draw_texture(tex, Vector2(-30.0 if kind == "glaive" else -22.0, -8.5))
@@ -716,6 +732,13 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 		_hit.append([Rect2(rr.position, Vector2(rr.size.x - 72.0, rr.size.y)), "stat", i])
 		_button(c, f, pb, "+", has, "plus", i, 34, has and row == i)
 	# what it all comes to, on the right
+	var set_title := "Boss armor"
+	var most := 0
+	for id in loot.Sets.DATA:
+		var count: int = loot.set_count(id)
+		if count>most:
+			most=count
+			set_title=loot.Sets.DATA[id].title
 	var sx := b.end.x - 280.0
 	c.draw_string(f, Vector2(sx, y + 26.0), "What it comes to", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GOLD)
 	var lines: Array = [
@@ -724,9 +747,9 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 		["Critical blow", "x %.2f" % combat.crit_mult()],
 		["Health", "%d" % int(combat.hp_max)],
 		["Gear protection", "%.1f%%" % (100.0*combat.gear["harm"])],
-		["Widowweave", "%d / 5" % loot.silk_count()],
+		[set_title, "%d / 5" % most],
 		["Mending (out of a fight)", "%.1f / s" % (4.0 + 0.35 * combat.stats["vigor"])],
-		["Skill damage", "+%d%%" % int(2 * combat.stats["spirit"])],
+		["Skill damage", "+%d%%" % roundi(100*((1.0+0.02*combat.stats["spirit"])*(1.22 if combat.gear.get("full_set")=="bell" else 1.0)-1.0))],
 		["Skill cooldowns", "-%d%%" % int(mini(40, combat.stats["spirit"]))],
 		["Dash ready", "%.2f s" % (0.45 * maxf(0.6, 1.0 - 0.01 * float(combat.stats["agility"])))],
 		["Carry weight", "%d / %d" % [int(ceilf(loot.carried())), int(loot.carry_max())]],
@@ -773,7 +796,7 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 	c.draw_string(f, Vector2(x, by), "Weight  %d / %d" % [int(ceilf(have)), int(cap)], HORIZONTAL_ALIGNMENT_LEFT, -1, 17,
 		Color(1.0, 0.45, 0.35) if u > 0.9 else INK)
 	_bar(c, Rect2(x + 170.0, by - 13.0, COLS * step - 176.0, 12.0), u, Color(0.95, 0.35, 0.25) if u > 0.9 else Color(0.9, 0.72, 0.35))
-	c.draw_string(f, Vector2(x, by + 22.0), "Full bag? Widowweave goes to Cache. Other finds may be sold.",
+	c.draw_string(f, Vector2(x, by + 22.0), "Full bag? Boss sets go to Cache. Other finds may be sold.",
 		HORIZONTAL_ALIGNMENT_LEFT, COLS * step, 13, DIM)
 	c.draw_string(f, Vector2(x, by + 39.0), "Put points in Pack (Hero page) to carry more.",
 		HORIZONTAL_ALIGNMENT_LEFT, COLS * step, 13, DIM)
@@ -786,9 +809,9 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 	var s := _sel()
 	var it: Dictionary = s[0]
 	if it.is_empty():
-		c.draw_string(f, Vector2(dx, y + 60.0), "Widowweave cache" if cell==COLS-1 else "An empty place.", HORIZONTAL_ALIGNMENT_CENTER, dw, 18, DIM)
-		c.draw_string(f, Vector2(dx, y + 90.0), "The Brine Widow in Saltgrave Sea Caves" if cell in [1,2,3,4,5,7] else "Find equipment in chests and markets.", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
-		c.draw_string(f, Vector2(dx, y + 110.0), "has a 40% chance to drop one set piece." if cell in [1,2,3,4,5,7] else "", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
+		c.draw_string(f, Vector2(dx, y + 60.0), "Boss set cache" if cell==COLS-1 else "An empty place.", HORIZONTAL_ALIGNMENT_CENTER, dw, 18, DIM)
+		c.draw_string(f, Vector2(dx, y + 90.0), "See F1 > Boss hunts for all six armor sets." if cell in [1,2,3,4,5,7] else "Find equipment in chests and markets.", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
+		c.draw_string(f, Vector2(dx, y + 110.0), "Each victory gives a 40% chance of a piece." if cell in [1,2,3,4,5,7] else "", HORIZONTAL_ALIGNMENT_CENTER, dw, 14, DIM)
 		return
 	var col: Color = loot.colour(it)
 	_icon(c, it, Rect2(dx + 16.0, y + 14.0, 84.0, 84.0))
@@ -802,14 +825,15 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 		c.draw_string(f, Vector2(dx + 20.0, ly), bit, HORIZONTAL_ALIGNMENT_LEFT, dw - 40.0, 19, INK)
 		ly += 28.0
 	ly += 8.0
-	if it.get("set_id")=="widow":
-		var count: int = loot.silk_count()
+	if loot.Sets.DATA.has(it.get("set_id")):
+		var data: Dictionary = loot.Sets.DATA[it.set_id]
+		var count: int = loot.set_count(it.set_id)
 		var silk := Color("77ebdb")
 		c.draw_line(Vector2(dx+20,ly),Vector2(box.end.x-20,ly),silk.darkened(0.65))
-		c.draw_string(f,Vector2(dx+20,ly+32),"WIDOWWEAVE    %d / 5 worn" % count,HORIZONTAL_ALIGNMENT_LEFT,dw-40,18,silk)
-		c.draw_string(f,Vector2(dx+20,ly+60),"2 pieces    Take 6% less damage",HORIZONTAL_ALIGNMENT_LEFT,dw-40,16,silk if count>=2 else DIM)
-		c.draw_string(f,Vector2(dx+20,ly+86),"5 pieces    Break webs on contact and deal +10% damage",HORIZONTAL_ALIGNMENT_LEFT,dw-40,16,silk if count==5 else DIM)
-		c.draw_string(f,Vector2(dx+20,ly+118),"Saltgrave Sea Caves   ·   40% chance per victory",HORIZONTAL_ALIGNMENT_LEFT,dw-40,14,DIM)
+		c.draw_string(f,Vector2(dx+20,ly+32),"%s    %d / 5 worn" % [data.title.to_upper(),count],HORIZONTAL_ALIGNMENT_LEFT,dw-40,18,silk)
+		c.draw_string(f,Vector2(dx+20,ly+60),"2 pieces    "+data.two,HORIZONTAL_ALIGNMENT_LEFT,dw-40,16,silk if count>=2 else DIM)
+		c.draw_string(f,Vector2(dx+20,ly+86),"5 pieces    "+data.five,HORIZONTAL_ALIGNMENT_LEFT,dw-40,16,silk if count==5 else DIM)
+		c.draw_string(f,Vector2(dx+20,ly+118),str(loot.Sets.PLACE.find_key(it.set_id))+"   ·   40% chance per victory",HORIZONTAL_ALIGNMENT_LEFT,dw-40,14,DIM)
 		ly+=160
 	if s[1]:
 		var cache := cell==COLS-1

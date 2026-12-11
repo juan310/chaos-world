@@ -38,6 +38,8 @@ var place_name := ""
 var kind := "dungeon"                 # or "crypt"
 var region := 1
 var level := 2
+const Sets = preload("res://boss_sets.gd")
+var set_rematch := false
 var widow_rematch := false
 var cleared := false                  # its boss was slain before: no boss, no great chest
 var opened := {}                      # chest index -> true (found on an earlier visit)
@@ -111,9 +113,10 @@ var pit_foes: Array = []
 
 func setup() -> void:
 	_rng.seed = seed_n
-	widow_rematch = cleared and place_name == Widow.CAVE
-	if widow_rematch: cleared = false
-	has_key = opened.has(-1) or widow_rematch
+	set_rematch = cleared and Sets.PLACE.has(place_name)
+	widow_rematch = set_rematch and place_name == Widow.CAVE
+	if set_rematch: cleared = false
+	has_key = opened.has(-1) or set_rematch
 	_add = CanvasItemMaterial.new()
 	_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_glow = _soft_dot(12)
@@ -745,7 +748,7 @@ func _on_killed(e) -> void:
 	if e == boss and not cleared:
 		cleared = true
 		var rb: Rect2i = rooms[1]
-		if not widow_rematch:
+		if not set_rematch:
 			_chest(Vector2((rb.position.x + rb.size.x * 0.5) * T, (rb.position.y + 2.2) * T), 99, true)
 		main.play.dungeon_cleared(place_name, kind_label)
 

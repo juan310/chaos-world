@@ -1665,18 +1665,19 @@ func dungeon_chest(place: String, idx: int, big: bool, at: Vector2, lv: int) -> 
 
 
 func dungeon_cleared(place: String, what: String) -> void:
-	var silk := ""
-	if main._dun != null and main._dun.boss is Widow:
-		var queen = main._dun.boss
-		var piece: Dictionary = loot.roll_silk(queen.level)
+	var reward := ""
+	var id: String=Loot.Sets.PLACE.get(place,"")
+	if id!="" and main._dun!=null and is_instance_valid(main._dun.boss) and main._dun.place_name==place:
+		var lord = main._dun.boss
+		var piece: Dictionary = loot.roll_set(id,lord.level)
 		if not piece.is_empty():
 			var stored: int = loot.silk_cache.size()
-			loot.give(piece, queen.global_position+Vector2(0,-30))
-			silk = str(piece["name"]) + ("  ·  Bag > Cache" if loot.silk_cache.size()>stored else "  ·  In your bag")
+			loot.give(piece, lord.global_position+Vector2(0,-30))
+			reward = str(piece.name) + ("  ·  Bag > Cache" if loot.silk_cache.size()>stored else "  ·  In your bag")
 		else:
-			silk = "No Widowweave this time. Leave and return to hunt again."
-		if main._dun.widow_rematch:
-			_banner("THE WIDOW FALLS",silk)
+			reward = "No %s this time. Leave and return to hunt again." % Loot.Sets.DATA[id].title
+		if main._dun.set_rematch:
+			_banner("HUNT COMPLETE",reward)
 			save_game()
 			return
 	cleared[place] = true
@@ -1686,10 +1687,10 @@ func dungeon_cleared(place: String, what: String) -> void:
 	if main._dun != null and main._dun.dread:        # Claude, 2026-12-07: the grind paid off
 		combat.give_xp(200 + 40 * lv)
 		combat.points += 3
-		_banner("%s CLEARED" % what.to_upper(), "%s falls silent. +3 stat points, and a dread hoard." % place)
+		_banner("%s CLEARED" % what.to_upper(), ("+3 stat points and a dread hoard.  " + reward) if reward!="" else "%s falls silent. +3 stat points, and a dread hoard." % place)
 		save_game()
 		return
-	_banner("%s CLEARED" % what.to_upper(), silk if silk!="" else "%s is quiet now. Its hoard is yours." % place)
+	_banner("%s CLEARED" % what.to_upper(), reward if reward!="" else "%s is quiet now. Its hoard is yours." % place)
 	save_game()
 
 

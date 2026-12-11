@@ -324,6 +324,8 @@ func nudge(v: Vector2) -> void:
 
 func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 	var dmg := hero_damage() * float(opts.get("mult", 1.0))
+	var suit: String = "" if opts.get("ally",false) or opts.get("quiet",false) else gear.get("full_set","")
+	if suit=="bell" and opts.get("skill",false): dmg*=1.22
 	# Claude, 2026-12-07: critical hits from Agility (heavy blows and finishers crit more often), sized by Might;
 	# skills grow with Spirit; a foe whose guard is broken takes half again
 	var crit := randf() < crit_chance() + float(opts.get("crit", 0.0))
@@ -356,12 +358,17 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 	dmg = roundf(dmg * randf_range(0.92, 1.08))
 	var stop: int = opts.get("stop", 3) + (3 if crit else 0)
 	if e.has_method("break_poise") and not opts.get("ally", false):
-		e.break_poise(float(opts.get("poise", 8.0)) * (1.5 if crit else 1.0))
+		e.break_poise(float(opts.get("poise", 8.0)) * (1.5 if crit else 1.0) * (1.4 if suit=="barrow" else 1.0))
 	if e.has_method("cap_blow"):
 		dmg = e.cap_blow(dmg)
 	var killed: bool = e.take_hit(dmg, dir, float(opts.get("kb", 60.0)) * (1.25 if crit else 1.0), bool(opts.get("stagger", true)), stop / 60.0)
-	if opts.get("burn", 0.0) > 0.0 and not killed:
-		e.burn(hero_damage() * float(opts["burn"]), 1.5)
+	var fire: float = opts.get("burn",0.0)
+	if suit=="forge" and opts.get("id","") in ["h1","h2"]: fire+=0.65
+	if fire>0.0 and not killed and e.has_method("burn"):
+		e.burn(hero_damage()*fire,1.5)
+	if suit=="rose" and killed and hp>0: heal(hp_max*0.04)
+	if suit=="rime" and crit and not killed and e.has_method("afflict") and not opts.get("cond",{}).has("chill"):
+		e.afflict("chill",2.0)
 	if not killed and opts.has("cond") and e.has_method("afflict"):   # Claude, 2026-12-10: {name: [seconds, power]}
 		var cd: Dictionary = opts["cond"]
 		for k in cd:

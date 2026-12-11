@@ -344,7 +344,14 @@ func _helm(hood: Texture2D, side: bool, back: bool) -> void:
 	if side:
 		# Profile eye and jaw at the edge of the cheek guard.
 		draw_texture(pixel([".xxx",".xpx",".xxx","....","....","....","xxx."]),origin+Vector2(23,14))
-	if style==Outfit.SILK:
+	if Outfit.Regalia.DRAW.has(style):
+		if side:
+			draw_texture(Outfit.art("fin",style),origin+Vector2(5,-4))
+		else:
+			var crown := Outfit.art("crest",style)
+			draw_texture(crown,origin+Vector2(2,-5))
+			draw_texture_rect(crown,Rect2(origin+Vector2(14,-5),Vector2(-12,12)),false)
+	elif style==Outfit.SILK:
 		if side:
 			draw_texture(Outfit.art("fin",style),origin+Vector2(3,-3))
 		else:
