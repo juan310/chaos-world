@@ -375,7 +375,7 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 	if crit:
 		ring(p, 30.0, Color(1.0, 0.82, 0.3), 0.22, 3.0, 0.3)
 		trauma = minf(1.0, trauma + 0.12)
-	number(p + Vector2(0, -e.body_h * 0.5), ("CRIT " if crit else "") + str(int(dmg)) + ("!" if crit else ""),
+	number(foe_label_anchor(e) + Vector2(0, -10), ("CRIT " if crit else "") + str(int(dmg)) + ("!" if crit else ""),
 		Color(1.0, 0.85, 0.3) if crit else (Color(1.0, 0.75, 0.45) if broken else Color(1, 1, 1)), crit)
 	if killed:
 		_killed(e)
@@ -387,7 +387,7 @@ func dot(e, amount: float, col: Color) -> void:
 		return
 	amount = roundf(amount)
 	var killed: bool = e.take_hit(amount, Vector2.ZERO, 0.0, false, 0.0)
-	number(e.global_position + Vector2(0, -e.body_h - 4), str(int(amount)), col, false)
+	number(foe_label_anchor(e) + Vector2(0, -10), str(int(amount)), col, false)
 	if killed:
 		_killed(e)
 
@@ -834,6 +834,18 @@ func burst(center: Vector2, col: Color, n: int, radius: float, up := true) -> vo
 
 
 ## a damage number (or a word) that hops up and fades; it keeps one size on screen whatever the zoom
+# Codex, 2026-12-11. When a foe stands directly below the hero,
+# shift its health bar and damage readout together, out of the grip arc.
+func foe_label_anchor(e: Node2D) -> Vector2:
+	var above := e.global_position - Vector2(0, float(e.get("body_h")) + 8.0)
+	if not is_instance_valid(hero):
+		return above
+	var delta: Vector2 = above - hero.global_position
+	if delta.y < -62.0 or delta.y > 12.0 or absf(delta.x) >= 40.0:
+		return above
+	return Vector2(hero.global_position.x + (44.0 if delta.x >= -4.0 else -44.0), above.y)
+
+
 func number(at: Vector2, text: String, col: Color, big: bool) -> void:
 	var l := Label.new()
 	l.text = text

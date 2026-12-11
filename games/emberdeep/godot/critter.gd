@@ -251,7 +251,7 @@ func engage() -> void:
 				combat.ring(global_position, 60.0, Color(1.0, 0.5, 0.3), 0.35, 6.0)
 				combat.trauma = minf(1.0, combat.trauma + 0.3)
 		if combat != null:
-			combat.number(global_position + Vector2(0, -body_h - 10), "!", Color(1.0, 0.85, 0.3), false)
+			combat.number(combat.foe_label_anchor(self) + Vector2(0,-2), "!", Color(1.0, 0.85, 0.3), false)
 			if K.get("pack", false):             # Claude, 2026-12-07: one howl and the whole pack comes
 				for e in combat.enemies:
 					if e != self and is_instance_valid(e) and e.kind == kind and e.position.distance_to(position) < 300.0:
@@ -1122,7 +1122,12 @@ class Bar extends Node2D:
 		if e.state in ["wander", "return"] and e.bar_t <= 0.0:
 			return
 		var w := 34.0 if e.elite else 24.0
-		var y: float = -e.body_h - 8.0
+		# Codex, 2026-12-11. Keep the bar and its pips off the hero's arms.
+		if e.combat != null:
+			draw_set_transform(e.combat.foe_label_anchor(e) - e.global_position, 0)
+		else:
+			draw_set_transform(Vector2(0, -e.body_h - 8.0), 0)
+		var y := 0.0
 		var u: float = clampf(e.hp / e.hp_max, 0.0, 1.0)
 		draw_rect(Rect2(-w * 0.5 - 1.0, y - 1.0, w + 2.0, 5.0), Color(0.05, 0.03, 0.05, 0.85))
 		draw_rect(Rect2(-w * 0.5, y, w * u, 3.0), Color(0.95, 0.3, 0.25) if not e.elite else Color(1.0, 0.6, 0.2))
