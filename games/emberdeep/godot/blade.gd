@@ -151,9 +151,10 @@ static func _paint(k: String, r: int) -> Array:
 	var tip := 40
 	match k:
 		"sword", "falchion":
-			_run(img, 1, 2, GY - 1, GOLD)                       # pommel
-			_run(img, 1, 2, GY, GOLD)
-			_run(img, 1, 2, GY + 1, GOLD.darkened(0.3))
+			# Codex, 2026-12-11. Cool end cap, distinct from the warm gloves.
+			_run(img, 1, 2, GY - 1, STEEL_D)
+			_run(img, 1, 2, GY, STEEL_D.darkened(0.35))
+			_run(img, 1, 2, GY + 1, DARK)
 			_run(img, 3, 8, GY - 1, WOOD)                       # grip
 			_run(img, 3, 8, GY, WOOD)
 			_run(img, 3, 8, GY + 1, WOOD_D)

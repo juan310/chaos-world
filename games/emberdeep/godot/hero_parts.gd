@@ -1,83 +1,114 @@
 extends Node2D
 ## Codex, 2026-12-11. Editable 1:1 pixel layers for the Ashen World hero.
-## Keep the painter's face, hood and back pleats. The new tunics fill the gaps
-## under the old painted hands, so there is only one pair of arms.
-
+## The original hood is the only part sampled from the atlas. These
+## sleeveless designs contain no exposed hands, bracers or extra sleeves.
 const INK := {
 	"x": "130f1b", "k": "0c2227", "d": "113633", "m": "18524b",
 	"t": "247467", "l": "369889", "p": "6bc2a9", "n": "291522",
 	"b": "47221e", "w": "713520", "r": "a7582d", "s": "c17b40",
-	"g": "f6c46b", "h": "ffeaab"
+	"g": "f6c46b", "h": "ffeaab",
+	"a": "131b2c", "v": "213246", "c": "35495b", "e": "628090",
+	"y": "f1b378", "u": "bf714b", "o": "814439", "j": "ffd59b"
 }
+# Codex, 2026-12-11. Crossed chest wrap, narrow belt, split skirt.
+# Buckle and cuffs are cool steel. Warm highlights belong to the gloves.
 const COAT := [
 	"....xxxxxxxxxxxx....",
-	"..xkddmmmmmmmmddkx..",
-	".xkmtlttmmddmtttmkx.",
-	"xkmttmlttmmttltmmmkx",
-	"xmtmmddmlttlmddmtmdx",
-	"xmmddmmdkppkdmmddmdx",
-	"xddkttmmksgkmttmkddx",
-	".xkmtmmmkgwkmmmdmkx.",
-	"..xmtmmmdkkdmmmmdx..",
-	"..xmtmmddkmttmmddx..",
-	"..xmmdddmktmmmdddx..",
-	"..xnnnnnnnnnnnnnnx..",
-	"..xwrrrrbsggswrrbx..",
-	"..xwbbbbbsnnsbbwbx..",
-	"..xnnnnnbsssbnnnnx..",
-	"..xdmtmmkddkmmmddx..",
-	".xkmtmmddkkdtmmmdkx.",
-	".xdmttmdkxxkmtmmdkx.",
-	".xkddmdkx..xkdmdkkx.",
-	"..xxxxxx....xxxxxx.."
+	"...xkkddddddddkkx...",
+	"..xkmmttmmmmtmmmkx..",
+	"..xktmtllttttmmdkx..",
+	"..xkdmmtllllmtmdkx..",
+	"..xakddmttmmddkkax..",
+	"..xvaakdmmdkkvcvax..",
+	"..xvvvaakkavccvvax..",
+	"..xavcvvaacccvvvax..",
+	"..xavvvvcccvvvvax...",
+	"...xavvccvvvvaaax...",
+	"...xavccvvvvvvaax...",
+	"...xnnnnnnnnnnnnx...",
+	"...xbwwbvccvbwwbx...",
+	"...xnbbbvcavbbbnx...",
+	"...xnnnnnnnnnnnnx...",
+	"..xkdmttmadmttmdkx..",
+	"..xdmmtmdkdmmtmdkx..",
+	".xkdmmmdkxkdmmdkkx..",
+	".xkkddkkx.xxkkkkx...",
+	"..xxxxxx....xxxx...."
 ]
 const PROFILE := [
-	"..xxxxxxxxxxxxxx..",
-	".xnwwwwwrrrwwbbnx.",
-	"xnbbrsrwwwrrwwbbnx",
-	"xnwwbbwwwwbbbrwbnx",
-	".xnbwwbbbbbbbbsnx.",
-	"..xnnnbbbbbnnggnx.",
-	"...xkmttttmmknkx..",
-	"...xdmtlttmmmdkx..",
-	"...xdmmtttmmmdkx..",
-	"...xkdmtttmmmmdx..",
-	"...xkddmmttmmdkx..",
+	"....xxxxxxxxxx....",
+	"...xnnnnnnnnnnx...",
+	"..xnwwwrrwwwwbnx..",
+	".xnnbwwwwrrwwwwnx.",
+	".xnbbbwwwbbwwbbnx.",
+	"..xnnnbbbbbbbbnx..",
+	"...xkkdmmmddkkkx..",
+	"...xkavvvvccvvax..",
+	"...xkavvvccvvvax..",
+	"...xkavvccvvvaxx..",
+	"...xaavccvvvvaax..",
+	"...xaaccvvvvvaax..",
 	"...xnnnnnnnnnnnx..",
-	"...xbwrrrwwwsgsx..",
-	"...xnbwbbbbbrsnx..",
+	"...xbwwwbbwwbvcx..",
+	"...xnbbbbbbbbvvx..",
 	"...xnnnnnnnnnnnx..",
-	"..xkdmtmtmmmmmdx..",
-	"..xdmmtmmtmmmdkx..",
-	".xkddmmddmmdkkkx..",
-	".xkkddkkkkkxxxx...",
-	"..xxxxxxxxx......."
+	"..xkdmttmmdmmmkx..",
+	".xkdmtmmmdmtmdkx..",
+	".xkdmmdkkdmmdkkx..",
+	"xkkddkkxkkkkxxx...",
+	".xxxxxx.xxx......."
 ]
 const MANTLE := [
-	".......xxxxxxxxxx.......",
-	".....xkdmmmmmmmmddx.....",
-	"....xkdmtltttmttmddx....",
-	"...xkdmttmtmmttmmmdkx...",
-	"...xdmtmmmdmmmdmmmdkx...",
-	"..xkmtmmddkmmdkdmmdkkx..",
-	"..xdmtmdkkkddkkkdmmdkx..",
-	"..xdmmdkkxxxxxxkkdmdkx..",
-	".xkmtmdkx......xkdmdkkx.",
-	".xkmtmdkx......xkdmdkkx.",
-	".xdmmdkkx......xkkmddkx.",
-	".xdmmdkkx......xkkmddkx.",
-	".xdmddkkx......xkkmddkx.",
-	"xkdmddkkx......xkkmddkkx",
-	"xkmtddkkx......xkkmmddkx",
-	"xkmtddkkx......xkkmdddkx",
-	"xkmtddkkx......xkkmdddkx",
-	"xkmmdkkkx......xkkddmdkx",
-	"xkdmdkkkx......xkkddmdkx",
-	"xmdmdkkkx......xkkddmdkx",
-	"xltmdkkx........xkkdmmdx",
-	"xdtmdkx..........xkdmmdx",
-	".xkddx............xkddx.",
-	"..xxx..............xxx.."
+	"......xxxxxxxxxxxx......",
+	".....xkkkddddddkkkx.....",
+	"....xkdddmttmmdddkxx....",
+	"....xkdmmmtmmmddmdkx....",
+	"...xkdmtmmmdmmmdmdkkx...",
+	"...xkmmdkkdddddkkdmkx...",
+	"...xkmdkxxxxxxxxkdmkx...",
+	"...xkmdx........xdmkx...",
+	"..xkdmdx........xdmkx...",
+	"..xkdmkx........xkmdkx..",
+	"..xkdmkx........xkmdkx..",
+	"..xkddkx........xkmdkx..",
+	".xkkddkx........xkddkkx.",
+	".xkdmkkx........xkkmdkx.",
+	".xkdmkkx........xkkmdkx.",
+	".xkdmkkx........xkkmdkx.",
+	"xkddmkkx........xkkmddkx",
+	"xkdmkkkx........xkkkmdkx",
+	"xkdmkkkx........xkkkmdkx",
+	"xkddkkkx........xkkkddkx",
+	"xkkkddkx........xkddkkkx",
+	".xxxxkkx........xkkxxxx.",
+	".....xxx........xxx....."
+]
+const BACK := [
+	".....xxxxxxxxxxxxxx.....",
+	"....xkddmmmmmmmmddkx....",
+	"...xkdmtllttttlltmkkx...",
+	"...xkdmmtllttlltmmkkx...",
+	"...xkdmmmtlllltmmddkx...",
+	"...xkddmmttttttmmddkx...",
+	"...xkdddmmtltmmddmdkx...",
+	"...xkdmmddmtmddmmdkkx...",
+	"...xkmmmdkdmddmmdmdkx...",
+	"..xkdmtdkkdmmdmddmdkkx..",
+	"..xkdmtmkkdmmdmkdmddkx..",
+	"..xkdmtmkkdmmddkdmmdkx..",
+	"..xkdmmdkkdmmddkdmmdkx..",
+	".xkkdmmdkkdmtmdkdmmdkkx.",
+	".xkdmmdkkkdmtmdkkdmmdkx.",
+	".xkdmmdkkkdmtmdkkdmmdkx.",
+	".xkdmddkkdmmtmdkkdmmdkx.",
+	"xkdmmdkkkdmmtmdkkkdmdkkx",
+	"xkdmmdkkkdmmtmdkkkdmdkkx",
+	"xkdmmdkkdmmmmdkkkdmmdkkx",
+	"xkddmdkkdmmmmdkkdmmmdkkx",
+	"xkkddkkddmmmdkkddmmmdkkx",
+	"xkdkddkkddddkkdkddmdkkkx",
+	".xxxkkxxkkkkkkxxxkkkxxx.",
+	"....xx..xxxxxx...xxx...."
 ]
 const BOOT := [
 	".xxxxxx..",
@@ -93,8 +124,25 @@ const BOOT := [
 	"..xxxxxx."
 ]
 const THIGH := ["..xxxx..",".xnnbnx.","xnbwwbnx","xnbwwbnx","xnbwbbnx","xnbbbbnx","xnnbbbnx",".xnnnnx.","..xxxx.."]
-const MITT := [".xxx.","xgsrx","xrwbx","xsbwx",".xxx."]
-const OPEN := ["..xx.","x.xsx","xrwrx","xswbx",".xxx."]
+# Fingers curl round the grip. The support hand opens on the backswing.
+const MITT := [".xxxx.","xjjyyx","xyuoux","xoyyux",".xoox.","..xx.."]
+const OPEN := [".xx....","xuyxxxx","xuyyjjx","xoyyyux",".xuuux.","..xxx.."]
+const SLEEVE := [
+	"..xxx....",
+	".xltmxxx.",
+	"xltttttmx",
+	"xttmmmmmx",
+	"xmmmddddx",
+	".xddkkkx.",
+	"..xxxxx.."
+]
+const BRACER := [
+	".xxxxxxx.",
+	"xcecccvvx",
+	"xvcvvvaax",
+	"xvaaaaaax",
+	".xxxxxxx."
+]
 
 static var _art := {}
 static func pixel(rows: Array) -> Texture2D:
@@ -114,8 +162,8 @@ static func pixel(rows: Array) -> Texture2D:
 # the cloak. In the front view the off hand opens away from the chest.
 #                 ready       draw         cut          carry
 const KEYS := {
-	"hero_side": [Vector2(6,-19), Vector2(-11,-34), Vector2(18,-26), Vector2(10,-15)],
-	"hero_down": [Vector2(-9,-20), Vector2(-17,-30), Vector2(-10,-14), Vector2(5,-20)],
+	"hero_side": [Vector2(10,-21), Vector2(-10,-36), Vector2(19,-27), Vector2(11,-16)],
+	"hero_down": [Vector2(-11,-21), Vector2(-18,-31), Vector2(-11,-15), Vector2(3,-19)],
 	"hero_up":   [Vector2(14,-20), Vector2(20,-24), Vector2(16,-39), Vector2(12,-41)]
 }
 
@@ -147,7 +195,9 @@ const TAIL := [
 ]
 
 var _hood := {}
-var _back: Texture2D
+var seated := false
+var stride_phase := 0.0
+var walking := false
 var _view := ""
 var _mirror := 1.0
 var _hip := Vector2.ZERO
@@ -158,26 +208,13 @@ var _feet := [Vector2.ZERO, Vector2.ZERO]
 var _knees := [Vector2.ZERO, Vector2.ZERO]
 
 
-# Codex, 2026-12-11. Every body under the two moving gloves must be
-# handless, including the walking frames, dash ghosts and seated crop.
-# Copy only the head and the boots from the painted front and profile.
-static func unarmed(view: String, source: Image) -> Image:
-	var im := source.duplicate() as Image
-	im.convert(Image.FORMAT_RGBA8)
-	if view == "hero_up":
-		return im # the rear painting is already a solid cape
-	var side := view == "hero_side"
-	if side:
-		_teal(im)
-	var body := Image.create_empty(im.get_width(), im.get_height(), false, Image.FORMAT_RGBA8)
-	var cloak := pixel(TAIL if side else MANTLE).get_image()
-	var tunic := pixel(PROFILE if side else COAT).get_image()
-	body.blit_rect(cloak, cloak.get_used_rect(), Vector2i(0 if side else 2,24))
-	var feet := Rect2i(12,43,16,15) if side else Rect2i(6,43,16,15)
-	body.blend_rect(im, feet, feet.position)
-	body.blend_rect(tunic, Rect2i(Vector2i.ZERO, tunic.get_size()), Vector2i(10 if side else 4,25))
-	body.blend_rect(im, Rect2i(0,0,im.get_width(),26), Vector2i.ZERO)
-	return body
+# Extract only the head. No original torso, hands, boots or walking
+# frame ever enters the renderer, including during a state transition.
+func prepare(view: String, head: Image) -> void:
+	head.convert(Image.FORMAT_RGBA8)
+	if view == "hero_side":
+		_teal(head)
+	_hood[view] = ImageTexture.create_from_image(head)
 
 
 # Match the side cowl to the two teal views, preserving the original
@@ -188,13 +225,6 @@ static func _teal(im: Image) -> void:
 			var c := im.get_pixel(x, y)
 			if c.a > 0.0 and c.g > c.r and c.g > c.b:
 				im.set_pixel(x, y, Color(c.g * 0.46, c.g * 1.36, c.g * 1.24, c.a))
-
-
-func prepare(view: String, tex: Texture2D) -> void:
-	var im := tex.get_image()
-	_hood[view] = ImageTexture.create_from_image(im.get_region(Rect2i(0, 0, im.get_width(), 26)))
-	if view == "hero_up":
-		_back = ImageTexture.create_from_image(im.get_region(Rect2i(0, 23, 28, 26)))
 
 
 # The hip turns with the body. Feet are solved separately in floor space:
@@ -217,6 +247,15 @@ func pose(view: String, flip: bool, hip: Vector2, lean: float, aim: Vector2,
 		toe.y -= lift * (4.0 if forward else 0.0)
 		if not side:
 			toe.x += sign_x * 2.0 * (strike + load_back)
+		if walking:
+			var stride := stride_phase * TAU + i * PI
+			var swing := sin(stride)
+			var raise_toe := maxf(0.0, cos(stride))
+			if side:
+				toe.x += _mirror * 5.5 * swing
+			else:
+				toe.y += (-2.0 if view == "hero_up" else 2.0) * swing
+			toe.y -= 3.5 * raise_toe
 		_feet[i] = toe.round()
 		var socket := _hip + Vector2(sign_x * 3.0, -1)
 		var knee := socket.lerp(toe - Vector2(0, 7), 0.67)
@@ -245,20 +284,24 @@ func _draw() -> void:
 	var scale_x := Vector2(_mirror, 1)
 	var shoulder := _hip + Vector2(0, -15).rotated(_lean)
 	var cloth := _lean - atan2(_drag.x, 24.0)
-	if not back:
+	if not back and not seated:
 		draw_set_transform(shoulder.round(), cloth, scale_x)
 		if side:
 			draw_texture(pixel(TAIL), Vector2(-16,-3))
 		else:
 			draw_texture(pixel(MANTLE), Vector2(-12,-3))
 	var far := 0 if _mirror > 0 else 1
-	_leg(far, Color(0.72,0.71,0.78))
-	_leg(1 - far, Color.WHITE)
+	if not seated:
+		_leg(far, Color(0.72,0.71,0.78))
+		_leg(1 - far, Color.WHITE)
 	draw_set_transform(_hip, _lean, scale_x)
-	draw_texture(pixel(PROFILE if side else COAT), Vector2(-6 if side else -10,-17))
+	var tunic := pixel(PROFILE if side else COAT)
+	var span := Vector2(tunic.get_width(), 12 if seated else tunic.get_height())
+	draw_texture_rect_region(tunic, Rect2(Vector2(-7 if side else -10,-17), span), Rect2(Vector2.ZERO, span))
 	if back:
 		draw_set_transform(shoulder.round(), cloth, scale_x)
-		draw_texture(_back, Vector2(-14,-4) + Vector2(0, roundf(_drag.y * 0.4)))
+		var cape := Vector2(24, 14 if seated else 25)
+		draw_texture_rect_region(pixel(BACK), Rect2(Vector2(-12,-4 + roundf(_drag.y * 0.4)), cape), Rect2(Vector2.ZERO, cape))
 	var head := _hip + Vector2(0, -15 + _pitch).rotated(_lean)
 	var hood: Texture2D = _hood[_view]
 	draw_set_transform(head.round(), _lean * 0.54, scale_x)

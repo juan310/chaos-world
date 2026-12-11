@@ -10,11 +10,8 @@ extends Node2D
 ## cannot swing; a drawn arm can follow a blade that sweeps any angle (see: Spine's "holding a two-handed weapon" - the
 ## weapon is its own bone and the arm IK reaches for the grip; Godot's SkeletonModification2DTwoBoneIK is the same idea).
 
-const OUT := Color(0.06, 0.05, 0.09)
-
-var sleeve := Color(0.10, 0.38, 0.33)
-var sleeve_hi := Color(0.20, 0.55, 0.47)
-# Codex, 2026-12-11. Pixel gloves and cuff share the tunic palette.
+# Codex, 2026-12-11. One shoulder, one cuff, one palm. Roll the
+# highlights around the outside of the elbow as it bends.
 const Parts := preload("res://hero_parts.gd")
 var open := false
 var mirror := false
@@ -68,14 +65,16 @@ func reach(sh: Vector2, to: Vector2, out: float) -> void:
 	queue_redraw()
 
 
-# Codex, 2026-12-11. Stamp on integer pixels along the bones. The dark
-# silhouette is a single pass so the elbow never gets a black seam.
-func _band(a: Vector2, b: Vector2, radius: int, col: Color) -> void:
-	var delta := (b - a).abs()
-	var n := maxi(1, ceili(maxf(delta.x, delta.y)))
-	for i in n + 1:
-		var at := a.lerp(b, float(i) / n).round()
-		draw_rect(Rect2(at - Vector2.ONE * radius, Vector2.ONE * (2 * radius + 1)), col)
+# Codex, 2026-12-11. The silhouette and stitching come from hand-drawn
+# pixel strips. Only their long axis spans the distance between joints.
+func _segment(tex: Texture2D, a: Vector2, b: Vector2, extra: float) -> void:
+	var v := b - a
+	if v.length_squared() < 1.0:
+		return
+	var extent := v.length() + extra * 2
+	var flip_y := -1.0 if v.x < 0 else 1.0
+	draw_set_transform(a, v.angle(), Vector2(extent / tex.get_width(), flip_y))
+	draw_texture(tex, Vector2(-extra * tex.get_width() / extent, -tex.get_height() * 0.5))
 
 
 func _draw() -> void:
@@ -84,14 +83,8 @@ func _draw() -> void:
 	var s := shoulder.round()
 	var e := elbow.round()
 	var h := hand.round()
-	_band(s, e, 3, OUT)
-	_band(e, h, 2, OUT)
-	_band(s, e, 2, sleeve)
-	_band(s + Vector2(-1,-2), e + Vector2(0,-2), 0, sleeve_hi)
-	_band(s + Vector2(0,2), e + Vector2(0,2), 0, Color("0d3936"))
-	# Codex, 2026-12-11. A continuous slate wrap, with only one warm
-	# leather silhouette at the end. A second gold stamp read as a fist.
-	_band(e, h, 1, Color("26343e"))
-	_band(e + Vector2.UP, h + Vector2.UP, 0, Color("506672"))
+	_segment(Parts.pixel(Parts.SLEEVE), s, e, 2.0)
+	_segment(Parts.pixel(Parts.BRACER), e, h, 1.0)
+	var glove := Parts.pixel(Parts.OPEN if open else Parts.MITT)
 	draw_set_transform(h, 0, Vector2(-1 if mirror else 1, 1))
-	draw_texture(Parts.pixel(Parts.OPEN if open else Parts.MITT), Vector2(-3 if mirror else -2, -2))
+	draw_texture(glove, Vector2(-3, -3))

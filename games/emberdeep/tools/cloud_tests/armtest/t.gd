@@ -7,9 +7,8 @@ func _ready():
 	var tex: Texture2D = ImageTexture.create_from_image(Image.load_from_file(ProjectSettings.globalize_path("res://assets/sprites.png")))
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites.json"))
 	var r: Array = meta["hero_side"]
-	# Codex, 2026-12-11. Test the same handless layer the game uses.
-	var blank := Parts.unarmed("hero_side", tex.get_image().get_region(Rect2i(r[0], r[1], r[2], r[3])))
-	var torso := ImageTexture.create_from_image(blank)
+	# Codex, 2026-12-11. Use the same head-only crop as the game.
+	var hood := tex.get_image().get_region(Rect2i(r[0], r[1], r[2], 26))
 	var bg := ColorRect.new()
 	bg.size = Vector2(720, 360); bg.color = Color(0.35, 0.33, 0.36)
 	add_child(bg)
@@ -21,8 +20,10 @@ func _ready():
 		root.scale = Vector2(2.5, 2.5)
 		root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(root)
-		var sp := Sprite2D.new(); sp.texture = torso; sp.centered = false; sp.offset = Vector2(-r[2] * 0.5, -r[3]); sp.position = Vector2(0, 2)
-		root.add_child(sp)
+		var body := Parts.new()
+		root.add_child(body)
+		body.prepare("hero_side", hood.duplicate())
+		body.pose("hero_side", false, Vector2(0,-14), 0, Vector2.RIGHT, 0,0,0,0,0,1)
 		var arm2 = Arm.new(); root.add_child(arm2)
 		var blade = Blade.new(); root.add_child(blade)
 		var arm = Arm.new(); root.add_child(arm)

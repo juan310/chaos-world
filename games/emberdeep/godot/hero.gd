@@ -18,7 +18,7 @@ extends "res://sf_mover.gd"
 signal dashed
 
 const SHEET := "res://assets/sprites.png"
-const Walk = preload("res://walk.gd")     # Claude, 2026-12-09: real walk frames (the feet step; nobody hops)
+
 const Blade = preload("res://blade.gd")   # Claude, 2026-12-09: the weapon in the hand
 const Arm = preload("res://arm.gd")       # Claude, 2026-12-11: the sword arm and the free arm (a hand that travels with the blade)
 const DASH_SPEED := 560.0
@@ -76,10 +76,8 @@ var invulnerable := false
 var lantern := true
 var freeze_t := 0.0                   # hit-stop: the hero holds still for a few frames when a blow lands
 var autopilot := false                # film: a script presses the buttons
-var _frames := {}
-var _walk := {}                       # Claude, 2026-12-09: view -> [contact, step, contact, step, standing]
-var _spr: Sprite2D
-# Codex, 2026-12-11. Unmounted combat uses articulated pixel layers.
+var _mirror_view := false
+# Codex, 2026-12-11. One articulated hero across movement, mounts and attacks.
 const Parts := preload("res://hero_parts.gd")
 var _parts := Parts.new()
 var _load_back := 0.0
@@ -128,10 +126,7 @@ var _blade                            # Claude, 2026-12-09: the weapon in the ha
 var _blade_ang := 0.92
 var _blade_hand := Vector2(-9, -19)
 var _dt := 0.016
-var _show_off := Vector2.ZERO
-var _body_sq := 1.0                   # Claude, 2026-12-11: the body's squash and lean this frame (the weapon follows the hand)
 var _body_rot := 0.0
-var _body_foot := Vector2(0, 2)
 var _lunge_k := 1.0                   # how much of a blow's step is taken (none when a foe is already in the way)
 var _arm                              # Claude, 2026-12-11: the sword arm (arm.gd), posed after the blade
 var _arm2                             # the free arm: counterweight in a one-hand blow, on the haft in a two-hand one
@@ -152,7 +147,6 @@ var mount_mul := 1.0                  # its pace
 var sure_foot := false                # the cave strider: water, bog and snow do not slow it
 var ride_lift := 0.0                  # > 0: in the saddle (how far the rider sits above the ground)
 var ride_bob := 0.0
-var _ride_frames := {}
 
 
 func _init() -> void:
@@ -169,22 +163,13 @@ func _ready() -> void:
 	super._ready()
 	var tex: Texture2D = load(SHEET)
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites.json"))
-	# Codex, 2026-12-11. Regenerate steps from the handless master.
-	# Never modify Walk's shared atlas cache (also used by other actors).
+	# Codex, 2026-12-11. Only borrow the painted hood and face.
 	var sheet := tex.get_image()
 	if sheet.is_compressed():
 		sheet.decompress()
 	for k in ["hero_down", "hero_up", "hero_side"]:
 		var r: Array = meta[k]
-		var base := Parts.unarmed(k, sheet.get_region(Rect2i(r[0], r[1], r[2], r[3])))
-		var at := AtlasTexture.new()
-		at.atlas = ImageTexture.create_from_image(base)
-		at.region = Rect2(0, 0, r[2], r[3])
-		_frames[k] = at
-		_walk[k] = []
-		for frame in Walk._build(base, "side" if k == "hero_side" else "fb"):
-			_walk[k].append(ImageTexture.create_from_image(frame))
-		_parts.prepare(k, at.atlas)
+		_parts.prepare(k, sheet.get_region(Rect2i(r[0], r[1], r[2], 26)))
 	_shadow = Polygon2D.new()
 	var pts := PackedVector2Array()
 	for i in 20:
@@ -193,9 +178,6 @@ func _ready() -> void:
 	_shadow.polygon = pts
 	_shadow.color = Color(0, 0, 0, 0.38)
 	visual.add_child(_shadow)
-	_spr = Sprite2D.new()
-	_spr.centered = false
-	visual.add_child(_spr)
 	visual.add_child(_parts)
 	_blade = Blade.new()
 	visual.add_child(_blade)
@@ -824,28 +806,15 @@ func _pick() -> String:
 
 
 func _show() -> void:
-	if _spr == null:
+	if _blade == null:
 		return
 	if heavy_held and act == "" and _heavy_aim.length() > 0.1:
 		facing = posmod(roundi(_heavy_aim.angle() / (PI / 4.0)), 8)
 	var k := _pick()
-	var t: AtlasTexture = _frames[k]
-	var stepping := moving and _dash_t <= 0.0 and act == "" and _hurt_t <= 0.0 and ride_lift <= 0.0
-	var crop := 0.0
-	if ride_lift > 0.0:                            # Claude, 2026-12-10: in the saddle: the legs are behind the beast
-		if not _ride_frames.has(k):
-			var rt := AtlasTexture.new()
-			rt.atlas = t.atlas
-			rt.region = Rect2(t.region.position, Vector2(t.region.size.x, roundf(t.region.size.y * 0.62)))
-			_ride_frames[k] = rt
-		crop = t.region.size.y - (_ride_frames[k] as AtlasTexture).region.size.y
-		t = _ride_frames[k]
-	_spr.texture = _walk[k][anim_frame % 4] if stepping else t   # Claude, 2026-12-09: the feet step
-	_spr.flip_h = facing == 4 or facing == 3 or facing == 5
-	if k == "hero_side":
-		_spr.flip_h = facing == 4
-	var sz := t.region.size
-	var bob := 0.0
+	_mirror_view = facing in [3,4,5]
+	_parts.seated = ride_lift > 0.0
+	_parts.walking = moving and _dash_t <= 0.0 and act == "" and _hurt_t <= 0.0 and not _parts.seated
+	_parts.stride_phase = phase
 	var squash := 1.0
 	var off := Vector2.ZERO
 	var rot := 0.0
@@ -902,32 +871,27 @@ func _show() -> void:
 	off.y -= _hop                                  # Claude, 2026-12-10: a leap
 	if ride_lift > 0.0:
 		off.y -= ride_lift + ride_bob
-	_show_off = off
-	_body_sq = squash
 	_body_rot = rot if (act != "" or _hurt_t > 0.0 or heavy_held or _dash_t > 0.0) else (deg_to_rad(_lean * 3.0) if moving and ride_lift <= 0.0 else 0.0)
-	_body_foot = Vector2(0, 2.0 + bob - crop)
-	_spr.scale = Vector2(1.0 / squash, squash)
-	_spr.offset = Vector2(-sz.x * 0.5, -sz.y)       # the picture hangs from its feet: it turns and stretches about them
-	_spr.position = (_body_foot + off).round()
-	_spr.rotation = _body_rot
 	if _red_t > 0.0:
-		_spr.modulate = Color(1.7, 0.55, 0.5, 1.0)
+		_parts.modulate = Color(1.7, 0.55, 0.5, 1.0)
 	elif invulnerable:
-		_spr.modulate = Color(1.25, 1.25, 1.35, 1.0)
+		_parts.modulate = Color(1.25, 1.25, 1.35, 1.0)
 	elif chill_t > 0.0:
-		_spr.modulate = Color(0.8, 0.92, 1.25, 1.0)
+		_parts.modulate = Color(0.8, 0.92, 1.25, 1.0)
 	elif heavy_held:
 		var g2 := clampf(heavy_t / HEAVY_T2, 0.0, 1.0)
-		_spr.modulate = Color(1.0 + 0.45 * g2, 1.0 + 0.2 * g2, 1.0, 1.0)
+		_parts.modulate = Color(1.0 + 0.45 * g2, 1.0 + 0.2 * g2, 1.0, 1.0)
 	else:
-		_spr.modulate = Color.WHITE
-	_parts.visible = ride_lift <= 0.0 and (act != "" or heavy_held or (not stepping and _dash_t <= 0.0 and _hurt_t <= 0.0))
-	_spr.visible = not _parts.visible
-	if _parts.visible:
-		_parts.modulate = _spr.modulate
-		_hip = (off + Vector2(0, -14 + (1.0 - squash) * 22)).round()
-		var lead := signf(axis.x) if k == "hero_side" else -_sweep
-		_parts.pose(k, _spr.flip_h, _hip, _body_rot, axis, _load_back, _drive, lift, drag, _hop, lead)
+		_parts.modulate = Color.WHITE
+	# The same body is used on every tick. No sprite swap at the seam
+	# between the end of a swing and the first step of a walk.
+	if _parts.walking:
+		off.y += 1.3 * absf(sin(phase * TAU))
+		drag += 0.15 * sin(phase * TAU)
+		axis = _facing_vec()
+	_hip = (off + Vector2(0, -14 + (1.0 - squash) * 22)).round()
+	var lead := signf(axis.x) if k == "hero_side" else -_sweep
+	_parts.pose(k, _mirror_view, _hip, _body_rot, axis, _load_back, _drive, lift, drag, _hop, lead)
 	_pose_blade(k)
 
 
@@ -945,7 +909,7 @@ func _pose_blade(view: String) -> void:
 	var flare := 0.0
 	var aa := _aim.angle()
 	var keys: Array = Parts.KEYS[view]
-	var mx := -1.0 if _spr.flip_h else 1.0
+	var mx := -1.0 if _mirror_view else 1.0
 	var mirror := Vector2(mx, 1)
 	var ready_hand: Vector2 = keys[0] * mirror
 	var rest_angle := 0.62 if view == "hero_side" else (0.92 if view == "hero_up" else PI - 0.92)
@@ -1056,7 +1020,7 @@ func _pose_blade(view: String) -> void:
 		snap = false
 	elif _dash_t > 0.0:                              # trailing behind the dash
 		ang = (-_dash_dir).angle() + 0.5 * (1.0 if _dash_dir.x >= 0.0 else -1.0)
-		hand = c - _dash_dir * 5.0
+		hand = c + Vector2(-6.0 * mx, 2.0) if view == "hero_side" else ready_hand + Vector2(0,-2)
 	else:                                            # at rest, in the hand
 		snap = false
 		hand = ready_hand
@@ -1078,16 +1042,13 @@ func _pose_blade(view: String) -> void:
 	var hb := _body_tf(_blade_hand).round()
 	_blade.pose(hb, _blade_ang, behind)
 	_blade.flare(flare_col, flare)
-	_blade.modulate = _spr.modulate
+	_blade.modulate = _parts.modulate
 	_pose_arms(view, hb)
 
 
-## Claude, 2026-12-11: a point of the resting body, as the body is now (squashed, turned, stepped) - hero space.
-## (Godot's own order: the picture is scaled, then turned about the feet, then moved.)
+# Codex, 2026-12-11. Arms and weapon inherit exactly the same hip transform.
 func _body_tf(p: Vector2) -> Vector2:
-	if _parts.visible:
-		return _hip + (p + Vector2(0, 14)).rotated(_body_rot)
-	return ((p - _body_foot) * Vector2(1.0 / _body_sq, _body_sq)).rotated(_body_rot) + _body_foot + _show_off
+	return _hip + (p + Vector2(0, 14)).rotated(_body_rot)
 
 
 ## Claude, 2026-12-11: the arms. The sword hand IS the grip the blade was posed at; its shoulder is on the body, so the
@@ -1102,14 +1063,14 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 	if side_view:
 		d = -1.0 if facing == 4 else 1.0
 	else:
-		d = 1.0 if _spr.flip_h else -1.0
+		d = 1.0 if _mirror_view else -1.0
 		if view == "hero_up":
 			d = -d
 	# Codex, 2026-12-11. Counterbalance outside the cloak. Lock the
 	# second glove to the pommel until the heavy blow recovers.
 	var shoulder_x := 11.0 if view == "hero_up" else 8.0
 	var sh_main := Vector2(d * 2.5, -30.0) if side_view else Vector2(d * shoulder_x, -30.0)
-	var sh_free := Vector2(-d * 3.0, -29.0) if side_view else Vector2(-d * shoulder_x, -30.0)
+	var sh_free := Vector2(-d * 3.0, -28.0) if side_view else Vector2(-d * shoulder_x, -30.0)
 	var two: bool = _blade.kind in ["glaive", "warpick", "staff"]
 	var hv := heavy_held or act in ["h1", "h2", "fin"]
 	var want := 1.0 if (two or hv) else 0.0
@@ -1117,9 +1078,12 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 	if hv and act != "" and act_t >= _s:
 		_grip2 = 1.0
 	var dir := Vector2.from_angle(_blade_ang)
-	var rest := Vector2(-d * 8.0, -20.0) if side_view else Vector2(-d * 12.0, -21.0)
+	var rest := Vector2(-d * 9.0, -18.0) if side_view else Vector2(-d * 13.0, -21.0)
+	if _parts.walking:
+		rest.x += d * 3.0 * sin(phase * TAU)
+		rest.y -= absf(sin(phase * TAU))
 	var brace := Vector2(d * 7.0, -26.0) if side_view else Vector2(-d * 9.0, -25.0)
-	var extend := Vector2(-d * 16.0, -26.0) if side_view else Vector2(-d * 19.0, -28.0)
+	var extend := Vector2(-d * 17.0, -23.0) if side_view else Vector2(-d * 19.0, -28.0)
 	if view == "hero_up":
 		rest.x = -d * 14.0
 		brace.x = -d * 15.0
@@ -1134,8 +1098,9 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 	var support := _hand2.lerp(on_weapon, _grip2)
 	free_sh += (support - free_sh).limit_length(6.0) * _grip2
 	for ar in [_arm, _arm2]:
-		ar.modulate = _spr.modulate
+		ar.modulate = _parts.modulate
 	_arm2.open = _grip2 < 0.5 and _drive > 0.3
+	_arm2.modulate *= Color(0.77, 0.82, 0.87) if side_view else Color.WHITE
 	_arm.reach(_body_tf(sh_main), hb, d)
 	_arm2.reach(free_sh, support, -d)
 	# Keep palms above the grip even when the edge passes behind the hood.
@@ -1145,22 +1110,17 @@ func _pose_arms(view: String, hb: Vector2) -> void:
 		p.move_child(_arm, p.get_child_count() - 1)
 
 
+# Codex, 2026-12-11. A short slipstream instead of duplicate bodies.
 func _ghost() -> void:
-	if _spr == null or get_parent() == null:
+	if get_parent() == null or velocity.length_squared() < 1.0:
 		return
-	# Codex, 2026-12-11. The translucent crescent already traces the
-	# swing. Dashes and rushing skills keep a handless body trail.
-	var g := Sprite2D.new()
-	g.texture = _spr.texture
-	g.centered = false
-	g.offset = _spr.offset
-	g.flip_h = _spr.flip_h
-	g.scale = _spr.scale
-	g.rotation = _spr.rotation
-	g.global_position = _spr.global_position
-	g.modulate = Color(0.55, 0.85, 1.0, 0.42)
-	g.z_index = -1
-	get_parent().add_child(g)
-	var tw := g.create_tween()
-	tw.tween_property(g, "modulate:a", 0.0, 0.22)
-	tw.tween_callback(g.queue_free)
+	var trail := Line2D.new()
+	trail.width = 1.5
+	trail.points = PackedVector2Array([Vector2.ZERO, -velocity.normalized() * 15.0])
+	trail.default_color = Color(0.6, 0.87, 1.0, 0.48)
+	trail.z_index = -1
+	get_parent().add_child(trail)
+	trail.global_position = global_position + Vector2(0, -17)
+	var fade := trail.create_tween()
+	fade.tween_property(trail, "modulate:a", 0.0, 0.14)
+	fade.tween_callback(trail.queue_free)
