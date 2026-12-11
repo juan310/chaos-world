@@ -595,7 +595,7 @@ func _icon(c: Control, it: Dictionary, r: Rect2) -> void:
 	var mid := r.get_center()
 	if str(it["slot"]) in ArmourIcons.CUTS:
 		var icon_tex := ArmourIcons.fitted(it)
-		var side := maxf(1,floorf(r.size.x/icon_tex.get_width()))*icon_tex.get_width()
+		var side := floorf(r.size.x-6.0)
 		c.draw_texture_rect(icon_tex,Rect2(mid-Vector2.ONE*side*0.5,Vector2.ONE*side),false)
 		return
 	match str(it["slot"]):
@@ -734,8 +734,10 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 	# what it all comes to, on the right
 	var set_title := "Boss armor"
 	var most := 0
+	var pairs := []
 	for id in loot.Sets.DATA:
 		var count: int = loot.set_count(id)
+		if count>=2: pairs.append(loot.Sets.DATA[id].title)
 		if count>most:
 			most=count
 			set_title=loot.Sets.DATA[id].title
@@ -756,6 +758,8 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 		["Gold", "%d" % play.gold],
 		["Foes slain", "%d" % combat.kills],
 	]
+	if pairs.size()==2:
+		lines[5]=["Set bonuses", " + ".join(pairs)]
 	var sy := y + 58.0
 	for l in lines:
 		c.draw_string(f, Vector2(sx, sy), str(l[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, DIM)

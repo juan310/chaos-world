@@ -100,4 +100,22 @@ func check():
 	h.step(DT)
 	assert(h._blade.visible)
 	print("PASS threats, first strike, guard, recent hits, stow and all nine weapon looks.")
+	for i in 100: h.step(DT) # finish the guard before measuring the stride
+	var samples:=0
+	var worst:=-1000.0
+	for look in h.Blade.LOOKS:
+		h._blade.set_look(look,4)
+		for dir in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
+			h.face(dir)
+			h.set_move_input(dir)
+			for i in 100:
+				c.last_fight=c._clock
+				h.step(DT)
+				if i<25: continue
+				assert(h._blade.visible)
+				var y:float=h._blade.position.y+sin(h._blade.rotation)*h._blade.reach
+				worst=maxf(worst,y)
+				samples+=1
+	print("weapon stride samples ",samples," lowest center tip relative to feet ",worst)
+	assert(worst<=0.0)
 	quit()

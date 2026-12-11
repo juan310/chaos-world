@@ -1128,7 +1128,10 @@ func _pose_blade(view: String) -> void:
 	var mx := -1.0 if _mirror_view else 1.0
 	var mirror := Vector2(mx, 1)
 	var ready_hand: Vector2 = keys[0] * mirror
-	var rest_angle := 0.62 if view == "hero_side" else (0.92 if view == "hero_up" else PI - 0.92)
+	# Reserve clearance for the walk bob and the head of a long weapon.
+	var clearance := asin(clampf((-ready_hand.y-6.0)/maxf(_blade.reach,1.0),0.0,1.0))
+	var pitch := minf(0.62 if view == "hero_side" else 0.92,clearance)
+	var rest_angle := PI - pitch if view=="hero_down" else pitch
 	if mx < 0.0:
 		rest_angle = PI - rest_angle
 	if act != "":
@@ -1247,7 +1250,7 @@ func _pose_blade(view: String) -> void:
 		hand = ready_hand
 		ang = rest_angle
 		if moving:
-			ang += sin(phase * TAU) * 0.14
+			ang += sin(phase * TAU) * minf(0.14,2.2/maxf(_blade.reach,1.0))
 			hand.y += 1.0 if (anim_frame == 0 or anim_frame == 2) else 0.0
 	if not _blade.visible:
 		# Empty hands oppose the legs on foot and hold the reins in the saddle.

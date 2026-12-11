@@ -21,4 +21,9 @@ Copy outfit_check.gd and widow_gear_check.gd into a disposable, imported copy of
     godot --rendering-driver opengl3 --resolution 1390x920 --audio-driver Dummy -s res://outfit_check.gd --quit-after 120
     godot --headless --fixed-fps 60 -s res://widow_gear_check.gd --quit-after 100
 
+Copy boss_set_check.gd and boss_fittings.gd into the same scratch project for the six boss hunts. The first test covers first kills, repeat kills, set powers, mixing, cache and save round trips. The second renders the player equipment sheets. The bossgear film mode records all six sets at 20 fps in the game.
+
+    godot --headless --fixed-fps 60 -s res://boss_set_check.gd --quit-after 100
+    godot --rendering-driver opengl3 --resolution 1500x980 --audio-driver Dummy -s res://boss_fittings.gd --quit-after 120
+
 The Acer film modes widowgear and outfit show the UI and a 15 fps sequence of the five armor changes, walking, melee and riding.

@@ -193,7 +193,7 @@ func describe(it: Dictionary) -> String:
 			"hp": bits.append("+%d health" % int(v))
 			"crit": bits.append("+%.1f%% crit" % (v * 100.0))
 			"critx": bits.append("+%d%% crit dmg" % int(round(v * 100.0)))
-			"harm": bits.append("-%d%% harm" % int(round(v * 100.0)))
+			"harm": bits.append("-%.1f%% harm" % (v * 100.0))
 			"ember": bits.append("+%d%% Ember on hit" % int(round(v * 100.0)))
 			"gold": bits.append("+%d%% gold" % int(round(v * 100.0)))
 	return ", ".join(bits)
