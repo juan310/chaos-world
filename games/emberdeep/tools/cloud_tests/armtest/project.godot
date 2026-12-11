@@ -1,0 +1,10 @@
+config_version=5
+[application]
+config/name="armtest"
+run/main_scene="res://t.tscn"
+[display]
+window/size/viewport_width=720
+window/size/viewport_height=360
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
