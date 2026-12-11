@@ -48,6 +48,7 @@ var hits := 0
 var hurt_taken := 0.0
 var cooldowns := {}
 var trauma := 0.0
+var kick := Vector2.ZERO               # Claude, 2026-12-11: the view thrown along a blow
 var last_fight := -99.0               # seconds (game clock) when the hero last hit or was hit
 var _add: CanvasItemMaterial
 var _dot: Texture2D
@@ -154,7 +155,8 @@ func _process(delta: float) -> void:
 	trauma = maxf(0.0, trauma - delta * 1.2)
 	if cam != null:
 		var s := trauma * trauma * 7.0 / maxf(cam.zoom.x, 0.25)
-		cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * s
+		kick *= exp(-13.0 * delta)                      # Claude, 2026-12-11: a push of the view that dies away
+		cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * s + kick / maxf(cam.zoom.x, 0.25)
 	if _clock - last_fight > 5.0 and hp < hp_max:       # out of a fight, the hero mends (faster with Vigor)
 		hp = minf(hp_max, hp + delta * (4.0 + 0.35 * stats["vigor"]))
 	for i in range(ice.size() - 1, -1, -1):
@@ -306,8 +308,14 @@ func hit_arc(origin: Vector2, dir: Vector2, reach: float, arc_deg: float, opts: 
 		sun = minf(100.0, sun + 1.5 * n)
 		var stop: int = opts.get("stop", 3)
 		hero.freeze_t = maxf(hero.freeze_t, stop / 60.0)
+		nudge(dir * (1.0 + 0.35 * float(stop)))
 		trauma = minf(1.0, trauma + float(opts.get("shake", 0.08 + stop * 0.02)))
 	return n + pn
+
+
+## the view is thrown a little along a blow (screen pixels), and settles back
+func nudge(v: Vector2) -> void:
+	kick = (kick + v).limit_length(9.0)
 
 
 func _strike(e, dir: Vector2, opts: Dictionary) -> void:

@@ -2694,6 +2694,10 @@ func _film_feel(f: Dictionary) -> bool:
 		_feel_act = ""
 		_feel_idle = 0
 		hero.face(Vector2.RIGHT)
+		for a in [pip, ione]:                                 # (the party walks on top of the hero: send it out of the picture)
+			if a != null and is_instance_valid(a):
+				a.visible = false
+				a.global_position += Vector2(0, 900)
 	if t == 6:
 		_feel_foe = _spawn_enemy("skel", hero.global_position + Vector2(46, 0), 1)
 		_feel_foe.dmg = 0.0
@@ -2735,6 +2739,9 @@ func _feel_grab() -> void:
 
 func _feel_finish(f: Dictionary) -> void:
 	Engine.time_scale = 1.0
+	for a in [pip, ione]:
+		if a != null and is_instance_valid(a):
+			a.visible = true
 	var n := _feel_crops.size()
 	var per := 24
 	var sheets := int(ceil(float(n) / per))
