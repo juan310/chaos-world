@@ -226,6 +226,7 @@ var city = null                   # Claude, 2026-12-10: Solmere's streets (city.
 var solmere                       # its people, quests, factions and rooms (solmere.gd)
 var lumen                         # Claude, 2026-12-10: Lumenhollow's people, quests, factions, rooms and houses (lumen.gd)
 var town                          # the city the party is in (solmere or lumen); city is its streets
+var _film_ride_door: Array = []      # Claude, 2026-12-11: the film's mount shot: the door it rides up to
 var _cities := {}                 # "solmere" / "lumen" -> the streets, once built
 var _city_id := "solmere"
 var pets                          # the pets that walk with you (pets.gd)
@@ -848,7 +849,7 @@ func _update_light(delta: float) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if hero.lantern:
 		var hp: Vector2 = hero.global_position + Vector2(0, -20)
-		pos.append(Color(hp.x, hp.y, 190.0 + 6.0 * sin(now * 5.3), 0.95))
+		pos.append(Color(hp.x, hp.y, 190.0 + (40.0 if lumen != null and lumen.flags.has("glowjar") else 0.0) + 6.0 * sin(now * 5.3), 0.95))   # Claude, 2026-12-11: the Mosswardens' glow-jar
 		cols.append(Color(1.0, 0.83, 0.56, 1.0))
 	if pets != null:                               # Claude, 2026-12-10: Glim the lantern moth lights the way
 		var pg: Array = pets.glow()
@@ -2011,6 +2012,74 @@ func _film_setup() -> void:
 			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the journal in Solmere", {"city": "at", "to": [57.0, 76.0], "do": "journal", "wait": 110}],
 			["Gallowsport", 1.4, 0.45, Vector2.ZERO, "and home again: set ashore at Gallowsport", {"city": "leave", "wait": 150}],
 		]
+	if a.size() > 2 and a[2] == "lumen":
+		# Claude, 2026-12-11: Lumenhollow, the City Below: the barge there, its streets, lake and parks, its rooms, people and houses
+		var lu := {"which": "lumen"}
+		_film_list = [
+			["Gallowsport", 1.4, 0.45, Vector2.ZERO, "a pier's menu: the barge to Lumenhollow", {"city": "sailmenu", "wait": 170}],
+			["Gallowsport", 2.0, 0.45, Vector2.ZERO, "the barge comes in: Lumenhollow's dock", {"city": "arrive", "which": "lumen", "wait": 170}],
+			["Gallowsport", 1.0, 0.50, Vector2.ZERO, "Hollow Way, up to Lantern Square", {"city": "at", "to": [45.5, 58.0], "wait": 110}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Lantern Square: the font, the statue, the stalls", {"city": "at", "to": [45.5, 46.6], "wait": 110}],
+			["Gallowsport", 2.0, 0.92, Vector2.ZERO, "Lantern Square at night", {"city": "at", "to": [45.5, 46.6], "wait": 110}],
+			["Gallowsport", 1.0, 0.50, Vector2.ZERO, "the Mirrormere from the causeway", {"city": "at", "to": [62.0, 45.0], "wait": 110}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Shrine of the First Lamp on its island", {"city": "at", "to": [76.0, 47.6], "wait": 110}],
+			["Gallowsport", 1.4, 0.50, Vector2.ZERO, "Crystal Row", {"city": "at", "to": [60.0, 30.4], "wait": 110}],
+			["Gallowsport", 1.4, 0.50, Vector2.ZERO, "the Lamphall and its court", {"city": "at", "to": [45.5, 17.0], "wait": 110}],
+			["Gallowsport", 1.4, 0.50, Vector2.ZERO, "Glowcap Park: the pond, the gazebo", {"city": "at", "to": [20.0, 15.6], "wait": 110}],
+			["Gallowsport", 1.4, 0.50, Vector2.ZERO, "the Glimmerwood", {"city": "at", "to": [26.6, 60.0], "wait": 110}],
+			["Gallowsport", 1.4, 0.50, Vector2.ZERO, "Low Street: the Deepwatch Keep, a patrol", {"city": "at", "to": [80.0, 73.4], "wait": 110}],
+			["Gallowsport", 1.4, 0.50, Vector2.ZERO, "the Great Lift's yard and Lampwick Lane", {"city": "at", "to": [100.0, 17.4], "wait": 110}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "a house for sale: the board by its door", {"city": "at", "to": [25.7, 30.6], "wait": 110}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Counting House: Reeve Pell", {"city": "room", "which": "lumen", "room": ["bank", "floor"], "do": "talk:reeve", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Reeve's ledger: every house and its price", {"city": "room", "which": "lumen", "room": ["bank", "floor"], "do": "call:estates_menu", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "a house bought, furnished and let: its page", {"city": "room", "which": "lumen", "room": ["bank", "floor"], "do": "estate:slate:let:2", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Slate House now: its sign", {"city": "at", "to": [25.7, 30.6], "wait": 110}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "inside a house that is your home, well furnished", {"city": "room", "which": "lumen", "room": ["home_moss", "room"], "pre": "estate:moss:home:2", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Mirrormere Manor, richly furnished: the hall", {"city": "room", "which": "lumen", "room": ["home_manor", "hall"], "pre": "estate:manor:empty:3", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Capstool Inn", {"city": "room", "which": "lumen", "room": ["inn", "hall"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Madam Sorrel: tea, beds, a quest", {"city": "room", "which": "lumen", "room": ["inn", "hall"], "do": "talk:sorrel", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Mirrormere Table", {"city": "room", "which": "lumen", "room": ["table", "hall"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Chef Tibalt's bill of fare", {"city": "room", "which": "lumen", "room": ["table", "hall"], "do": "talk:tibalt", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Slurping Eel: Brannoch on the end stool", {"city": "room", "which": "lumen", "room": ["eel", "room"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Brannoch Deepdelve: a companion to win", {"city": "room", "which": "lumen", "room": ["eel", "room"], "do": "talk:brannoch", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Echo Hall: Sela the dancer", {"city": "room", "which": "lumen", "room": ["theatre", "hall"], "do": "talk:sela", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Deepwatch Keep", {"city": "room", "which": "lumen", "room": ["keep", "hall"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Captain Ysolde: the Deepwatch's missions", {"city": "room", "which": "lumen", "room": ["keep", "hall"], "do": "talk:ysolde", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Steamwell Baths", {"city": "room", "which": "lumen", "room": ["baths", "pool"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the glasswrights' shop", {"city": "room", "which": "lumen", "room": ["gem", "shop"], "do": "talk:orla", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Glowstable: beasts for sale", {"city": "room", "which": "lumen", "room": ["stable", "stalls"], "do": "talk:jessa", "wait": 130}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Lamphall: Lampmother Enna", {"city": "room", "which": "lumen", "room": ["court", "hall"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the Shrine of the First Lamp", {"city": "room", "which": "lumen", "room": ["shrine", "nave"], "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "Ferryman Noll: the barge home", {"city": "at", "which": "lumen", "to": [45.5, 79.6], "do": "use:lum:barge", "wait": 120}],
+			["Gallowsport", 2.0, 0.50, Vector2.ZERO, "the journal in Lumenhollow", {"city": "at", "which": "lumen", "to": [45.5, 76.0], "do": "journal", "wait": 110}],
+			["Gallowsport", 1.4, 0.45, Vector2.ZERO, "and up again: set ashore at Gallowsport", {"city": "leave", "wait": 150}],
+		]
+		for row in _film_list:
+			if str(row[5].get("city", "")) == "at":
+				row[5].merge(lu)
+	if a.size() > 2 and a[2] == "ride":
+		# Claude, 2026-12-11: mounts, in the open: each beast under the saddle, a charge, the beast left waiting, the pages
+		_film_list = []
+		for mid in ["horse", "grey", "ram", "wolf", "lizard", "beetle", "stag"]:
+			_film_list.append(["Wick's End", 2.4, 0.45, Vector2.ZERO, "in the saddle: %s" % mid, {"ride": mid, "away": 9, "wait": 120}])
+		_film_list.append_array([
+			["Wick's End", 2.4, 0.45, Vector2.ZERO, "riding left: the beast turns with you", {"ride": "horse", "away": 9, "dir": Vector2(-1, 0), "wait": 120}],
+			["Wick's End", 2.4, 0.45, Vector2.ZERO, "riding up the screen", {"ride": "grey", "away": 9, "dir": Vector2(0, -1), "wait": 110}],
+			["Wick's End", 2.0, 0.45, Vector2.ZERO, "the charge: a run-up, then J", {"ride": "ram", "away": 9, "do": "charge", "wait": 240}],
+			["Wick's End", 2.0, 0.45, Vector2.ZERO, "down from the saddle: the beast waits where you left it", {"ride": "horse", "away": 9, "do": "stand", "wait": 170}],
+			["Wick's End", 2.0, 0.90, Vector2.ZERO, "the shell beetle's glow at night", {"ride": "beetle", "away": 9, "wait": 120}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the mounts' page (O, then Mounts)", {"ride": "horse", "do": "menu", "wait": 100}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "an inn's stable: beasts for sale", {"ride": "", "do": "stable", "where": "world", "wait": 100}],
+			["Wick's End", 1.6, 0.45, Vector2.ZERO, "no beast goes indoors", {"ride": "horse", "do": "indoors", "wait": 150}],
+		])
+	if a.size() > 2 and a[2] == "chasm":
+		# Claude, 2026-12-11: the pits in a dungeon's floor: one seen, one fallen into, a foe thrown in, a dash across
+		_film_list = [
+			["The Rat Warrens", 1.6, 0.55, Vector2.ZERO, "a pit in the floor, lit from below", {"dun": "chasm", "want": "dungeon", "wait": 500}],
+			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "walk into it: you fall, and climb out bruised", {"dun": "fall", "want": "dungeon", "wait": 500}],
+			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a heavy blow throws a foe in", {"dun": "throw", "want": "dungeon", "wait": 700}],
+			["The Rat Warrens", 2.0, 0.55, Vector2.ZERO, "a dash carries you over", {"dun": "leap", "want": "dungeon", "wait": 500}],
+		]
 	if a.size() > 2 and a[2] == "foes":
 		# Claude, 2026-12-10: the foes with a job of their own (critter.gd), each caught in its warning
 		_film_list = [
@@ -2131,6 +2200,8 @@ func _film_step(_delta: float) -> void:
 		_film_dragon_setup(s[5], pos)
 	elif s.size() > 5 and (s[5].has("inside") or s[5].has("door") or s[5].has("dun") or s[5].has("lord") or s[5].has("pit") or s[5].has("city")):
 		_film_wait = int(s[5].get("wait", 400))
+	elif s.size() > 5 and s[5].has("ride"):           # Claude, 2026-12-11
+		_film_wait = int(s[5].get("wait", 120))
 	elif s.size() > 5 and s[5].has("forage"):         # Claude, 2026-12-10
 		_film_wait = int(s[5].get("wait", 60))
 		play.forage.film(str(s[5]["forage"]))
@@ -2397,6 +2468,8 @@ func _film_fight(f: Dictionary) -> bool:
 		return _film_pit(f)
 	if f.has("city"):                               # Claude, 2026-12-10
 		return _film_city(f)
+	if f.has("ride"):                               # Claude, 2026-12-11
+		return _film_ride(f)
 	if f.has("rift"):
 		return events.film_frame(f)
 	if f.has("lord"):
@@ -3545,8 +3618,10 @@ func _film_city(f: Dictionary) -> bool:
 					leave_city(hero.global_position, "Gallowsport")
 				play.sail_menu("Gallowsport")
 			"arrive":
+				if _in_city and _city_id != str(f.get("which", "solmere")):
+					leave_city(hero.global_position, "Gallowsport")
 				if not _in_city:
-					enter_city("Gallowsport")
+					enter_city("Gallowsport", false, str(f.get("which", "solmere")))
 			"leave":
 				if _in_city:
 					leave_city(_city_from[0], str(_city_from[1]))
@@ -3556,6 +3631,8 @@ func _film_city(f: Dictionary) -> bool:
 					if _room != null:
 						_leave()
 					enter_city("Gallowsport", true, wc)
+				if _in_city and f.has("pre"):                 # Claude, 2026-12-11: something set up before the door is opened
+					_film_estate(str(f["pre"]))
 				if _in_city and f.has("to"):
 					hero.global_position = city.global_position + Vector2(float(f["to"][0]), float(f["to"][1])) * T
 				if _in_city and f.has("room"):
@@ -3592,6 +3669,9 @@ func _film_city(f: Dictionary) -> bool:
 			mounts.menu()
 		elif todo.begins_with("call:"):
 			town.call(todo.substr(5))
+		elif todo.begins_with("estate:"):             # Claude, 2026-12-11: a house owned, used and furnished, then its page
+			_film_estate(todo)
+			town.estate_menu(todo.get_slice(":", 1))
 		elif todo == "pet":
 			pets.give("emberfox", "film")
 			pets.give("moth", "film")
@@ -3609,6 +3689,112 @@ func _film_city(f: Dictionary) -> bool:
 		hero.set_move_input(f["walk"] * 0.7)
 	else:
 		hero.set_move_input(Vector2.ZERO)
+	return false
+
+
+## Claude, 2026-12-11: "estate:<house>:<use>:<furnishing>": the film owns a Lumenhollow house (the test save only)
+func _film_estate(what: String) -> void:
+	var id := what.get_slice(":", 1)
+	if lumen == null or not lumen.ESTATES.has(id):
+		return
+	if not lumen.owns(id):
+		lumen.buy(id)
+	for k in int(what.get_slice(":", 3)) - int(lumen.own[id]["furn"]):
+		lumen.furnish(id)
+	lumen.own[id]["from"] = int(day_n) - 3            # three days of rent waiting
+	if str(lumen.own[id]["use"]) != what.get_slice(":", 2):
+		lumen.set_use(id, what.get_slice(":", 2))
+		lumen.own[id]["from"] = int(day_n) - 3
+
+
+## Claude, 2026-12-11: mounts in the open world. "ride": which beast; "do": walk (the default), charge, stand, menu, stable, indoors.
+func _film_ride(f: Dictionary) -> bool:
+	_film_t += 1
+	var id := str(f["ride"])
+	var what := str(f.get("do", "walk"))
+	var dir: Vector2 = f.get("dir", Vector2(1, 0))
+	if _film_t < 20:
+		hero.set_move_input(Vector2.ZERO)
+		return false
+	if _film_t == 20:
+		if _in_city:
+			leave_city(_city_from[0], str(_city_from[1]))
+		if mounts.riding:
+			mounts.dismount(true)
+		combat.level = maxi(combat.level, 20)
+		combat.hp_max = 2000.0
+		combat.hp = 2000.0
+		if int(f.get("away", 0)) != 0:                 # out past the town's edge, where there is room to run
+			var wt: Vector2i = world._free_tile(Vector2i(int(hero.global_position.x / T), int(hero.global_position.y / T)) + Vector2i(int(f["away"]), 0))
+			if wt.x >= 0:
+				hero.global_position = (Vector2(wt) + Vector2(0.5, 0.5)) * T
+				pip.global_position = hero.global_position + Vector2(-30, 30)
+				ione.global_position = hero.global_position + Vector2(30, 30)
+				cam.position = hero.global_position
+				cam.reset_smoothing()
+		if id != "":
+			mounts.give(id, "film")
+			mounts.choose(id)
+		match what:
+			"menu":
+				mounts.menu()
+			"stable":
+				mounts.stable(str(f.get("where", "world")), 1.0, "The inn's stable")
+			"indoors":
+				pass
+			_:
+				mounts.toggle()
+		if what == "charge":
+			for k in 3:
+				var fe = _spawn_enemy("skel", hero.global_position + dir * (250.0 + 30.0 * k) + Vector2(0, -22 + 22 * k), 3)
+				if fe != null:
+					_film_pack.append(fe)
+		print("film ride: %s riding=%s lift=%s" % [id, mounts.riding, hero.get("ride_lift")])
+		return false
+	match what:
+		"menu", "stable":
+			hero.set_move_input(Vector2.ZERO)
+			return false
+		"indoors":                                      # the nearest house: mount up outside, go in, try X inside
+			hero.set_move_input(Vector2.ZERO)
+			if _film_t == 30:
+				var best: Array = []
+				var bd := 1e18
+				for cell in _doors:
+					for d in _doors[cell]:
+						if is_instance_valid(d[3]) and str(_bld[d[1]]["room"]) == "inn":
+							var dd: float = d[0].distance_squared_to(hero.global_position)
+							if dd < bd:
+								bd = dd
+								best = d
+				if not best.is_empty():
+					hero.global_position = best[0] + Vector2(0, 30)
+					cam.position = hero.global_position
+					cam.reset_smoothing()
+					mounts.toggle()
+					_film_ride_door = best
+			if _film_t == 60 and not _film_ride_door.is_empty():
+				_enter(_film_ride_door)
+			if _film_t == 90:
+				mounts.toggle()
+			return false
+		"stand":
+			if _film_t < 70:
+				hero.set_move_input(dir * 0.8)
+			elif _film_t == 70:
+				mounts.toggle()
+				hero.set_move_input(Vector2.ZERO)
+			elif _film_t < 104:
+				hero.set_move_input(Vector2(-0.5, 0.75))
+			else:
+				hero.set_move_input(Vector2.ZERO)
+			return false
+		"charge":
+			hero.set_move_input(dir)
+			if _film_t == 50:
+				hero.want_attack(dir)
+			return mounts._charge_t > 0.0 and mounts._charge_t < 0.16
+	hero.set_move_input(dir * 0.8)
 	return false
 
 
@@ -3647,7 +3833,7 @@ func _film_dungeon(f: Dictionary) -> bool:
 	var dn = _dun
 	if dn == null:
 		return _film_t > 60
-	if what in ["traps", "lever", "ambush", "gate", "elite", "key", "shrine", "phase"]:
+	if what in ["traps", "lever", "ambush", "gate", "elite", "key", "shrine", "phase", "chasm", "fall", "throw", "leap"]:
 		return _film_deep(dn, what)
 	if _film_t == 8:
 		var at := Vector2.ZERO
@@ -3742,6 +3928,55 @@ func _film_deep(dn, what: String) -> bool:
 			if _film_t == 40:
 				lv.hit(Vector2.RIGHT, {})
 			return _film_t >= 52
+		"chasm", "fall", "throw", "leap":               # Claude, 2026-12-11: the pits (dungeon.gd)
+			if dn.chasms.is_empty():
+				print("film %s: this dungeon has no pit" % what)
+				return _film_t > 30
+			var cr: Rect2i = dn.chasms[0]
+			var mid := (Vector2(cr.position) + Vector2(cr.size) * 0.5) * T
+			var half := Vector2(cr.size) * T * 0.5
+			if what == "chasm":
+				if _film_t == 8:
+					put.call(mid + Vector2(0, half.y + 1.3 * T))
+					print("film chasm: %d pits, the first %s" % [dn.chasms.size(), cr])
+				return _film_t >= 50
+			if what == "fall":
+				if _film_t == 8:
+					put.call(mid + Vector2(0, half.y + 1.3 * T))
+				if _film_t > 20 and dn.chasm_falls == 0:
+					hero.set_move_input(Vector2(0, -0.8))
+				return (dn.chasm_falls > 0 and dn._clock > dn._chasm_until - 0.45) or _film_t > 240
+			if what == "leap":
+				if _film_t == 8:
+					put.call(mid + Vector2(-half.x - 1.6 * T, 0))
+				if _film_t > 20:
+					hero.set_move_input(Vector2(1, 0))
+				if _film_t == 34:
+					hero.want_dash()
+				var over: bool = hero.global_position.x - dn.global_position.x > mid.x - 6.0
+				if over and _film_t < 200:
+					print("film leap: over the pit, dashing=%s falls=%d" % [hero.dashing(), dn.chasm_falls])
+					_film_t = 200
+				return _film_t >= 202 or (_film_t > 120 and _film_t < 200)
+			if _film_t == 8:                                # throw: two rats between you and the pit, then the charged heavy blow
+				put.call(mid + Vector2(-half.x - 2.3 * T, 0))
+			if _film_t == 14:
+				for k in 2:
+					var fe2 = _spawn_enemy("rat", dn.global_position + mid + Vector2(-half.x - 0.75 * T, -14 + 28 * k), dn.level)
+					if fe2 != null:
+						fe2.hp_max *= 30.0                        # so the blow throws it rather than killing it where it stands
+						fe2.hp = fe2.hp_max
+						fe2.afflict("stun", 6.0)
+			if _film_t == 20:
+				hero.face(Vector2.RIGHT)
+				hero.heavy_down(Vector2.RIGHT)
+			if _film_t == 150:
+				hero.heavy_up(Vector2.RIGHT)
+			if dn.chasm_kills > 0 and _film_phase == 1:
+				_film_phase = 2
+				_film_t = 300
+				print("film throw: %d into the pit" % dn.chasm_kills)
+			return (_film_phase == 2 and _film_t >= 308) or (_film_phase == 1 and _film_t > 270)
 		"ambush":
 			if dn.ambush_room < 0:
 				return _film_t > 30
