@@ -32,7 +32,19 @@ func arch(p:Node3D,x:float):
 
 func garden():
 	c._sky(Color("060a38"),Color("7060ae"),Color("7167bc"),.012,Color("b4b4f9"),.56)
-	c._sun_light(Vector3(-38,-28,0),Color("ffbc75"),1.32,false)
+	c._sun_light(Vector3(-38,-28,0),Color("ffbc75"),1.12,false)
+	var vista:=Sprite3D.new()
+	vista.texture=Plates.texture("sky")
+	c._root.add_child(vista)
+	var paint:=StandardMaterial3D.new()
+	paint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.disable_fog=true
+	paint.albedo_texture=vista.texture
+	vista.material_override=paint
+	c._fx.append(func(_t):
+		var view:Transform3D=c._cam.global_transform
+		vista.global_transform=view.translated_local(Vector3(-view.origin.x*.62,-view.origin.y*.50,-68))
+		vista.pixel_size=2.*68*tan(deg_to_rad(c._cam.fov*.5))*1.13/vista.texture.get_height())
 	var rng:RandomNumberGenerator=c._rng
 	var stars=c._glow(PEARL,1.4)
 	var rock=c._col(Color("31335b"))
@@ -43,7 +55,7 @@ func garden():
 		var size:=rng.randf_range(.013,.067)
 		c._box(Vector3.ONE*size,stars,at)
 		if i%13==0: c._halo(at,Color(1,.64,.24,.62),1.7)
-	for spec in [[-9,-1,-9,1.5],[8.4,1,-11,1.15],[-5,5.5,-19,.76],[16,5,-26,1.4],[-23,3,-23,1.2],[3,-3,-17,.8],[-2,-1,-25,1.3]]:
+	for spec in [[-10,-2.15,-8,.83],[11.2,-2.1,-10,.86],[-16,5.1,-24,.68],[17,3,-25,.65]]:
 		var isle:Node3D=c._n(Vector3(spec[0],spec[1],spec[2]))
 		isle.scale=Vector3.ONE*float(spec[3])
 		c._cyl(3.2,.3,4,rock,Vector3.DOWN*2,isle,11)
@@ -127,13 +139,14 @@ func apparition():
 	silk.vertex_color_use_as_albedo=true
 	silk.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	silk.cull_mode=BaseMaterial3D.CULL_DISABLED
+	silk.albedo_color=Color("efbca3")
 	for side in [-1,1]:
 		var wing:Node3D=c._n(Vector3(.15*side,2.7,-.52),body)
 		for tier in 3:
 			for k in 15:
 				var a:=1.-k/14.
 				var angle:=lerpf(-.94,.68,a)
-				var size:float=(1.95+1.75*a+.34*sin(a*PI))*(1.-.245*tier)
+				var size:float=(1.72+1.62*a+.39*sin(a*PI)+.075*sin(k*2.3))*(1.-.24*tier)
 				var fl:MeshInstance3D=c._mi(feather,silk,Vector3(.13*side,0,.095*tier+.009*k),wing)
 				fl.scale=Vector3(size*side,size*.78,size*.6)
 				fl.rotation.z=angle*side
@@ -161,15 +174,15 @@ const MEMORIES:={
 	"sacred":["Elyndra","The fire behind that door held the sun in the sky. You stood watch over it.",
 		"You","Then I heard Linn calling from the other side.",
 		"Sacred Flame","Melee finishers kindle a second flame that burns for two seconds."],
-	"wings":["You","I cut the seal to reach her. The sun came down through the gap.",
-		"Elyndra","You held it open long enough for the city to flee. I should have told you.",
+	"wings":["You","I broke the seal to save my sister. I brought down the sun.",
+		"Elyndra","Then you held back the Gloam while the city fled. I should have told you.",
 		"Wings of Dawn","Dash farther on foot. A golden wake follows you."],
 	"awaken":["You","Did she make it out?",
 		"Elyndra","She rang the bell until the last boat left. She lived to grow old.",
 		"Aurel’s Awakening","Use your ultimate to shine for eight seconds and deal 25% more damage."],
 	"dream":["Elyndra","I used to envy mortals their homes. Someone left a light on for you.",
 		"You","I can leave one on for you, too.",
-		"Elyndra","Find my hidden temples. Kneel at a shrine, then open your journal."],
+		"Elyndra","Stand at a shrine and open your journal. My temples lie beneath the stone."],
 	"twins":["Elyndra","For sixty years I held the sky together. I cannot hold it for another day.",
 		"You","Then let go. Linn rang the bell alone. This time the whole world will answer.",
 		"Cinder","At sunrise, a mortal woman with silver hair knocks at your door. You kept the lamp lit."],
@@ -191,9 +204,9 @@ func begin(scene):
 		plate.seal=Plates.texture("seal")
 		c._shot(5.,Vector3(0,4,11),MID,Vector3(0,3,10),MID,"","One knight stayed behind. He held the breach until the last boat left.")
 		c._shot(5.,Vector3(-4,4.3,13),MID,Vector3(-1,2.4,9),MID,"Elyndra","Sixty years, and still you reach for that sword.",44.,40.)
-		c._shot(4.,Vector3(.8,1.4,7),Vector3(-.8,2,0),Vector3(1,1.8,6),Vector3(-.7,2.1,0),"You","I know your voice. Why can’t I remember my own name?",40.)
+		c._shot(4.,Vector3(.8,1.4,8),Vector3(-.8,2.42,0),Vector3(1,1.8,7.2),Vector3(-.7,2.46,0),"You","I know your voice. Why can’t I remember my own name?",40.)
 		c._shot(5.,Vector3(-.91,3.18,4),Vector3(0,3.15,0),Vector3(-.15,3.28,3.22),Vector3(0,3.26,0),"Elyndra, Goddess of Dawn","You were Aurel, the first Torch-bearer. You died saving Last Bell.",38.,31.)
-		c._shot(5.,Vector3(2,2.2,8),MID,Vector3(.8,1.9,7),MID,"Elyndra","I can give you a new life. Will you gather the eight shards and save this world?",42.)
+		c._shot(5.,Vector3(2,2.2,9.8),MID,Vector3(.8,1.9,9),MID,"Elyndra","I can give you a new life. Will you gather the eight shards and save this world?",42.)
 		c._shot(3.5,Vector3(0,3,7),MID,Vector3(1,3,7),MID,"You","What if I fail again?")
 		c._shot(5.,Vector3(1,3,7),MID,Vector3(0,3,7),MID,"Elyndra","Then I’ll remember you, even when the last star fades.")
 		c._shot(4.5,Vector3(0,1.5,7),MID,Vector3(0,5,12),MID,"You","Send me back. They’re still waiting for the light.",40.)
@@ -206,6 +219,7 @@ func begin(scene):
 	else:
 		var lines:Array=MEMORIES[c.id]
 		if c.id in ["sacred","wings","mirror"]: plate.seal=Plates.texture("seal")
+		if c.id in ["mercy","instinct","awaken"]: plate.linn=Plates.texture("linn")
 		c._shot(5.3,Vector3(-2.5,2,10),MID,Vector3(0,3,8),MID,lines[0],lines[1],42.)
 		c._shot(5.1,Vector3(.44,3,5),Vector3(0,3.0,0),Vector3(-.4,3.32,3.25),Vector3(0,3.22,0),lines[2],lines[3],37.)
 		c._shot(5.5,Vector3(.9,1.6,7),MID,Vector3(-1,3,11),MID,lines[4],lines[5],44.)
@@ -216,14 +230,17 @@ func overlay(ui:Control,t:float,vp:Vector2):
 		if t<5.: key="seal"
 		elif t>=24. and t<32.5: key="oath"
 	elif plate.has("seal") and t<5.3: key="seal"
+	elif plate.has("linn") and t<5.3: key="linn"
 	if key=="": return
 	var tex:Texture2D=plate[key]
 	var sz:=tex.get_size()
 	var r:=sz*maxf(vp.x/sz.x,vp.y*.78/sz.y)
 	var pos:=(vp-r)*.5
+	if key=="oath": pos.y-=minf(vp.y*.05,maxf(0.,(r.y-.78*vp.y)*.5))
 	ui.draw_texture_rect(tex,Rect2(pos,r),false)
 	# Golden dust and light on the engraved star. The paintings stay intact.
 	var spark:=pos+r*(Vector2(.346,.828) if key=="oath" else Vector2(.356,.522))
+	if key=="linn": spark=pos+r*Vector2(.529,.544)
 	var light:=1.+.24*sin(t*4)
 	for j in range(12,0,-1):
 		ui.draw_circle(spark,j*vp.y*.009*light,Color(1,.73,.2,.033))
