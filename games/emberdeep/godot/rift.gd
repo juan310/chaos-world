@@ -10,17 +10,18 @@ var active:=true
 static func tile(group:String,n:int)->Texture2D:
 	if not stock.has(group):
 		var img:=Image.new()
-		img.load_webp_from_buffer(Marshalls.base64_to_raw({"CASTLES":Bank.CASTLES,"GROVES":Bank.GROVES,"FIELDS":Bank.FIELDS}[group]))
+		img.load_webp_from_buffer(Marshalls.base64_to_raw({"CASTLES":Bank.CASTLES,"GROVES":Bank.GROVES,"FIELDS":Bank.FIELDS,"PORTRAITS":Bank.PORTRAITS}[group]))
 		stock[group]=ImageTexture.create_from_image(img)
 	var cut:=AtlasTexture.new()
 	cut.atlas=stock[group]
 	var s:=cut.atlas.get_size()
-	var cols:=4 if group=="GROVES" else 2
+	var cols:=4 if group in ["GROVES","PORTRAITS"] else 2
 	var lines:Array=[0.,.25,.5,.75,1.]
 	if group=="CASTLES": lines=[0.,.244,.487,.735,1.]
 	if group=="GROVES": lines=[0.,.248,.492,.745,1.]
+	if group=="PORTRAITS": lines=[0.,.5,1.]
 	var row:=n/cols
-	var pad:=4. if group=="FIELDS" else 1.
+	var pad:=4. if group in ["FIELDS","PORTRAITS"] else 1.
 	cut.region=Rect2(Vector2(s.x/cols*(n%cols),lines[row]*s.y)+Vector2.ONE*pad,Vector2(s.x/cols,s.y*(lines[row+1]-lines[row]))-Vector2.ONE*pad*2)
 	cut.filter_clip=true
 	return cut

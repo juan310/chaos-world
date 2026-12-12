@@ -66,9 +66,9 @@ func present():
 	var face:String=pages[index][0]
 	current_face=null
 	if face=="hero": current_face=m.hero.portrait()
-	elif face=="light": current_face=Art.icon("lantern")
+	elif face=="light": current_face=preload("res://rift.gd").tile("PORTRAITS",7) if key.begins_with("rift") else Art.icon("lantern")
 	elif face in ["voice","echo"]:
-		current_face=preload("res://rift.gd").tile("GROVES",14) if face=="echo" else preload("res://rift.gd").tile("CASTLES",m._dun.domain)
+		current_face=preload("res://rift.gd").tile("PORTRAITS",m._dun.domain) if face=="echo" else preload("res://rift.gd").tile("CASTLES",m._dun.domain)
 	elif face=="lord":
 		var lord=m._dun.boss
 		if is_instance_valid(lord) and lord.model!=null:
@@ -158,7 +158,7 @@ func paint():
 	if current_face!=null:
 		var sz:=current_face.get_size()
 		var k:=minf(184./sz.x,213./sz.y)
-		if row[0]=="lord": k=2.48
+		if row[0]=="lord": k=minf(2.48,218./sz.y) if key.begins_with("rift") else 2.48
 		ui.draw_texture_rect(current_face,Rect2((box.get_center()-sz*k*.5).round(),sz*k),false)
 	var start:=o+Vector2(270,57)
 	var span:=width-301.

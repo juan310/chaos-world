@@ -3815,8 +3815,8 @@ func _dungeon_step(delta: float) -> void:
 	var local: Vector2 = hero.global_position - dn.global_position
 	if dn.kind=="realm":
 		var look:=1.-smoothstep(160.,490.,local.distance_to(dn.room_centre(1)))
-		cam.position.y-=180.*look
-		cam.zoom=Vector2.ONE*lerpf(1.86,1.23,look)
+		cam.position.y-=213.*look
+		cam.zoom=Vector2.ONE*lerpf(1.86,1.16,look)
 	elif dn.domain>=0:
 		cam.position.y-=120.*(1.-smoothstep(30.,260.,local.distance_to(dn.entry())))
 		if is_instance_valid(dn.boss) and not dn.boss.dead:

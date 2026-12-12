@@ -59,7 +59,7 @@ static func check(f,d)->bool:
 	var t:Array=TALES[i]
 	var k:="rift%d_"%i
 	var local:Vector2=f.m.hero.global_position-d.global_position
-	if d.kind=="realm":
+	if d.kind=="realm" and not (f.m.play.cleared.has(A.Places[i]) and f.known(k+"throne") and not f.known(k+"dawn")):
 		if f.begin(k+"arrival",[
 			["voice",t[2],"Who said that?"],
 			["light","That was "+A.Lords[i]+". Someone left a memory in the blue stone. Find it to open the castle.","Follow the blue mark."]]): return true
@@ -67,10 +67,10 @@ static func check(f,d)->bool:
 			return f.begin(k+"witness",[
 				["echo",t[3],"I'll face the lord.","How can I win?",["echo",t[4],"I'll remember."]],
 				["light","The gate is open. Follow the red mark to "+A.Places[i]+". Inside, find the Keybearer.","To the castle."]])
-	elif d.cleared:
+	elif d.cleared or d.kind=="realm":
 		return f.begin(k+"dawn",[
 			["echo",t[7],"Raise the lantern."],
-			["light",("The six stolen hours belong to the world again." if i==6 else "One more hour burns free.")+" The "+A.Gear[i][1]+" is yours.","Return to the hall."]])
+			["light",("The six stolen hours belong to the world again." if i==6 else "One more hour burns free.")+" The "+A.Gear[i][1]+" is yours.","Carry the light."]])
 	elif d.has_key and d._room_of(Vector2i(local/d.T)) in [1,d.last_hall] and is_instance_valid(d.boss):
 		return f.begin(k+"throne",[["lord",t[5],"Answer."],["hero",t[6],"Fight."]])
 	return false

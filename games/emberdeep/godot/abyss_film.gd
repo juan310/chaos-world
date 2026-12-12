@@ -99,11 +99,11 @@ func run(m,f,folder:String)->bool:
 		m.cam.position=h.global_position-Vector2(0,82)
 		m.cam.reset_smoothing()
 		strikes=c.hits
-	if t==62:
+	if t==(57 if i==0 else 61):
 		d.has_key=true
-		test(m.fireside.Tales.check(m.fireside,d),"throne scene")
-	if t==63:
-		if i==0: Shot.snap(m.get_viewport(),folder+"/challenge")
+		test(scene(m.fireside),"throne scene")
+	if t==58 and i==0: Shot.snap(m.get_viewport(),folder+"/challenge")
+	if t==(59 if i==0 else 63):
 		finish(m.fireside)
 	if t in [64,92,119]: h.want_attack((b.global_position-h.global_position).normalized())
 	if t==77 or t==112: Shot.snap(m.get_viewport(),folder+"/lord%d_%d"%[i,t])
@@ -121,13 +121,18 @@ func run(m,f,folder:String)->bool:
 		test(b.dead,"final hit")
 		test(l.silk_cache.size()==n+1 and l.silk_cache.back().get("seal",-1)==i and p.cleared.has(A.Places[i]),"cached "+A.Gear[i][1])
 		l.bag.clear()
+	if t==139: test(scene(m.fireside),"dawn")
+	if t==141 and i==6: Shot.snap(m.get_viewport(),folder+"/ending")
+	if t==142:
+		finish(m.fireside)
+		var saved:Dictionary=JSON.parse_string(JSON.stringify(m.story.save_state()))
+		var complete:=true
+		for beat in ["arrival","witness","throne","dawn"]:
+			complete=complete and saved.choices.talks.has("rift%d_%s"%[i,beat])
+		test(complete,"four scene flags in save")
 		if i==6:
 			p.sheet.cell=1
 			p.sheet.show("bag")
-	if t==139: test(m.fireside.Tales.check(m.fireside,d),"dawn")
-	if t==142:
-		if i==6: Shot.snap(m.get_viewport(),folder+"/ending")
-		finish(m.fireside)
 	if i==6 and t==148: Shot.snap(m.get_viewport(),folder+"/seals")
 	if i==5 and t==144: A.menu(p)
 	if i==5 and t==148: Shot.snap(m.get_viewport(),folder+"/menu")
@@ -136,7 +141,17 @@ func run(m,f,folder:String)->bool:
 	if t==155:
 		p.film("close")
 		test(m._cross_keep() and m._dun.kind=="realm" and m._dun.unlocked() and m._dun.returning,"castle stairs back")
+		var outside:Vector2=m.outside_at()
+		h.global_position=m._dun.position+m._dun.room_centre(0)
+		if m._dun.at_exit(h.global_position-m._dun.position): m._leave_dungeon()
+		test(not m.indoors() and h.global_position.distance_to(outside)<1.,"home from return rift")
 	return t>=155
+
+func scene(f)->bool:
+	f.testing=true
+	var triggered:bool=f.check()
+	f.testing=false
+	return triggered
 
 func finish(f):
 	for j in 5:
@@ -145,6 +160,8 @@ func finish(f):
 func outdoors(m,i:int,t:int,folder:String)->bool:
 	var talk=m.fireside
 	var h=m.hero
+	m.play._banner_t=0.
+	m._region_t=0.
 	if t==9 and i==0: Shot.snap(m.get_viewport(),folder+"/rift")
 	if t==10:
 		h.global_position=m._rift.global_position
@@ -158,24 +175,25 @@ func outdoors(m,i:int,t:int,folder:String)->bool:
 		for j in 8: valid=valid and reach.has(d._mid(j))
 		test(valid and d.chests.size()==5 and d.foes.size()==15,"landmarks "+d.place_name)
 		test(not m._cross_keep(),"sealed before memory")
-	if t==31: test(talk.Tales.check(talk,d),"arrival")
+	if t==31: test(scene(talk),"arrival")
+	if t==33: Shot.snap(m.get_viewport(),folder+"/arrival%d"%i)
 	if t==34:
-		Shot.snap(m.get_viewport(),folder+"/arrival%d"%i)
 		finish(talk)
 		h.global_position=d.position+d.room_centre(2)+Vector2(0,68)
 		m.cam.position=h.global_position
 		m.cam.reset_smoothing()
+	if t==42: Shot.snap(m.get_viewport(),folder+"/stone%d"%i)
 	if t==43:
-		Shot.snap(m.get_viewport(),folder+"/stone%d"%i)
-		test(talk.Tales.check(talk,d),"witness")
+		test(scene(talk),"witness")
+	if t==45: Shot.snap(m.get_viewport(),folder+"/memory%d"%i)
 	if t==46:
-		if i==3: Shot.snap(m.get_viewport(),folder+"/memory")
 		talk.answer(1)
 		test(talk.pages.size()==3,"ask for clue")
 		finish(talk)
 		test(d.unlocked() and not talk.Tales.check(talk,d),"remember witness")
 		h.global_position=d.position+d.room_centre(1)+Vector2(0,107)
-		m.cam.position=h.global_position-Vector2(0,180)
+		m.cam.position=h.global_position-Vector2(0,213)
 		m.cam.reset_smoothing()
+	if i==0 and t>=48 and t<=78: Shot.snap(m.get_viewport(),folder+"/vista_%03d"%(t-47))
 	if t==78: Shot.snap(m.get_viewport(),folder+"/castle%d"%i)
 	return false
