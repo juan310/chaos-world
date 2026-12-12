@@ -7,6 +7,8 @@ var states:=[]
 var hp0:float
 var tests:=false
 var probed:=false
+var last_pos:Vector2
+var peak_speed:=0.0
 
 static func shots()->Array:
 	var out:=[]
@@ -42,6 +44,7 @@ func run(m,f,folder:String)->bool:
 		var at:=center+Vector2(96,0)
 		enemy=m._spawn_enemy(f.id,at,10)
 		m._film_pack.append(enemy)
+		last_pos=at
 		m.train_foe(enemy,2)
 		var normal:float=enemy.hp
 		enemy.take_hit(10.0,Vector2.RIGHT,0.0,false,0.0)
@@ -59,7 +62,10 @@ func run(m,f,folder:String)->bool:
 			for zone in m.FRONTIER:
 				assert(m.frontier_kind(zone,false) in Art.IDS and m.frontier_kind(zone,true) in Art.IDS)
 	if not is_instance_valid(enemy): return true
-	elapsed+=m.get_process_delta_time()
+	var dt:float=m.get_process_delta_time()
+	elapsed+=dt
+	if dt>0: peak_speed=maxf(peak_speed,last_pos.distance_to(enemy.position)/dt)
+	last_pos=enemy.position
 	if enemy.state not in states: states.append(enemy.state)
 	if not probed and enemy.kind in ["kilnhorn","crownwraith"] and enemy.state=="tell" and enemy._st>=0.24:
 		enemy.take_hit(6.0,Vector2.RIGHT,45.0,true,0.0)
@@ -71,7 +77,7 @@ func run(m,f,folder:String)->bool:
 		if cover: tests=true
 		frames+=1
 	if elapsed>=3.4:
-		print("WILD ",f.id," states ",states," hero damage ",hp0-m.combat.hp," frames ",frames)
+		print("WILD ",f.id," states ",states," hero damage ",hp0-m.combat.hp," frames ",frames," max world px/s ",roundi(peak_speed))
 		if f.id=="crownwraith":
 			var xp:int=m.combat.xp
 			m.combat.dot(enemy,enemy.hp+1.0,Color.WHITE)
@@ -98,4 +104,5 @@ func check_lair(m)->bool:
 					print("WILD dungeon ",m._dun.place_name," region ",m._dun.region," new hunters ",seen," total ",m._dun.foes.size())
 					return false
 		print("WILD missing lair")
-	return m._film_t>=125
+	if m._film_t==92 and m._dun!=null: m._leave_dungeon()
+	return m._film_t>=142

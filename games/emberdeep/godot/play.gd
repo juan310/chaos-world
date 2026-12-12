@@ -1270,6 +1270,8 @@ func handle_input(e: InputEvent) -> bool:
 
 # ------------------------------------------------------------------------------------------------ the HUD
 func _draw_hud() -> void:
+	# The build palette already shows the wallet. Keep the potion counter off the tiles.
+	if main.base!=null and main.base.builder.active and not menu_open(): return
 	var c := _hud
 	var f := ThemeDB.fallback_font
 	var vp := c.get_viewport_rect().size
