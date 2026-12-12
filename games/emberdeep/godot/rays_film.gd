@@ -32,7 +32,7 @@ func run(m,f,folder:String)->bool:
 	if (id in New and t==32) or (id not in New and t==19):
 		var s=m.music
 		check(s.mood==Score.THEMES[id] and s._voices[s._front].playing,"playing "+id+" / "+s.mood)
-		if id=="hearths":
+		if m._film_i==m._film_list.size()-1:
 			branches(m)
 			m.music.film_on=false
 			for v in m.music._voices:

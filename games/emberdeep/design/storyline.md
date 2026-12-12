@@ -1,4 +1,22 @@
-Brainstorm by Claude, 2026-12-07
+## The Reborn Flame · Campaign update
+
+The hero is Aurel reborn. The name the player chooses belongs to this life. Aurel founded the Lamplighters. His sister Linn rang the evacuation bell when fire took the tower. He broke the seal to reach her, brought down the sun and died holding the breach. She lived to grow old. The sun on her brother’s bandage returns as Elyndra’s mark. Maren carried the lantern long after Aurel died.
+
+The Sunfall now leads into **The Reborn Flame**, then **The Lamp in the Ash**. Elyndra offers a second life in the garden above Last Bell. Only the memories reveal what the first life cost. Past the prologue, existing saves can replay the garden in the journal. The original chapter numbers and choices remain intact.
+
+| Level | Memory | Gift |
+|---|---|---|
+| 10 | A Bandage of Linen | A kill while wounded heals 5% of maximum health once every 12 seconds. |
+| 20 | Between the Bells | Perfect dodges grant 10 extra Ember and at least 0.38 seconds of protection. |
+| 30 | Behind the Door | Finishers burn for two seconds. |
+| 40 | The Broken Seal | An unmounted dash travels 20% farther. |
+| 50 | The Last Boat | The ultimate manifests Aurel’s mantle for eight seconds and increases base damage by 25%. |
+
+The gifts follow level. Memories wait until travel is safe. Rest at the homestead for **One Light Left On**. In the blessing radius of a shrine, open Journal and select Scenes (Tab then V, pad Y, or tap the heading). At level 20 defeat the Voiceless Cantor in **The Silent Choir** for three Sunward pieces. At 40, after the Choir, face Aurel in **The First Vigil**. The remaining two pieces and Dawnspire go to the bag or cache. On returning outside, **What We Forgive** unlocks the fourth choice with all eight shards at the Heart. In **The Ninth Light**, the world shares the burden and Elyndra can come home as a mortal. The three original choices remain.
+
+---
+
+Original brainstorm by Claude, 2026-12-07
 
 # Emberdeep: the storyline — *The Eight Rays*
 
@@ -110,6 +128,7 @@ section 9). Places in *italics* are real places on the map.
 ### Prologue — *The Lamp in the Ash* (level 1)
 1. **The Sunfall.** Scene 1 plays on a new game: the old kingdom, the sun falling, the eight shards flying apart, the shadow
    spilling out.
+   **The Reborn Flame** follows. Aurel dies at the breach. Elyndra gives his soul a second life.
 2. **The Lamp in the Ash.** You wake at *Start* beside a cold watchfire, holding a lamplighter's lantern. A spark inside
    stirs and becomes Cinder (scene 2). Objective: *walk to Wick's End*.
 

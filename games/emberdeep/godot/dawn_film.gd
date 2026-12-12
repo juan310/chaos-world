@@ -81,7 +81,8 @@ func trials(m,t:int,folder:String)->bool:
 			s._queue.clear()
 		s.active=false
 		var before:float=c.hero_damage()
-		c.awaken()
+		c.sun=100.
+		c.spend("sunflare")
 		check(c.dawn_time==8. and is_equal_approx(c.hero_damage(),before*1.25),"awakening")
 		for row in p._places:
 			if row[1]=="shrine":
@@ -134,9 +135,30 @@ func trials(m,t:int,folder:String)->bool:
 		p._choose(p._menu.size()-1)
 		check(s.choices.get("ending")=="twins" and s._queue==["twins"],"ending queued")
 		s._after.clear()
+		s.seen.clear()
+		s._queue.clear()
+		s.active=true
+		s.ready_up({"ch":4,"seen":["sunfall","lamp"]})
+		check(s.seen.has("elyndra") and s.seen.has("wings") and s._queue.is_empty() and s.ch==4,"returning player")
+		s.active=false
+		var enemy=m._spawn_enemy("rat",m.hero.global_position+Vector2(0,70),1)
+		enemy.hp_max=10000.
+		enemy.hp=10000.
+		c.level=30
+		c._strike(enemy,Vector2.DOWN,{"id":"fin","mult":.1})
+		check(enemy._burn_t==2.,"sacred finisher")
+		c.hp=c.hp_max*.5
+		enemy.hp=1.
+		c._strike(enemy,Vector2.DOWN,{"id":"a1"})
+		check(c._mercy_cd==12. and c.hp>=c.hp_max*.549,"first memory heal")
+		c.ember=0.
+		c.calling._dodge_cd=0.
+		c.calling.dodged(m.hero.global_position,enemy)
+		check(c.ember>=20. and c._iframes>=.38,"perfect dodge")
+	if t==64:
 		for player in c.snd._players:
 			player.stop()
 			player.stream=null
 		c.snd.on=false
-	if t==80: return finish(m)
+	if t==110: return finish(m)
 	return false

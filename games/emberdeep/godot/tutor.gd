@@ -16,8 +16,8 @@ const CARD := [
 	["The Ashen World", [
 		"Sixty years ago the sun fell. It broke into eight Sunshards, and where it struck the earth - the Maw - a darkness called the Gloam began to spread.",
 		"Wick's End was the last village to keep a lamp lit. Its lamplighter, Maren Ashwick, walked into the dark a year ago and did not come back. Then the Gloam Warden came, took the village's Hearthshard, and carried it down into the Emberdeep.",
-		"You woke in the ash with Maren's lantern in your hand. In it burns Cinder, the sun's last spark. It chose you.",
-		"You are alone, for now. Win back the eight shards, and the sun can be lit again.",
+		"Elyndra called you Aurel and gave you a second life. You woke holding Maren's lantern. Inside it burns Cinder, the sun's last spark.",
+		"Win back the eight shards. At a shrine, open the Journal’s Scenes page to find the trials of your first life.",
 	]],
 	["How to play", [
 		["W A S D", "walk.   Hold Shift to run."],
