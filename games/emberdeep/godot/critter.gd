@@ -900,7 +900,11 @@ func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float
 	if hp <= 0.0:
 		_die(dir)
 		return true
-	# a blow breaks a warning: always for the small ones, for elites only a heavy blow, never a boss
+	# Protect the two longer tells against an endless stream of companion shots.
+	# A heavy hit, a guard break or a status interrupt still stops the move.
+	if kind in ["kilnhorn","crownwraith"] and state in ["tell","attack"] and broken_t<=0.0 and kb<200.0:
+		stagger=false
+		_kb=Vector2.ZERO
 	if stagger and not boss and (not elite or kb >= 200.0) and state in ["tell", "attack", "chase", "recover"]:
 		if state == "tell" or state == "attack":
 			_drop_tel()
@@ -1059,6 +1063,7 @@ func poise_cap() -> float:
 		return 200.0 * poise_mul
 	if elite or has_meta("chief"):
 		return (110.0 if not has_meta("dread") else 160.0) * poise_mul
+	if kind in ["kilnhorn","crownwraith"]: return 52.0*poise_mul
 	return 0.0
 
 

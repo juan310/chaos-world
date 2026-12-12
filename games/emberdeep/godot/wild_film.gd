@@ -11,6 +11,7 @@ static func shots()->Array:
 	var out:=[]
 	for id in Art.IDS:
 		out.append(["Homestead",3.25,0.50,Vector2.ZERO,id,{"range_test":new(),"id":id}])
+	out.append(["Rotfen Hollow",1.08,0.5,Vector2.ZERO,"Rotfen",{"range_test":new(),"id":"lair"}])
 	return out
 
 func grab(m,folder:String,id:String,num:int,cover:bool):
@@ -22,11 +23,13 @@ func grab(m,folder:String,id:String,num:int,cover:bool):
 
 func run(m,f,folder:String)->bool:
 	m._film_t+=1
+	if f.id=="lair": return check_lair(m)
 	if m._film_t<12: return false
 	if m._film_t==12:
 		m._film_wait=500
 		m._region_t=0.0
 		m.play._banner_t=0.0
+		for a in [m.pip,m.ione]: a.set_away(true)
 		m.combat.level=10
 		m.combat.hp_max=240
 		m.combat.hp=240
@@ -48,6 +51,7 @@ func run(m,f,folder:String)->bool:
 		m.combat.level=10
 		enemy.hp=normal
 		enemy._cd=0.48
+		m.hero.face(Vector2.RIGHT)
 		enemy.engage()
 		if f.id=="lanternmoth":
 			print("WILD vale untouched ",m.frontier_kind(1,false)==""," regions ",m.FRONTIER.size())
@@ -65,3 +69,24 @@ func run(m,f,folder:String)->bool:
 		print("WILD ",f.id," states ",states," hero damage ",hp0-m.combat.hp," frames ",frames)
 		return true
 	return false
+
+func check_lair(m)->bool:
+	if m._film_t==45:
+		var species:={}
+		for cr in m._critters.values():
+			if is_instance_valid(cr) and cr.kind in Art.IDS:
+				species[cr.kind]=species.get(cr.kind,0)+1
+		print("WILD field ",m._region," new patrol members ",species)
+		for cell in m._doors:
+			for d in m._doors[cell]:
+				if d.size()>4 and d[4].name=="Rotfen Hollow":
+					m.play.cleared.erase(d[4].name)
+					m._enter_dungeon(d)
+					var seen:={}
+					for cr in m._dun.foes:
+						if is_instance_valid(cr) and cr.kind in Art.IDS:
+							seen[cr.kind]=seen.get(cr.kind,0)+1
+					print("WILD dungeon ",m._dun.place_name," region ",m._dun.region," new hunters ",seen," total ",m._dun.foes.size())
+					return false
+		print("WILD missing lair")
+	return m._film_t>=125
