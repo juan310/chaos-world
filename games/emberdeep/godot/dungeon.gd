@@ -829,15 +829,7 @@ func step(hero_local: Vector2) -> String:
 	var hint := _step_more(hero_local)
 	if is_instance_valid(boss) and boss is Widow and not boss.dead and boss.mode != "nest":
 		hint = boss.advice()
-	for c in chests:
-		if c[3] or not is_instance_valid(c[0]):
-			continue
-		if hero_local.distance_to(c[0].position - position) < 30.0:
-			c[3] = true
-			opened[c[1]] = true
-			c[0].modulate = Color(0.55, 0.5, 0.5)
-			c[0].get_child(c[0].get_child_count() - 1).visible = false
-			main.play.dungeon_chest(place_name, int(c[1]), bool(c[2]), c[0].global_position, level)
+	_collect(hero_local)
 	if not pit and hint=="":
 		var room:=_room_of(Vector2i(hero_local/T))
 		if room==1 and cleared:
@@ -852,6 +844,17 @@ func step(hero_local: Vector2) -> String:
 			if room!=last_hall and ambush_state!=1:
 				hint+="  ·  "+main._dir_words(room_centre(room+1)-hero_local).get_slice("to the ",1)
 	return hint
+
+func _collect(hero_local:Vector2):
+	for c in chests:
+		if c[3] or not is_instance_valid(c[0]):
+			continue
+		if hero_local.distance_to(c[0].position - position) < 30.0:
+			c[3] = true
+			opened[c[1]] = true
+			c[0].modulate = Color(0.55, 0.5, 0.5)
+			c[0].get_child(c[0].get_child_count() - 1).visible = false
+			main.play.dungeon_chest(place_name, int(c[1]), bool(c[2]), c[0].global_position, level)
 
 func hoard_waits()->bool:
 	for item in chests:

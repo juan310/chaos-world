@@ -24,6 +24,7 @@ func run(m,f,folder:String)->bool:
 	m._film_t+=1
 	var t:int=m._film_t
 	if t==1:
+		m._film_wait=290
 		l._hp_given=0. # Each film row resets base HP before it calls this test.
 		c.level=A.Levels[i]-1
 		test(not A.unlocked(p,i),"level gate "+A.Places[i])
@@ -48,7 +49,13 @@ func run(m,f,folder:String)->bool:
 		for ally in [m.pip,m.ione]:
 			if is_instance_valid(ally): ally.set_away(true)
 		A.gate(p,i)
-		if m._dun==null:
+		test(is_instance_valid(m._rift),"surface rift")
+		if not is_instance_valid(m._rift): return true
+	if t<80: return outdoors(m,i,t,folder)
+	t-=79
+	if t==1:
+		test(m._cross_keep(),"cross "+A.Places[i])
+		if m._dun==null or m._dun.kind=="realm":
 			test(false,"entry")
 			return true
 		var dn=m._dun
@@ -67,6 +74,11 @@ func run(m,f,folder:String)->bool:
 	p._banner_t=0.
 	m._region_t=0.
 	if t==54: Shot.snap(m.get_viewport(),folder+"/gate%d"%i)
+	if t==55 and i==2:
+		h.global_position=d.global_position+d.room_centre(3)
+		m.cam.position=h.global_position
+		m.cam.reset_smoothing()
+	if t==59 and i==2: Shot.snap(m.get_viewport(),folder+"/patrol")
 	if t==55 and i==1:
 		for j in 3:
 			var rare=d._foe(A.Mark.HOST[j],d.entry()+Vector2((j-1)*79,-106),35,false)
@@ -81,12 +93,18 @@ func run(m,f,folder:String)->bool:
 			c._strike(rare,Vector2.RIGHT,{"mult":10.})
 			test(rare.dead and l.bag.back().r==4 and l.bag.back().has("unique_hunt"),"rare bounty")
 		hunts.clear()
-	if t==(61 if i==1 else 56):
+	if t==(61 if i in [1,2] else 56):
 		h.global_position=b.global_position+(Vector2(-106,0) if i==0 else Vector2(-48,96))
 		m.cam.zoom=Vector2.ONE*2.25
 		m.cam.position=h.global_position-Vector2(0,82)
 		m.cam.reset_smoothing()
 		strikes=c.hits
+	if t==62:
+		d.has_key=true
+		test(m.fireside.Tales.check(m.fireside,d),"throne scene")
+	if t==63:
+		if i==0: Shot.snap(m.get_viewport(),folder+"/challenge")
+		finish(m.fireside)
 	if t in [64,92,119]: h.want_attack((b.global_position-h.global_position).normalized())
 	if t==77 or t==112: Shot.snap(m.get_viewport(),folder+"/lord%d_%d"%[i,t])
 	if i==0 and t>=60 and t<138: Shot.snap(m.get_viewport(),folder+"/whip_%03d"%(t-59))
@@ -106,9 +124,58 @@ func run(m,f,folder:String)->bool:
 		if i==6:
 			p.sheet.cell=1
 			p.sheet.show("bag")
+	if t==139: test(m.fireside.Tales.check(m.fireside,d),"dawn")
+	if t==142:
+		if i==6: Shot.snap(m.get_viewport(),folder+"/ending")
+		finish(m.fireside)
 	if i==6 and t==148: Shot.snap(m.get_viewport(),folder+"/seals")
 	if i==5 and t==144: A.menu(p)
 	if i==5 and t==148: Shot.snap(m.get_viewport(),folder+"/menu")
 	if i==6 and t==150: p.sheet.show("hero")
 	if i==6 and t==154: Shot.snap(m.get_viewport(),folder+"/knight")
+	if t==155:
+		p.film("close")
+		test(m._cross_keep() and m._dun.kind=="realm" and m._dun.unlocked() and m._dun.returning,"castle stairs back")
 	return t>=155
+
+func finish(f):
+	for j in 5:
+		if f.visible: f.answer(0)
+
+func outdoors(m,i:int,t:int,folder:String)->bool:
+	var talk=m.fireside
+	var h=m.hero
+	if t==9 and i==0: Shot.snap(m.get_viewport(),folder+"/rift")
+	if t==10:
+		h.global_position=m._rift.global_position
+		test(m._cross_rift(),"portal to wilds")
+	if t<10: return false
+	if m._dun==null: return true
+	var d=m._dun
+	if t==11:
+		var reach:Dictionary=d._reach({})
+		var valid:bool=d.at_exit(d.room_centre(0)) and not d.at_exit(d.entry())
+		for j in 8: valid=valid and reach.has(d._mid(j))
+		test(valid and d.chests.size()==5 and d.foes.size()==15,"landmarks "+d.place_name)
+		test(not m._cross_keep(),"sealed before memory")
+	if t==31: test(talk.Tales.check(talk,d),"arrival")
+	if t==34:
+		Shot.snap(m.get_viewport(),folder+"/arrival%d"%i)
+		finish(talk)
+		h.global_position=d.position+d.room_centre(2)+Vector2(0,68)
+		m.cam.position=h.global_position
+		m.cam.reset_smoothing()
+	if t==43:
+		Shot.snap(m.get_viewport(),folder+"/stone%d"%i)
+		test(talk.Tales.check(talk,d),"witness")
+	if t==46:
+		if i==3: Shot.snap(m.get_viewport(),folder+"/memory")
+		talk.answer(1)
+		test(talk.pages.size()==3,"ask for clue")
+		finish(talk)
+		test(d.unlocked() and not talk.Tales.check(talk,d),"remember witness")
+		h.global_position=d.position+d.room_centre(1)+Vector2(0,107)
+		m.cam.position=h.global_position-Vector2(0,180)
+		m.cam.reset_smoothing()
+	if t==78: Shot.snap(m.get_viewport(),folder+"/castle%d"%i)
+	return false

@@ -325,7 +325,7 @@ func _act_def(id: String) -> Dictionary:
 		var hard:=id in ["a3","h1","h2","fin"]
 		lash.reach=146. if hard else 126.
 		lash.arc=60. if hard else 42.
-		lash.s=maxf(.14,lash.s)
+		lash.s=maxf(.16,lash.s)
 		lash.m*=.92
 		lash.lunge=70.
 		lash.lash=true
@@ -1347,7 +1347,11 @@ func _pose_blade(view: String) -> void:
 		_blade.turn=_sweep
 		if act!="" and _ad.get("lash",false):
 			_blade.length_px=_ad.reach
-			_blade.coil=clampf(act_t/maxf(.01,_s)*3.,0.,3.) + clampf((act_t-_s)/maxf(.01,_ad.a),0.,1.) + 2.*clampf((act_t-_s-_ad.a)/maxf(.01,_ad.r),0.,1.)
+			# Keep the snap extended throughout contact, including a hit-stop frame.
+			var wind:=clampf(act_t/maxf(.01,_s),0.,1.)
+			var live_part:=clampf((act_t-_s)/maxf(.01,_ad.a),0.,1.)
+			var recoil:=clampf((act_t-_s-_ad.a)/maxf(.01,_ad.r),0.,1.)
+			_blade.coil=3.*wind+.26*live_part+2.74*recoil
 		_blade.queue_redraw()
 	_blade.trace_edge(act_t, trace and _blade.kind!="whip", _cut >= 2)
 	_blade.flare(flare_col, flare)

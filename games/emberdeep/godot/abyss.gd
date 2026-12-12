@@ -60,7 +60,7 @@ static func unlocked(p,i:int)->bool:
 
 static func gate(p,i:int):
 	if not unlocked(p,i) or p.main.indoors(): return
-	p.main._enter_dungeon([p.hero.global_position-Vector2(0,40),0,0,0,{"name":Places[i],"kind":"dungeon","abyss":i}])
+	p.main.open_rift(i)
 
 static func buy(p):
 	var it:=whip(int(p.combat.level))
@@ -77,7 +77,7 @@ static func menu(p):
 	opts.append(["Dawn Chain Whip   ·   long reach",cost,true,"call",buy.bind(p)])
 	for i in 7:
 		var ready:=unlocked(p,i)
-		var badge:="Rematch" if p.cleared.has(Places[i]) else ("Enter" if ready else "Locked")
+		var badge:="Rematch" if p.cleared.has(Places[i]) else ("Open rift" if ready else "Locked")
 		if i==6 and not ready: badge="Win six first"
 		opts.append(["%s   Lv %d   %s   ·   %s"%[badge,Levels[i],Places[i],Gear[i][1]],0,ready,"call",gate.bind(p,i)])
 	opts.append(["Back",0,true,"call",p.travel_menu])

@@ -13,6 +13,8 @@ var index:=0
 var selected:=0
 var zones:=[]
 var until:=0
+const Tales=preload("res://realm_tales.gd")
+var elapsed:=0.
 var testing:=false
 var current_face:Texture2D
 var tucked:=[]
@@ -35,6 +37,7 @@ func known(id:String)->bool:
 
 func begin(id:String,lines:Array)->bool:
 	if known(id) or visible or lines.is_empty(): return false
+	elapsed=0.
 	key=id
 	pages=lines.duplicate(true)
 	index=0
@@ -64,6 +67,8 @@ func present():
 	current_face=null
 	if face=="hero": current_face=m.hero.portrait()
 	elif face=="light": current_face=Art.icon("lantern")
+	elif face in ["voice","echo"]:
+		current_face=preload("res://rift.gd").tile("GROVES",14) if face=="echo" else preload("res://rift.gd").tile("CASTLES",m._dun.domain)
 	elif face=="lord":
 		var lord=m._dun.boss
 		if is_instance_valid(lord) and lord.model!=null:
@@ -122,6 +127,11 @@ func respond(e:InputEvent):
 		ui.queue_redraw()
 	if confirm: answer(selected)
 
+func _process(dt:float):
+	if visible and key.begins_with("rift"):
+		elapsed+=dt
+		ui.queue_redraw()
+
 func paint():
 	if not visible or index>=pages.size(): return
 	var vp:=ui.size
@@ -130,7 +140,12 @@ func paint():
 	var width:=minf(1340.,vp.x-80.)
 	var rect:=Rect2((vp.x-width)*.5,vp.y-335.,width,298.)
 	var o:=rect.position
-	ui.draw_rect(Rect2(Vector2.ZERO,vp),Color(0.025,.014,.055,.29))
+	var speaker:String=NAMES.get(row[0],"")
+	if key.begins_with("rift"):
+		Tales.backdrop(self)
+		if row[0]=="echo": speaker=Tales.TALES[m._dun.domain][1]
+		if row[0] in ["voice","lord"]: speaker=Tales.A.Lords[m._dun.domain]
+	else: ui.draw_rect(Rect2(Vector2.ZERO,vp),Color(0.025,.014,.055,.29))
 	ui.draw_rect(rect.grow(6),Color("100e1a"))
 	ui.draw_rect(rect,Color("201c30"))
 	ui.draw_rect(rect,Color("b68553"),false,3.)
@@ -147,7 +162,7 @@ func paint():
 		ui.draw_texture_rect(current_face,Rect2((box.get_center()-sz*k*.5).round(),sz*k),false)
 	var start:=o+Vector2(270,57)
 	var span:=width-301.
-	ui.draw_string(font,start,NAMES[row[0]],HORIZONTAL_ALIGNMENT_LEFT,-1,35,GOLD)
+	ui.draw_string(font,start,speaker,HORIZONTAL_ALIGNMENT_LEFT,-1,35,GOLD)
 	var hint:="Tap a reply" if m.touch.active else "E  /  A     Continue"
 	if row.size()>3 and not m.touch.active: hint="Arrows   Choose      E  /  A   Reply"
 	ui.draw_string(font,start+Vector2(0,-4),hint,HORIZONTAL_ALIGNMENT_RIGHT,span,20,Color("c1b5c7"))
@@ -166,6 +181,9 @@ func paint():
 func check()->bool:
 	if visible: return true
 	var s=m.story
+	if m._dun!=null and m._dun.domain>=0:
+		if (m._film and not testing) or m.cut.playing or m.play.menu_open() or m._big_map or m.combat.hp<=0. or m._fallen>0.: return false
+		return Tales.check(self,m._dun)
 	if not s.active or (m._film and not testing) or m.cut.playing or not s._queue.is_empty(): return false
 	if m.play.menu_open() or m._big_map or m.combat.hp<=0. or m._fallen>0 or s._ask!="": return false
 	if not m._film and (not m.play.tutor.intro_done or m.play.calling.id==""): return false

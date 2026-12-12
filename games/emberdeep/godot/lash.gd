@@ -33,14 +33,18 @@ static func draw(b,step:float,sweep:float,aim:Vector2,reach:float):
 	var p:=PackedVector2Array([Vector2(7,0)])
 	var local:=aim.rotated(-b.rotation)
 	var target:Vector2=aim*reach+Vector2(0,-24)-b.position
-	var live:=clampf(1.-absf(step-3.),0.,1.)
+	var live:=smoothstep(2.,3.,step)*(1.-smoothstep(3.26,4.2,step))
 	for k in range(0,16,2):
 		var a:=Vector2(KEYS[i][k],KEYS[i][k+1])
 		var z:=Vector2(KEYS[j][k],KEYS[j][k+1])
-		var v:=a.lerp(z,smoothstep(0,1,step-i))
+		var v:=a.lerp(z,step-i)
 		v.y*=sweep
 		v=v.rotated(local.angle()*smoothstep(0,1,step)*smoothstep(6,5,step))
-		v+=(target.rotated(-b.rotation)-local*112)*live*float(k+2)/16.
+		var u:=float(k+2)/16.
+		# As the wrist rolls, constrain the tip to the impact plane. Let
+		# the middle of the chain ripple behind it before it recoils.
+		var snap:=target.rotated(-b.rotation)*u+local.orthogonal()*sin(u*TAU-step*4.)*sweep*3.2
+		v=v.lerp(snap,live)
 		p.append(v)
 	b.draw_polyline(p,Color("301425"),3.6)
 	b.draw_polyline(p,Color("e18339"),2.)

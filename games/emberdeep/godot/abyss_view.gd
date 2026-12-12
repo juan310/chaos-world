@@ -73,7 +73,7 @@ func _process(dt:float):
 	mote.position=center
 	mote.queue_redraw()
 	chart.position=Vector2(view.x-101,view.y*.18)
-	chart.visible=not d.main.play._menu_open and not d.main.play.sheet.open and not d.main.play._journal and area!=1
+	chart.visible=not d.main.play._menu_open and not d.main.play.sheet.open and not d.main.play._journal and (area!=1 or d.kind=="realm") and not d.main.fireside.visible
 	chart.queue_redraw()
 
 func _drift():
@@ -89,12 +89,14 @@ func _chart():
 	var h:float=d.H*.8
 	chart.draw_rect(Rect2(-84,-17,168,h+42),Color("100d20d9"))
 	chart.draw_rect(Rect2(-84,-17,168,h+42),Color(color,.64),false,1)
-	chart.draw_string(f,Vector2(-82,1),A.Districts[d.domain][clampi(3*maxi(0,area-2)/d.last_hall,0,2)],HORIZONTAL_ALIGNMENT_CENTER,164,14,color.lightened(.5))
+	chart.draw_string(f,Vector2(-82,1),d.place_name if d.kind=="realm" else A.Districts[d.domain][clampi(3*maxi(0,area-2)/d.last_hall,0,2)],HORIZONTAL_ALIGNMENT_CENTER,164,14,color.lightened(.5))
 	chart.draw_texture_rect(parchment,Rect2(-77,7,d.W,h),false)
 	for i in d.rooms.size():
 		var v:Vector2=Vector2(d._mid(i))*Vector2(1,.8)+Vector2(-77,7)
 		if seen.has(i): chart.draw_circle(v,4,color)
-		if i==1 or i in d.vaults or (i==d.last_hall-2 and not d.has_key):
+		if d.kind=="realm":
+			chart.draw_circle(v,4.,[Color("ad8cff"),Color("ff4545"),Color("55faff")][i] if i<3 else (Color("907c67") if d.opened.has(100+i) else Color("ffcf65")))
+		elif i==1 or i in d.vaults or (i==d.last_hall-2 and not d.has_key):
 			chart.draw_circle(v,3.6,Color("ff575c") if i==1 else Color("ffcf65"))
 	var p:Vector2=(d.main.hero.global_position-d.global_position)/d.T
 	chart.draw_circle(p*Vector2(1,.8)+Vector2(-77,7),3.7,Color.WHITE)

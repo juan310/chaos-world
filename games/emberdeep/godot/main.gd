@@ -828,6 +828,7 @@ func _process(delta: float) -> void:
 		_city_step(delta)
 		_update_hud()
 		return
+	if not _film and _cross_rift(): return
 	cam.position = hero.global_position + hero.velocity * 0.12
 	cam.position = _boss_frame(cam.position)
 	if not _film:
@@ -3647,13 +3648,50 @@ func _dungeon_level(d: Array) -> int:
 
 const Abyss=preload("res://abyss.gd")
 
+const Rift=preload("res://rift.gd")
+const Realm=preload("res://realm.gd")
+var _rift
+
+func open_rift(i:int):
+	if indoors() or not Abyss.unlocked(play,i): return
+	var target:=Rift.site(self,hero.global_position)
+	if target==Vector2.INF:
+		_say("The rift needs open ground. Try a clearing away from the water.")
+		return
+	if is_instance_valid(_rift): _rift.queue_free()
+	_rift=Rift.new()
+	_rift.index=i
+	_rift.home=hero.global_position
+	_rift.position=target
+	world._entities.add_child(_rift)
+	_say("Walk through the rift to reach "+Realm.LANDS[i]+".")
+
+func _cross_rift()->bool:
+	if not is_instance_valid(_rift) or indoors() or _fallen>0. or combat.hp<=0 or play.menu_open(): return false
+	if hero.global_position.distance_to(_rift.global_position)>32.: return false
+	var i:int=_rift.index
+	var home:Vector2=_rift.home
+	_rift.queue_free()
+	_rift=null
+	_enter_dungeon([home-Vector2(0,40),0,0,0,{"name":Realm.LANDS[i],"kind":"realm","abyss":i}])
+	return _dun!=null
+
+func _cross_keep()->bool:
+	var i:int=_dun.domain
+	var land:bool=_dun.kind=="realm"
+	if land and not _dun.unlocked(): return false
+	var foot:Vector2=_dun_door[0]
+	_leave_dungeon()
+	_enter_dungeon([foot,0,0,0,{"name":Abyss.Places[i] if land else Realm.LANDS[i],"kind":"dungeon" if land else "realm","abyss":i,"back":not land,"via_rift":true}])
+	return _dun!=null
+
 func _enter_dungeon(d: Array) -> void:
 	var place: Dictionary = d[4]
 	var pname := str(place["name"])
 	for e in combat.enemies:
 		if is_instance_valid(e) and not e.dead and e.has_method("calm"):
 			e.calm()
-	var dn = Dungeon.new()
+	var dn = Realm.new() if place.kind=="realm" else Dungeon.new()
 	dn.domain=int(place.get("abyss",-1))
 	if dn.domain>=0 and not Abyss.unlocked(play,dn.domain):
 		dn.free()
@@ -3689,6 +3727,11 @@ func _enter_dungeon(d: Array) -> void:
 	dn.sheet = _sheet
 	dn.meta = _meta
 	dn.position = DUNGEON_AT
+	if place.kind=="realm":
+		dn.kind="realm"
+		dn.kind_label="Outer Realm"
+		dn.position.x+=16000
+		dn.returning=place.get("back",false)
 	add_child(dn)
 	dn.setup()
 	_dun = dn
@@ -3716,7 +3759,9 @@ func _enter_dungeon(d: Array) -> void:
 	combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.6)
 	_air_visible(false)
 	play._banner(pname.to_upper(), "%s   ·   level %d%s" % [dn.kind_label, dn.level, "   ·   cleared" if dn.cleared else ""])
-	if dn.domain>=0:
+	if dn.kind=="realm":
+		_say("Cinder: The blue stone holds a memory. The red mark is the castle.")
+	elif dn.domain>=0:
 		_say(Abyss.Lords[dn.domain]+": "+Abyss.Stories[dn.domain])
 	elif pname=="Emberdeep" and story.ch==1:
 		_say("Pip: Find the Keybearer beyond the ambush hall. The Warden keeps our Hearthshard behind the iron gate.")
@@ -3768,7 +3813,11 @@ func _dungeon_step(delta: float) -> void:
 	var dn = _dun
 	cam.position = hero.global_position + hero.velocity * 0.12
 	var local: Vector2 = hero.global_position - dn.global_position
-	if dn.domain>=0:
+	if dn.kind=="realm":
+		var look:=1.-smoothstep(160.,490.,local.distance_to(dn.room_centre(1)))
+		cam.position.y-=180.*look
+		cam.zoom=Vector2.ONE*lerpf(1.86,1.23,look)
+	elif dn.domain>=0:
 		cam.position.y-=120.*(1.-smoothstep(30.,260.,local.distance_to(dn.entry())))
 		if is_instance_valid(dn.boss) and not dn.boss.dead:
 			# Ease upward so the telegraph bar doesn't hide a lord on approach.
@@ -3782,13 +3831,19 @@ func _dungeon_step(delta: float) -> void:
 			_rise()
 		return
 	_hint.text = dn.step(local)
+	if dn.kind=="realm":
+		if not _film:
+			if dn.at_exit(local): _leave_dungeon()
+			elif local.distance_to(dn.room_centre(1))<46.: _cross_keep()
+		return
 	if is_instance_valid(dn.boss) and dn.boss is Dungeon.Widow and not dn.boss.dead and dn.boss.mode!="nest":
 		# Keep both pearl shrines and the entire climbing wall in view.
 		cam.position = dn.boss.hall.get_center()-Vector2(0,38)
 	if local.distance_to(dn.entry()) < 3.0 * T and not dn.opened.has(-2):
 		_hint.text = "Walk down the steps to climb out"
 	if dn.at_exit(local) and not _film:
-		_leave_dungeon()
+		if _dun_door[4].get("via_rift",false): _cross_keep()
+		else: _leave_dungeon()
 
 
 ## what the hero does with the thing at hand
