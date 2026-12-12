@@ -33,6 +33,11 @@ func run(m,f,folder:String)->bool:
 		c.level+=1
 		c.hp_max=4000
 		c.hp=c.hp_max
+		# A staged triple phase change shoves the player across the next film cut.
+		h._hurt_t=0.
+		h._hurt_v=Vector2.ZERO
+		h.chill_t=0.
+		c._iframes=0.
 		for ally in [m.pip,m.ione]:
 			if is_instance_valid(ally): ally.set_away(true)
 		M.menu(p)
@@ -64,6 +69,7 @@ func run(m,f,folder:String)->bool:
 	if t==45:
 		b._drop_tel()
 		b.position=d.position+d.room_centre(1)-Vector2(0,16)
+		h.warp(b.position+Vector2(0,128))
 		b._challenge_due=true
 		b._begin_tell(h.global_position-b.position)
 		test(o.live,"start "+o.key)

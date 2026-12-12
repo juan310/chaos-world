@@ -1123,11 +1123,7 @@ func _casks() -> void:
 	for i in range(1, rooms.size()):
 		var r: Rect2i = rooms[i]
 		if domain>=0 and i in [0,1]: continue
-		if i==1 and myth>=0:
-			for side in [-1,1]:
-				lights.append([room_centre(1)+Vector2(side*133,-70),270.,Color(Myths.HUES[myth]).lightened(.35),.85,.06])
-			continue
-		if i == 1 and place_name == Widow.CAVE:
+		if i==1 and (myth>=0 or place_name==Widow.CAVE):
 			continue
 		if i in [6,last_hall-1]: continue
 		if rg.randf() > 0.6 or r.size.x < 5 or r.size.y < 5:
