@@ -1573,6 +1573,8 @@ func _update_hud() -> void:
 		txt += "   ·   " + play.weather.word()
 	if _in_city:                                     # Claude, 2026-12-10: Solmere is no part of the coast it is reached from
 		txt = "%s   ·   Day %d   %02d:%02d  %s   ·   safe streets" % [city.label(), day_n, hours, mins, day_part()]
+	if _dun!=null and _dun.domain>=0:
+		txt="%s   ·   Demon Domain   ·   Lv %d"%[_dun.place_name,_dun.level]
 	if _show_info:
 		var st: Dictionary = world.stats()
 		txt += "\nFPS %d   zoom %.2f   land %s   %s\n%s" % [Engine.get_frames_per_second(), cam.zoom.x, hero.land, str(hero.global_position.round() / T), JSON.stringify(st)]

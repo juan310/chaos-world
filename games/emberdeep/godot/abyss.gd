@@ -74,7 +74,7 @@ static func whip(lv:int)->Dictionary:
 static func menu(p):
 	var opts:=[]
 	var cost:int=55+5*p.combat.level
-	opts.append(["Dawn Chain Whip   ·   %d gold   ·   long reach"%cost,cost,true,"call",buy.bind(p)])
+	opts.append(["Dawn Chain Whip   ·   long reach",cost,true,"call",buy.bind(p)])
 	for i in 7:
 		var ready:=unlocked(p,i)
 		var badge:="Rematch" if p.cleared.has(Places[i]) else ("Enter" if ready else "Locked")

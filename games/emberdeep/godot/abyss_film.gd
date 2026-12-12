@@ -32,7 +32,12 @@ func run(m,f,folder:String)->bool:
 			for x in 60000:
 				if A.hunt(Vector2(1234+x*32,554),4,15)>=0: freq+=1
 			print("ABYSS hunts ",freq," / 60000")
-			l.worn.weapon=A.whip(60)
+			test(l._stock_for("Abyss test",40).size()==9,"standard market stock")
+			p.gold=500
+			A.menu(p)
+			p._choose(0)
+			test(p.gold==145 and l.bag.back().name=="Dawn Chain Whip","buy with gold")
+			l.wear(l.bag.back())
 		for j in i: p.cleared[A.Places[j]]=true
 		for j in 7: l.worn[A.Gear[j][0]]=A.prize(j)
 		l.load_state(JSON.parse_string(JSON.stringify(l.save_state())))
@@ -60,13 +65,20 @@ func run(m,f,folder:String)->bool:
 	p._banner_t=0.
 	m._region_t=0.
 	if t==54: Shot.snap(m.get_viewport(),folder+"/gate%d"%i)
-	if t==56:
-		h.global_position=b.global_position+Vector2(-106,0)
+	if t==55 and i==1:
+		for j in 3:
+			var rare=d._foe(A.Mark.HOST[j],d.entry()+Vector2((j-1)*79,-106),35,false)
+			var hp:float=rare.hp
+			A.Mark.mark(rare,j,true)
+			test(rare.hp>=hp*6 and rare.elite,rare.display_name)
+	if t==60 and i==1: Shot.snap(m.get_viewport(),folder+"/hunt")
+	if t==(61 if i==1 else 56):
+		h.global_position=b.global_position+(Vector2(-106,0) if i==0 else Vector2(-48,96))
 		m.cam.zoom=Vector2.ONE*2.25
 		m.cam.position=h.global_position
 		m.cam.reset_smoothing()
 		strikes=c.hits
-	if t in [64,92,119]: h.want_attack(Vector2.RIGHT)
+	if t in [64,92,119]: h.want_attack((b.global_position-h.global_position).normalized())
 	if t==77 or t==112: Shot.snap(m.get_viewport(),folder+"/lord%d_%d"%[i,t])
 	if i==0 and t>=60 and t<138: Shot.snap(m.get_viewport(),folder+"/whip_%03d"%(t-59))
 	if t==138:
@@ -74,9 +86,17 @@ func run(m,f,folder:String)->bool:
 		l.bag.clear()
 		for j in 40: l.bag.append(A.whip(5))
 		var n:int=l.silk_cache.size()
-		d._on_killed(b)
+		b.phase=3
+		b.hp=1.
+		b._roar_t=0.
+		c._strike(b,Vector2.RIGHT,{"mult":10.,"kb":0.,"stop":0,"poise":0.})
+		test(b.dead,"final hit")
 		test(l.silk_cache.size()==n+1 and l.silk_cache.back().get("seal",-1)==i and p.cleared.has(A.Places[i]),"cached "+A.Gear[i][1])
 		l.bag.clear()
-		if i==6: p.sheet.show("bag")
+		if i==6:
+			p.sheet.cell=1
+			p.sheet.show("bag")
 	if i==6 and t==148: Shot.snap(m.get_viewport(),folder+"/seals")
+	if i==5 and t==144: A.menu(p)
+	if i==5 and t==148: Shot.snap(m.get_viewport(),folder+"/menu")
 	return t>=150

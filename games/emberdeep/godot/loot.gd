@@ -445,6 +445,7 @@ func _stock_for(market: String, lv: int) -> Array:
 	if s.is_empty() or int(s[0]) != ticket:
 		var items: Array = []
 		for slot in SLOTS:
+			if slot=="cloak": continue # The Stillglass Mantle belongs to Ilyra.
 			items.append(make(lv, "market", slot))
 		items.append(make(lv + 1, "market"))
 		items.append(make(lv + 2, "market"))

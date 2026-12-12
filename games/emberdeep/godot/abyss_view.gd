@@ -2,6 +2,7 @@ extends Node2D
 const A=preload("res://abyss.gd")
 const Art=preload("res://lord_art.gd")
 static var atlas:Texture2D
+static var tiles:Texture2D
 var d
 var sky:Sprite2D
 var color:Color
@@ -16,6 +17,9 @@ static func panel(i:int)->Texture2D:
 		var img:=Image.new()
 		img.load_webp_from_buffer(Marshalls.base64_to_raw(preload("res://abyss_vistas.gd").DATA))
 		atlas=ImageTexture.create_from_image(img)
+		var tex:=Image.new()
+		tex.load_webp_from_buffer(Marshalls.base64_to_raw(preload("res://abyss_vistas.gd").COURTS))
+		tiles=ImageTexture.create_from_image(tex)
 	var a:=AtlasTexture.new()
 	a.atlas=atlas
 	var v:Vector2=atlas.get_size()/Vector2(2,4)
@@ -52,7 +56,7 @@ func _process(dt:float):
 	var scale_s:=maxf(size.x/sky.texture.get_width(),size.y/sky.texture.get_height())
 	sky.scale=Vector2.ONE*scale_s*1.065
 	var drift:=Vector2(sin(center.x*.00095)*.024,.5-center.y/(d.H*d.T))
-	sky.position=center+Vector2(drift.x*size.x,drift.y*size.y*.05)
+	sky.position=center+Vector2(drift.x*size.x,(sky.texture.get_height()*sky.scale.y-size.y)*.40+drift.y*size.y*.025)
 	var p:Vector2=d.main.hero.global_position-d.global_position
 	var room:int=d._room_of(Vector2i(p/d.T))
 	if room>=0:
@@ -62,8 +66,8 @@ func _process(dt:float):
 	sky.modulate.a=1.
 	mote.position=center
 	mote.queue_redraw()
-	chart.position=Vector2(view.x-99,view.y*.31)
-	chart.visible=not d.main.play._menu_open and not d.main.play.sheet.open and area!=1
+	chart.position=Vector2(view.x-101,view.y*.18)
+	chart.visible=not d.main.play._menu_open and not d.main.play.sheet.open and not d.main.play._journal and area!=1
 	chart.queue_redraw()
 
 func _drift():
@@ -105,6 +109,31 @@ static func dress(d):
 		var mid:Vector2=d.room_centre(i)
 		var w:=r.size.x*16.
 		var top:=Vector2(mid.x,r.position.y*d.T)
+		# A bridge can join from the north. Split the facade around it.
+		var open_top:bool=d.is_floor(d._mid(i).x,r.position.y-1)
+		var unit:=tiles.get_width()/4.
+		var box:=Vector2(d.domain%2*2,d.domain/2)*unit
+		var source:=Rect2(box+Vector2.ONE*3,Vector2.ONE*(unit-6))
+		var count:=maxi(1,roundi(w/71.))
+		var width:=w*2/count
+		for j in count:
+			var x:float=top.x-w+width*j
+			if open_top and x<top.x+48 and x+width>top.x-48: continue
+			var h:=108. if i==1 else (72. if i==0 else 89.)
+			c.draw_texture_rect_region(tiles,Rect2(x,top.y-h,width,h),source)
+			c.draw_rect(Rect2(x,top.y-3,width,4),Color("110d20"))
+		# Project the visible retaining wall down from each ledge.
+		for x in range(r.position.x,r.end.x):
+			var p:=Vector2(x*d.T,r.end.y*d.T)
+			if d.is_floor(x,r.end.y): continue
+			var lip:=Rect2(p,Vector2(32,49))
+			c.draw_texture_rect_region(tiles,lip,Rect2(box+Vector2(5,unit*.52),Vector2(81,unit*.46)),Color(.53,.48,.58))
+			c.draw_rect(Rect2(p,Vector2(32,4)),rock.lightened(.21))
+			c.draw_rect(Rect2(p+Vector2(0,4),Vector2(32,2)),Color("110c19"))
+			c.draw_rect(Rect2(p+Vector2(0,45),Vector2(32,4)),Color("0f081d"))
+			if x%2==0:
+				c.draw_rect(Rect2(p+Vector2(0,1),Vector2(8,56)),rock.darkened(.28))
+				c.draw_rect(Rect2(p+Vector2(2,3),Vector2(2,43)),tint)
 		for side in [-1,1]:
 			var tower:=top+Vector2(side*(w-24),0)
 			var high:=108 if i in [0,1] else 76
@@ -112,8 +141,8 @@ static func dress(d):
 				var left:=tower+Vector2(-16,-8-j*8)
 				c.draw_rect(Rect2(left,Vector2(32,8)),rock.darkened(.7))
 				for b in 3:
-					var width:=8 if b!=1 else 16
-					c.draw_rect(Rect2(left+Vector2([0,8,24][b],0),Vector2(width-1,7)),rock.darkened(.13+absf(b-1)*.27+(j%2)*.07))
+					var brick_width:=8 if b!=1 else 16
+					c.draw_rect(Rect2(left+Vector2([0,8,24][b],0),Vector2(brick_width-1,7)),rock.darkened(.13+absf(b-1)*.27+(j%2)*.07))
 			for j in 7:
 				var ctr:=tower-Vector2(0,high+j*5)
 				var hw:=21.-j*3

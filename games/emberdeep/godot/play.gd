@@ -1310,30 +1310,31 @@ func _draw_hud() -> void:
 		c.draw_string(f, Vector2(x, y + 58), "+%d stat points   press P" % combat.points, HORIZONTAL_ALIGNMENT_LEFT, -1, 15,
 			Color(1.0, 0.85, 0.35, pa))
 	# the bounty tracker, under the map
-	var tx := vp.x - 330.0
-	var ty := 268.0
-	if main.story != null:                           # Claude, 2026-12-07: the main story's goal comes first
-		var sl: Array = main.story.hud_lines()
-		if sl.size() == 2:
-			c.draw_string(f, Vector2(tx, ty), str(sl[0]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(1.0, 0.72, 0.35))
-			ty += 19.0
-			c.draw_multiline_string(f, Vector2(tx, ty), str(sl[1]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, 2, Color(1.0, 0.92, 0.75))
-			ty += 19.0 * mini(2, int(f.get_string_size(str(sl[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 316.0) + 1) + 12.0
-	c.draw_string(f, Vector2(tx, ty), "BOUNTIES", HORIZONTAL_ALIGNMENT_RIGHT, 316, 17, Color(1.0, 0.8, 0.45))
-	ty += 24.0
-	if bounties.is_empty():
-		c.draw_string(f, Vector2(tx, ty), "none - ask at a tavern", HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(0.75, 0.72, 0.72))
-		ty += 20.0
-	var tight := bounties.size() > 3                 # Claude, 2026-12-07: five fit when the rows close up
-	for b in bounties:
-		c.draw_string(f, Vector2(tx, ty), str(b["title"]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15 if tight else 18, Color(1.0, 0.95, 0.85))
-		ty += 17.0 if tight else 20.0
-		c.draw_string(f, Vector2(tx, ty), _progress(b), HORIZONTAL_ALIGNMENT_RIGHT, 316, 13 if tight else 15, Color(0.8, 0.85, 0.95))
-		ty += 21.0 if tight else 26.0
-	c.draw_string(f, Vector2(tx, ty), "I bag   P hero   O party   F1 help", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
-	c.draw_string(f, Vector2(tx, ty + 18.0), "Tab journal   T travel   M map", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
-	if not main.indoors():
-		_draw_arrow(c, f, vp)
+	if main._dun==null or main._dun.domain<0:
+		var tx := vp.x - 330.0
+		var ty := 268.0
+		if main.story != null:                           # Claude, 2026-12-07: the main story's goal comes first
+			var sl: Array = main.story.hud_lines()
+			if sl.size() == 2:
+				c.draw_string(f, Vector2(tx, ty), str(sl[0]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(1.0, 0.72, 0.35))
+				ty += 19.0
+				c.draw_multiline_string(f, Vector2(tx, ty), str(sl[1]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, 2, Color(1.0, 0.92, 0.75))
+				ty += 19.0 * mini(2, int(f.get_string_size(str(sl[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 316.0) + 1) + 12.0
+		c.draw_string(f, Vector2(tx, ty), "BOUNTIES", HORIZONTAL_ALIGNMENT_RIGHT, 316, 17, Color(1.0, 0.8, 0.45))
+		ty += 24.0
+		if bounties.is_empty():
+			c.draw_string(f, Vector2(tx, ty), "none - ask at a tavern", HORIZONTAL_ALIGNMENT_RIGHT, 316, 15, Color(0.75, 0.72, 0.72))
+			ty += 20.0
+		var tight := bounties.size() > 3                 # Claude, 2026-12-07: five fit when the rows close up
+		for b in bounties:
+			c.draw_string(f, Vector2(tx, ty), str(b["title"]), HORIZONTAL_ALIGNMENT_RIGHT, 316, 15 if tight else 18, Color(1.0, 0.95, 0.85))
+			ty += 17.0 if tight else 20.0
+			c.draw_string(f, Vector2(tx, ty), _progress(b), HORIZONTAL_ALIGNMENT_RIGHT, 316, 13 if tight else 15, Color(0.8, 0.85, 0.95))
+			ty += 21.0 if tight else 26.0
+		c.draw_string(f, Vector2(tx, ty), "I bag   P hero   O party   F1 help", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
+		c.draw_string(f, Vector2(tx, ty + 18.0), "Tab journal   T travel   M map", HORIZONTAL_ALIGNMENT_RIGHT, 316, 14, Color(0.7, 0.66, 0.66))
+		if not main.indoors():
+			_draw_arrow(c, f, vp)
 	if _banner_t > 0.0:
 		var a := clampf(_banner_t / 0.6, 0.0, 1.0) * clampf((4.0 - _banner_t) / 0.25, 0.0, 1.0)
 		c.draw_string(f, Vector2(0, vp.y * 0.30), _banner_a, HORIZONTAL_ALIGNMENT_CENTER, vp.x, 40, Color(1.0, 0.85, 0.4, a))

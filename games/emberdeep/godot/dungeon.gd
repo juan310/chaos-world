@@ -346,6 +346,7 @@ func _near_floor(x: int, y: int) -> bool:
 func _torches() -> void:
 	for i in rooms.size():
 		var r: Rect2i = rooms[i]
+		if domain>=0 and i in [0,1]: continue
 		var gap := 4 if i != 1 else 3
 		for x in range(r.position.x + 1, r.end.x - 1, gap):
 			if not is_floor(x, r.position.y - 1) and not is_floor(x, r.position.y - 2):
@@ -465,7 +466,16 @@ func _draw_floor() -> void:
 			if not is_floor(x, y):
 				continue
 			var at := Vector2(x * T, y * T)
-			if atlas != null and fl.size.x > 0:
+			if domain>=0:
+				var texture:Texture2D=Vista.tiles
+				var unit:=texture.get_width()/4.
+				var box:=Vector2i(domain%2*2+1,domain/2)
+				var uv:=Vector2i(posmod(x,4),posmod(y,4))
+				var bridge:=not is_floor(x-2,y) and not is_floor(x+2,y) or not is_floor(x,y-2) and not is_floor(x,y+2)
+				if bridge: box=Vector2i(3,3)
+				var src:=Rect2(Vector2(box)*unit+Vector2.ONE*3+Vector2(uv)*(unit-6.)/4.,Vector2.ONE*(unit-6.)/4.)
+				c.draw_texture_rect_region(texture,Rect2(at,Vector2(T,T)),src,Color(.70,.68,.74))
+			elif atlas != null and fl.size.x > 0:
 				var src := Rect2(fl.position + Vector2(fmod(x * T, fl.size.x), fmod(y * T, fl.size.y)), Vector2(T, T))
 				c.draw_texture_rect_region(atlas, Rect2(at, Vector2(T, T)), src, tint)
 			else:
@@ -579,6 +589,7 @@ func _furnish() -> void:
 	var corner := ["i_crates", "i_barrel", "i_candles"] if kind == "crypt" else ["i_barrel", "i_crates", "i_sacks", "i_barrel"]
 	for i in rooms.size():
 		var r: Rect2i = rooms[i]
+		if domain>=0 and i in [0,1]: continue
 		if i == 1 and place_name == Widow.CAVE:
 			for side in [-1,1]:
 				var lamp := room_centre(1)+Vector2(side*118,-104)
@@ -1082,6 +1093,7 @@ func _casks() -> void:
 	rg.seed = seed_n * 31 + 7
 	for i in range(1, rooms.size()):
 		var r: Rect2i = rooms[i]
+		if domain>=0 and i in [0,1]: continue
 		if i == 1 and place_name == Widow.CAVE:
 			continue
 		if i in [6,last_hall-1]: continue

@@ -242,6 +242,8 @@ func animate(dt:float, aim:Vector2, walk:float, move:String, key:float, lift:flo
 	var breath:=sin(clock*3.2)
 	var shape: String="pounce" if beast else ("crush" if move in ["slam","charge","quench","cinder"] else ("cut" if move in ["sweep","blink","flank","duel"] else "call"))
 	var frames:Array=Art.POSES[shape]
+	if move==design[3]:
+		frames=Art.RITES.get(design[2].left(6),frames)
 	var a:=mini(4,int(key))
 	var lo:Array=frames[a]
 	var hi:Array=frames[(a+1)%5]
