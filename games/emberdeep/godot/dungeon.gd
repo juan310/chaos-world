@@ -471,7 +471,7 @@ func _draw_floor() -> void:
 				var unit:=texture.get_width()/4.
 				var box:=Vector2i(domain%2*2+1,domain/2)
 				var uv:=Vector2i(posmod(x,4),posmod(y,4))
-				var bridge:=not is_floor(x-2,y) and not is_floor(x+2,y) or not is_floor(x,y-2) and not is_floor(x,y+2)
+				var bridge:=not is_floor(x-3,y) and not is_floor(x+3,y) or not is_floor(x,y-3) and not is_floor(x,y+3)
 				if bridge: box=Vector2i(3,3)
 				var src:=Rect2(Vector2(box)*unit+Vector2.ONE*3+Vector2(uv)*(unit-6.)/4.,Vector2.ONE*(unit-6.)/4.)
 				c.draw_texture_rect_region(texture,Rect2(at,Vector2(T,T)),src,Color(.70,.68,.74))
@@ -481,6 +481,19 @@ func _draw_floor() -> void:
 			else:
 				c.draw_rect(Rect2(at, Vector2(T, T)), Color(0.25, 0.22, 0.22) if (x + y) % 2 == 0 else Color(0.22, 0.2, 0.2))
 			# the wall above shows its face (two tiles of it, where the wall is that thick)
+			if domain>=0:
+				# A narrow coping follows the real edge. Leave open sky above the bridges.
+				for axis in [Vector2i.UP,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.DOWN]:
+					if is_floor(x+axis.x,y+axis.y): continue
+					var edge:=Vector2(axis)
+					var a:=at+Vector2.ONE*T/2+edge*(T/2+3)
+					var v:=edge.orthogonal()*T/2
+					c.draw_line(a-v,a+v,wtint.darkened(.56),11.)
+					c.draw_line(a-v-edge*4,a+v-edge*4,wtint.lightened(.25),2.)
+					if (x+y)%2==0:
+						c.draw_rect(Rect2(a-Vector2.ONE*6,Vector2.ONE*12),wtint.darkened(.25))
+						c.draw_rect(Rect2(a-Vector2.ONE*3,Vector2.ONE*6),Color(Abyss.Flames[domain]))
+				continue
 			if not is_floor(x, y - 1):
 				var tall := 2 if not is_floor(x, y - 2) else 1
 				var dst := Rect2(Vector2(x * T, (y - tall) * T), Vector2(T, tall * T))
@@ -491,7 +504,7 @@ func _draw_floor() -> void:
 					c.draw_rect(dst, Color(0.3, 0.27, 0.28))
 				c.draw_rect(Rect2(Vector2(x * T, y * T - 3), Vector2(T, 3)), Color(0, 0, 0, 0.45))
 	# the tops of the walls: dark, with a lit rim along the floor
-	for y in range(H):
+	for y in range(H if domain<0 else 0):
 		for x in range(W):
 			if is_floor(x, y) or not _near_floor(x, y):
 				continue

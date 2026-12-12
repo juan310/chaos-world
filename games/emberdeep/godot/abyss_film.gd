@@ -3,6 +3,7 @@ extends RefCounted
 const A=preload("res://abyss.gd")
 const Shot=preload("res://depth_film.gd")
 var strikes:=0
+var hunts:=[]
 static func shots()->Array:
 	var out:=[]
 	var f:=new()
@@ -23,6 +24,7 @@ func run(m,f,folder:String)->bool:
 	m._film_t+=1
 	var t:int=m._film_t
 	if t==1:
+		l._hp_given=0. # Each film row resets base HP before it calls this test.
 		c.level=A.Levels[i]-1
 		test(not A.unlocked(p,i),"level gate "+A.Places[i])
 		c.level=60
@@ -70,12 +72,19 @@ func run(m,f,folder:String)->bool:
 			var rare=d._foe(A.Mark.HOST[j],d.entry()+Vector2((j-1)*79,-106),35,false)
 			var hp:float=rare.hp
 			A.Mark.mark(rare,j,true)
+			hunts.append(rare)
 			test(rare.hp>=hp*6 and rare.elite,rare.display_name)
 	if t==60 and i==1: Shot.snap(m.get_viewport(),folder+"/hunt")
+	if t==61 and i==1:
+		for rare in hunts:
+			rare.hp=1
+			c._strike(rare,Vector2.RIGHT,{"mult":10.})
+			test(rare.dead and l.bag.back().r==4 and l.bag.back().has("unique_hunt"),"rare bounty")
+		hunts.clear()
 	if t==(61 if i==1 else 56):
 		h.global_position=b.global_position+(Vector2(-106,0) if i==0 else Vector2(-48,96))
 		m.cam.zoom=Vector2.ONE*2.25
-		m.cam.position=h.global_position
+		m.cam.position=h.global_position-Vector2(0,82)
 		m.cam.reset_smoothing()
 		strikes=c.hits
 	if t in [64,92,119]: h.want_attack((b.global_position-h.global_position).normalized())
@@ -83,6 +92,7 @@ func run(m,f,folder:String)->bool:
 	if i==0 and t>=60 and t<138: Shot.snap(m.get_viewport(),folder+"/whip_%03d"%(t-59))
 	if t==138:
 		print("ABYSS strikes ",c.hits-strikes," boss ",b.hp)
+		test(b.hp<b.hp_max,"whip lands")
 		l.bag.clear()
 		for j in 40: l.bag.append(A.whip(5))
 		var n:int=l.silk_cache.size()
@@ -99,4 +109,6 @@ func run(m,f,folder:String)->bool:
 	if i==6 and t==148: Shot.snap(m.get_viewport(),folder+"/seals")
 	if i==5 and t==144: A.menu(p)
 	if i==5 and t==148: Shot.snap(m.get_viewport(),folder+"/menu")
-	return t>=150
+	if i==6 and t==150: p.sheet.show("hero")
+	if i==6 and t==154: Shot.snap(m.get_viewport(),folder+"/knight")
+	return t>=155

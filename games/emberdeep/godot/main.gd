@@ -3770,6 +3770,11 @@ func _dungeon_step(delta: float) -> void:
 	var local: Vector2 = hero.global_position - dn.global_position
 	if dn.domain>=0:
 		cam.position.y-=120.*(1.-smoothstep(30.,260.,local.distance_to(dn.entry())))
+		if is_instance_valid(dn.boss) and not dn.boss.dead:
+			# Ease upward so the telegraph bar doesn't hide a lord on approach.
+			var dif:Vector2=dn.boss.global_position-hero.global_position
+			var focus:=1.-smoothstep(165.,390.,dif.length())
+			cam.position.y-=clampf(54.-dif.y*.34,0.,110.)*focus
 	dn.shade(local, hero.lantern)
 	if _fallen > 0.0:
 		_fallen -= delta

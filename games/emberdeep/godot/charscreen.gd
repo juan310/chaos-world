@@ -349,7 +349,7 @@ func _move(dx: int, dy: int) -> void:
 				return
 			cx = clampi(cx + dx, 0, COLS - 1)
 			cy = clampi(cy + dy, 0, ROWS - 1)
-			cell = COLS + cy * COLS + cx
+			cell = COLS + mini(loot.BAG_MAX-1,cy * COLS + cx)
 
 
 func _confirm() -> void:
@@ -717,7 +717,7 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 		while fs>11 and f.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x>226: fs-=1
 		c.draw_string(f, Vector2(x + 14.0, ly + 18.0), title, HORIZONTAL_ALIGNMENT_LEFT, 226.0, fs,
 			loot.colour(it) if not it.is_empty() else Color(0.5, 0.47, 0.45))
-		ly += 38.0
+		ly += 33.0
 	# the stats in the middle
 	var mx := x + 270.0
 	var mw := b.size.x - 270.0 - 300.0
@@ -812,7 +812,7 @@ func _draw_bag(c: Control, f: Font, b: Rect2) -> void:
 	var gy := y + 26.0 + CELL + 54.0
 	c.draw_string(f, Vector2(x, gy - 9.0), "Carrying", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 	var items := _items()
-	for i in COLS * ROWS:
+	for i in loot.BAG_MAX:
 		var it: Dictionary = items[i] if i < items.size() else {}
 		_cell_box(c, f, Rect2(x + (i % COLS) * step, gy + (i / COLS) * step, CELL, CELL), it, COLS + i)
 	# the weight

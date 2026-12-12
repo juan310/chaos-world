@@ -10,6 +10,7 @@ var chart:Node2D
 var mote:Node2D
 var age:=0.
 var seen:={}
+var parchment:Texture2D
 var area:=-1
 
 static func panel(i:int)->Texture2D:
@@ -39,6 +40,11 @@ func _ready():
 	mote.z_index=42
 	mote.draw.connect(_drift)
 	add_child(mote)
+	var grid:=Image.create(d.W,d.H,false,Image.FORMAT_RGBA8)
+	for y in d.H:
+		for x in d.W:
+			if d.is_floor(x,y): grid.set_pixel(x,y,Color("82768e"))
+	parchment=ImageTexture.create_from_image(grid)
 	var canvas:=CanvasLayer.new()
 	canvas.layer=0
 	add_child(canvas)
@@ -84,9 +90,7 @@ func _chart():
 	chart.draw_rect(Rect2(-84,-17,168,h+42),Color("100d20d9"))
 	chart.draw_rect(Rect2(-84,-17,168,h+42),Color(color,.64),false,1)
 	chart.draw_string(f,Vector2(-82,1),A.Districts[d.domain][clampi(3*maxi(0,area-2)/d.last_hall,0,2)],HORIZONTAL_ALIGNMENT_CENTER,164,14,color.lightened(.5))
-	for y in range(0,d.H,2):
-		for x in range(0,d.W,2):
-			if d.is_floor(x,y): chart.draw_rect(Rect2(x-77,y*.8+7,2,2),Color("71647f"))
+	chart.draw_texture_rect(parchment,Rect2(-77,7,d.W,h),false)
 	for i in d.rooms.size():
 		var v:Vector2=Vector2(d._mid(i))*Vector2(1,.8)+Vector2(-77,7)
 		if seen.has(i): chart.draw_circle(v,4,color)
