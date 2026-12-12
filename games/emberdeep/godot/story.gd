@@ -14,7 +14,7 @@ const T := 32.0
 ## id, act, title, goal (%d = count), step kind, step arg, scene when it opens, scene when it is done
 const CHAPTERS := [
 	{"id": "lamp", "act": "Prologue", "title": "The Lamp in the Ash", "goal": "Walk to Wick's End",
-		"step": "reach", "arg": "Wick's End", "open": ["sunfall", "lamp"], "done": "guttering"},
+		"step": "reach", "arg": "Wick's End", "open": ["sunfall", "elyndra", "lamp"], "done": "guttering"},
 	{"id": "warden", "act": "Act I", "title": "The Warden's Lantern", "goal": "Clear the Emberdeep: take back the Hearthshard",
 		"step": "clear", "arg": "Emberdeep", "done": "warden"},
 	{"id": "home", "act": "Act I", "title": "The Hearth Relit", "goal": "Bring the Hearthshard home to Wick's End",

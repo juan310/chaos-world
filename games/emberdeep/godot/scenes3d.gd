@@ -18,7 +18,13 @@ const WARM := Color(1.0, 0.62, 0.28)
 const GLOAM := Color(0.62, 0.3, 0.95)
 
 ## id -> [kicker, title]
+var garden
 const SCENES := {
+	"elyndra":["Prologue","The Reborn Flame"],"mercy":["Memory I","A Bandage of Linen"],
+	"instinct":["Memory II","Between the Bells"],"sacred":["Memory III","Behind the Door"],
+	"wings":["Memory IV","The Broken Seal"],"awaken":["Memory V","The Last Boat"],
+	"dream":["Homestead","One Light Left On"],"mirror":["The First Life","What We Forgive"],
+	"twins":["The End","Two at the Door"],
 	"papers":["Act III","A Name in the Wax"], "oath":["Act III","Orders at Kingsgate"],
 	"ashwall":["Act III","A Second Reading"], "pearl":["Act IV","The Breath Below"],
 	"tempest":["Act IV","A Storm in Reverse"], "portlight":["Solmere","The Last Boat In"],
@@ -32,7 +38,7 @@ const SCENES := {
 	"fog": ["Act IV", "Into the Black Fog"], "rim": ["Act V", "The Rim"], "heart": ["Act V", "The Heart of the Gloam"],
 	"dawn": ["The End", "Dawn"], "crowned": ["The End", "The Ember King"], "hearths": ["The End", "Many Hearths"],
 }
-const ORDER := ["sunfall", "lamp", "guttering", "warden", "relit", "bell", "ledger", "forge", "furnace", "root", "gates", "king",
+const ORDER := ["sunfall", "elyndra","lamp","dream","mercy","instinct","sacred","wings","awaken","mirror","twins", "guttering", "warden", "relit", "bell", "ledger", "forge", "furnace", "root", "gates", "king",
 	"papers", "oath", "ashwall", "regent", "morrow", "fog", "pearl", "tempest", "rim", "heart", "dawn", "crowned", "hearths", "portlight", "undertow", "clockport"]
 
 var main
@@ -122,7 +128,11 @@ func play(scene_id: String, pause := true) -> void:
 	_root.add_child(_cam)
 	_cam.current = true
 	_make_env()
-	call("_s_" + scene_id)
+	if id=="elyndra" or preload("res://dawn_garden.gd").MEMORIES.has(id):
+		garden=preload("res://dawn_garden.gd").new()
+		garden.begin(self)
+	else:
+		call("_s_" + scene_id)
 	_len = 0.0
 	for s in _shots:
 		_len += float(s["d"])
@@ -139,6 +149,8 @@ func play(scene_id: String, pause := true) -> void:
 
 
 func stop() -> void:
+	_fx.clear()
+	garden=null
 	if _root != null:
 		_root.queue_free()
 		_root = null
@@ -268,6 +280,7 @@ func _draw_ui() -> void:
 	var f := ThemeDB.fallback_font
 	var vp: Vector2 = _ui.get_viewport_rect().size
 	var bar := vp.y * 0.11
+	if garden!=null: garden.overlay(_ui,_t,vp)
 	_ui.draw_rect(Rect2(0, 0, vp.x, bar), Color(0, 0, 0))
 	_ui.draw_rect(Rect2(0, vp.y - bar, vp.x, bar), Color(0, 0, 0))
 	var at: Array = _shot_at(_t)
@@ -291,8 +304,9 @@ func _draw_ui() -> void:
 	var k: Array = SCENES[id]
 	var ta := clampf(_t / 0.7, 0.0, 1.0) * clampf((3.6 - _t) / 0.8, 0.0, 1.0)
 	if ta > 0.0:
-		_ui.draw_string(f, Vector2(0, vp.y * 0.40), str(k[0]).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, vp.x, 20, Color(GOLD, ta * 0.9))
-		_ui.draw_string(f, Vector2(0, vp.y * 0.40 + 52.0), str(k[1]), HORIZONTAL_ALIGNMENT_CENTER, vp.x, 46, Color(1.0, 0.95, 0.85, ta))
+		var title_y:=vp.y*0.40 if garden==null else bar*.19
+		_ui.draw_string(f, Vector2(0, title_y+14), str(k[0]).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, vp.x, 20, Color(GOLD, ta * 0.9))
+		_ui.draw_string(f, Vector2(0, title_y + 56.0), str(k[1]), HORIZONTAL_ALIGNMENT_CENTER, vp.x, 46 if garden==null else 32, Color(1.0, 0.95, 0.85, ta))
 	var fade := 1.0 - clampf(_t / 0.9, 0.0, 1.0)
 	fade = maxf(fade, 1.0 - clampf((_len - _t) / 0.9, 0.0, 1.0))
 	if fade > 0.0:

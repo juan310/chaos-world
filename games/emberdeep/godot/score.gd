@@ -2,6 +2,8 @@ extends Node
 ## The Eight Rays. Two overlapping stereo streams, including during paused cinematics.
 ## Source and cue sheets in tools/eight_rays.py. music.gd retains the original synth.
 const THEMES := {
+	"elyndra":"dawn","mercy":"brook","instinct":"vow","sacred":"lumen","wings":"fall","awaken":"flames",
+	"dream":"cinder","mirror":"heart","twins":"dawn",
 	"sunfall":"fall", "lamp":"cinder", "guttering":"ash", "warden":"lord", "relit":"flames",
 	"bell":"crypt", "ledger":"sea", "forge":"vow", "furnace":"storm", "root":"brook",
 	"gates":"court", "king":"ash", "papers":"crypt", "oath":"vow", "ashwall":"cinder",

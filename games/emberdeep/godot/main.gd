@@ -1874,7 +1874,7 @@ func _film_setup() -> void:
 	if a.size() > 2 and a[2] == "story":
 		# Claude, 2026-12-07: every shot of every 3D story scene (scenes3d.gd), stopped where its words are typed out
 		_film_list = []
-		var shots := {"sunfall": 5, "lamp": 4, "guttering": 4, "warden": 4, "relit": 4, "bell": 3, "ledger": 3, "forge": 3,
+		var shots := {"elyndra":8,"sunfall": 5, "lamp": 4, "guttering": 4, "warden": 4, "relit": 4, "bell": 3, "ledger": 3, "forge": 3,
 			"furnace": 3, "root": 3, "gates": 4, "king": 4, "regent": 3, "morrow": 3, "fog": 4, "rim": 3, "heart": 4, "dawn": 4,
 			"crowned": 3, "hearths": 4}
 		for id in Scenes3D.ORDER:
@@ -2085,6 +2085,9 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
 		]
+	if a.size()>2 and a[2] in ["dawncheck","dawnfilm"]:
+		_film_list=load("res://dawn_film.gd").shots(a[2]=="dawnfilm")
+		music.film_on=true
 	if a.size()>2 and a[2]=="wild":
 		_film_list=load("res://wild_film.gd").shots()
 	if a.size()>2 and a[2]=="homestead":
@@ -2638,6 +2641,7 @@ func _film_lord(f: Dictionary) -> bool:
 
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
+	if f.has("dawnfilm"): return f.dawnfilm.run(self,f,_shots_dir)
 	if f.has("range_test"): return f.range_test.run(self,f,_shots_dir)
 	if f.has("plot"): return f.plot.run(self,f)
 	if f.has("rays"):
