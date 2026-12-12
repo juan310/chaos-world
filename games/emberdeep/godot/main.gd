@@ -140,6 +140,7 @@ var day_t := 0.30
 var zoom_i := 3
 var _dark_mat: ShaderMaterial
 var lamps
+var fireside
 var wick
 var skyfire
 var _lights: Array = []           # [pos, radius px, colour, strength, flicker]
@@ -390,6 +391,9 @@ func _ready() -> void:
 	touch = Touch.new()
 	add_child(touch)
 	touch.setup(self)
+	fireside=preload("res://fireside.gd").new()
+	add_child(fireside)
+	fireside.setup(self)
 	_ready_done = true
 	if not _film and play.city_data is Array and play.city_data.size() >= 3:   # Claude, 2026-12-10: the game was kept in a city
 		enter_city(str(play.city_data[2]), true, str(play.city_data[3]) if play.city_data.size() > 3 else "solmere")
@@ -718,6 +722,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventJoypadMotion and (e.axis == JOY_AXIS_TRIGGER_LEFT or e.axis == JOY_AXIS_TRIGGER_RIGHT):
 		var i := 0 if e.axis == JOY_AXIS_TRIGGER_LEFT else 1
 		var down: bool = e.axis_value > 0.5
+		if down and not _trig[i] and i==0 and Input.is_joy_button_pressed(e.device,JOY_BUTTON_RIGHT_SHOULDER):
+			_trig[i]=true
+			lamps.toggle()
+			return
 		if down and not _trig[i] and _room == null:
 			if i==0 and not combat.in_fight() and lamps.kindling():
 				_trig[i]=true
@@ -797,8 +805,10 @@ func _process(delta: float) -> void:
 		_film_step(delta)
 	if cut != null and cut.playing:                 # Claude, 2026-12-07: a story scene is on: the world waits
 		return
+	if fireside.check(): return
 	if story != null:
 		story.update(delta)
+		if cut.playing: return
 	lamps.tick(delta)
 	wick.tick(delta)
 	skyfire.tick(delta)
@@ -858,6 +868,7 @@ func _sky() -> Array:
 func _update_light(delta: float) -> void:
 	var sky := _sky()
 	var amb: Color = sky[0]
+	amb=amb.darkened(.22*lamps.dim)
 	_dark_mat.set_shader_parameter("ambient", Vector3(amb.r, amb.g, amb.b))
 	_dark_mat.set_shader_parameter("night", sky[1])
 	_light_t -= delta
@@ -1376,6 +1387,13 @@ func _draw_bars() -> void:
 	_meter(c, Rect2(x, y, 290, 9), combat.sun / 100.0, Color(1.0, 0.85, 0.35) * glow, "Sun - ready (C)" if full else "")
 	y += 15.0
 	_meter(c, Rect2(x, y, 290, 5), combat.xp_progress(), Color(0.55, 0.75, 1.0), "")
+	if lamps!=null:
+		var pct:int=lamps.percent()
+		var ink:=Color("ff8062") if pct<=20 else Color("ffcf76")
+		c.draw_texture_rect(preload("res://wick_art.gd").icon("oil"),Rect2(x,y+13,22,24),false)
+		_meter(c,Rect2(x+29,y+20,105,9),lamps.oil/lamps.CAPACITY,ink,"")
+		var label:="Out · hunt for oil" if pct==0 else "Oil %d%%"%pct+("" if hero.lantern else "  ·  Off")
+		c.draw_string(f,Vector2(x+144,y+31),label,HORIZONTAL_ALIGNMENT_LEFT,-1,17,ink)
 	# skills, bottom middle (on a phone the touch buttons show them instead)
 	var cl = play.calling                        # Claude, 2026-12-10: the calling's bar
 	var bar: Array = cl.bar()
@@ -2129,6 +2147,8 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
 		]
+	if a.size()>2 and a[2]=="wicktalk":
+		_film_list=preload("res://wick_film.gd").shots()
 	if a.size()>2 and a[2]=="depths":
 		_film_list=preload("res://depth_film.gd").shots()
 	if a.size()>2 and a[2]=="lamps":
@@ -2690,6 +2710,7 @@ func _film_lord(f: Dictionary) -> bool:
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
 	if f.has("debrief"): return f.check.scene(self,f,_shots_dir)
+	if f.has("conversation_test"): return f.conversation_test.run(self,f,_shots_dir)
 	if f.has("lantern_test"): return f.lantern_test.run(self,f,_shots_dir)
 	if f.has("dawnfilm"): return f.dawnfilm.run(self,f,_shots_dir)
 	if f.has("range_test"): return f.range_test.run(self,f,_shots_dir)

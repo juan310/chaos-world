@@ -252,13 +252,16 @@ class Coin extends Node2D:
 	var value := 1
 	var t := 0.0
 	var potion := false
+	var fuel:=0.
 
 	func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.4))
 		draw_circle(Vector2.ZERO, 5.0 if potion else 4.0, Color(0, 0, 0, 0.35))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var y := -h
-		if potion:
+		if fuel>0.:
+			draw_texture_rect(preload("res://wick_art.gd").icon("oil"),Rect2(-11,y-23,22,23),false)
+		elif potion:
 			draw_circle(Vector2(0, y - 6), 5.5, Color(0.12, 0.02, 0.03))
 			draw_circle(Vector2(0, y - 6), 4.5, Color(0.9, 0.16, 0.2))
 			draw_rect(Rect2(-1.5, y - 14, 3, 4), Color(0.75, 0.62, 0.5))
@@ -281,8 +284,9 @@ func spill(at: Vector2, value: int, potion: bool) -> void:
 		_coin(at, 0, true)
 
 
-func _coin(at: Vector2, v: int, potion: bool) -> void:
+func _coin(at: Vector2, v: int, potion: bool, fuel:=0.) -> void:
 	var c := Coin.new()
+	c.fuel=fuel
 	c.value = v
 	c.potion = potion
 	var spot := at + Vector2(randf_range(-6, 6), randf_range(-3, 3))
@@ -294,6 +298,7 @@ func _coin(at: Vector2, v: int, potion: bool) -> void:
 	g.texture = _glow
 	g.material = _add
 	g.modulate = Color(1.0, 0.35, 0.3, 0.55) if potion else Color(1.0, 0.8, 0.35, 0.5)
+	if fuel>0.: g.modulate=Color(1.,.53,.08,.67)
 	g.z_as_relative = false
 	g.z_index = 44
 	g.position = Vector2(0, -5)
@@ -322,13 +327,16 @@ func _update_coins(delta: float) -> void:
 		var to: Vector2 = hp + Vector2(0, -8) - c.global_position
 		var d := to.length()
 		var want: bool = not c.potion or potions < potion_max
+		if c.fuel>0.: want=main.lamps.oil<=main.lamps.CAPACITY-3.0
 		if want and c.t > 0.45 and d < 130.0:
 			c.vel = to.normalized() * clampf(700.0 - d * 3.0, 280.0, 700.0)
 			c.h = maxf(0.0, c.h - delta * 60.0)
 		c.position += c.vel * delta
 		c.get_child(0).position = Vector2(0, -5.0 - c.h)
 		if want and c.t > 0.45 and d < 16.0:
-			if c.potion:
+			if c.fuel>0.:
+				main.lamps.refill(c.fuel)
+			elif c.potion:
 				potions += 1
 				combat.number(hp + Vector2(0, -60), "+1 potion", Color(1.0, 0.5, 0.5), false)
 			else:
@@ -375,6 +383,8 @@ func _on_killed(e) -> void:
 		* (main.society.gold_mult() if main.society != null else 1.0)))
 	var pot := randi() % 100 < (100 if boss else 35 if elite else 7)
 	spill(e.global_position, value, pot)
+	var fuel:float=main.lamps.drop_for(boss,elite) if main.lamps!=null else 0.
+	if fuel>0.: _coin(e.global_position,0,false,fuel)
 	loot.drop_from(e)
 	if e.get("lord") == true:                        # Claude, 2026-12-10: a lord of the land falls
 		lords[str(e.get_meta("region", 0))] = true
@@ -1363,7 +1373,7 @@ func _draw_arrow(c: Control, f: Font, vp: Vector2) -> void:
 			if d < bd:
 				bd = d
 				tgt = t
-	if tgt == Vector2.INF and main.story != null:   # Claude, 2026-12-07: no bounty with a place: the story's
+	if main.story!=null and (tgt==Vector2.INF or (main.story.active and main.story.ch<=3 and main.story.target()!=Vector2.INF)):
 		tgt = main.story.target()
 	if tgt == Vector2.INF:
 		return

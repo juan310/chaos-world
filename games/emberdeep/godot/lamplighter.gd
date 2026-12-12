@@ -19,6 +19,121 @@ var _room
 var _frame := 0
 var count := 0
 var ending := ""
+const CAPACITY:=300.
+const LOW:=60.
+var oil:=CAPACITY
+var empty_wick:=false
+var misses:=0
+var dark_time:=0.
+var stalkers:=[]
+var next_hunt:=8.
+var dim:=0.
+
+func dark_hunt(delta:float):
+	var d=m._dun
+	var danger:bool=oil<=0. and not ward and m._room==null and not m._in_city
+	dim=move_toward(dim,1. if danger else 0.,delta*.62)
+	m.combat.oil_pressure=1.+.15*dim
+	if not danger:
+		dark_time=0.
+		next_hunt=8.
+		return
+	if m.combat.hp<=0 or m._fallen>0 or m.play.menu_open() or m.cut.playing or m._big_map: return
+	if m.story.choices.has("wick_wave") or (d==null and current!=""): return
+	dark_time+=delta
+	if dark_time<next_hunt: return
+	next_hunt=dark_time+3.
+	stalkers=stalkers.filter(func(e): return is_instance_valid(e) and not e.dead and e.is_visible_in_tree())
+	if stalkers.size()>=2: return
+	var pos:Vector2=m.hero.global_position
+	for e in m.combat.enemies:
+		if is_instance_valid(e) and not e.dead and e.boss and e.global_position.distance_to(pos)<660.: return
+	var hunter
+	if d!=null:
+		if d.pit or d.ambush_state==1: return
+		var local:=pos-Vector2(d.position)
+		var i:int=d._room_of(Vector2i(local/m.T))
+		if i<0 or (i==1 and not d.cleared): return
+		var room:Rect2i=d.rooms[i]
+		for attempt in 18:
+			var p:Vector2=d._cell_in(room)
+			if p.distance_to(local)<121.: continue
+			hunter=d._foe("skel",p,maxi(1,d.level-2),false)
+			break
+	else:
+		if m._critters.size()>=m.MAX_CRITTERS: return
+		for attempt in 20:
+			var dir:=Vector2.from_angle(randf()*TAU)
+			var p:=pos+dir*randf_range(230.,320.)
+			if m.world.is_blocked(p) or m.world.water_at(p)>0 or m.world.level_at(pos)!=m.world.level_at(p) or district(p)!="": continue
+			var reg:int=m._region_at(p)
+			hunter=m._spawn_enemy("wolf",p,maxi(1,m.play._region_level(reg)))
+			hunter.set_meta("night",m.is_night())
+			m.train_foe(hunter,reg)
+			m._critters["oil%d"%hunter.get_instance_id()]=hunter
+			break
+	if hunter!=null:
+		stalkers.append(hunter)
+		hunter.engage()
+		next_hunt=dark_time+24.
+		m.combat.ring(hunter.global_position,44.,Color("c495ff"),.75,2.)
+		m._say("Something followed the dying light. Kill it and collect the amber flask.")
+
+func load_oil(data):
+	if not data is Dictionary: return
+	oil=clampf(float(data.get("seconds",CAPACITY)),0.,CAPACITY)
+	misses=clampi(int(data.get("dry",0)),0,6)
+	empty_wick=oil<=0.
+	m.hero.lantern=not empty_wick and bool(data.get("lit",true))
+
+func fuel_state()->Dictionary:
+	var on:bool=m.hero.lantern
+	if m.play.calling.buffs.has("snuff"): on=m.play.calling._lantern_was
+	return {"seconds":oil,"lit":on,"dry":misses}
+
+func percent()->int:
+	return ceili(oil*100./CAPACITY)
+
+func fuel_tick(delta:float):
+	if m.combat.hp<=0. or m._fallen>0. or m.play.menu_open() or m.cut.playing or m._big_map: return
+	if not m.hero.lantern: return
+	var before:=oil
+	oil=maxf(0.,oil-delta)
+	if before>LOW and oil<=LOW: m._say("Cinder is flickering. The next foe will drop a flask of oil.")
+	if oil<=0.:
+		m.hero.lantern=false
+		empty_wick=true
+		m._light_t=0.
+		m._say("Lantern out. Monsters grow stronger. Defeat one for oil.")
+
+func drop_for(chief:bool,elite:bool)->float:
+	misses+=1
+	if chief or elite or oil<=LOW or misses>=6 or randf()<.17:
+		misses=0
+		return CAPACITY if chief else (90. if elite else 45.)
+	return 0.
+
+func refill(seconds:float):
+	var prev:=percent()
+	oil=minf(CAPACITY,oil+seconds)
+	if empty_wick:
+		if m.play.calling.buffs.has("snuff"): m.play.calling._lantern_was=true
+		else: m.hero.lantern=true
+		m._light_t=0.
+		empty_wick=false
+	m.combat.number(m.hero.global_position+Vector2(0,-87),"+%d%% oil"%(percent()-prev),Color("ffc160"),false)
+	m.combat.sfx("coin",.73)
+
+func toggle():
+	if m.play.calling.buffs.has("snuff"):
+		m._say("Your flame is hidden until Snuff ends.")
+		return
+	if oil<=0.:
+		m._say("No oil. Your next kill will drop a flask.")
+		return
+	m.hero.lantern=not m.hero.lantern
+	m._light_t=0.
+	if m.hero.lantern: m.combat.burst(m.hero.global_position,Color("ffd079"),6,16.)
 
 func setup(main):
 	m=main
@@ -54,6 +169,7 @@ func setup(main):
 				place(m.world._entities,name_key,best)
 	for town in PORTS.values(): towns[town]=[Vector2.ZERO,0.,true]
 	sync()
+	if m.play.story_data is Dictionary: load_oil(m.play.story_data.get("lamp"))
 
 func sync():
 	count=0
@@ -134,6 +250,9 @@ func kindling()->bool:
 	if m.combat.in_fight() or m.combat.hp<=0.:
 		m._say("Lose your pursuers before lighting the fire.")
 		return true
+	if oil<=0. or m.play.calling.buffs.has("snuff"):
+		toggle()
+		return true
 	m.hero.lantern=true
 	_remember(town)
 	if town==WICK: m.story.choices.wick_day=m.day_n
@@ -154,10 +273,7 @@ func kindling()->bool:
 	return true
 
 func use_lantern():
-	if not kindling():
-		m.hero.lantern=not m.hero.lantern
-		m._light_t=0.
-		if m.hero.lantern: m.combat.burst(m.hero.global_position,Color("ffd079"),6,16.)
+	if not kindling(): toggle()
 
 func hint()->String:
 	if current==WICK and m.story.choices.has("wick_wave"): return ""
@@ -176,7 +292,7 @@ func journal()->String:
 	var n:=0
 	for town in towns:
 		if lit(town): n+=1
-	return "Fires %d/%d  ·  %s" % [n,towns.size(),{"dawn":"True dawn","twins":"The Ninth Light","hearths":"Many Hearths","crowned":"Ember Crown"}.get(ending,"Carry the lantern to a cold torch or hearth")]
+	return "Oil "+str(percent())+"%  ·  Fires %d/%d  ·  %s" % [n,towns.size(),{"dawn":"True dawn","twins":"The Ninth Light","hearths":"Many Hearths","crowned":"Ember Crown"}.get(ending,"Carry the lantern to a cold torch or hearth")]
 
 func refresh():
 	for town in torches:
@@ -196,6 +312,7 @@ func warmth(town:String,at:Vector2)->float:
 	return 1.
 
 func tick(delta:float):
+	fuel_tick(delta)
 	_wave=maxf(0.,_wave-delta)
 	_tick-=delta
 	if _tick<=0. or _room!=m._room:
@@ -206,6 +323,7 @@ func tick(delta:float):
 		current=location()
 		refresh()
 	ward=current!="" and lit(current) and m._dun==null
+	dark_hunt(delta)
 	if ward and not m.combat.in_fight() and m.combat.hp>0:
 		m.combat.ember=minf(100.,m.combat.ember+delta*6.)
 		m.combat.hp=minf(m.combat.hp_max,m.combat.hp+delta*m.combat.hp_max*.012)

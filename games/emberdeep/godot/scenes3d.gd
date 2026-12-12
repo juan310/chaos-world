@@ -149,6 +149,7 @@ func play(scene_id: String, pause := true) -> void:
 
 
 func stop() -> void:
+	var finished:bool=playing and main.story!=null and main.story._showing==id
 	_fx.clear()
 	garden=null
 	if _root != null:
@@ -162,6 +163,9 @@ func stop() -> void:
 	if _paused:
 		get_tree().paused = false
 		_paused = false
+	if finished:
+		main.story._showing=""
+		main.play.save_game()
 
 
 ## the film: jump to a moment and keep it there
@@ -1423,7 +1427,7 @@ func _s_lamp() -> void:
 	_shot(6.0, Vector3(-0.2, 1.5, -2.4), Vector3(0.9, 1.2, 0.6), Vector3(0.1, 1.6, -2.2), Vector3(0.95, 1.35, 0.6), "Cinder",
 		"...You can carry me? Then carry me. I am Cinder. Let's find a fire.")
 	_shot(6.0, Vector3(2.0, 2.2, 5.5), Vector3(-14, 1, -40), Vector3(2.4, 3.0, 7.0), Vector3(-16, 2, -52), "",
-		"To the south, the lamps of Wick's End are still burning. Just.")
+		"Someone is ringing the alarm at Wick’s End. Follow the gold arrow to the square.")
 
 
 func _s_guttering() -> void:
@@ -1440,7 +1444,7 @@ func _s_guttering() -> void:
 	_actor("crier", Vector3(-2.4, 0, -2.6), {"tint": warm})
 	_actor("merchant", Vector3(1.0, 0, -3.4), {"tint": warm})
 	_shot(6.5, Vector3(16, 12, 20), Vector3(0, 1, 0), Vector3(10, 7, 13), Vector3(0, 1, 0), "",
-		"Wick's End. Its hearth has burned for sixty years. Tonight it is down to embers.")
+		"Wick’s End. Its hearth burned for sixty years. Now only embers remain.")
 	_shot(5.5, Vector3(-0.5, 1.4, 6.6), Vector3(-1.6, 1.1, 4.5), Vector3(-0.8, 1.35, 6.1), Vector3(-1.6, 1.15, 4.5), "Pip",
 		"That lantern... that's Gran's! That's Maren's! Where did you find it?", 40.0)
 	_shot(6.5, Vector3(3.5, 1.5, 6.6), Vector3(2.0, 1.25, 3.0), Vector3(3.2, 1.5, 5.8), Vector3(2.0, 1.3, 3.0), "Warden-Mayor Esk",

@@ -28,7 +28,8 @@ const CARD := [
 		["G", "guard. Just as a blow lands, it is a parry."],
 		["H", "drink a healing potion."],
 		["I   P   N   F1", "your bag,   your hero,   your skills,   help."],
-		"The gold arrow at the edge of the screen points to your goal. The game saves by itself.",
+		["L   or   RB + LT", "toggle the lantern. Walk over amber monster drops for oil."],
+		"The gold arrow points to your goal. The game saves by itself.",
 	]],
 ]
 const CARD_TOUCH := [
@@ -38,7 +39,8 @@ const CARD_TOUCH := [
 	["The four small buttons", "skills. They cost Ember, the orange bar."],
 	["Potion", "drink a healing potion."],
 	["Bag   Stats", "at the top: your bag and your hero."],
-	"The gold arrow at the edge of the screen points to your goal. The game saves by itself.",
+	["Lantern", "tap to save oil. Collect amber flasks from fallen monsters."],
+	"The gold arrow points to your goal. The game saves by itself.",
 ]
 
 ## first steps: id, what, keys, touch

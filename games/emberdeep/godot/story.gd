@@ -13,7 +13,7 @@ const T := 32.0
 
 ## id, act, title, goal (%d = count), step kind, step arg, scene when it opens, scene when it is done
 const CHAPTERS := [
-	{"id": "lamp", "act": "Prologue", "title": "The Lamp in the Ash", "goal": "Walk to Wick's End",
+	{"id": "lamp", "act": "Prologue", "title": "The Lamp in the Ash", "goal": "Follow the gold arrow to Wick’s End",
 		"step": "reach", "arg": "Wick's End", "open": ["sunfall", "elyndra", "lamp"], "done": "guttering"},
 	{"id": "warden", "act": "Act I", "title": "The Warden's Lantern", "goal": "Clear the Emberdeep: take back the Hearthshard",
 		"step": "clear", "arg": "Emberdeep", "done": "warden"},
@@ -112,7 +112,13 @@ func ready_up(d) -> void:
 
 
 func save_state() -> Dictionary:
-	return {"ch": ch, "shards": shards.keys(), "seen": seen.keys(), "choices": choices, "ask": _ask, "pending":_queue.duplicate()}
+	# A scene in progress must come back if the window closes mid-line.
+	var pending:=_queue.duplicate()
+	var viewed:=seen.keys()
+	if main.cut!=null and main.cut.playing and main.cut.id==_showing and _showing!="":
+		viewed.erase(_showing)
+		pending.push_front(_showing)
+	return {"lamp":main.lamps.fuel_state() if main.lamps!=null else {}, "ch": ch, "shards": shards.keys(), "seen": viewed, "choices": choices, "ask": _ask, "pending":pending}
 
 
 func chapter() -> Dictionary:
@@ -278,6 +284,12 @@ func road_tip()->String:
 	return "Last Bell opens for three road shards. Search %s for %s."%[next,ROADS[next][1]]
 
 func _goal_words() -> String:
+	if active and main._dun!=null and main._dun.place_name=="Emberdeep" and not main._dun.set_rematch:
+		var d=main._dun
+		if d.cleared: return "Take the hoard at the north wall" if d.hoard_waits() else "Raise the lantern in the Warden’s hall to leave"
+		if d.has_key: return "Defeat the Warden · Stand in his glowing seal"
+		if is_instance_valid(d.key_node): return "Pick up the Hall Key"
+		return "Find the Keybearer beyond the ambush hall"
 	if choices.has("wick_wave"): return "Defend Wick's End square  ·  Wave %d/2" % (1+int(choices.wick_wave))
 	var c := chapter()
 	if choices.get("searching",false):
@@ -444,8 +456,10 @@ func _epilogue() -> void:
 
 
 # ------------------------------------------------------------------------------------------------ scenes
+var _showing:=""
 func _play_next() -> void:
 	var id: String = _queue.pop_front()
+	_showing=id
 	seen[id] = true
 	main.cut.play(id)
 	play.save_game()
@@ -454,6 +468,7 @@ func _play_next() -> void:
 ## the journal: play again a scene you have seen
 func replay(id: String) -> void:
 	if seen.has(id) and main.cut != null and not main.cut.playing:
+		_showing=""
 		main.cut.play(id)
 
 
@@ -466,7 +481,7 @@ func hud_lines() -> Array:
 	var g := _goal_words()
 	if choices.has("wick_wave"): c={"act":"Prologue","title":"The Siege of Wick's End","step":"reach"}
 	var tg := target()
-	if tg != Vector2.INF and str(c["step"]) != "none":
+	if not main.indoors() and tg != Vector2.INF and str(c["step"]) != "none":
 		var d: Vector2 = tg - main.hero.global_position
 		g += "   ·   " + ("here" if d.length() < 8.0 * T else main._dir_words(d))
 	return ["%s  ·  %s" % [str(c["act"]), str(c["title"])], g]
@@ -475,6 +490,9 @@ func hud_lines() -> Array:
 ## where the goal is (Vector2.INF when it has no one place)
 func target() -> Vector2:
 	if active and choices.has("wick_wave"): return main.wick.target()
+	if active and ch==2 and not main.indoors() and _near("Wick's End",16) and not main.lamps.lit("Wick's End"):
+		var torch=main.lamps.nearest_fire("Wick's End")
+		if torch!=null: return torch.global_position
 	if not active:
 		return Vector2.INF
 	var c := chapter()
