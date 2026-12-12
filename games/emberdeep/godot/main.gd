@@ -597,12 +597,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if _fallen > 0.0:
 		return
-	if play != null and play.handle_input(e):     # Claude, 2026-12-07: shop menus, the journal, H for a potion
+	var virtual_mouse:bool=(e is InputEventMouseButton or e is InputEventMouseMotion) and e.device == InputEvent.DEVICE_ID_EMULATION
+	# A menu owns its controls. On the claimed plot B / Back reaches the builder before the bag.
+	if not virtual_mouse and base!=null and play!=null and not indoors() and not play.menu_open() and not play.fish.active:
+		if (base.builder.active or base.builder.can_build_here()) and base.builder.handle_input(e):
+			return
+	if play!=null and play.handle_input(e):
 		return
-	if (e is InputEventMouseButton or e is InputEventMouseMotion) and e.device == InputEvent.DEVICE_ID_EMULATION:
-		return                                     # Claude, 2026-12-07: a tap, not a click: touch.gd has it
-	if base != null and _room == null and _dun == null and not _in_city and base.builder.handle_input(e):
-		return                                     # Claude, 2026-12-07: building on your land (build.gd)
+	if virtual_mouse: return
 	if _in_city and _city_id == "bell" and _room == null:
 		if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_X and city_use():
 			return
@@ -2049,6 +2051,8 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
 		]
+	if a.size()>2 and a[2]=="homestead":
+		_film_list=load("res://homestead_film.gd").shots()
 	if a.size()>2 and a[2]=="rays":
 		_film_list=load("res://rays_film.gd").shots()
 		music.film_on=true
@@ -2598,6 +2602,7 @@ func _film_lord(f: Dictionary) -> bool:
 
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
+	if f.has("plot"): return f.plot.run(self,f)
 	if f.has("rays"):
 		return f.rays.run(self,f,_shots_dir)
 	if f.has("outfit"):

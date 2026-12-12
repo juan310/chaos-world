@@ -22,7 +22,8 @@ extends Node2D
 const Interior = preload("res://interior.gd")
 const LAND_R := 18.0                 # tiles from the Homestead's middle (more as you rise in rank: land_r())
 const WALL_H := 80.0                 # how tall a wall's face stands (px; the hero is 58)
-const START_WOOD := 40
+const START_WOOD := 60
+var plans=preload("res://homestead_plan.gd").new()
 const START_STONE := 25
 const REGROW := 900.0                # seconds of play before a felled tree or broken rock comes back
 const GROUPS := ["Rooms", "Furniture", "Fences", "Garden", "Buildings"]
@@ -357,7 +358,7 @@ func _afford(cost: Array) -> String:
 	return ""
 
 
-func check_place(k: String, c: Vector2i) -> String:
+func check_place(k: String, c: Vector2i, geometry_only:=false) -> String:
 	if k == "" or not cat.has(k):
 		return "nothing picked"
 	var e: Dictionary = cat[k]
@@ -375,10 +376,8 @@ func check_place(k: String, c: Vector2i) -> String:
 			var cc := Vector2i(xx, yy)
 			if not on_land(cc):
 				return "outside your land"
-			if L != "roof":
-				var g := _ground_ok(cc, lvl)
-				if g != "":
-					return g
+			var g := _ground_ok(cc, lvl)
+			if g != "": return g
 			if _grid[L].has(cc):
 				return "something is already there"
 			if solid and cc == hc:
@@ -387,7 +386,7 @@ func check_place(k: String, c: Vector2i) -> String:
 		var door := Vector2i(c.x, c.y + 1)                # the doorstep stays clear
 		if _grid["thing"].has(door):
 			return "the doorstep is blocked"
-	return _afford(e["cost"])
+	return "" if geometry_only else _afford(e["cost"])
 
 
 # ------------------------------------------------------------------------------------------------ placing, taking away
@@ -412,7 +411,7 @@ func place(k: String, c: Vector2i, quiet := false, free := false) -> bool:
 			main.combat.ring(at, 120.0, Color(1.0, 0.85, 0.5), 0.6, 8.0)
 			main.play._banner(str(cat[k]["name"]).to_upper() + " BUILT", str(cat[k]["about"]).substr(0, 1).to_upper() + str(cat[k]["about"]).substr(1))
 		_save_soon()
-	base.apply()
+	if not plans.batching: base.apply()
 	return true
 
 
@@ -440,7 +439,7 @@ func _add_item(it: Dictionary) -> void:
 func remove_at(c: Vector2i, quiet := false) -> bool:
 	var order := ["thing", "rug", "floor", "roof"]
 	var rg = _roof_group.get(c, -2)
-	if _grid["roof"].has(c) and rg != _faded:
+	if _grid["roof"].has(c) and rg != _faded and not (active and plans.hide):
 		order = ["roof", "thing", "rug", "floor"]
 	for L in order:
 		if _grid[L].has(c):
@@ -476,7 +475,7 @@ func remove_item(it: Dictionary, quiet := false) -> void:
 	if not quiet:
 		main.combat.burst(feet_of(it), Color(0.6, 0.5, 0.4), 8, 22.0, true)
 		_save_soon()
-	base.apply()
+	if not plans.batching: base.apply()
 
 
 func _redraw_round(c: Vector2i) -> void:
@@ -746,6 +745,7 @@ func _draw_floors(ci: CanvasItem) -> void:
 
 
 func _draw_roofs(ci: CanvasItem) -> void:
+	if active and plans.hide: return
 	var T: float = main.T
 	for c in _grid["roof"]:
 		var it: Dictionary = _grid["roof"][c]
@@ -782,6 +782,7 @@ func _roof_tile(ci: CanvasItem, c: Vector2i, style: String, tint: Color) -> void
 
 ## roofs that touch are one roof: it fades as one while you stand under any of it
 func _roof_groups() -> void:
+	if plans.batching: return
 	_roof_group.clear()
 	var gid := 0
 	for c in _grid["roof"]:
@@ -813,6 +814,9 @@ func _draw_ghost(ci: CanvasItem) -> void:
 			var a0 := TAU * i / n
 			var a1 := TAU * (i + 1) / n
 			ci.draw_line(h + Vector2(cos(a0), sin(a0)) * land_r() * T, h + Vector2(cos(a1), sin(a1)) * land_r() * T, Color(1.0, 0.85, 0.5, 0.55), 2.0)
+	if plans.anchor!=null:
+		plans.draw(self,ci)
+		return
 	var k := key_now()
 	if k == "":
 		return
@@ -875,7 +879,8 @@ func _draw_bar(ci: Control) -> void:
 	var w := vp.x - 28.0 * k if not touch else vp.x - 28.0 * k
 	ci.draw_rect(Rect2(x0, y0, w, h), Color(0.06, 0.04, 0.06, 0.82))
 	ci.draw_rect(Rect2(x0, y0, w, h), Color(0.85, 0.7, 0.45, 0.7), false, 2.0)
-	var fs := int(14.0 * k)
+	plans.toolbar(self,ci,x0,y0+h if touch else y0-44*k,w,k,touch)
+	var fs := int(15.0 * k)
 	# the groups
 	var tx := x0 + 10.0 * k
 	ci.draw_string(_font, Vector2(tx, y0 + 20.0 * k), "Q" if not touch else "", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.9, 0.7, 0.7))
@@ -916,13 +921,17 @@ func _draw_bar(ci: Control) -> void:
 	if key != "":
 		var e: Dictionary = cat[key]
 		var line := "%s  -  %s" % [e["name"], cost_text(e["cost"])]
-		if str(e["about"]) != "":
+		if plans.anchor!=null:
+			line="%d × %d   /   %d pieces    •    %s" % [plans.dims.x,plans.dims.y,plans.plan.size(),cost_text(plans.cost)]
+		elif plans.tool==3:
+			line=plans.HOMES[plans.style][0]+"   •   Select two corners for a floor, walls, windows, south door and roof. Minimum 5 × 4."
+		elif str(e["about"]) != "":
 			line += "  -  " + str(e["about"])
 		ci.draw_string(_font, Vector2(x0 + 12.0 * k, yy + cs + 18.0 * k), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.95, 0.85))
-		var st := "Fits here" if why == "" else "Cannot build: " + why
+		var st := ("Fits here" if plans.tool==0 else ("Choose a start" if plans.anchor==null else "Ready to build")) if why == "" else "Cannot build: " + why
 		ci.draw_string(_font, Vector2(x0 + 12.0 * k, yy + cs + 38.0 * k), st, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 			Color(0.6, 1.0, 0.6) if why == "" else Color(1.0, 0.55, 0.45))
-		var help := "Tap the ground to aim, then Place" if touch else "Left click: place (drag to paint)   Right click: take away   Wheel / 1-9: pick   Q / E: group   R: flip   V: style   B: done"
+		var help := "Tap the ground to aim, then Place" if touch else "Click to place    Right click to remove    Q / E groups    R flip    B done"
 		var hw := _font.get_string_size(help, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12.0 * k)).x
 		ci.draw_string(_font, Vector2(x0 + w - hw - 12.0 * k, yy + cs + 38.0 * k), help, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12.0 * k), Color(0.9, 0.85, 0.75, 0.8))
 
@@ -984,6 +993,8 @@ func toggle(on: bool) -> void:
 			main._say("Claim the Homestead first: walk into it.")
 		return
 	active = on
+	plans.cancel()
+	_roof_layer.queue_redraw()
 	_bar.visible = on
 	_drag = 0
 	_touch_ghost = false
@@ -1001,17 +1012,23 @@ func pick(d: int) -> void:
 	if n > 0:
 		ii[g] = posmod(int(ii[g]) + d, n)
 	variant = 0
+	_select_piece()
 	_refresh()
 
 
 func group(d: int) -> void:
 	gi = posmod(gi + d, GROUPS.size())
 	variant = 0
+	_select_piece()
 	_refresh()
 
 
+func _select_piece():
+	plans.cancel()
+	if plans.tool==3 or not plans.paintable(self): plans.tool=0
+
 func _refresh() -> void:
-	why = check_place(key_now(), ghost)
+	why = plans.quote(self)
 	_ghost_layer.queue_redraw()
 	_bar.queue_redraw()
 
@@ -1031,14 +1048,18 @@ func _aim_ghost() -> void:
 func _on_bar(p: Vector2) -> bool:
 	for c in _cells:
 		if (c[0] as Rect2).has_point(p):
+			if c[1]=="tool":
+				plans.command(self,int(c[2]))
+				return true
 			if c[1] == "group":
 				gi = int(c[2])
 			else:
 				ii[GROUPS[gi]] = int(c[2])
 			variant = 0
+			_select_piece()
 			_refresh()
 			return true
-	return false
+	return _on_bar_rect(p)
 
 
 func handle_input(e: InputEvent) -> bool:
@@ -1059,7 +1080,7 @@ func handle_input(e: InputEvent) -> bool:
 			_refresh()
 			if _drag == 1 and c != _last_cell:
 				_last_cell = c
-				place(key_now(), c)
+				plans.commit(self)
 			elif _drag == -1 and c != _last_cell:
 				_last_cell = c
 				remove_at(c)
@@ -1074,9 +1095,9 @@ func handle_input(e: InputEvent) -> bool:
 					return true
 				ghost = _mouse_cell()
 				_last_cell = ghost
-				if place(key_now(), ghost):
+				if plans.commit(self):
 					var kd: String = cat[key_now()]["kind"]
-					_drag = 1 if kd in ["floor", "wall", "fence", "roof", "window"] else 0
+					_drag = 1 if plans.tool==0 and kd in ["floor", "wall", "fence", "roof", "window"] else 0
 				else:
 					main._say("Cannot build there: " + why)
 			else:
@@ -1085,6 +1106,10 @@ func handle_input(e: InputEvent) -> bool:
 			return true
 		if e.button_index == MOUSE_BUTTON_RIGHT:
 			if e.pressed:
+				if _on_bar_rect(e.position): return true
+				if plans.anchor!=null:
+					plans.command(self,7)
+					return true
 				var c := _mouse_cell()
 				_last_cell = c
 				remove_at(c)
@@ -1095,10 +1120,18 @@ func handle_input(e: InputEvent) -> bool:
 			return true
 		return true
 	if e is InputEventKey and e.pressed:
+		if e.echo: return true
+		if e.keycode==KEY_ESCAPE and plans.anchor!=null:
+			plans.command(self,7)
+			return true
 		if e.keycode in [KEY_B, KEY_ESCAPE] and not e.echo:
 			toggle(false)
 			return true
 		match e.keycode:
+			KEY_G:
+				plans.switch(self,(plans.tool+1)%4)
+			KEY_H: plans.command(self,5)
+			KEY_Z: plans.undo(self)
 			KEY_Q:
 				group(-1)
 			KEY_E:
@@ -1107,13 +1140,13 @@ func handle_input(e: InputEvent) -> bool:
 				flip = not flip
 				_refresh()
 			KEY_V:
-				variant += 1
+				plans.command(self,4)
 				_refresh()
 			KEY_X:
 				remove_at(ghost)
 				_refresh()
 			KEY_ENTER, KEY_KP_ENTER:
-				if not place(key_now(), ghost):
+				if not plans.commit(self):
 					main._say("Cannot build there: " + why)
 				_refresh()
 			KEY_J, KEY_K, KEY_F, KEY_C:
@@ -1123,11 +1156,12 @@ func handle_input(e: InputEvent) -> bool:
 				if n >= 0 and n < 9:
 					var g: String = GROUPS[gi]
 					var ks: Array = groups.get(g, [])
-					var per := 9
+					var per := maxi(1,int((_bar.get_viewport_rect().size.x-48*_bar_k())/(68*_bar_k())))
 					var sel := clampi(int(ii[g]), 0, maxi(0, ks.size() - 1))
 					var first := clampi(sel - per / 2, 0, maxi(0, ks.size() - per))
 					if first + n < ks.size():
 						ii[g] = first + n
+						_select_piece()
 						variant = 0
 						_refresh()
 				else:
@@ -1137,9 +1171,15 @@ func handle_input(e: InputEvent) -> bool:
 		match e.button_index:
 			JOY_BUTTON_X:
 				_aim_ghost()
-				if not place(key_now(), ghost):
+				if not plans.commit(self):
 					main._say("Cannot build there: " + why)
+			JOY_BUTTON_DPAD_DOWN: plans.switch(self,(plans.tool+1)%4)
+			JOY_BUTTON_LEFT_STICK: plans.command(self,5)
+			JOY_BUTTON_RIGHT_STICK: plans.undo(self)
 			JOY_BUTTON_B:
+				if plans.anchor!=null:
+					plans.command(self,7)
+					return true
 				_aim_ghost()
 				remove_at(ghost)
 			JOY_BUTTON_Y:
@@ -1153,7 +1193,7 @@ func handle_input(e: InputEvent) -> bool:
 			JOY_BUTTON_DPAD_RIGHT:
 				pick(1)
 			JOY_BUTTON_DPAD_UP:
-				variant += 1
+				plans.command(self,4)
 			JOY_BUTTON_BACK, JOY_BUTTON_START:
 				toggle(false)
 			_:
@@ -1164,6 +1204,8 @@ func handle_input(e: InputEvent) -> bool:
 
 
 func _on_bar_rect(p: Vector2) -> bool:
+	if plans.panel.expand(plans.panel.end+Vector2(0,144*_bar_k())).has_point(p) and not main.touch.active: return true
+	if plans.panel.expand(plans.panel.position-Vector2(0,144*_bar_k())).has_point(p) and main.touch.active: return true
 	for c in _cells:
 		if (c[0] as Rect2).has_point(p):
 			return true
@@ -1185,7 +1227,7 @@ func touch_do(what: String) -> void:
 		_aim_ghost()
 	match what:
 		"place":
-			if not place(key_now(), ghost):
+			if not plans.commit(self):
 				main._say("Cannot build there: " + why)
 		"remove":
 			remove_at(ghost)
@@ -1295,6 +1337,8 @@ func _process(delta: float) -> void:
 		for id in cut.keys():
 			var cdat: Array = cut[id]
 			if base.clock >= float(cdat[0]) and hp.distance_to(Vector2(float(cdat[1]), float(cdat[2]))) > 24.0 * main.T:
+				var cell:=cell_at(Vector2(float(cdat[1]),float(cdat[2])))
+				if _grid.floor.has(cell) or _grid.thing.has(cell) or _grid.roof.has(cell): continue
 				main.world.restore_piece(int(id))
 				cut.erase(id)
 	if _save_t > 0.0:
@@ -1371,6 +1415,9 @@ func save_state() -> Dictionary:
 
 
 func load_state(d: Dictionary) -> void:
+	plans.cancel()
+	plans.undo_stack.clear()
+	plans.batching=true
 	for it in items.duplicate():
 		for n in it.get("n", []):
 			if is_instance_valid(n):
@@ -1390,6 +1437,7 @@ func load_state(d: Dictionary) -> void:
 		if a is Array and a.size() >= 3 and cat.has(str(a[0])):
 			var it := {"k": str(a[0]), "x": int(a[1]), "y": int(a[2]), "f": a.size() > 3 and int(a[3]) == 1, "v": int(a[4]) if a.size() > 4 else 0}
 			_add_item(it)
+	plans.batching=false
 	_floor_layer.queue_redraw()
 	_roof_groups()
 

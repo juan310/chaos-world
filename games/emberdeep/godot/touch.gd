@@ -122,6 +122,7 @@ func _input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		else:
 			if e.index == _stick_i:
+				if bd!=null and bd.active and e.position.distance_to(_stick_base)<12: bd.touch_aim(e.position)
 				_stick_i = -1
 				move_vec = Vector2.ZERO
 				run = false
