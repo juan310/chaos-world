@@ -9,6 +9,7 @@ var tests:=false
 var probed:=false
 var last_pos:Vector2
 var peak_speed:=0.0
+var last_tick:=0.0
 
 static func shots()->Array:
 	var out:=[]
@@ -45,6 +46,7 @@ func run(m,f,folder:String)->bool:
 		enemy=m._spawn_enemy(f.id,at,10)
 		m._film_pack.append(enemy)
 		last_pos=at
+		last_tick=enemy._t
 		m.train_foe(enemy,2)
 		var normal:float=enemy.hp
 		enemy.take_hit(10.0,Vector2.RIGHT,0.0,false,0.0)
@@ -64,7 +66,9 @@ func run(m,f,folder:String)->bool:
 	if not is_instance_valid(enemy): return true
 	var dt:float=m.get_process_delta_time()
 	elapsed+=dt
-	if dt>0: peak_speed=maxf(peak_speed,last_pos.distance_to(enemy.position)/dt)
+	var step:float=enemy._t-last_tick
+	if step>0: peak_speed=maxf(peak_speed,last_pos.distance_to(enemy.position)/step)
+	last_tick=enemy._t
 	last_pos=enemy.position
 	if enemy.state not in states: states.append(enemy.state)
 	if not probed and enemy.kind in ["kilnhorn","crownwraith"] and enemy.state=="tell" and enemy._st>=0.24:
