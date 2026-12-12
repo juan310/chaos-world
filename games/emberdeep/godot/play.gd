@@ -1517,6 +1517,8 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	if main.lumen != null:                           # Claude, 2026-12-10: Lumenhollow's standings, your houses and rents
 		for t in main.lumen.journal_lines():
 			lines.append([t, Color(0.7, 0.95, 0.9)])
+	if main.bell != null and main.bell.visits > 0:
+		lines.append(["Bellwater   /   " + main.bell.objective(), Color("80f3de")])
 	if main.pets != null and main.pets.journal_line() != "":
 		lines.append([main.pets.journal_line(), Color(0.8, 0.95, 0.75)])
 	if main.mounts != null and main.mounts.journal_line() != "":   # Claude, 2026-12-10

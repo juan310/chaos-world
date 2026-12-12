@@ -3,11 +3,11 @@ const Map=preload("res://bell_chart.gd")
 static func shots()->Array:
 	var out: Array=[]
 	for s in [
-		["passage",48,71,1.6,.43],["docks",48,70,1.7,.43],["chart",47,65,1.2,.55],
+		["passage",48,71,1.6,.43],["docks",48,70,1.38,.43],["chart",47,65,1.2,.55],
 		["sand",43,52,1.9,.40],["kilns",33,37,1.25,.57],["garden",63,37,1.25,.61],
-		["song",50,22,1.6,.53],["clock",48,22,1.5,.87],["pearls",33,42,1.6,.87],
+		["song",50,22,1.6,.53],["clock",48,21,1.15,.87],["pearls",33,42,1.6,.87],
 		["inn",72,65,1.8,.81],["chamber",48,21,1.6,.47],["market",24,66,1.4,.5],
-		["run",48,42,1.45,.60],["home",48,75,1.4,.42]]:
+		["ebb",40,19,1.6,.52],["flood",56,19,1.6,.52],["run",48,42,1.45,.60],["home",48,75,1.4,.42]]:
 		out.append(["Gallowsport",s[3],s[4],Vector2.ZERO,"Bellwater "+s[0],{"city":"at","bell_test":s[0],"at_xy":Vector2(s[1],s[2]),"wait":6000 if s[0]=="run" else 100}])
 	return out
 
@@ -36,7 +36,7 @@ func step(m,f:Dictionary,folder:String)->bool:
 			p.sail_menu("Gallowsport")
 			p._choose(2)
 			check(m._city_id=="bell" and p.gold==75,"fare 15")
-			check(m.city._walkers.size()==24 and m.city.doors.size()==16,"24 walkers and 16 doors")
+			check(m.city._walkers.size()==24 and m.city.doors.size()==17,"24 walkers and 17 doors")
 			check(m.city.walkable(m.city.arrive()),"landing")
 			for flood in [true,false]:
 				m.city.try_tide(not flood)
@@ -48,8 +48,9 @@ func step(m,f:Dictionary,folder:String)->bool:
 		m.ione.global_position=h.global_position+Vector2(26,18)
 		m.cam.position=h.global_position
 		m.cam.reset_smoothing()
-		if k in ["inn","chamber"]:
-			var id:="inn" if k=="inn" else "beacon"
+		if k in ["inn","chamber","ebb","flood"]:
+			if k=="ebb": m.city.try_tide(true)
+			var id:="beacon" if k=="chamber" else k
 			for d in m.city.doors:
 				if d[1]==id:
 					m.city_enter(id,m.city.global_position+d[3])
@@ -84,6 +85,21 @@ func step(m,f:Dictionary,folder:String)->bool:
 			b.fixed=false
 			b.load_state(data)
 			check(b.fixed and b.wheels==7 and not b.low,"state round trip")
+		if k in ["ebb","flood"]:
+			var u:="bell:"+k
+			var points:Array=m._room.uses.filter(func(pt):return pt[1]==u)
+			check(points.size()==1,"working device "+u)
+			if not points.is_empty():
+				b.room_use(u)
+				if k=="ebb":
+					check(b.secret==1,"key inside the pendulum")
+					p._choose(p._menu_i)
+				else:
+					check(b.secret==2,"high tide vault")
+					p._menu_open=false
+					var gems:int=p.gems.found
+					b.room_use(u)
+					check(p.gems.found==gems,"one gem only")
 		if k=="run":
 			m.city_use()
 			p._choose(p._menu_i)
@@ -93,7 +109,13 @@ func step(m,f:Dictionary,folder:String)->bool:
 			check(not m._in_city and not m.city.chart.visible,"return ferry")
 	if t==64 and k in ["sand","kilns","garden","pearls"]:
 		check(m.city_use(),"collect "+k)
-		if k=="pearls": check(b.pearls==1,"bridge pearl")
+		if k=="pearls":
+			check(b.pearls==1,"bridge pearl")
+			var money:int=p.gold
+			b.fish(1)
+			b.fish(2)
+			b.fish(2)
+			check(p.gold==money+55,"three pearls pay once")
 	if k=="run" and t>=14:
 		if m.city.trial<0:
 			check(b.record>0 and b.prize_day==m.day_n,"relay finish in "+str(b.record))
@@ -121,6 +143,12 @@ func survey(c,flood:bool):
 		if not seen.has(Vector2i(d[3]/32)): bad.append(d[2])
 	for v in Map.RUN:
 		if not seen.has(Vector2i(v)): bad.append(str(v))
+	for i in range(1,Map.RUN.size()):
+		for j in 61:
+			var pt:Vector2=Map.RUN[i-1].lerp(Map.RUN[i],j/60.)
+			if not c.walkable(pt*32):
+				bad.append(str(pt))
+				break
 	for v in Map.COGS:
 		if seen.has(Vector2i(v))==flood: bad.append(str(v))
 	check(bad.is_empty(),"door and bridge paths high="+str(flood)+" "+str(bad))

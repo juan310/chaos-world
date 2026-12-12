@@ -3,7 +3,6 @@ const Chart=preload("res://bell_chart.gd")
 const Ink=preload("res://bell_ink.gd")
 const SHOALS=[Vector2(33,42),Vector2(63,42),Vector2(48,52)]
 var tide_wall:StaticBody2D
-var banks:Node2D
 var clocks:Array=[]
 var gears:Array=[]
 var pearls:Array=[]
@@ -13,7 +12,6 @@ var steel:Label
 var trial:=-1
 var elapsed:=0.0
 var now_t:=0.0
-var last_count:=-1
 var bobbers:Array=[]
 var ripples:Sprite2D
 var _dial:Sprite2D
@@ -33,7 +31,7 @@ func _data():
 	SPOTS={}
 	POINTS=[[47.8,75.5,"ferry","Sail back"],[48,21.1,"npc:ness","Tide Clock"],[44,66.3,"log","Read the harbour log"]]
 	BUILDINGS=[
-		["u_court",48,20,"beacon","Tide Clock"],["u_spire",40,18,"",""],["u_spire",56,18,"",""],
+		["u_court",48,20,"beacon","Tide Clock"],["u_spire",40,18,"ebb","Ebb Tower"],["u_spire",56,18,"flood","Flood Tower"],
 		["u_house_a",20,17,"house",""],["c_house_e",28,17,"house",""],
 		["c_house_e",68,17,"house",""],["u_house_c",76,17,"house",""],
 		["c_smithy",12,39,"smith","West Kilns"],["u_house_c",24,39,"house",""],
@@ -50,7 +48,7 @@ func _data():
 		["u_fountain",48,39,"big"],["c_bench",43,44.5,"prop"],["c_bench",53,44.5,"prop"],
 		["u_boat",71,29,"sea"],["c_boat_b",13,53,"sea"],["u_barge",84,53,"sea"],
 		["u_cart",7,43,"prop"],["c_rack",9,40.5,"prop"],["u_brazier",14.5,40.6,"post"],
-		["u_lamp_b",21,40,"post"],["c_crates",27.2,45,"prop"],["c_statue",78,36,"big"],
+		["u_lamp_b",21,40,"post"],["c_crates",27.2,45,"prop"],["c_statue",88,37,"big"],
 		["u_table",86,45,"prop"],["c_bench",81,45,"prop"],["u_board",52,46,"post"],
 		["c_boat_b",31,29,"sea"],["c_boat_b",62,29,"sea"],["u_boat",92,45,"sea"]]
 	for x in [14,31,36,60,65,82]:
@@ -78,6 +76,10 @@ func _data():
 	for x in [45.3,50.7]:
 		for y in [70,73,76]: PROPS.append(["c_post",x,y,"post"])
 		PROPS.append(["c_lamp",x,69,"post"])
+	for at in [[11,48],[14,48],[24,48],[27,48],[39,48],[57,48],[69,48],[73,48],[84,48],[87,48],[6,31],[90,31],[30,24],[66,24],[40,24],[56,24]]:
+		PROPS.append(["c_post",at[0],at[1]+.7,"post"])
+	for at in [[6,47],[27,47],[37,47],[59,47],[70,39],[85,47],[17,19],[22,19],[74,19],[80,19]]:
+		PROPS.append(["c_planter",at[0],at[1],"prop"])
 	for x in [29,37,59,67]:
 		for y in [40,44]: PROPS.append(["u_lamp",x,y,"post"])
 	PEOPLE=[
@@ -164,7 +166,7 @@ func _bed(q:Array)->Rect2:
 func _prop_more(n:String,feet:Vector2,w:float,h:float):
 	super._prop_more(n,feet,w,h)
 	if n in ["u_lamp_c","u_lamp","u_tree_glow","u_fountain","u_brazier","u_lamp_b"]:
-		_glow(feet-Vector2(0,h*.71),126,Color("49e8ec") if n!="u_brazier" else WINDOW,.93)
+		_glow(feet-Vector2(0,h*.71),105,Color("49e8ec") if n!="u_brazier" else WINDOW,.64)
 
 func _sprite(n:String,feet:Vector2)->Sprite2D:
 	var s:=super._sprite(n,feet)
@@ -191,15 +193,25 @@ func _sea():
 	m.shader.code="""shader_type canvas_item;
 uniform bool ebb;
 uniform sampler2D paint : repeat_enable, filter_nearest;
+float noise2(vec2 p){
+	vec2 i=floor(p);
+	vec2 f=fract(p);
+	f=f*f*(3.-2.*f);
+	vec4 seed=vec4(0.,17.1,71.7,88.8)+dot(i,vec2(17.1,71.7));
+	vec4 n=fract(sin(seed)*217.5);
+	return mix(mix(n.x,n.y,f.x),mix(n.z,n.w,f.x),f.y);
+}
 void fragment(){
 	vec4 mask = texture(TEXTURE,UV);
 	if(mask.a < .5 || (ebb && mask.g < .5)){discard;}
 	vec2 p = floor(UV*vec2(1536.,1280.))*2.;
 	float t = TIME*.84;
-	float a = sin(p.y*.135+t+sin(p.x*.071+t)*.6);
+	float curl=noise2(p*vec2(.009,.028)+vec2(t*.21,0.));
+	float eddy=noise2(p*vec2(.019,.063)-vec2(0.,t*.24));
+	float a=sin(p.y*.135+t+curl*4.+sin(p.x*.071+t)*.6);
 	float b = sin(p.x*.046+p.y*.15-t*.7+sin(p.y*.026-t)*2.);
 	vec3 base = texture(paint,(p+vec2(floor(a*4.),floor(b*3.)))/256.).rgb;
-	float shoal = .5+.28*sin(.019*p.x+.022*p.y)+.2*b;
+	float shoal=.04+.39*curl+.26*eddy+.16*sin(.019*p.x+.022*p.y)+.1*b+.05*a;
 	vec3 tone = mix(vec3(.028,.14,.26),vec3(.075,.52,.54),shoal);
 	vec2 v=fract(UV/TEXTURE_PIXEL_SIZE);
 	vec2 s=sign(v-.5);
@@ -207,7 +219,9 @@ void fragment(){
 	float d=max((1.-coast.x)*abs(v.x-.5),(1.-coast.y)*abs(v.y-.5));
 	vec3 col = tone*.73 + base*vec3(.09,.2,.21);
 	col=mix(col,vec3(.20,.75,.68),smoothstep(.08,.47,d)*.55);
-	if(a+b>1.83 || d>.44+.033*b){col+=vec3(.29,.31,.28);}
+	if(eddy>.66 && a>.64){col+=vec3(.06,.12,.14);}
+	if(eddy>.73 && a>.87 || d>.44+.033*b){col+=vec3(.29,.31,.28);}
+	if(d>.19 && eddy>.6){col+=vec3(.13,.17,.19);}
 	if(d>.49){col*=.62;}
 	COLOR=vec4(col,1.);
 }"""
@@ -244,7 +258,7 @@ func _scenery():
 	chart=Chart.new()
 	main.minimap.get_parent().add_child(chart)
 	steel=Label.new()
-	steel.add_theme_font_size_override("font_size",16)
+	steel.add_theme_font_size_override("font_size",15)
 	steel.add_theme_color_override("font_color",Color("ffebab"))
 	steel.add_theme_constant_override("outline_size",6)
 	steel.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -303,7 +317,7 @@ func _spots(_dt:float,_hp:Vector2)->void:
 func _light(sky:Array)->float:
 	var night:=smoothstep(.1,.77,float(sky[1]))
 	_dusk.modulate=Color("ffefdd").lerp(Color("646090"),night)
-	return .23+night*.76
+	return .10+night*.53
 
 func celebrate():
 	combat.sfx("pickup",1.4)
@@ -343,12 +357,27 @@ func _race(dt:float,hp:Vector2):
 			return
 	pennant.position=Chart.RUN[trial]*T-Vector2(-14,30+sin(now_t*5)*4)
 
+func dress_room(room,house_id:String):
+	if house_id not in ["beacon","ebb","flood"]: return
+	var center:=Vector2(room.W*16,-48)
+	var dial:=_icon(room,Ink.dial(),center,2.5)
+	dial.z_index=-1
+	for h in [1.,.69]:
+		var hand:=_icon(dial,Ink.pointer(),Vector2.ZERO,h)
+		hand.offset=Vector2(0,-5)
+		hand.rotation=-.8 if h==1. else 1.7
+	for i in [-1,1]:
+		var wheel:=_icon(room,Ink.wheel(),center+Vector2(i*63,8),2.0)
+		wheel.z_index=-1
+		if solmere.fixed:
+			wheel.create_tween().set_loops().tween_property(wheel,"rotation",TAU*i,12.).as_relative()
+
 func _nav(hp:Vector2):
 	var vp:=get_viewport_rect().size
 	var big:bool=main._big_map
 	chart.visible=not play.menu_open()
-	steel.visible=chart.visible
-	var k:=minf(vp.x/760.,vp.y/670.) if big else minf(.32,vp.x/4350.)
+	steel.visible=chart.visible and not big
+	var k:=minf(vp.x/760.,vp.y/670.) if big else minf(.28,minf(vp.x/4750.,vp.y/3200.))
 	chart.scale=Vector2.ONE*k
 	chart.position=(vp-Vector2(672,560)*k)*.5 if big else Vector2(vp.x-672*k-16,16)
 	steel.position=chart.position+Vector2(336*k-200,560*k+8)

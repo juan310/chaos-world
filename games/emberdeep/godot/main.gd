@@ -3404,6 +3404,7 @@ func _city_room(house: String, fl: String, from_fl: String) -> void:
 	r.position = INSIDE_AT
 	add_child(r)
 	r.setup()
+	if _city_id == "bell": city.dress_room(r,house)
 	for g in town.guests(house, fl):
 		var gp: Array = city.pic(str(g[0]), str(g[1]))
 		if not gp.is_empty():

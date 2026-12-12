@@ -16,7 +16,7 @@ var record:=0.0
 var prize_day:=-1
 var pearls:=0
 var pearl_day:=-1
-var aboard:=false
+var secret:=0
 
 func _init():
 	NAME="Bellwater"
@@ -39,16 +39,30 @@ func _init():
 		HOUSES[h].name=names[h]
 		var first=HOUSES[h].first
 		HOUSES[h].floors[first].name=names[h]
+	USE_LABEL["bell:ebb"]="Inspect the stopped pendulum"
+	USE_LABEL["bell:flood"]="Inspect the salt-stained safe"
+	for id in ["ebb","flood"]:
+		HOUSES[id]=HOUSES.beacon.duplicate(true)
+		HOUSES[id].name="Ebb Tower" if id=="ebb" else "Flood Tower"
+		HOUSES[id].floors.top.name=HOUSES[id].name
+		HOUSES[id].floors.top.w=11
+		HOUSES[id].floors.top.floor="f_u_tile"
+		HOUSES[id].floors.top.wall="w_u_stone"
+	RECIPES["ebb/top"]=[["i_millstone","center","bell:ebb","candle"],["i_bookcase","back","",""],["i_candles","side","","candle"],["i_rack","back","",""],["i_rug","rug","",""],["i_crates","side","",""]]
+	RECIPES["flood/top"]=[["i_chest","center","bell:flood","candle"],["i_nets","back","",""],["i_sacks","side","",""],["i_barrel","corner","",""],["i_bookcase","back","",""],["i_telescope","side","",""]]
+	HOUSES.inn.floors.hall.w=16
+	HOUSES.beacon.floors.top.w=14
+	HOUSES.beacon.floors.top.d=8
 	RECIPES["beacon/top"]=[
 		["i_desk","bar","npc:ness","candle"],["k:ness","npc:ness","",""],
 		["i_maptable","center","bell:chart","candle"],["i_telescope","side","bell:log",""],
-		["i_bookcase","back","",""],["i_bookcase","back","",""],["i_crates","corner","",""],
+		["i_bookcase","back","",""],["i_bookcase","back","",""],["i_crates","corner","",""],["i_stool","side","",""],["i_nets","back","",""],["i_millstone","side","",""],
 		["i_candles","side","","candle"],["i_rug","rug","",""]]
 	RECIPES["inn/hall"]=[
 		["i_bar","bar","npc:joss","candle"],["k:joss","npc:joss","",""],
 		["i_kegs","back","",""],["i_hearth","back","","hearth"],["i_rug","rug","",""],
 		["i_roundtable","center","","candle"],["i_stool","around","",""],["i_stool","around","",""],
-		["i_bed","corner","rest",""],["i_shelf","side","",""]]
+		["i_roundtable","side","","candle"],["i_kegs","corner","",""],["i_plant","side","",""],["i_bench","side","",""],["i_banner","back","",""],["i_barrel","corner","",""],["i_shelf","side","",""]]
 	RECIPES["bakery/shop"]=[
 		["i_bar","bar","npc:baker","candle"],["k:baker","npc:baker","",""],["i_hearth","back","","hearth"],
 		["i_sacks","side","",""],["i_shelf","side","",""],["i_roundtable","center","","candle"]]
@@ -61,7 +75,7 @@ func guests(_h:String,_fl:String)->Array:
 
 func save_state()->Dictionary:
 	return {"visits":visits,"wheels":wheels,"fixed":fixed,"low":low,"timer":timer,"record":record,
-		"prize":prize_day,"pearls":pearls,"day":pearl_day,"aboard":aboard}
+		"prize":prize_day,"pearls":pearls,"day":pearl_day,"secret":secret}
 
 func load_state(d)->void:
 	if not d is Dictionary: return
@@ -74,7 +88,7 @@ func load_state(d)->void:
 	prize_day=int(d.get("prize",-1))
 	pearls=int(d.get("pearls",0))&7
 	pearl_day=int(d.get("day",-1))
-	aboard=bool(d.get("aboard",false))
+	secret=clampi(int(d.get("secret",0)),0,2)
 
 func _choice(words:String,fn:Callable,cost:=0)->Array:
 	return [words,cost,true,"call",fn]
@@ -104,7 +118,7 @@ func talk(id:String)->void:
 			opts.append(_choice("Read the harbour log",logbook))
 		"ness":
 			if fixed:
-				words="The bell has its voice back. Listen for the answer out beyond the reef. That's Ora bringing the fleet home."
+				words="The bell has its voice back. Look inside the western tower at low tide. My mother hid something in the works." if secret<2 else "Hear that answer out beyond the reef? That’s Ora bringing the fleet home."
 				opts.append(_choice("Ring for "+("high water" if low else "low water"),shift))
 			elif wheels==7:
 				words="Three wheels, three voices. Mother's song says the moon pulled the keel from the mud, and only then did the gull cry."
@@ -206,7 +220,29 @@ func sail_menu()->void:
 
 func _room_more(u:String)->bool:
 	match u:
+		"bell:ebb","bell:flood": tower(u=="bell:ebb")
 		"bell:log": logbook()
 		"bell:chart": main.minimap.reveal(main.outside_at(),60.0); play._say("You copy the shipping lanes near your home port.")
 		_: return false
 	return true
+
+func tower(west:bool):
+	if not fixed:
+		play._say("The teeth are jammed. Repair the Tide Clock first.")
+	elif secret==2:
+		play._say("An empty hollow. A sketch of the sisters is scratched into the brass.")
+	elif west and low:
+		secret=1
+		play.save_game()
+		_menu("The hollow pendulum","A brass key drops into your palm. A note reads 'For my girls. One tower gives at ebb, the other at flood.'",[_choice("Raise the water and visit the eastern tower",shift)])
+	elif secret==0:
+		play._say("Search the western tower at low tide.")
+	elif low:
+		play._say("The key turns, but the float is down. Ask Ness to raise the tide.")
+	elif west:
+		play._say("The key fits the safe in the east tower at high tide.")
+	else:
+		secret=2
+		play.gems.give("ember",1,main.hero.global_position)
+		play.save_game()
+		_menu("The sisters' inheritance","A Clear Ash Opal lies beside a note. 'Never mind the clock. If a crew is out there, bring them home.'",[])
