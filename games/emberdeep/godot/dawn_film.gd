@@ -1,8 +1,11 @@
 extends RefCounted
+# Review capture writes one MJPEG stream per scene instead of thousands of files.
+const FPS := 20
+var stream:FileAccess
 static func shots(full:bool)->Array:
 	var out:=[]
 	var list:=["elyndra","mercy","instinct","sacred","wings","awaken","dream","mirror","twins"]
-	if full: list=["elyndra"]
+	if full: list=["sunfall","elyndra","lamp"]
 	for id in list:
 		out.append(["Wick's End",1.6,.5,Vector2.ZERO,id,{"story":id,"dawnfilm":new(),"full":full,"wait":900}])
 	if not full: out.append(["Wick's End",1.6,.5,Vector2.ZERO,"Trials",{"trial_dawn":true,"dawnfilm":new(),"wait":120}])
@@ -18,8 +21,11 @@ func run(m,f,folder:String)->bool:
 	if j==0: print("DAWN ",s.film_info())
 	if t==19: print("DAWN music ",f.story," ",m.music.mood," ",m.music._voices[m.music._front].playing)
 	if f.full:
-		if j>=roundi(s._len*12): return finish(m)
-		s.seek(float(j)/12.)
+		if j==0: stream=FileAccess.open(folder+"/"+f.story+".mjpg",FileAccess.WRITE)
+		if j>=roundi(s._len*FPS):
+			if stream: stream.close()
+			return finish(m)
+		s.seek(float(j)/FPS)
 		capture(m.get_viewport(),folder,f.story,j)
 	else:
 		if j>=s._shots.size()*6: return finish(m)
@@ -40,7 +46,8 @@ func capture(vp:Viewport,folder:String,id:String,j:int):
 	await RenderingServer.frame_post_draw
 	var im:=vp.get_texture().get_image()
 	im.resize(1152,648,Image.INTERPOLATE_LANCZOS)
-	im.save_jpg("%s/%s_%03d.jpg"%[folder,id,j],.93)
+	if stream: stream.store_buffer(im.save_jpg_to_buffer(.93))
+	else: im.save_jpg("%s/%s_%03d.jpg"%[folder,id,j],.93)
 
 func check(result:bool,what:String):
 	print("REBORN ", "OK " if result else "FAIL ",what)
@@ -127,5 +134,9 @@ func trials(m,t:int,folder:String)->bool:
 		p._choose(p._menu.size()-1)
 		check(s.choices.get("ending")=="twins" and s._queue==["twins"],"ending queued")
 		s._after.clear()
-		return finish(m)
+		for player in c.snd._players:
+			player.stop()
+			player.stream=null
+		c.snd.on=false
+	if t==80: return finish(m)
 	return false

@@ -24,7 +24,7 @@ const SCENES := {
 	"instinct":["Memory II","Between the Bells"],"sacred":["Memory III","Behind the Door"],
 	"wings":["Memory IV","The Broken Seal"],"awaken":["Memory V","The Last Boat"],
 	"dream":["Homestead","One Light Left On"],"mirror":["The First Life","What We Forgive"],
-	"twins":["The End","Two at the Door"],
+	"twins":["The End","The Ninth Light"],
 	"papers":["Act III","A Name in the Wax"], "oath":["Act III","Orders at Kingsgate"],
 	"ashwall":["Act III","A Second Reading"], "pearl":["Act IV","The Breath Below"],
 	"tempest":["Act IV","A Storm in Reverse"], "portlight":["Solmere","The Last Boat In"],
@@ -38,8 +38,8 @@ const SCENES := {
 	"fog": ["Act IV", "Into the Black Fog"], "rim": ["Act V", "The Rim"], "heart": ["Act V", "The Heart of the Gloam"],
 	"dawn": ["The End", "Dawn"], "crowned": ["The End", "The Ember King"], "hearths": ["The End", "Many Hearths"],
 }
-const ORDER := ["sunfall", "elyndra","lamp","dream","mercy","instinct","sacred","wings","awaken","mirror","twins", "guttering", "warden", "relit", "bell", "ledger", "forge", "furnace", "root", "gates", "king",
-	"papers", "oath", "ashwall", "regent", "morrow", "fog", "pearl", "tempest", "rim", "heart", "dawn", "crowned", "hearths", "portlight", "undertow", "clockport"]
+const ORDER := ["sunfall", "elyndra","lamp","dream","mercy","instinct","sacred","wings","awaken","mirror", "guttering", "warden", "relit", "bell", "ledger", "forge", "furnace", "root", "gates", "king",
+	"papers", "oath", "ashwall", "regent", "morrow", "fog", "pearl", "tempest", "rim", "heart", "dawn", "crowned", "hearths", "twins", "portlight", "undertow", "clockport"]
 
 var main
 var playing := false
@@ -1414,9 +1414,9 @@ func _s_lamp() -> void:
 		lying.visible = not stand
 		(hs[0] as Node3D).set_meta("show", stand))
 	_shot(6.0, Vector3(12, 9, 14), Vector3(0, 0, 0), Vector3(8, 5, 9), Vector3(0.5, 0, 0.5), "",
-		"You wake in the ash, cold, beside a watchfire that went out long ago.")
+		"You wake in the ash beside a cold watchfire. A little sun burns over your heart.")
 	_shot(5.5, Vector3(2.2, 0.6, 2.6), Vector3(0.6, 0.2, 1.0), Vector3(1.6, 0.5, 2.0), Vector3(0.6, 0.25, 1.0), "",
-		"In your hand is a lamplighter's lantern. Something inside it stirs.", 40.0)
+		"A lamplighter’s lantern rests in your hand. A spark inside it stirs.", 40.0)
 	_shot(6.0, Vector3(-0.2, 1.5, -2.4), Vector3(0.9, 1.2, 0.6), Vector3(0.1, 1.6, -2.2), Vector3(0.95, 1.35, 0.6), "Cinder",
 		"...You can carry me? Then carry me. I am Cinder. Let's find a fire.")
 	_shot(6.0, Vector3(2.0, 2.2, 5.5), Vector3(-14, 1, -40), Vector3(2.4, 3.0, 7.0), Vector3(-16, 2, -52), "",

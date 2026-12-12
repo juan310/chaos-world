@@ -44,7 +44,8 @@ func garden():
 	c._fx.append(func(_t):
 		var view:Transform3D=c._cam.global_transform
 		vista.global_transform=view.translated_local(Vector3(-view.origin.x*.62,-view.origin.y*.50,-68))
-		vista.pixel_size=2.*68*tan(deg_to_rad(c._cam.fov*.5))*1.13/vista.texture.get_height())
+		var aspect:=float(c._vp.size.x)/float(c._vp.size.y)
+		vista.pixel_size=2.*68*tan(deg_to_rad(c._cam.fov*.5))*1.13*maxf(1./vista.texture.get_height(),aspect/vista.texture.get_width()))
 	var rng:RandomNumberGenerator=c._rng
 	var stars=c._glow(PEARL,1.4)
 	var rock=c._col(Color("31335b"))
@@ -188,9 +189,9 @@ const MEMORIES:={
 		"Elyndra","Stand at a shrine and open your journal. My temples lie beneath the stone."],
 	"twins":["Elyndra","For sixty years I held the sky together. I cannot hold it for another day.",
 		"You","Then let go. Linn rang the bell alone. This time the whole world will answer.",
-		"Cinder","At sunrise, a mortal woman with silver hair knocks at your door. You kept the lamp lit."],
+		"Cinder","At sunrise, a mortal woman with silver hair knocks at your door. You left the light on."],
 	"mirror":["Aurel","On the stair I heard her scream. Tell me you would have left her there.",
-		"You","I would have gone in after her. But I would have asked for help.",
+		"You","I’d go in after her again. This time I’d ask for help.",
 		"Elyndra","You have made peace with your first life. Bring all eight shards to the Heart."]}
 
 func begin(scene):
@@ -205,11 +206,11 @@ func begin(scene):
 	if c.id=="elyndra":
 		plate.oath=Plates.texture("oath")
 		plate.seal=Plates.texture("seal")
-		c._shot(5.,Vector3(0,4,11),MID,Vector3(0,3,10),MID,"","One knight stayed behind. He held the breach until the last boat left.")
+		c._shot(5.,Vector3(0,4,11),MID,Vector3(0,3,10),MID,"","On the day the sun fell, one knight held the breach until the last boat left.")
 		c._shot(5.,Vector3(-4,4.3,13),MID,Vector3(-1,2.4,9),MID,"Elyndra","Sixty years, and still you reach for that sword.",44.,40.)
 		c._shot(4.,Vector3(.8,1.4,8),Vector3(-.8,2.42,0),Vector3(1,1.8,7.2),Vector3(-.7,2.46,0),"You","I know your voice. Why can’t I remember my own name?",40.)
 		c._shot(5.,Vector3(-.91,3.18,4),Vector3(0,3.15,0),Vector3(-.15,3.28,3.22),Vector3(0,3.26,0),"Elyndra, Goddess of Dawn","You were Aurel, the first Torch-bearer. You died saving Last Bell.",38.,31.)
-		c._shot(5.,Vector3(2,2.2,9.8),MID,Vector3(.8,1.9,9),MID,"Elyndra","I can give you a new life. Will you gather the eight shards and save this world?",42.)
+		c._shot(5.,Vector3(2,2.2,9.8),MID,Vector3(.8,1.9,9),MID,"Elyndra","I can give you one more life. Will you gather the eight shards and bring back the dawn?",42.)
 		c._shot(3.5,Vector3(0,3,7),MID,Vector3(1,3,7),MID,"You","What if I fail again?")
 		c._shot(5.,Vector3(1,3,7),MID,Vector3(0,3,7),MID,"Elyndra","Then I’ll remember you, even when the last star fades.")
 		c._shot(4.5,Vector3(0,1.5,7),MID,Vector3(0,5,12),MID,"You","Send me back. They’re still waiting for the light.",40.)
