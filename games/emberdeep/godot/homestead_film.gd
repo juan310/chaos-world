@@ -4,7 +4,7 @@ static func shots()->Array:
 	var film=new()
 	var out:=[]
 	for i in 4:
-		out.append(["Homestead",1.54 if i<2 else 2.0,0.43,Vector2.ZERO,["Quote","Plan","Lodge","Inside"][i],{"plot":film,"phase":i}])
+		out.append(["Homestead",1.54 if i<3 else 2.3,0.43,Vector2.ZERO,["Quote","Plan","Lodge","Inside"][i],{"plot":film,"phase":i}])
 	return out
 
 func test(label:String,ok:bool):
@@ -36,7 +36,9 @@ func run(m,f)->bool:
 		if f.phase==0:
 			if not m.base.claimed: m.base.claim()
 			c=patch_of_land(b)
-		m.hero.global_position=(Vector2(c)+Vector2(4.5,[7.5,7.5,8.5,4.5][f.phase]))*m.T
+		m.hero.global_position=(Vector2(c)+Vector2(4.5,[8.5,8.5,8.5,4.5][f.phase]))*m.T
+		m._region_t=0.0
+		m.cam.position=m.hero.global_position
 		m.cam.reset_smoothing()
 		if f.phase==0:
 			var key:=InputEventKey.new()
@@ -44,6 +46,7 @@ func run(m,f)->bool:
 			key.keycode=KEY_B
 			b.handle_input(key)
 			test("B",b.active)
+			m.play._banner_t=0.0
 			var start:=[b.wood,b.stone,m.play.gold]
 			p.switch(b,3)
 			b.ghost=c
@@ -90,4 +93,12 @@ func run(m,f)->bool:
 			var state:Dictionary=b.save_state()
 			b.load_state(JSON.parse_string(JSON.stringify(state)))
 			test("reload",b.save_state()==state and b.items.size()==175)
+		if f.phase==3:
+			for resource in ["wood","stone"]:
+				var prior:int=b.wood if resource=="wood" else b.stone
+				for row in b._res.values():
+					if b.RES[row[1]][0]==resource and is_instance_valid(row[0]):
+						b.on_blow(row[0].global_position-Vector2(30,18),Vector2.RIGHT,36,70,{})
+						break
+				test("gather "+resource,(b.wood if resource=="wood" else b.stone)>prior)
 	return m._film_t>=72

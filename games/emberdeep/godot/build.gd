@@ -1204,8 +1204,9 @@ func handle_input(e: InputEvent) -> bool:
 
 
 func _on_bar_rect(p: Vector2) -> bool:
-	if plans.panel.expand(plans.panel.end+Vector2(0,144*_bar_k())).has_point(p) and not main.touch.active: return true
-	if plans.panel.expand(plans.panel.position-Vector2(0,144*_bar_k())).has_point(p) and main.touch.active: return true
+	var phone:bool=main.touch!=null and main.touch.active
+	var edge:Vector2=plans.panel.position if phone else plans.panel.end
+	if plans.panel.expand(edge+Vector2(0,(-144 if phone else 144)*_bar_k())).has_point(p): return true
 	for c in _cells:
 		if (c[0] as Rect2).has_point(p):
 			return true
