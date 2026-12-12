@@ -882,6 +882,12 @@ func step(delta: float) -> String:
 	var sky: Array = main._sky()
 	var night: float = sky[1]
 	var ga := _light(sky)
+	if main.lamps!=null:
+		var restored:bool=main.lamps.lit(main.lamps.PORTS[main._city_id])
+		if not restored:
+			ga*=.27
+			_dusk.modulate=_dusk.modulate.darkened(.14)
+		elif main.lamps.ending=="hearths": ga*=1.4
 	var now := Time.get_ticks_msec() / 1000.0
 	for g in _glows:
 		var s: Sprite2D = g[0]

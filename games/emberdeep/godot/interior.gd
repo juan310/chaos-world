@@ -79,6 +79,14 @@ var seed_n := 0
 var W := 0
 var D := 0                            # floor rows (row D-1 is the front, by the door)
 var door_col := 0
+var hearths:Array=[]
+var fire_on:=true
+
+func fireplace(on:bool,frame:int):
+	fire_on=on
+	for spr in hearths:
+		preload("res://lamplight_art.gd").dress(spr,"fireplace",frame if on else -1)
+
 var lights: Array = []               # [pos, radius, colour, strength, flicker]
 var uses: Array = []                 # [stand pos, use, label, node]
 var actors: Node2D                   # y-sorted: furniture, keepers, the party
@@ -395,6 +403,9 @@ func _put(name: String, spot: Vector2i, w: int, h: int, solid: bool, where: Stri
 	if where in ["back", "altar", "throne"] or (where == "row" and name != "i_divider"):
 		feet.y = (spot.y + 1) * T - 4.0
 	spr.offset = Vector2(-float(r[2]) * 0.5, -float(r[3]))
+	if name=="i_hearth":
+		hearths.append(spr)
+		preload("res://lamplight_art.gd").dress(spr,"fireplace",0)
 	spr.flip_h = flip and name in ["i_hearth", "i_bed", "i_forge", "i_stairs", "i_shelf"]
 	if where == "rug":
 		spr.position = feet - Vector2(0, h * T * 0.5 - float(r[3]) * 0.5)
@@ -410,7 +421,7 @@ func _put(name: String, spot: Vector2i, w: int, h: int, solid: bool, where: Stri
 	if light != "" and LIGHTS.has(light):
 		var L: Array = LIGHTS[light]
 		var lp := feet - Vector2(0, float(r[3]) * (0.45 if light == "hearth" or light == "forge" else 0.8))
-		lights.append([lp, L[0], L[1], L[2], L[3]])
+		lights.append([lp, L[0], L[1], L[2], L[3],light])
 	if use != "":
 		uses.append([feet + Vector2(0, 20.0), use, labels.get(use, LABEL.get(use, use)), spr])
 
@@ -650,6 +661,7 @@ func shade(sky_col: Color, night: float, lantern_at: Vector2, lantern: bool) -> 
 		pos.append(Color(lantern_at.x - o.x, lantern_at.y - 20.0 - o.y, 150.0, 0.7))
 		cols.append(Color(1.0, 0.83, 0.56))
 	for L in lights:
+		if L.size()>5 and L[5]=="hearth" and not fire_on: continue
 		var s: float = L[3]
 		var fl: float = L[4]
 		if fl > 0.0:

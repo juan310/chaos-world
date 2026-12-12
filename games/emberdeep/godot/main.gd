@@ -95,13 +95,16 @@ uniform vec2 size_tiles = vec2(2048.0);
 uniform float tile_px = 32.0;
 uniform vec3 ambient = vec3(1.0);
 uniform float night = 0.0;
+uniform float restored = 0.0;
+uniform float gleam = 0.0;
+uniform bool true_day = false;
 uniform int nlights = 0;
 uniform vec4 lights[64];
 uniform vec4 lcols[64];
 void fragment() {
 	vec2 p = UV * size_tiles;
 	vec2 wp = (floor(p * tile_px) + 0.5);
-	float g = texture(gloam, UV).r;
+	float g = texture(gloam, UV).r * (1.0 - restored * (true_day ? .86 : .53));
 	vec3 base = ambient * mix(vec3(1.0), vec3(0.40, 0.34, 0.52), g);
 	vec3 add = vec3(0.0);
 	for (int i = 0; i < nlights; i++) {
@@ -113,8 +116,8 @@ void fragment() {
 	float gl = texture(glow, UV).r;
 	add += vec3(1.0, 0.42, 0.12) * gl * 1.4;
 	float dark = max(night, g);
-	vec3 col = base + add * smoothstep(0.25, 0.85, dark);      // lights show only once it is dark
-	col = floor(min(col, vec3(0.94)) * 12.0 + 0.5) / 12.0;    // and never wash the ground out to white
+	vec3 col = base + add * (smoothstep(0.25, 0.85, dark)+gleam);      // lights show only once it is dark
+	col = floor(min(col, vec3(true_day ? 1.0 : .94)) * 24.0 + 0.5) / 24.0;    // and never wash the ground out to white
 	// the edges of the screen sink into the dark (more at night)
 	float vg = smoothstep(0.85, 0.30, distance(SCREEN_UV, vec2(0.5)));
 	col *= mix(0.78 - 0.16 * dark, 1.0, vg);
@@ -136,6 +139,8 @@ var region_img: Image
 var day_t := 0.30
 var zoom_i := 3
 var _dark_mat: ShaderMaterial
+var lamps
+var skyfire
 var _lights: Array = []           # [pos, radius px, colour, strength, flicker]
 var _sheet: Texture2D
 var _meta: Dictionary
@@ -360,6 +365,12 @@ func _ready() -> void:
 	add_child(story)
 	story.setup(self)
 	story.ready_up(play.story_data)
+	lamps=preload("res://lamplighter.gd").new()
+	add_child(lamps)
+	lamps.setup(self)
+	skyfire=preload("res://ember_sky.gd").new()
+	add_child(skyfire)
+	skyfire.setup(self)
 	events = Events.new()
 	add_child(events)
 	events.setup(self)
@@ -673,7 +684,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_M:
 				_big_map = not _big_map
 			KEY_L:
-				hero.lantern = not hero.lantern
+				lamps.use_lantern()
 			KEY_F4:                                # Claude, 2026-12-07: T is travel now (play.gd)
 				pass_time_to(fposmod(day_t + 0.125, 1.0))
 			KEY_F3:
@@ -705,6 +716,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var i := 0 if e.axis == JOY_AXIS_TRIGGER_LEFT else 1
 		var down: bool = e.axis_value > 0.5
 		if down and not _trig[i] and _room == null:
+			if i==0 and not combat.in_fight() and lamps.kindling(): return
 			_slot(1 if i == 0 else 3, _pad_aim())
 		_trig[i] = down
 
@@ -782,6 +794,8 @@ func _process(delta: float) -> void:
 		return
 	if story != null:
 		story.update(delta)
+	lamps.tick(delta)
+	skyfire.tick(delta)
 	var t0 := day_t
 	day_t = fposmod(day_t + delta / DAY_LEN, 1.0)
 	if day_t < t0:                                  # Claude, 2026-12-07: midnight, a new day
@@ -829,7 +843,9 @@ func _sky() -> Array:
 		var b: Array = keys[i + 1]
 		if day_t >= a[0] and day_t <= b[0]:
 			var u: float = (day_t - a[0]) / maxf(0.0001, b[0] - a[0])
-			return [a[1].lerp(b[1], u), lerpf(a[2], b[2], u)]
+			var col:Color=a[1].lerp(b[1],u)
+			var night:=lerpf(a[2],b[2],u)
+			return [skyfire.tint(col,night) if skyfire!=null else col,night]
 	return [Color.WHITE, 0.0]
 
 
@@ -850,6 +866,10 @@ func _update_light(delta: float) -> void:
 		var d: float = c.distance_to(L[0])
 		if d < reach + L[1]:
 			near.append([d, L])
+	if lamps.current!="" and lamps.lit(lamps.current):
+		for torch in lamps.torches.get(lamps.current,[]):
+			var fp:Vector2=torch.global_position-Vector2(0,38)
+			near.append([c.distance_to(fp),[fp,172.,Color("ffad51"),1.4,.12,null,lamps.current]])
 	if sky[1] > 0.05 or _gloam_here() > 0.3:      # lit windows near the camera, only once it is dark
 		var c0 := Vector2i(floori(c.x / SEE_CELL), floori(c.y / SEE_CELL))
 		var rc := int(ceil(reach / SEE_CELL))
@@ -869,7 +889,7 @@ func _update_light(delta: float) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if hero.lantern:
 		var hp: Vector2 = hero.global_position + Vector2(0, -20)
-		pos.append(Color(hp.x, hp.y, 190.0 + (40.0 if lumen != null and lumen.flags.has("glowjar") else 0.0) + 6.0 * sin(now * 5.3), 0.95))   # Claude, 2026-12-11: the Mosswardens' glow-jar
+		pos.append(Color(hp.x, hp.y, 190.0 + lamps.count*9.0 + (40.0 if lumen != null and lumen.flags.has("glowjar") else 0.0) + 6.0 * sin(now * 5.3), 0.95))   # Claude, 2026-12-11: the Mosswardens' glow-jar
 		cols.append(Color(1.0, 0.83, 0.56, 1.0))
 	if pets != null:                               # Claude, 2026-12-10: Glim the lantern moth lights the way
 		var pg: Array = pets.glow()
@@ -889,14 +909,19 @@ func _update_light(delta: float) -> void:
 		if pos.size() >= MAX_LIGHTS:
 			break
 		var L: Array = item[1]
-		var s: float = L[3]
+		if L.size()<7:
+			var owner:String=lamps.district(L[0])
+			if L.size()==5: L.append(null)
+			L.append(owner)
+		var s:float=L[3]*lamps.warmth(L[6],L[0])
+		if lamps.ending=="hearths" and L[6]!="": s*=1.35
 		var fl: float = L[4]
 		if fl > 0.0:
 			s *= 1.0 - fl + fl * sin(now * 7.0 + L[0].x * 0.013 + L[0].y * 0.007) * 0.5 + fl * 0.5
 		elif fl < 0.0:
 			s *= 0.75 + 0.25 * sin(now * 1.6)             # a lighthouse's slow sweep
 		var col: Color = L[2]
-		pos.append(Color(L[0].x, L[0].y, L[1], s))
+		pos.append(Color(L[0].x, L[0].y, L[1]*(1.26 if lamps.ending=="hearths" and L[6]!="" else 1.), s))
 		cols.append(col)
 	_dark_mat.set_shader_parameter("nlights", pos.size())
 	_dark_mat.set_shader_parameter("lights", pos)
@@ -1490,6 +1515,8 @@ func _update_hud() -> void:
 	_note.position = Vector2(18, vp.y - 160)
 	_hint.position = Vector2(vp.x * 0.5 - 450.0, vp.y - 200.0)   # Claude, 2026-12-07: above the messages, not on them
 	_hint.size = Vector2(900.0, 30.0)
+	var lamp_hint:String=lamps.hint()
+	if lamp_hint!="" and (_hint.text=="" or lamps.by_hearth()): _hint.text=lamp_hint
 	minimap.visible = not indoors()
 	_labels.visible = not indoors()                  # Claude, 2026-12-07: the world's place names stay outside
 	_bars.queue_redraw()
@@ -1766,6 +1793,8 @@ func _update_air(delta: float) -> void:
 		p.emission_rect_extents = view * 0.6
 		if n.begins_with("fireflies"):
 			p.modulate.a = smoothstep(0.25, 0.8, night)
+		elif n.begins_with("ash") or n=="dust":
+			p.modulate.a=1.-.8*skyfire.recovery
 		elif n.begins_with("embers"):
 			p.modulate.a = 0.55 + 0.45 * smoothstep(0.2, 0.8, maxf(night, 0.5))
 
@@ -2085,6 +2114,8 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
 		]
+	if a.size()>2 and a[2]=="lamps":
+		_film_list=preload("res://lantern_film.gd").shots()
 	if a.size()>2 and a[2] in ["dawncheck","dawnfilm"]:
 		_film_list=load("res://dawn_film.gd").shots(a[2]=="dawnfilm")
 		music.film_on=true
@@ -2641,6 +2672,7 @@ func _film_lord(f: Dictionary) -> bool:
 
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
+	if f.has("lantern_test"): return f.lantern_test.run(self,f,_shots_dir)
 	if f.has("dawnfilm"): return f.dawnfilm.run(self,f,_shots_dir)
 	if f.has("range_test"): return f.range_test.run(self,f,_shots_dir)
 	if f.has("plot"): return f.plot.run(self,f)
@@ -3349,6 +3381,7 @@ func enter_city(from: String, quiet := false, which := "solmere") -> void:
 	_streets(true)
 	_to_streets()
 	hero.global_position = city.global_position + city.arrive()
+	lamps.city_arrival()
 	hero.velocity = Vector2.ZERO
 	if pip != null:
 		pip.global_position = hero.global_position + Vector2(-26, 14)
@@ -3713,6 +3746,7 @@ func _use() -> void:
 		"trade":                                     # Claude, 2026-12-07: a shop's counter is the town's market
 			play.market_at(at)
 		"warm":
+			if lamps.kindling(): return
 			hero.chill_t = 0.0
 			combat.heal(combat.hp_max * 0.2)
 			_say("The fire's warmth soaks into your bones.")

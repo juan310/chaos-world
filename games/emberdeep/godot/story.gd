@@ -17,7 +17,7 @@ const CHAPTERS := [
 		"step": "reach", "arg": "Wick's End", "open": ["sunfall", "elyndra", "lamp"], "done": "guttering"},
 	{"id": "warden", "act": "Act I", "title": "The Warden's Lantern", "goal": "Clear the Emberdeep: take back the Hearthshard",
 		"step": "clear", "arg": "Emberdeep", "done": "warden"},
-	{"id": "home", "act": "Act I", "title": "The Hearth Relit", "goal": "Bring the Hearthshard home to Wick's End",
+	{"id": "home", "act": "Act I", "title": "The Hearth Relit", "goal": "Light a torch or fireplace at Wick’s End",
 		"step": "reach", "arg": "Wick's End", "done": "relit", "shard": "hearth"},
 	{"id": "roads", "act": "Act II", "title": "The Five Roads", "goal": "Win back shards on the five roads (%d / 3)",
 		"step": "roads", "arg": 3},
@@ -162,7 +162,8 @@ func update(delta: float) -> void:
 	var c := chapter()
 	match str(c["step"]):
 		"reach":
-			if _near(str(c["arg"]), 10.0):
+			if c.id=="home" and not main.lamps.lit("Wick's End"): return
+			if _near(str(c["arg"]), 10.0) or (c.id=="home" and not main.indoors()):
 				_done()
 		"reach_any":
 			for nm in c["arg"]:

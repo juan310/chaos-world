@@ -1471,6 +1471,7 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 		var sj: Array = main.story.journal_lines()
 		if not sj.is_empty():
 			lines.append_array(sj)
+			if main.lamps!=null: lines.append(["   "+main.lamps.journal(),GOLD])
 			lines.append(["   V / Y · Replays and shrine trials (Lv 20 / 40)" if not cleared.has(main.story.VIGIL) else "   V / Y · Replays   ·   Bring all eight shards to the Heart", Color(0.8, 0.8, 0.85)])
 			lines.append(["", Color.WHITE])
 	lines.append(["BOUNTIES", Color(1.0, 0.8, 0.45)])

@@ -169,7 +169,7 @@ func _press(id: String) -> void:
 		"travel":
 			play.travel_menu()
 		"lantern":
-			hero.lantern = not hero.lantern
+			main.lamps.use_lantern()
 		"stats":
 			play.stats_menu()
 		"bag":

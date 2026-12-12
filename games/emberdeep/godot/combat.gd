@@ -55,6 +55,7 @@ var _dot: Texture2D
 var _px: Texture2D
 var _glow: Texture2D
 var _iframes := 0.0
+var gloam_pressure := 1.0
 var _mercy_cd := 0.0
 var dawn_time := 0.0
 var _clock := 0.0
@@ -507,6 +508,7 @@ func hurt_hero(dmg: float, from: Vector2, by = null) -> void:
 		if calling != null and hero.invulnerable and hero.dashing():
 			calling.dodged(from, by)               # Claude, 2026-12-10: dashed through it at the last moment
 		return
+	if is_instance_valid(by) and by.has_meta("night"): dmg*=gloam_pressure
 	dmg = roundf(dmg * randf_range(0.92, 1.08) * (0.8 if ward_t > 0.0 else 1.0) * harm_mult * soc_harm * (1.0 - float(gear["harm"])))
 	if joint != null:                              # Claude, 2026-12-10: the tank's Shield wall
 		dmg = roundf(dmg * joint.harm_mult())
