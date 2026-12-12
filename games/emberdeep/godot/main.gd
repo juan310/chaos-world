@@ -935,6 +935,8 @@ func _update_region(delta: float) -> void:
 				_banner.text = str(reg["name"]).to_upper()
 				var lv: Array = reg["levels"]
 				_banner_sub.text = "Levels %d - %d   ·   %s" % [int(lv[0]), int(lv[1]), str(reg["about"])]
+				if int(lv[0])>1 and combat.level<int(lv[0])-1:
+					_banner_sub.text="Danger   ·   Level %d recommended   ·   Train with bounties or clear nearby lairs"%int(lv[0])
 				_region_t = 7.0
 
 
@@ -1018,6 +1020,20 @@ func summon(at: Vector2, n: int, lv: int, kind_s := "") -> Array:
 	return out
 
 
+const FRONTIER := {
+	2:["lanternmoth","saltspine"],3:["saltspine","lanternmoth"],
+	4:["kilnhorn","saltspine"],5:["kilnhorn","crownwraith"],
+	6:["lanternmoth","kilnhorn"],7:["crownwraith","kilnhorn"],
+	8:["crownwraith","kilnhorn"],9:["lanternmoth","crownwraith"],
+	10:["saltspine","crownwraith"]}
+
+func frontier_kind(region:int, night:bool)->String:
+	return FRONTIER[region][int(night)] if FRONTIER.has(region) else ""
+
+func train_foe(cr,region:int):
+	if cr.boss or not FRONTIER.has(region): return
+	cr.frontier_level=play._region_level(region)
+
 func _update_critters(delta: float) -> void:
 	_spawn_t -= delta
 	if _spawn_t > 0.0:
@@ -1056,9 +1072,26 @@ func _update_critters(delta: float) -> void:
 		if pos.distance_to(hero.global_position) < 200.0 or world.is_blocked(pos):
 			continue
 		var nt := is_night()
-		var kk := _kind_for(_region_at(pos), int(sp[4]) if sp.size() > 4 else 0, nt)
+		var reg:=_region_at(pos)
+		var kk := _kind_for(reg, int(sp[4]) if sp.size() > 4 else 0, nt)
+		# Key to the actual spot, even on maps that only use three pick values.
+		var roll:=posmod(hash(Vector2i(pos)),12)
+		var local_kind:=frontier_kind(reg,nt)
+		var ordinary:bool=not is_elite_kind(kk) and not Critter.KINDS[kk].has("look")
+		if ordinary and local_kind!="" and roll<3: kk=local_kind
 		var lv0 := int(sp[2]) if sp.size() > 2 else 1
+		if local_kind!="": lv0=maxi(lv0,play._region_level(reg))
 		_critters[key] = _spawn_enemy(kk, pos, lv0)
+		train_foe(_critters[key],reg)
+		# Occasional mixed patrols. Keep both members on land and out of immediate striking range.
+		if ordinary and roll==3 and not _critters.has(key+"#scout") and local_kind!="" and not Critter.KINDS[kk].get("pack",false) and _critters.size()<MAX_CRITTERS:
+			var flank:=pos+Vector2(64,-48)
+			if flank.distance_to(hero.global_position)>200 and _region_at(flank)==reg and not world.is_blocked(flank) and world.water_at(flank)==0 and world.level_at(pos)==world.level_at(flank):
+				var scout=_spawn_enemy(local_kind,flank,lv0)
+				scout.set_meta("night",nt)
+				scout.set_meta("pack_of",key)
+				train_foe(scout,reg)
+				_critters[key+"#scout"]=scout
 		_critters[key].set_meta("night", nt)
 		var pk := int(sp[4]) if sp.size() > 4 else 0
 		if pk >= 6 and (pk / 4 + day_n) % (29 if _region_at(pos) == 1 else 13) == 5:
@@ -1070,6 +1103,7 @@ func _update_critters(delta: float) -> void:
 					var w = _spawn_enemy(kk, pp, lv0)
 					w.set_meta("night", nt)
 					w.set_meta("pack_of", key)
+					train_foe(w,reg)
 					_critters[key + "#%d" % j] = w
 
 
@@ -2051,6 +2085,8 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
 		]
+	if a.size()>2 and a[2]=="wild":
+		_film_list=load("res://wild_film.gd").shots()
 	if a.size()>2 and a[2]=="homestead":
 		_film_list=load("res://homestead_film.gd").shots()
 	if a.size()>2 and a[2]=="rays":
@@ -2602,6 +2638,7 @@ func _film_lord(f: Dictionary) -> bool:
 
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
+	if f.has("range_test"): return f.range_test.run(self,f,_shots_dir)
 	if f.has("plot"): return f.plot.run(self,f)
 	if f.has("rays"):
 		return f.rays.run(self,f,_shots_dir)

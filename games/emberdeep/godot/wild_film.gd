@@ -1,0 +1,67 @@
+extends RefCounted
+const Art:=preload("res://wild_art.gd")
+var enemy
+var elapsed:=0.0
+var frames:=0
+var states:=[]
+var hp0:float
+var tests:=false
+
+static func shots()->Array:
+	var out:=[]
+	for id in Art.IDS:
+		out.append(["Homestead",3.25,0.50,Vector2.ZERO,id,{"range_test":new(),"id":id}])
+	return out
+
+func grab(m,folder:String,id:String,num:int,cover:bool):
+	await RenderingServer.frame_post_draw
+	var im:Image=m.get_viewport().get_texture().get_image()
+	im.resize(800,450,Image.INTERPOLATE_LANCZOS)
+	im.save_jpg("%s/%s_%03d.jpg"%[folder,id,num],0.93)
+	if cover: im.save_png("%s/%s.png"%[folder,id])
+
+func run(m,f,folder:String)->bool:
+	m._film_t+=1
+	if m._film_t<12: return false
+	if m._film_t==12:
+		m._film_wait=500
+		m._region_t=0.0
+		m.play._banner_t=0.0
+		m.combat.level=10
+		m.combat.hp_max=240
+		m.combat.hp=240
+		hp0=m.combat.hp
+		var center:Vector2=m.base.centre
+		m.hero.global_position=center+Vector2(-56,0)
+		m.cam.position=m.hero.global_position
+		m.cam.reset_smoothing()
+		var at:=center+Vector2(96,0)
+		enemy=m._spawn_enemy(f.id,at,10)
+		m._film_pack.append(enemy)
+		m.train_foe(enemy,2)
+		var normal:float=enemy.hp
+		enemy.take_hit(10.0,Vector2.RIGHT,0.0,false,0.0)
+		var first:float=normal-enemy.hp
+		m.combat.level=2
+		enemy.take_hit(10.0,Vector2.RIGHT,0.0,false,0.0)
+		print("WILD ",f.id," damage on-level ",first," / eight below ",normal-first-enemy.hp)
+		m.combat.level=10
+		enemy.hp=normal
+		enemy._cd=0.48
+		enemy.engage()
+		if f.id=="lanternmoth":
+			print("WILD vale untouched ",m.frontier_kind(1,false)==""," regions ",m.FRONTIER.size())
+			for zone in m.FRONTIER:
+				assert(m.frontier_kind(zone,false) in Art.IDS and m.frontier_kind(zone,true) in Art.IDS)
+	if not is_instance_valid(enemy): return true
+	elapsed+=m.get_process_delta_time()
+	if enemy.state not in states: states.append(enemy.state)
+	if elapsed>=frames*0.10 and frames<34:
+		var cover:bool=enemy.state=="attack" and not tests
+		grab(m,folder,f.id,frames,cover)
+		if cover: tests=true
+		frames+=1
+	if elapsed>=3.4:
+		print("WILD ",f.id," states ",states," hero damage ",hp0-m.combat.hp," frames ",frames)
+		return true
+	return false

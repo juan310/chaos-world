@@ -652,6 +652,8 @@ func _monsters() -> void:
 				kind_s = "skel"
 			if kind == "crypt" and _rng.randf() < 0.5:
 				kind_s = ["skel", "shade", "zombie", "ghoul"][_rng.randi() % 4]
+			if k==0 and main.FRONTIER.has(region) and (i+seed_n)%3!=0:
+				kind_s=main.frontier_kind(region,(i+seed_n)%3==2)
 			_foe(kind_s, _cell_in(r), level, false)
 		if _rng.randf() < 0.55:                      # Claude, 2026-12-10: and often one with a job of its own
 			var sk: String = ["bowman", "bulwark", "caller"][_rng.randi() % 3] if kind == "crypt" else main.special_for(region, _rng.randi() % 6)
@@ -708,6 +710,7 @@ func _foe(k: String, at: Vector2, lv: int, chief: bool):
 	cr.position = at + position
 	actors.add_child(cr)
 	cr.setup(sheet, meta)
+	if not chief: main.train_foe(cr,region)
 	if dread:
 		cr.set_meta("dread", true)
 	if chief:

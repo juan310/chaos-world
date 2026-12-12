@@ -36,7 +36,20 @@ void fragment() {
 """
 ## hp, dmg, speed (chase), walk (wander), atk, reach px, tell s, act s, rec s, cd s, r (body radius), lunge px/s,
 ## arc deg, keep (shooters stay this far), aoe px, rank
+const WildArt:=preload("res://wild_art.gd")
+var _wild_frames:Array=[]
+var frontier_level:=1
+
+# On-level fighters and the starting vale always use normal damage.
+func frontier_gap()->int:
+	if frontier_level<=1 or combat==null: return 0
+	return clampi(frontier_level-int(combat.level)-1,0,6)
+
 const KINDS := {
+	"lanternmoth":{"hp":42,"dmg":9,"size":1.65,"speed":77,"walk":42,"atk":"web","reach":216,"keep":142,"tell":0.68,"act":0.19,"rec":0.82,"cd":2.6,"r":12,"fly":true,"chill":1.35},
+	"saltspine":{"hp":70,"dmg":14,"size":1.9,"speed":54,"walk":27,"atk":"pounce","reach":178,"aoe":44,"tell":0.78,"act":0.48,"rec":1.14,"cd":2.65,"r":16},
+	"kilnhorn":{"hp":87,"dmg":17,"size":2.1,"speed":62,"walk":32,"atk":"charge","reach":219,"tell":0.89,"act":0.56,"rec":1.05,"cd":2.85,"r":15,"lunge":450},
+	"crownwraith":{"hp":74,"dmg":16,"size":2.0,"speed":71,"walk":30,"atk":"fire","reach":255,"keep":168,"tell":0.95,"act":0.22,"rec":1.1,"cd":2.85,"r":13,"fly":true},
 	"rat": {"hp": 22, "dmg": 6, "speed": 76, "walk": 46, "atk": "bite", "reach": 30, "tell": 0.45, "act": 0.14, "rec": 0.5, "cd": 1.2, "r": 10, "lunge": 260, "arc": 70},
 	"bat": {"hp": 16, "dmg": 5, "speed": 98, "walk": 60, "atk": "swoop", "reach": 110, "tell": 0.5, "act": 0.4, "rec": 0.7, "cd": 1.8, "r": 9, "lunge": 330, "arc": 30},
 	"skel": {"hp": 40, "dmg": 10, "speed": 60, "walk": 32, "atk": "slash", "reach": 44, "tell": 0.55, "act": 0.12, "rec": 0.6, "cd": 1.6, "r": 11, "lunge": 140, "arc": 120},
@@ -77,7 +90,8 @@ const KINDS := {
 	"mimic": {"look": "rat", "chest": true, "ambush": 58, "hp": 120, "dmg": 14, "speed": 88, "walk": 50, "atk": "bite", "reach": 34, "arc": 90, "tell": 0.42, "act": 0.14, "rec": 0.35, "cd": 1.5, "r": 13, "lunge": 300, "combo": 2, "rank": "elite"},
 	"warden": {"hp": 600, "dmg": 24, "speed": 52, "walk": 24, "atk": "boss", "reach": 100, "aoe": 92, "arc": 200, "tell": 1.1, "act": 0.25, "rec": 0.9, "cd": 1.4, "r": 24, "lunge": 0, "rank": "boss"},
 }
-const NAMES := {"warden": "The Gloam Warden", "ratking": "Rat King", "knight": "Hollow Knight", "lich": "Bone Lich",
+const NAMES := {"lanternmoth":"Lantern Moth","saltspine":"Saltspine","kilnhorn":"Kilnhorn","crownwraith":"Crown Wraith",
+	"warden": "The Gloam Warden", "ratking": "Rat King", "knight": "Hollow Knight", "lich": "Bone Lich",
 	"gargoyle": "Gargoyle", "werewolf": "Werewolf", "bulwark": "Shieldbearer", "bowman": "Bone Archer", "sapper": "Ash Sapper",
 	"charger": "Dire Wolf", "mender": "Gloam Mender", "caller": "Gravecaller", "brood": "Broodmother", "spiderling": "Spiderling",
 	"mimic": "Mimic"}
@@ -170,9 +184,10 @@ const COND_COL := {"slow": Color(0.7, 0.75, 0.8), "chill": Color(0.6, 0.85, 1.0)
 func setup(sheet: Texture2D, meta: Dictionary) -> void:
 	K = KINDS.get(kind, KINDS["rat"])
 	var look: String = str(K.get("look", kind))  # Claude, 2026-12-10: a new kind in an older one's picture
-	var r: Array = meta[skin if skin != "" and meta.has(skin) else look]
+	if kind in WildArt.IDS: _wild_frames=WildArt.frames(kind)
+	var r: Array = [0,0,36,28] if not _wild_frames.is_empty() else meta[skin if skin != "" and meta.has(skin) else look]
 	var at := AtlasTexture.new()
-	at.atlas = sheet
+	at.atlas = sheet if _wild_frames.is_empty() else _wild_frames[0]
 	at.region = Rect2(r[0], r[1], r[2], r[3])
 	var chest_tex := false
 	if K.get("chest", false):                    # a mimic wears the chests' own picture (interior atlas)
@@ -200,7 +215,7 @@ func setup(sheet: Texture2D, meta: Dictionary) -> void:
 	_orbit = 1.0 if randf() < 0.5 else -1.0
 	var sh := Polygon2D.new()
 	var pts := PackedVector2Array()
-	var w: float = float(r[2]) * 0.36 * size_mul
+	var w: float = float(r[2]) * (0.36 if _wild_frames.is_empty() else 0.21) * size_mul
 	for i in 16:
 		var a := TAU * i / 16.0
 		pts.append(Vector2(cos(a) * w, sin(a) * w * 0.36))
@@ -212,7 +227,11 @@ func setup(sheet: Texture2D, meta: Dictionary) -> void:
 	_spr.centered = false
 	_spr.position = Vector2(-r[2] * 0.5, -r[3] + 2.0 - (22.0 if _fly else 0.0)).round()
 	_stand = at                                  # Claude, 2026-12-09: walk frames (flyers keep their drift)
-	if not _fly and not chest_tex:
+	if not _wild_frames.is_empty():
+		_stand=_wild_frames[0]
+		_spr.texture=_stand
+		_spr.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	elif not _fly and not chest_tex:
 		_wf = Walk.frames(sheet, Rect2i(r[0], r[1], r[2], r[3]), Walk.mode_for(look))
 		_step_rate = clampf(float(K.get("speed", 60)) / 9.0, 5.0, 10.0)
 	var sha := Shader.new()
@@ -673,6 +692,12 @@ func _attack_start() -> void:
 			combat.bolt(mouth + _dir * 10.0, (_tpos() + Vector2(0, -24) - mouth).normalized(), 250.0, dmg, false, Color(0.65, 0.4, 1.0), _bolt_opts())
 		"fire":
 			var aim := (_tpos() + Vector2(0, -24) - mouth).normalized()
+			if kind=="crownwraith":
+				# Two lanes on either side of the central shot. The inner gaps widen at range.
+				for angle in [-0.58,-0.29,0.0,0.29,0.58]:
+					var ray:=aim.rotated(angle)
+					combat.bolt(mouth+ray*12.0,ray,310.0 if angle==0.0 else 205.0,dmg if angle==0.0 else dmg*0.68,false,Color("ff9d4e") if angle==0.0 else Color("ef69cb"),_bolt_opts())
+				return
 			for k in ([-0.22, 0.0, 0.22] if level >= 8 else [0.0]):
 				combat.bolt(mouth + aim * 10.0, aim.rotated(k), 290.0, dmg, false, Color(1.0, 0.5, 0.2), _bolt_opts())
 		"arrow":                                   # Claude, 2026-12-10: fast, and straight down the painted line
@@ -696,7 +721,9 @@ func _attack_start() -> void:
 		"web":                                     # Claude, 2026-12-07: sticky: it slows whoever it strikes
 			var o := _bolt_opts()
 			o["chill"] = float(K.get("chill", 1.5))
-			combat.bolt(mouth, (_tpos() + Vector2(0, -24) - mouth).normalized(), 230.0, dmg, false, Color(0.92, 0.92, 0.86), o)
+			var silk_color:=Color("acff90") if kind=="lanternmoth" else Color(0.92, 0.92, 0.86)
+			if kind=="lanternmoth": combat.burst(mouth,silk_color,10,23.0,true)
+			combat.bolt(mouth, (_tpos() + Vector2(0, -24) - mouth).normalized(), 230.0, dmg, false, silk_color, o)
 		"spread":
 			var aim2 := (_tpos() + Vector2(0, -24) - mouth).normalized()
 			var n := 5 if level < 14 else 7
@@ -720,7 +747,7 @@ func _attack_step(delta: float) -> void:
 		_hop = sin(u2 * PI) * (54.0 if _fly else 34.0)
 		if u2 >= 1.0 and not _did_hit:
 			_did_hit = true
-			_shock(_leap_to, float(K["aoe"]), Color(0.75, 0.7, 0.6))
+			_shock(_leap_to, float(K["aoe"]), Color("8fc7e5") if kind=="saltspine" else Color(0.75, 0.7, 0.6))
 			if combat.in_ellipse(_leap_to, _tpos(), float(K["aoe"]) + 6.0):
 				_hurt(dmg, _leap_to)
 		return
@@ -813,6 +840,8 @@ func _in_arc(from: Vector2, p: Vector2, reach: float, arc: float) -> bool:
 func take_hit(amount: float, dir: Vector2, kb: float, stagger: bool, stop: float) -> bool:
 	if dead:
 		return false
+	if amount>0.0 and frontier_level>1:
+		amount=maxf(1.0,roundf(amount*(1.0-0.05*frontier_gap())))
 	if K.has("armor") and broken_t <= 0.0:       # Claude, 2026-12-07: stone skin turns part of every blow
 		amount = roundf(amount * float(K["armor"]))
 		if combat != null and randf() < 0.3:
@@ -1112,7 +1141,13 @@ func _pose() -> void:
 	if K.has("ambush") and walking and _woke:    # Claude, 2026-12-10: a chest has no feet: it hops
 		oy -= absf(sin(_t * 11.0)) * 9.0
 	var tex: Texture2D = _stand                  # Claude, 2026-12-09: walking is stepping feet, not a hop
-	if walking and not _fly and _wf.size() >= 4:
+	if not _wild_frames.is_empty():
+		var frame:=int(_t*(9.0 if walking else 6.0))%4 if walking or _fly else 0
+		if state=="tell": frame=4
+		elif state=="attack": frame=5
+		elif state=="recover" and _st<0.24: frame=6
+		tex=_wild_frames[frame]
+	elif walking and not _fly and _wf.size() >= 4:
 		tex = _wf[int(_t * _step_rate * (1.0 if state == "chase" else 0.7)) % 4]
 	if _spr.texture != tex:
 		_spr.texture = tex
@@ -1142,7 +1177,7 @@ class Bar extends Node2D:
 	func _draw() -> void:
 		if e == null or e.dead or e.boss:
 			return
-		if e.bar_t <= 0.0 and e.hp >= e.hp_max and not e.elite and e.cond.is_empty() and not e.K.has("look"):
+		if e._wild_frames.is_empty() and e.bar_t <= 0.0 and e.hp >= e.hp_max and not e.elite and e.cond.is_empty() and not e.K.has("look"):
 			return                                # (Claude, 2026-12-10: the new kinds show their name while they fight)
 		if e.state in ["wander", "return"] and e.bar_t <= 0.0:
 			return
@@ -1158,8 +1193,8 @@ class Bar extends Node2D:
 		draw_rect(Rect2(-w * 0.5, y, w * u, 3.0), Color(0.95, 0.3, 0.25) if not e.elite else Color(1.0, 0.6, 0.2))
 		if e.K.has("ambush") and not e._woke:
 			return
-		if not e.affixes.is_empty() or e.has_meta("chief") or e.K.has("look"):   # Claude, 2026-12-07: its name and affixes
-			draw_string(ThemeDB.fallback_font, Vector2(-100, y - 5), e.display_name, HORIZONTAL_ALIGNMENT_CENTER, 200, 11,
+		if not e._wild_frames.is_empty() or not e.affixes.is_empty() or e.has_meta("chief") or e.K.has("look"):   # Claude, 2026-12-07: its name and affixes
+			draw_string(ThemeDB.fallback_font, Vector2(-100, y - 5), e.display_name+("  Lv %d"%e.level if not e._wild_frames.is_empty() else ""), HORIZONTAL_ALIGNMENT_CENTER, 200, 11,
 				Color(1.0, 0.72, 0.4))
 		var ci := 0                              # Claude, 2026-12-10: a pip for each thing that ails it
 		for k in e.cond:
