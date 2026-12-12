@@ -66,9 +66,40 @@ func branches(m):
 	check(s._ask=="" and s.target()!=Vector2.INF and s.choices.get("searching")==true,"defer ending")
 	s.active=false
 	var music=m.music
+	var places=m.play._places
+	var at=m.hero.global_position
+	var sky=m.play.weather.kind
+	m.play.weather.kind="clear"
+	m.play._places=[]
+	m.day_t=.46
+	check(music._want(6.)=="road","day road")
+	m.day_t=.94
+	check(music._want(6.)=="night","night road")
+	m.mounts.riding=true
+	check(music._want(.1)=="ride","mount")
+	m.mounts.riding=false
+	m.play.weather.kind="storm"
+	check(music._want(.1)=="storm","weather")
+	m.play.weather.kind=sky
+	m.play.fish.active=true
+	check(music._want(.1)=="brook","fishing")
+	m.play.fish.active=false
+	for row in [["village","town"],["keep","court"],["port","sea"]]:
+		m.play._places=[["Film town",row[0],at,300.,1]]
+		check(music._want(.1)==row[1],"settlement "+row[0])
+	m.play._places=places
+	music.accent("ride",7)
+	check(music._want(.1)=="ride","fast travel")
+	music.accent("sea",9)
+	check(music._want(.1)=="sea","sailing")
+	m._fallen=.3
+	check(music._want(.1)=="lost","fallen")
+	m._fallen=0
 	var foe=m._spawn_enemy("knight",m.hero.global_position+Vector2(75,0),32,"morrow")
-	foe.boss=true
+	foe.boss=false
 	foe.engage()
+	check(music._want(.1)=="battle","hostile contact")
+	foe.boss=true
 	for pair in [["The Gloam Warden","lord"],["Morrow","vow"],["Brine Widow","web"],["Hoarwing","wing"],["The Heart of the Gloam","heart"]]:
 		foe.display_name=pair[0]
 		check(music._want(.1)==pair[1],"boss "+pair[1])
@@ -85,6 +116,9 @@ func branches(m):
 	for port in ["solmere","lumen","bell"]:
 		m.enter_city("Gallowsport",true,port)
 		check(music._want(.1)==("bellwater" if port=="bell" else port),"city "+port)
+	m.city.trial=1
+	check(music._want(.1)=="flags","relay")
+	m.city.trial=-1
 
 func capture(vp:Viewport,folder:String,id:String,j:int):
 	await RenderingServer.frame_post_draw

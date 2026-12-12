@@ -2153,7 +2153,7 @@ func _s_papers():
 	_air("embers",Vector3(0,2,0),Vector3(4,2,4),50)
 	_shot(4.7,Vector3(3,3,6),Vector3(0,1,0),Vector3(2,2.3,4),Vector3(0,1,0),"Pip","Hollis hid a copy under the register. Look at the seal.")
 	_shot(5.2,Vector3(.09,2.53,.41),Vector3(0,1,0),Vector3(-.1,2.22,.46),Vector3(0,1,.19),"Maelis, daughter of Corvin, Voice of the Hush","Bar the gates at the ninth bell. Leave the lower streets to me.",42.0)
-	_shot(4.8,Vector3(.1,2.35,-2.25),Vector3(.9,1.45,.9),Vector3(.31,2.03,-1.64),Vector3(1,1.32,1),"Pip","Gran’s name is on the list. Take this to Morrow at Kingsgate.")
+	_shot(4.8,Vector3(1.94,2.56,-1.62),Vector3(.93,1.24,.97),Vector3(1.8,2.16,-1.12),Vector3(1.1,1.23,1.16),"Pip","Gran’s name is on the list. Take this to Morrow at Kingsgate.")
 
 func _s_oath():
 	_witness(false)
@@ -2313,12 +2313,33 @@ func _landfall(port:int):
 				_shard(Vector3(side*(6.2+.19*j),2.1+.86*j,-5),gleam)
 		_parts(Vector3(0,2,1),Vector3(13,3,6),240,gleam,.067,Vector3(0,.5,0),4)
 		_tower(Vector3(0,1,-12),2.7,8)
+		_light(Vector3(-.8,5,-6),Color("68bdff"),4.4,16)
+		for j in 5:
+			var at:=Vector3(-2+j,2.8+sin(j*.8)*1.9,-9.22)
+			_box(Vector3(.34,.76,.15),_glow(GOLD),at)
+			_halo(at,GOLD,1.3)
 		for j in 14:
-			var point:=Vector3(-7+j,1.8+sin(j)*.2,-3.81)
-			_halo(point,gleam,1.22)
+			var point:=Vector3(-7+j,1.8+sin(j)*.23,-3.81)
+			_halo(point,gleam,.59)
 			_ball(.12,_glow(gleam),point)
 			_halo(Vector3(point.x,.16,-1.8+sin(j*3)),gleam,.75)
 	var boat:=_ship(Vector3.ZERO,.32)
+	# Show a different prow and sail trim on each ferry.
+	var trim:=_col([Color("ae3e29"),Color("146076"),Color("52407e")][port])
+	var livery:=_col(Color("d9a450"),.48,.41)
+	for z in [-1.0,1.6]:
+		for y in [3.44,5.96]:
+			_box(Vector3(3.22,.11,.14),trim,Vector3(0,y,z+.2),boat)
+		for side in [-1,1]:
+			_box(Vector3(.1,2.6,.12),trim,Vector3(side*1.43,4.7,z+.19),boat)
+		for j in 4:
+			_box(Vector3(.052,1.62,.12),livery,Vector3(0,4.7,z+.19),boat).rotation.z=j*PI/4
+		_cyl(.13,.13,.2,livery,Vector3(0,4.7,z+.2),boat).rotation.x=PI/2
+	for side in [-1,1]:
+		_box(Vector3(.09,.1,6.9),livery,Vector3(1.15*side,1.26,0),boat)
+		for j in 8:
+			_box(Vector3(.09,.33,.09),trim,Vector3(1.15*side,1.1,j-3.5),boat)
+		_lamp(Vector3(1.02*side,.97,3.2),gleam,true,boat)
 	_hero(Vector3(0,.98,2.6),Vector3.BACK,{"p":boat})
 	_cinder(Vector3(.58,2.3,2.85),boat)
 	_fx.append(func(t:float):
@@ -2329,5 +2350,5 @@ func _landfall(port:int):
 	_shot(4.6,Vector3(5,3,11),Vector3(-.5,2.05,5),Vector3(6,3,10),Vector3(2,2.28,4.8),"Cinder",
 		["Look. Someone’s still waiting for us.","The hands keep trying. Can you hear the gears catch?","I thought I’d never see stars again."][port])
 	var look:=Vector3(-8,8,-5) if port==0 else (Vector3(0,8,-6) if port==1 else Vector3(0,3,-6))
-	_shot(4.8,Vector3(-3,7,8),look,Vector3(-2,7,3),look,"",
+	_shot(4.8,Vector3(-6,6,5),look,Vector3(-4,6,1),look,"",
 		["On the quay a bell rings. The Beacon turns out to sea again.","Find Ora on the pier. She knows why her sister stopped the tide.","Every light beneath the lake has a twin in a window above it."][port])
