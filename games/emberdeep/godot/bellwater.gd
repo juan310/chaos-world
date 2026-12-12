@@ -129,7 +129,7 @@ func talk(id:String)->void:
 		"fen":
 			words="The relay follows the old mail route. West over the water, north past the clock, back down through the gardens. Cross six flags in order. You can ride."
 			if fixed:
-				words+=" First clear each day pays 65 gold. Best time   "+("%.1f s"%record if record>0 else "unclaimed")
+				words+=" First clear each day pays 65 gold, or 90 under 24 seconds. Best time   "+("%.1f s"%record if record>0 else "unclaimed")
 				opts.append(_choice("Start the relay   /   46 seconds",main.city.start_run))
 			else: words+=" We'll need the bells working to time you."
 		"ril":

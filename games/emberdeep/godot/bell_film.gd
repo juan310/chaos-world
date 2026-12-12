@@ -7,7 +7,7 @@ static func shots()->Array:
 		["sand",43,52,1.9,.40],["kilns",33,37,1.25,.57],["garden",63,37,1.25,.61],
 		["song",50,22,1.6,.53],["clock",48,21,1.15,.87],["pearls",33,42,1.6,.87],
 		["inn",72,65,1.8,.81],["chamber",48,21,1.6,.47],["market",24,66,1.4,.5],
-		["ebb",40,19,1.6,.52],["flood",56,19,1.6,.52],["run",48,42,1.45,.60],["home",48,75,1.4,.42]]:
+		["ebb",40,19,1.6,.52],["flood",56,19,1.6,.52],["run",48,42,1.45,.60],["save",48,69,1.3,.48],["home",48,75,1.4,.42]]:
 		out.append(["Gallowsport",s[3],s[4],Vector2.ZERO,"Bellwater "+s[0],{"city":"at","bell_test":s[0],"at_xy":Vector2(s[1],s[2]),"wait":6000 if s[0]=="run" else 100}])
 	return out
 
@@ -68,12 +68,9 @@ func step(m,f:Dictionary,folder:String)->bool:
 			check(not b.fixed and p._menu_title=="A broken chord","incorrect chord")
 			p._choose(p._menu_i)
 		if k=="clock":
-			for i in b.ORDER:
-				if p._menu_open: p._choose(p._menu_i+i)
-			# The film closes menus between photos. Reopen the same dialogue.
-			if not b.fixed:
-				b.tune(0)
-				for i in b.ORDER: p._choose(p._menu_i+i)
+			# The film closes menus between photos. Reopen the dialogue.
+			b.tune(0)
+			for i in b.ORDER: p._choose(p._menu_i+i)
 			check(b.fixed and m.pets.has("crab"),"repair and pet")
 			var cash:int=p.gold
 			b.ring_note(1,2)
@@ -104,9 +101,13 @@ func step(m,f:Dictionary,folder:String)->bool:
 			m.city_use()
 			p._choose(p._menu_i)
 			check(m.city.trial==1,"relay via marshal")
+		if k=="save": round_trip(m,folder)
 		if k=="home":
 			m.city_use()
 			check(not m._in_city and not m.city.chart.visible,"return ferry")
+			p.sail_menu("Gallowsport")
+			check(p._menu[2][1]==0,"free passage after repair")
+			p._menu_open=false
 	if t==64 and k in ["sand","kilns","garden","pearls"]:
 		check(m.city_use(),"collect "+k)
 		if k=="pearls":
@@ -129,6 +130,36 @@ func step(m,f:Dictionary,folder:String)->bool:
 			n+=1
 		return false
 	return t>84
+
+# Only the explicit test folder is used. Film mode blocks automatic writes.
+func round_trip(m,folder:String):
+	if not m._film or folder.is_empty(): return
+	var root:=OS.get_environment("EMBERDEEP_TEST_SAVES").replace("\\","/")
+	if not root.is_absolute_path() or not root.ends_with("/TestSaves"):
+		print("BELL SKIP No isolated save directory")
+		return
+	var p=m.play
+	var b=m.bell
+	var path:=root.path_join("bell-%d.json"%OS.get_process_id())
+	if not DirAccess.dir_exists_absolute(root) or FileAccess.file_exists(path): return
+	var old:String=p._save_path
+	var before:float=b.record
+	p._save_path=path
+	p.save_game(true)
+	var data=JSON.parse_string(FileAccess.get_file_as_string(path))
+	check(data is Dictionary and data.has("lumen") and data.has("solmere") and data.has("bellwater"),"three city save")
+	m.leave_city(m._city_from[0],str(m._city_from[1]))
+	var loaded:bool=p.load_game(true)
+	p._save_path=old
+	check(loaded and p.city_data[3]=="bell","read test file")
+	if not loaded: return
+	b.record=0
+	b.fixed=false
+	b.secret=0
+	b.load_state(p.bell_data)
+	m.enter_city(str(p.city_data[2]),true,str(p.city_data[3]))
+	check(m._in_city and m._city_id=="bell" and b.fixed and b.secret==2 and is_equal_approx(before,b.record) and b.record>0 and b.prize_day==m.day_n,"resumed at ferry with record and vault")
+	check(m.city.walkable(m.hero.global_position-m.city.global_position),"dry arrival after load")
 
 func survey(c,flood:bool):
 	var seen:={}

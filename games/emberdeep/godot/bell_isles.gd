@@ -351,8 +351,8 @@ func _race(dt:float,hp:Vector2):
 			if best: solmere.record=elapsed
 			if prize:
 				solmere.prize_day=main.day_n
-				play.add_gold(65)
-			play._say("Relay   %.1f s%s%s"%[elapsed,"   Personal best!" if best else "","   +65 gold" if prize else ""])
+				play.add_gold(90 if elapsed<24 else 65)
+			play._say("Relay   %.1f s%s%s"%[elapsed,"   Personal best!" if best else "",("   +90 gold" if elapsed<24 else "   +65 gold") if prize else ""])
 			play.save_game()
 			return
 	pennant.position=Chart.RUN[trial]*T-Vector2(-14,30+sin(now_t*5)*4)
@@ -427,6 +427,7 @@ func step(delta:float)->String:
 	clocks[2].rotation=now_t*.41 if solmere.fixed else 0.
 	clocks[3].rotation=-clocks[2].rotation
 	var hint:=super.step(dt)
+	if main._room!=null: return ""
 	for i in 3:
 		gears[i].visible=solmere.low and not (solmere.wheels&(1<<i))
 		pearls[i].visible=not solmere.low and not (solmere.pearls&(1<<i))
@@ -437,4 +438,4 @@ func step(delta:float)->String:
 			use_here=["gear%d"%i,"Lift the "+solmere.NOTES[i]+" wheel"] if solmere.low else ["pearl%d"%i,"Catch a tide pearl"]
 			hint="E  "+str(use_here[1])
 	_nav(hp)
-	return hint
+	return hint.replace("E  ","E / X   ") if not play.menu_open() else ""

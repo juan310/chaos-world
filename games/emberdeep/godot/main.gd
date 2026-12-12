@@ -602,6 +602,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		return                                     # Claude, 2026-12-07: a tap, not a click: touch.gd has it
 	if base != null and _room == null and _dun == null and not _in_city and base.builder.handle_input(e):
 		return                                     # Claude, 2026-12-07: building on your land (build.gd)
+	if _in_city and _city_id == "bell" and _room == null:
+		if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_X and city_use():
+			return
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and city_use():
+			return
+		if e is InputEventKey and e.pressed and _big_map and e.keycode == KEY_ESCAPE:
+			_big_map = false
+			return
 	if e is InputEventMouseMotion:
 		_mouse_t = _now()
 	elif e is InputEventMouseButton:
