@@ -141,6 +141,7 @@ func paint():
 	var rect:=Rect2((vp.x-width)*.5,vp.y-335.,width,298.)
 	var o:=rect.position
 	var speaker:String=NAMES.get(row[0],"")
+	if key.begins_with("myth") and row[0]=="lord": speaker=m._dun.boss.display_name
 	if key.begins_with("rift"):
 		Tales.backdrop(self)
 		if row[0]=="echo": speaker=Tales.TALES[m._dun.domain][1]
@@ -158,7 +159,7 @@ func paint():
 	if current_face!=null:
 		var sz:=current_face.get_size()
 		var k:=minf(184./sz.x,213./sz.y)
-		if row[0]=="lord": k=minf(2.48,218./sz.y) if key.begins_with("rift") else 2.48
+		if row[0]=="lord": k=minf(2.48,218./sz.y) if key.begins_with("rift") or key.begins_with("myth") else 2.48
 		ui.draw_texture_rect(current_face,Rect2((box.get_center()-sz*k*.5).round(),sz*k),false)
 	var start:=o+Vector2(270,57)
 	var span:=width-301.
@@ -181,8 +182,9 @@ func paint():
 func check()->bool:
 	if visible: return true
 	var s=m.story
-	if m._dun!=null and m._dun.domain>=0:
+	if m._dun!=null and (m._dun.domain>=0 or m._dun.myth>=0):
 		if (m._film and not testing) or m.cut.playing or m.play.menu_open() or m._big_map or m.combat.hp<=0. or m._fallen>0.: return false
+		if m._dun.myth>=0: return preload("res://myths.gd").scene(self,m._dun)
 		return Tales.check(self,m._dun)
 	if not s.active or (m._film and not testing) or m.cut.playing or not s._queue.is_empty(): return false
 	if m.play.menu_open() or m._big_map or m.combat.hp<=0. or m._fallen>0 or s._ask!="": return false

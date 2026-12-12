@@ -826,6 +826,7 @@ func _menu_pick(k: int) -> int:
 
 ## fast travel: every lit beacon and explored town, nearest first; not while a foe is on you
 const Abyss=preload("res://abyss.gd")
+const Myths=preload("res://myths.gd")
 func travel_menu() -> void:
 	if main.indoors():
 		_say("Step outside to travel.")
@@ -848,6 +849,7 @@ func travel_menu() -> void:
 	var opts: Array = []
 	# Claude, 2026-12-10: the Ember Pit is always a step away
 	opts.append(["Demon Gates   ·   Chain Whip & seven domains",0,true,"call",Abyss.menu.bind(self)])
+	opts.append(["Myth Hunts   ·   Ossur, Cerberus & Stheno",0,true,"call",Myths.menu.bind(self)])
 	opts.append(["The Ember Pit: waves for gold and gear  (best: wave %d)" % pit_best, 0, true, "call", pit_menu])
 	for sp in spots:
 		var p: Array = sp[1]
@@ -1699,6 +1701,15 @@ func dungeon_chest(place: String, idx: int, big: bool, at: Vector2, lv: int) -> 
 
 func dungeon_cleared(place: String, what: String) -> void:
 	var reward := ""
+	if main._dun!=null and main._dun.myth>=0 and place==main._dun.place_name:
+		var trophy:=Myths.spoils(main._dun.myth,main._dun.boss.level)
+		var cached:int=loot.silk_cache.size()
+		loot.give(trophy,main._dun.boss.global_position)
+		reward=trophy.name+(" in Cache" if loot.silk_cache.size()>cached else " in Bag")
+		if cleared.has(place):
+			_banner("MYTH SLAIN",reward)
+			save_game()
+			return
 	if main._dun!=null and main._dun.domain>=0 and place==main._dun.place_name:
 		var relic:=Abyss.prize(main._dun.domain)
 		var before:int=loot.silk_cache.size()

@@ -50,6 +50,8 @@ var _aura: Polygon2D
 const LordArt=preload("res://lord_art.gd")
 const LordRig=preload("res://lord_rig.gd")
 const Ordeal=preload("res://lord_trial.gd")
+const MythArt=preload("res://myth_art.gd")
+const MythRig=preload("res://myth_rig.gd")
 var model: LordRig
 var ordeal: Ordeal
 var _stone:=1.0
@@ -111,7 +113,7 @@ func crown(d: Dictionary) -> void:
 	move_child(_aura, 0)
 	# The Widow owns her own stage, spider AI and ascent checks.
 	if has_method("silk_guard"): return
-	var design:=LordArt.design(display_name,kind)
+	var design:Array=MythArt.MODELS[d.myth] if d.has("myth") else LordArt.design(display_name,kind)
 	# Apply stone resistance before the phase limit so rounding cannot stall a threshold.
 	_stone=K.get("armor",1.0)
 	K.erase("armor")
@@ -124,16 +126,21 @@ func crown(d: Dictionary) -> void:
 	var beast:bool=design[0] in ["wolf","rat"]
 	body_h=clampf(body_h,67 if beast else 88,88 if beast else 120)
 	if design[0]=="giant": body_h=125
+	if d.has("myth"): body_h=[155.,102.,138.][d.myth]
 	_last_pos=global_position
 	_build_model(design)
 
 func _build_model(design: Array) -> void:
-	model=LordRig.new()
+	model=MythRig.new() if def.has("myth") else LordRig.new()
 	model.design=design
 	add_child(model)
 	var pixel:=body_h/(28.0 if model.beast else 37.0)
 	model.scale=Vector2.ONE*pixel*76.0/128.0
 	model.position.y=-pixel*16.35
+	if model is MythRig:
+		pixel=[4.5,3.8,3.55][def.myth]
+		model.position.y=-pixel*16.35
+		model.scale=Vector2.ONE*pixel*model.stage.get_camera_3d().size/192.
 
 func _motion(dt:float) -> void:
 	var delta_pos:=global_position-_last_pos
@@ -162,7 +169,17 @@ func _motion(dt:float) -> void:
 	if action=="oath": action="sweep"
 	model.position.x=_spr.offset.x
 	model.modulate.a=0.57 if _over_grip else 1.0
-	model.animate(beat,_watch_dir,travel,action,key,_hop*128.0/(76*model.scale.y),down,_flash,1 if state=="tell" else 0)
+	var lift:=_hop*128.0/(76*model.scale.y)
+	if model is MythRig:
+		lift=_hop/model.scale.y*192./model.stage.get_camera_3d().size
+		model.beat_time=ordeal.elapsed if ordeal.live else -1.
+		model.beat_period=ordeal.period()
+		if ordeal.live and ordeal.key=="deadfall":
+			_watch_dir=ordeal.axis
+			model.beat_time=ordeal.elapsed*1.55/ordeal.impact()
+		elif _move=="slam" and state=="attack": key=2.+smoothstep(.42,.99,_st/float(K.act))
+		elif _move=="sweep" and state=="attack": key=2.+2.*minf(1.,_st/float(K.act))
+	model.animate(beat,_watch_dir,travel,action,key,lift,down,_flash,1 if state=="tell" else 0)
 
 func cap_blow(amount:float) -> float:
 	if ordeal==null: return amount
@@ -491,6 +508,7 @@ func _attack_step(delta: float) -> void:
 						var a := TAU * i / 8.0
 						combat.bolt(_leap_to + Vector2(0, -30), Vector2(cos(a), sin(a)), 200.0, dmg * 0.45, false, col, _opts())
 		"sweep", "blink":
+			if def.get("myth",-1)==0 and _st<act*.38: return
 			if not _did_hit and _in_arc(position, at, REACH + 12.0, 200.0):
 				_did_hit = true
 				_hurt(dmg, position)

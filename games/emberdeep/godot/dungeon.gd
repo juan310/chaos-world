@@ -75,6 +75,8 @@ var _rng := RandomNumberGenerator.new()
 # Claude, 2026-12-07: traps, gates, the ambush, the key, the shrine
 const Abyss=preload("res://abyss.gd")
 const Vista=preload("res://abyss_view.gd")
+const Myths=preload("res://myths.gd")
+var myth:=-1
 var domain:=-1
 var dread := false
 var casks: Array = []                 # Claude, 2026-12-10: ember casks (hazard.gd)
@@ -118,7 +120,7 @@ var pit_foes: Array = []
 
 func setup() -> void:
 	_rng.seed = seed_n
-	set_rematch = cleared and (domain>=0 or Sets.PLACE.has(place_name))
+	set_rematch = cleared and (myth>=0 or domain>=0 or Sets.PLACE.has(place_name))
 	widow_rematch = set_rematch and place_name == Widow.CAVE
 	if set_rematch: cleared = false
 	has_key = opened.has(-1) or set_rematch
@@ -256,6 +258,7 @@ func _gen() -> void:
 		side=-side
 	last_hall=route[-1]
 	rooms[1]=Rect2i(_mid(last_hall).x-7,3,15,11)
+	if myth>=0: rooms[1]=Rect2i(_mid(last_hall).x-10,2,21,14)
 	route.append(1)
 	for vault in branches:
 		vaults.append(rooms.size())
@@ -457,6 +460,10 @@ func _draw_floor() -> void:
 		fl=_tex_region("f_flagstone")
 		tint=Color(Abyss.Floors[domain]).lightened(.35)
 		wtint=tint.darkened(.19)
+	if myth>=0:
+		fl=_tex_region("f_flagstone")
+		tint=Color(["73848a","975340","547d65"][myth])
+		wtint=tint.darkened(.13)
 	if place_name == Widow.CAVE:
 		fl = _tex_region("f_flagstone")
 		tint = Color(0.42,0.55,0.65)
@@ -519,6 +526,7 @@ func _draw_floor() -> void:
 			if is_floor(x + 1, y):
 				c.draw_rect(Rect2(r.position + Vector2(T - 3, 0), Vector2(3, T)), Color(0.24, 0.2, 0.2))
 	if domain>=0: Vista.dress(self)
+	if myth>=0: Myths.court(self)
 	# torch brackets
 	for g in _flames:
 		var p: Vector2 = g.position
@@ -603,6 +611,10 @@ func _furnish() -> void:
 	for i in rooms.size():
 		var r: Rect2i = rooms[i]
 		if domain>=0 and i in [0,1]: continue
+		if i==1 and myth>=0:
+			for side in [-1,1]:
+				lights.append([room_centre(1)+Vector2(side*133,-70),270.,Color(Myths.HUES[myth]).lightened(.35),.85,.06])
+			continue
 		if i == 1 and place_name == Widow.CAVE:
 			for side in [-1,1]:
 				var lamp := room_centre(1)+Vector2(side*118,-104)
@@ -739,13 +751,14 @@ func _monsters() -> void:
 		# Claude, 2026-12-10: the place's own lord, with its moves and phases; never weaker than the hero who comes
 		var bd: Dictionary = Boss.for_place(place_name, kind == "crypt", region, seed_n)
 		if domain>=0: bd=Abyss.crown(domain)
-		boss = _lord(bd, Vector2((rb.position.x + rb.size.x * 0.5) * T, (rb.position.y + 4) * T),
+		if myth>=0: bd=Myths.crown(myth)
+		boss = _lord(bd, Vector2((rb.position.x + rb.size.x * 0.5) * T, (rb.position.y + (6 if myth>=0 else 4)) * T),
 			maxi(level + 2, int(main.combat.level)))
 		if dread:                                    # a dread boss is a wall to climb
 			boss.hp_max = roundf(boss.hp_max * 1.25)
 			boss.hp = boss.hp_max
 			boss.dmg *= 1.1
-		for k in (0 if place_name == Widow.CAVE else (3 if dread else 2)):
+		for k in (0 if myth>=0 or place_name == Widow.CAVE else (3 if dread else 2)):
 			_foe("skel" if kind == "crypt" else main._kind_for(region, k), _cell_in(rb), level, false)
 
 
@@ -1035,7 +1048,7 @@ func _place_traps() -> void:
 		return
 	for i in range(1, rooms.size()):
 		if i in [6,last_hall-1]: continue
-		if i == 1 and not dread:
+		if i == 1 and (not dread or myth>=0):
 			continue
 		var r: Rect2i = rooms[i]
 		if i != 1 and _rng.randf() < (0.5 if not dread else 0.65):
@@ -1110,6 +1123,10 @@ func _casks() -> void:
 	for i in range(1, rooms.size()):
 		var r: Rect2i = rooms[i]
 		if domain>=0 and i in [0,1]: continue
+		if i==1 and myth>=0:
+			for side in [-1,1]:
+				lights.append([room_centre(1)+Vector2(side*133,-70),270.,Color(Myths.HUES[myth]).lightened(.35),.85,.06])
+			continue
 		if i == 1 and place_name == Widow.CAVE:
 			continue
 		if i in [6,last_hall-1]: continue

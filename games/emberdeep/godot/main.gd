@@ -2156,6 +2156,8 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
 		]
+	if a.size()>2 and a[2]=="myths":
+		_film_list=preload("res://myth_film.gd").shots()
 	if a.size()>2 and a[2]=="abyss":
 		_film_list=preload("res://abyss_film.gd").shots()
 	if a.size()>2 and a[2]=="wicktalk":
@@ -2721,6 +2723,7 @@ func _film_lord(f: Dictionary) -> bool:
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
 	if f.has("debrief"): return f.check.scene(self,f,_shots_dir)
+	if f.has("myth_test"): return f.myth_test.run(self,f,_shots_dir)
 	if f.has("abyss_test"): return f.abyss_test.run(self,f,_shots_dir)
 	if f.has("conversation_test"): return f.conversation_test.run(self,f,_shots_dir)
 	if f.has("lantern_test"): return f.lantern_test.run(self,f,_shots_dir)
@@ -3693,6 +3696,10 @@ func _enter_dungeon(d: Array) -> void:
 			e.calm()
 	var dn = Realm.new() if place.kind=="realm" else Dungeon.new()
 	dn.domain=int(place.get("abyss",-1))
+	dn.myth=int(place.get("myth",-1))
+	if dn.myth>=0 and (dn.myth>=3 or combat.level<Dungeon.Myths.LEVEL[dn.myth]):
+		dn.free()
+		return
 	if dn.domain>=0 and not Abyss.unlocked(play,dn.domain):
 		dn.free()
 		return
@@ -3717,6 +3724,11 @@ func _enter_dungeon(d: Array) -> void:
 		dn.level=Abyss.Levels[dn.domain]
 		dn.region=[4,5,3,7,8,9,10][dn.domain]
 		dn.kind_label="Demon Domain"
+	if dn.myth>=0:
+		dn.kind_label="Myth Hunt"
+		dn.region=Dungeon.Myths.REGION[dn.myth]
+		dn.level=Dungeon.Myths.LEVEL[dn.myth]
+		dn.dread=true
 	dn.seed_n = absi(hash(pname)) % 1000003 + 1
 	dn.cleared = play.cleared.has(pname)
 	dn.opened = play.dungeon_opened(pname)
@@ -3759,7 +3771,9 @@ func _enter_dungeon(d: Array) -> void:
 	combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.6)
 	_air_visible(false)
 	play._banner(pname.to_upper(), "%s   ·   level %d%s" % [dn.kind_label, dn.level, "   ·   cleared" if dn.cleared else ""])
-	if dn.kind=="realm":
+	if dn.myth>=0:
+		_say("Track "+Dungeon.Myths.NAMES[dn.myth]+" beyond the sealed gate.")
+	elif dn.kind=="realm":
 		_say("Cinder: The blue stone holds a memory. The red mark is the castle.")
 	elif dn.domain>=0:
 		_say(Abyss.Lords[dn.domain]+": "+Abyss.Stories[dn.domain])
@@ -3813,7 +3827,11 @@ func _dungeon_step(delta: float) -> void:
 	var dn = _dun
 	cam.position = hero.global_position + hero.velocity * 0.12
 	var local: Vector2 = hero.global_position - dn.global_position
-	if dn.kind=="realm":
+	if dn.myth>=0 and is_instance_valid(dn.boss) and not dn.boss.dead:
+		var attention:=1.-smoothstep(210.,450.,local.distance_to(dn.room_centre(1)))
+		cam.position=cam.position.lerp(dn.room_centre(1)+dn.position-Vector2(0,48),attention*.65)
+		cam.zoom=Vector2.ONE*lerpf(clampf(_dun_zoom,1.,2.),2.06,attention)
+	elif dn.kind=="realm":
 		var look:=1.-smoothstep(160.,490.,local.distance_to(dn.room_centre(1)))
 		cam.position.y-=213.*look
 		cam.zoom=Vector2.ONE*lerpf(1.86,1.16,look)

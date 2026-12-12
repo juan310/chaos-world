@@ -5,6 +5,7 @@ const A=preload("res://lord_art.gd")
 const SAFE:=Color("64ffe1")
 const HOT:=Color("ff6045")
 const GOLD:=Color("ffd370")
+const Myth=preload("res://myths.gd")
 const RULES={
 	"oath":["Oathbreaker","Dodge his cleave, then strike while his sword is down",5.5],
 	"regent":["Ashen court","Break the two crowns, then strike Maelis",6.8],
@@ -66,14 +67,15 @@ var crest: Texture2D
 func setup(owner_boss,design: Array) -> void:
 	boss=owner_boss
 	key=design[3]
-	rule=RULES[key]
+	rule=Myth.RULES[key] if Myth.RULES.has(key) else RULES[key]
 	ink=A.inks(design)
 	top_level=true
 	visible=false
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	var tile:=Image.create_empty(10,7,false,Image.FORMAT_RGBA8)
 	var y:=0
-	for line in A.CRESTS[key].split(" "):
+	var symbol:String=Myth.Art.SIGILS[key] if Myth.RULES.has(key) else A.CRESTS[key]
+	for line in symbol.split(" "):
 		for x in line.length():
 			if line[x]!=".":
 				tile.set_pixel(5-line.length()+x,y,ink[line[x]])
@@ -125,6 +127,12 @@ func begin() -> float:
 	hazards.clear()
 	need=1
 	match key:
+		"deadfall":
+			sites.append(site(0,118))
+			axis=center.direction_to(sites[0])
+			mark=center+axis*118
+		"threefold":
+			need=3
 		"nest","bell","roots","glass","crown","heartfire","regent":
 			need=3 if key in ["bell","glass"] or (tier==3 and key not in ["crown","regent"]) else 2
 			for i in need:
@@ -158,6 +166,10 @@ func cancel() -> void:
 func prompt() -> String:
 	if not live: return ""
 	var msg:String=rule[1]
+	if key=="deadfall":
+		if elapsed>=impact(): return "Club buried!   ·   Hit Ossur now"
+		if lock: return "Dodge clear of the club!"
+	if key=="gaze" and elapsed>total-.9: return "Look away!   ·   Keep your back to Stheno"
 	if key in ["quench","rod","wreck"] and lock: msg="Clear the red impact!"
 	if (key in ["heart","gnaw"] and count>0) or (key in ["heartfire","regent"] and count==need): msg="Strike the exposed heart!"
 	var score: String="   %d/%d"%[count,need] if need>1 else ""
@@ -173,6 +185,8 @@ func strike() -> void:
 	if not live or hit_lock>0: return
 	var v:Vector2=boss.hero.global_position-center
 	match key:
+		"deadfall":
+			if elapsed>=impact() and not miss: resolve(true)
 		"oath":
 			if lock and not miss: resolve(true)
 		"flank":
@@ -196,6 +210,12 @@ func moving() -> Vector2:
 func limit() -> float:
 	return minf(163,center.distance_to(sites[0])*.9)
 
+func period()->float:
+	return .94-.085*(tier-1)
+
+func impact()->float:
+	return 2.32-.13*(tier-1)
+
 func step(dt: float) -> void:
 	elapsed=boss._st
 	hit_lock=maxf(0,hit_lock-dt)
@@ -204,6 +224,41 @@ func step(dt: float) -> void:
 	var motion:=p.distance_to(previous)
 	previous=p
 	match key:
+		"deadfall":
+			if not lock:
+				if r>8: axis=center.direction_to(p)
+				mark=center+axis*118
+				if elapsed>=impact()-.72:
+					lock=true
+					boss.combat.sfx("gong",.68)
+			if elapsed>=impact() and count==0:
+				count=1
+				boss.combat.explode(mark,GOLD,64.)
+				boss.combat.ring(mark,76.,ink.e,.36,5.)
+				boss.combat.trauma=.62
+				boss.combat.sfx("crit",.65)
+				var caught:bool=p.distance_to(mark)<70. and not boss.hero.invulnerable
+				if caught: boss._hurt(boss.dmg*1.55,mark)
+				miss=caught or mark.distance_to(sites[0])>46.
+				if miss: resolve(false,false)
+				else: boss.combat.number(mark,"STUCK",SAFE,true)
+		"threefold":
+			if count<3 and elapsed>=1.25+count*period():
+				var dir:=axis.rotated((count-1)*.65)
+				boss.combat.streaks(center,dir,325.,ink.e,12)
+				for j in range(1,9):
+					boss.combat.flames(center+dir*j*39.,31.,5,ink.e,.38)
+				var along:float=(p-center).dot(dir)
+				if along>=0 and along<325 and absf(dir.cross(p-center))<35. and not boss.hero.invulnerable:
+					boss._hurt(boss.dmg*.85,center)
+					miss=true
+				count+=1
+			if count==3 and elapsed>=1.64+2.*period(): resolve(not miss,false)
+		"gaze":
+			if elapsed>total-.9:
+				var facing:Vector2=boss.hero._facing_vec()
+				if facing.dot(center.direction_to(p))>.25: progress+=dt
+				else: progress=0.
 		"seal","verdict","ebb","lantern":
 			var target:=moving() if key in ["ebb","lantern"] else sites[0]
 			var inside:=p.distance_to(target)<40 and (key!="verdict" or motion<dt*18)
@@ -265,6 +320,13 @@ func step(dt: float) -> void:
 func timeout() -> void:
 	var p:Vector2=boss.hero.global_position
 	match key:
+		"deadfall": resolve(false,false)
+		"threefold": resolve(not miss,false)
+		"gaze":
+			if progress<.55:
+				boss.combat.shove_hero(Vector2.ZERO,2.6)
+				boss.combat.burst(p,Color("aeaea3"),20,22,true)
+			resolve(progress>=.55)
 		"rod","wreck","quench":
 			boss.combat.explode(mark,ink.e,65)
 			boss.combat.trauma=minf(.85,boss.combat.trauma+.34)
@@ -319,6 +381,33 @@ func _draw() -> void:
 	var core:=center-Vector2(0,boss.body_h*.6)
 	var hero:Vector2=boss.hero.global_position
 	match key:
+		"deadfall":
+			rune(sites[0],42,SAFE,1.-t)
+			for j in 8:
+				var a:=Vector2.from_angle(j*TAU/8.)
+				var q:Vector2=sites[0]+a*20
+				draw_line(sites[0],q,SAFE,2.)
+				draw_line(q,q+a.rotated(.52)*16.,SAFE,1.7)
+			if elapsed<impact():
+				draw_line(center,mark,Color(HOT,.53),3.)
+				rune(mark,70,HOT if lock else GOLD,elapsed/impact(),false)
+			else: rune(center,42,SAFE,1.-(elapsed-impact())/(total-impact()))
+		"threefold":
+			for j in range(count,3):
+				var dir:=axis.rotated((j-1)*.65)
+				var across:=dir.orthogonal()*35
+				var tip:=center+dir*325
+				var shade:=HOT if j==count else GOLD
+				draw_colored_polygon(PackedVector2Array([center-across,center+across,tip+across,tip-across]),Color(shade,.23 if j==count else .09))
+				for side in [-1,1]: draw_line(center+across*side,tip+across*side,Color(shade,.75),2.)
+				rune(tip,17,shade,clampf(1.+elapsed-(1.25+j*period()),0.,1.))
+		"gaze":
+			var safe:bool=boss.hero._facing_vec().dot(center.direction_to(hero))>.25
+			var eye:=core-Vector2(0,88)
+			var dye:=SAFE if safe else HOT
+			draw_line(eye,hero-Vector2(0,35),Color(dye,.52),2.)
+			rune(eye,33,dye,t)
+			rune(hero,28,dye,progress/.55,false)
 		"seal","verdict","ebb","lantern":
 			var target:=moving() if key in ["ebb","lantern"] else sites[0]
 			draw_dashed_line(center,target,Color(glow,.6),1.7,7)
