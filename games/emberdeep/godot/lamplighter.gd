@@ -61,7 +61,7 @@ func dark_hunt(delta:float):
 			hunter=d._foe("skel",p,maxi(1,d.level-2),false)
 			break
 	else:
-		if m._critters.size()>=m.MAX_CRITTERS: return
+		if m._critters.size()>=m.MAX_CRITTERS+2: return
 		for attempt in 20:
 			var dir:=Vector2.from_angle(randf()*TAU)
 			var p:=pos+dir*randf_range(230.,320.)
@@ -121,7 +121,7 @@ func refill(seconds:float):
 		else: m.hero.lantern=true
 		m._light_t=0.
 		empty_wick=false
-	m.combat.number(m.hero.global_position+Vector2(0,-87),"+%d%% oil"%(percent()-prev),Color("ffc160"),false)
+	m.combat.number(m.hero.global_position+Vector2(0,-87),"Oil full" if percent()==100 else "+%d%% oil"%(percent()-prev),Color("ffc160"),false)
 	m.combat.sfx("coin",.73)
 
 func toggle():

@@ -147,6 +147,7 @@ func tick(delta:float):
 		if not attackers.is_empty(): _leave()
 		return
 	if m.cut.playing or not m.story._queue.is_empty() or m.play.menu_open(): return
+	if not m._film and q.wick_wave==0 and not m.fireside.known("square"): return
 	var d:float=m.hero.global_position.distance_to(center)
 	if m.indoors() or m.combat.hp<=0 or m._fallen>0 or d>540.:
 		_leave()

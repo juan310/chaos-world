@@ -53,7 +53,29 @@ func run(m,f,folder:String)->bool:
 			print("WICK conversation ",name)
 		if held==10:
 			var id:String=talk.key
-			talk.answer(1 if talk.index==0 and talk.pages[0].size()>3 else 0)
+			if talk.index==0 and talk.pages[0].size()>3:
+				var arrow:=InputEventKey.new()
+				arrow.pressed=true
+				arrow.keycode=KEY_RIGHT
+				talk.respond(arrow)
+				verify(talk.selected==1,"question selection "+name)
+			var prev:int=talk.index
+			if i==1:
+				var tap:=InputEventScreenTouch.new()
+				tap.pressed=true
+				tap.position=talk.zones[talk.selected].get_center()
+				talk.respond(tap)
+			elif i==2:
+				var pad:=InputEventJoypadButton.new()
+				pad.button_index=JOY_BUTTON_A
+				pad.pressed=true
+				talk.respond(pad)
+			else:
+				var enter:=InputEventKey.new()
+				enter.keycode=KEY_E
+				enter.pressed=true
+				talk.respond(enter)
+			verify(talk.index==prev+1,"single reply "+name)
 			if not talk.visible:
 				verify(talk.known(id),"answered "+id)
 			held=0
@@ -80,8 +102,15 @@ func run(m,f,folder:String)->bool:
 			l.oil=300.
 			l.load_oil(save.lamp)
 			verify(l.oil==0. and not h.lantern,"empty persists")
-		if clock==23: Shot.snap(m.get_viewport(),folder+"/dry")
-		if clock==30: return true
+		if clock==23:
+			Shot.snap(m.get_viewport(),folder+"/dry")
+			l.dark_hunt(10.)
+			verify(l.stalkers.size()==1,"outdoor pursuit")
+		if clock==30:
+			for hunter in l.stalkers:
+				if is_instance_valid(hunter): hunter.queue_free()
+			l.stalkers.clear()
+			return true
 	if i==1:
 		if s.choices.has("wick_wave") and clock%12==0:
 			for e in m.wick.attackers.values():
@@ -101,6 +130,8 @@ func run(m,f,folder:String)->bool:
 		var d=m._dun
 		if d==null: return false
 		if phase==1 and clock==32:
+			for coin in m.play._coins:
+				if is_instance_valid(coin) and coin.fuel>0.: coin.queue_free()
 			verify(done.has("threshold0"),"entrance conversation")
 			l.oil=0.
 			l.fuel_tick(.5)
@@ -112,6 +143,8 @@ func run(m,f,folder:String)->bool:
 			l.dark_hunt(30.)
 			verify(l.stalkers.size()==2,"hunters limited")
 			Shot.snap(m.get_viewport(),folder+"/hunt")
+		if phase==1 and clock>=36 and clock<60:
+			Shot.snap(m.get_viewport(),folder+"/oil_%03d"%clock)
 		if phase==1 and clock==44:
 			for e in l.stalkers:
 				h.global_position=e.global_position
@@ -124,6 +157,13 @@ func run(m,f,folder:String)->bool:
 		if phase==1 and clock==55: Shot.snap(m.get_viewport(),folder+"/drop")
 		if phase==1 and clock==125:
 			verify(l.oil>0. and h.lantern,"walkover restores lamp")
+			var original:float=l.oil
+			l.toggle()
+			var offline=JSON.parse_string(JSON.stringify(s.save_state()))
+			l.oil=300.
+			l.load_oil(offline.lamp)
+			verify(is_equal_approx(l.oil,original) and not h.lantern,"partial oil and manual off persist")
+			l.toggle()
 			l.dark_hunt(3.)
 			verify(is_equal_approx(c.oil_pressure,1.),"power normal after relighting")
 			Shot.snap(m.get_viewport(),folder+"/relight")

@@ -15,6 +15,8 @@ var zones:=[]
 var until:=0
 var testing:=false
 var current_face:Texture2D
+var tucked:=[]
+var owns_pause:=false
 
 func setup(main):
 	m=main
@@ -43,8 +45,15 @@ func begin(id:String,lines:Array)->bool:
 		m.touch._atk_t=-1.
 		m.touch.move_vec=Vector2.ZERO
 		m.touch.run=false
+	# Keep the town and the actual characters in view, free of quest text and banners.
+	tucked.clear()
+	for hud in [m._bars.get_parent(),m.play._hud,m.touch]:
+		if hud.visible:
+			tucked.append(hud)
+			hud.hide()
 	show()
-	if not m._film: get_tree().paused=true
+	owns_pause=not m._film and not get_tree().paused
+	if owns_pause: get_tree().paused=true
 	present()
 	return true
 
@@ -81,13 +90,20 @@ func answer(option:int):
 	q.talks[key]=true
 	hide()
 	current_face=null
-	if not m._film: get_tree().paused=false
+	for hud in tucked: hud.show()
+	tucked.clear()
+	if owns_pause: get_tree().paused=false
+	owns_pause=false
 	m.play.save_game()
 
 func _input(e:InputEvent):
 	if not visible or m._film: return
 	get_viewport().set_input_as_handled()
 	if Time.get_ticks_msec()<until: return
+	respond(e)
+
+func respond(e:InputEvent):
+	if not visible: return
 	var change:=false
 	var confirm:=false
 	if e is InputEventKey and e.pressed and not e.echo:
@@ -164,7 +180,8 @@ func check()->bool:
 					["pip","Take the hoard against the north wall. Raise the lantern here to leave. Back in Wick’s End, light the torch by the well.","Let’s bring it home."]])
 			if d.has_key and room in [1,d.last_hall] and is_instance_valid(d.boss):
 				return begin("warden",[
-					["lord","I carried that fire through a hundred winters. Where was your goddess when the sun went out?","Those people still need you."],
+					["lord","Sixty winters I fed that fire. When the sun fell, where was your goddess?","Those people still need you."],
+					["hero","I don’t remember the day the sun fell. I remember a boy trapped in a well house. He’s waiting for me to come back.","Stand your ground."],
 					["lord","Then take my watch, little flame. Let’s see how long you last.","Draw your blade."],
 					["light","Watch for the glowing seal on the floor. Stand inside until it shines. That breaks his guard.","I’ll hold the seal."]])
 			if room==0 and not d.has_key:
@@ -182,12 +199,14 @@ func check()->bool:
 				["pip","Aurel! My little brother’s hiding in the well house. The wolves are between us. Please, get them away from the well!","I’ll clear the square.","Where are the guards?",["captain","I sent them to carry the wounded. We’ll hold the gate. You take the wolves and watch for a second rush.","I’ve got the well."]]])
 		return false
 	if m.combat.in_fight() or m.base.builder.active: return false
+	if s.ch==3 and not known("ash") and not known("oil"):
+		return begin("oil",[["light","Our lantern burns oil now. Watch the gauge by your health. Walk over amber flasks from fallen monsters to refill it. An empty lamp draws stronger hunters.","Show me the next shard."]])
 	var controls:="Tap Lantern" if m.touch.active else "Press L or hold RB and tap LT"
 	if s.ch==0:
 		return begin("ash",[
-			["light","Aurel, listen. That’s the alarm bell at Wick’s End. Follow the gold arrow. Someone there is still ringing it.","I’m on my way.","Why does the flame shake?",["light","I’m a spark, not the fuel. When the oil runs out, the dark draws stronger beasts. Walk over their amber flasks to refill me.","I’ll watch the oil."]],
-			["light","Collect amber oil flasks from fallen monsters. %s to save oil in daylight. An empty lantern draws hunters."%controls,"Follow the bell."]])
-	if s.ch==1 and not m.play.cleared.has("Emberdeep"):
+			["light","Aurel, listen. That’s the alarm bell at Wick’s End. Follow the gold arrow. Someone there is still ringing it.","I’m on my way.","Why does the flame shake?",["light","I’ve never been this far from a hearth. Maren used to cup her hands around the glass when I got scared.","I’ll keep you safe."]],
+			["light","%s to save oil in daylight. Pick up amber flasks from fallen monsters. If I go dark, more will come. They’ll hit harder, too."%controls,"Follow the bell."]])
+	if s.ch==1 and not m.play.cleared.has("Emberdeep") and (s._near(WICK,16) or not s.choices.get("wick_saved",false)):
 		return begin("charge",[
 			["noble","You saved the square. See those black windows? We can’t hold another night. Our old protector stole the Hearthshard.","Where did he take it?","Why would he steal it?",["noble","He stood watch alone for sixty years. Last winter he stopped calling us by name. Then he stopped opening the gate.","What became of him?"]],
 			["pip","The Gloam Warden took it into the Emberdeep. Follow the gold arrow. I know a way past his gate.","I’ll bring back the Hearthshard."]])

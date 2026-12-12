@@ -15,7 +15,7 @@ const T := 32.0
 const CHAPTERS := [
 	{"id": "lamp", "act": "Prologue", "title": "The Lamp in the Ash", "goal": "Follow the gold arrow to Wick’s End",
 		"step": "reach", "arg": "Wick's End", "open": ["sunfall", "elyndra", "lamp"], "done": "guttering"},
-	{"id": "warden", "act": "Act I", "title": "The Warden's Lantern", "goal": "Clear the Emberdeep: take back the Hearthshard",
+	{"id": "warden", "act": "Act I", "title": "The Warden's Lantern", "goal": "Find the Hearthshard in the Emberdeep",
 		"step": "clear", "arg": "Emberdeep", "done": "warden"},
 	{"id": "home", "act": "Act I", "title": "The Hearth Relit", "goal": "Light a torch or fireplace at Wick’s End",
 		"step": "reach", "arg": "Wick's End", "done": "relit", "shard": "hearth"},
@@ -145,7 +145,7 @@ func isle_shards() -> int:
 func update(delta: float) -> void:
 	if not active:
 		return
-	if not _queue.is_empty() and play.menu_open(): return
+	if play.menu_open(): return
 	if not _queue.is_empty() and main.cut != null and not main.cut.playing:
 		_play_next()
 		return
@@ -170,7 +170,9 @@ func update(delta: float) -> void:
 		"reach":
 			if c.id=="home" and not main.lamps.lit("Wick's End"): return
 			if _near(str(c["arg"]), 10.0) or (c.id=="home" and not main.indoors()):
-				if c.id=="lamp": choices.wick_wave=0
+				if c.id=="lamp":
+					if not main._film and not main.fireside.known("ash"): return
+					choices.wick_wave=0
 				_done()
 		"reach_any":
 			for nm in c["arg"]:
