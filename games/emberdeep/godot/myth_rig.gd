@@ -4,7 +4,6 @@ var club:Node3D
 var jaws:=[]
 var crown:=[]
 var tail:=[]
-var grip:Node3D
 var beat_time:=-1.
 var beat_period:=1.
 var last_key:=0.

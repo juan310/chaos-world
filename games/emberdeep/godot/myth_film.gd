@@ -94,11 +94,11 @@ func run(m,f,folder:String)->bool:
 		# Replay the failure as a unit of game time, including the actual damage route.
 		b.broken_t=0
 		b._to_state("tell")
-		h.global_position=hero_start
+		h.global_position=b.position+Vector2(0,118) if i==0 else hero_start
 		h.facing=6
 		o.begin()
 		var health:float=c.hp
-		b._st=1.6
+		b._st=1.65
 		o.step(.01)
 		b._st=2.5
 		o.step(.01)

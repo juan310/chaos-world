@@ -3829,7 +3829,7 @@ func _dungeon_step(delta: float) -> void:
 	var local: Vector2 = hero.global_position - dn.global_position
 	if dn.myth>=0 and is_instance_valid(dn.boss) and not dn.boss.dead:
 		var attention:=1.-smoothstep(210.,450.,local.distance_to(dn.room_centre(1)))
-		cam.position=cam.position.lerp(dn.room_centre(1)+dn.position-Vector2(0,48),attention*.65)
+		cam.position=cam.position.lerp(dn.room_centre(1)+dn.position-Vector2(0,90 if dn.myth==0 else 53),attention*.72)
 		cam.zoom=Vector2.ONE*lerpf(clampf(_dun_zoom,1.,2.),2.06,attention)
 	elif dn.kind=="realm":
 		var look:=1.-smoothstep(160.,490.,local.distance_to(dn.room_centre(1)))

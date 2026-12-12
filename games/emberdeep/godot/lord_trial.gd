@@ -67,6 +67,7 @@ var crest: Texture2D
 func setup(owner_boss,design: Array) -> void:
 	boss=owner_boss
 	key=design[3]
+	if key in ["deadfall","threefold"]: z_index=-1
 	rule=Myth.RULES[key] if Myth.RULES.has(key) else RULES[key]
 	ink=A.inks(design)
 	top_level=true
@@ -228,6 +229,7 @@ func step(dt: float) -> void:
 			if not lock:
 				if r>8: axis=center.direction_to(p)
 				mark=center+axis*118
+				if center.direction_to(sites[0]).dot(axis)>.985: mark=sites[0]
 				if elapsed>=impact()-.72:
 					lock=true
 					boss.combat.sfx("gong",.68)
