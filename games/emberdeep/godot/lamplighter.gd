@@ -26,10 +26,16 @@ func setup(main):
 		if p[1] not in KINDS: continue
 		var name_key:String=p[0]
 		var center:Vector2=p[2]
-		towns[name_key]=[center,p[3]+112.,false]
+		var box=m.ed.get("boxes",{}).get(name_key)
+		var bounds:=Rect2()
+		if box!=null:
+			bounds=Rect2(Vector2(box[0],box[1])*m.T,Vector2(box[2]-box[0],box[3]-box[1])*m.T).grow(m.T)
+		towns[name_key]=[center,p[3]+112.,false,bounds]
 		# Pick existing walkable land, favouring gaps beside the roads. Never add collision.
 		var sockets:Array=[]
-		for bias in [Vector2(1,1),Vector2(-.67,.15)*p[3]/32.,Vector2(.65,-.22)*p[3]/32.]:
+		var offsets:=[Vector2(1,1),Vector2(-.67,.15)*p[3]/32.,Vector2(.65,-.22)*p[3]/32.]
+		if name_key==WICK: offsets=[Vector2(2,-1),Vector2(-5,2),Vector2(5,2)]
+		for bias in offsets:
 			var best:=Vector2.INF
 			var score:=INF
 			for y in range(-4,5):
@@ -37,7 +43,7 @@ func setup(main):
 					var at:Vector2=((center/m.T+bias).floor()+Vector2(x+.5,y+.5))*m.T
 					if at.distance_to(center)>p[3]+20 or m.world.water_at(at)>0 or m.world.is_blocked(at): continue
 					var v:=float(x*x+y*y)
-					if m.world.on_road(at): v+=4.
+					if name_key!=WICK and m.world.on_road(at): v+=4.
 					for pt in sockets:
 						if at.distance_to(pt)<100.: v=INF
 					if v<score:
@@ -86,7 +92,7 @@ func district(at:Vector2)->String:
 		var row:Array=towns[town]
 		if row[2]: continue
 		var distance:=at.distance_squared_to(row[0])
-		if distance<d and distance<=row[1]*row[1]:
+		if distance<d and (distance<=row[1]*row[1] or row[3].has_point(at)):
 			nearest=town
 			d=distance
 	return nearest
@@ -118,6 +124,9 @@ func near_fire(town:String)->bool:
 func kindling()->bool:
 	var town:=location()
 	if lit(town) or not near_fire(town): return false
+	if town==WICK and m.story.choices.has("wick_wave"):
+		m._say("Help the watch clear the square first.")
+		return true
 	if town==WICK and m.story.ch<2:
 		m._say("Cinder needs the Hearthshard. Find the Warden in the Emberdeep.")
 		return true
@@ -126,6 +135,7 @@ func kindling()->bool:
 		return true
 	m.hero.lantern=true
 	_remember(town)
+	if town==WICK: m.story.choices.wick_day=m.day_n
 	current=town
 	_wave_town=town
 	_wave=1.65
@@ -156,6 +166,7 @@ func hint()->String:
 	if not near_fire(current):
 		var v:Vector2=b.global_position-m.hero.global_position
 		return "Cold torch  ·  %d steps %s" % [ceili(v.length()/32.),m._dir_words(v).get_slice("to the ",1)]
+	if current==WICK and m.story.choices.has("wick_wave"): return ""
 	if current==WICK and m.story.ch<2: return "Cold hearth  ·  Recover the Hearthshard from the Warden"
 	var key:="Lantern" if m.touch!=null and m.touch.active else ("E / L" if by_hearth() else "L / LT")
 	return key+"  ·  Light "+current+" with your lantern"

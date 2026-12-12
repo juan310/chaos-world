@@ -2,7 +2,7 @@ extends RefCounted
 # Test pages only. The regular save entry point ignores film sessions.
 static func shots()->Array:
 	var result:=[]
-	for row in [["Wick's End",.94,0,"","kindle"],["Start",.5,0,"","ash"],["Start",.5,4,"","four"],["Start",.5,8,"","eight"],["Start",.5,8,"dawn","morning"],["Start",.50,8,"crowned","blood"],["Wick's End",.94,8,"hearths","warm"],["Start",.94,8,"twins","lights"],["Start",.27,2,"","firstlight"],["Wick's End",.94,2,"","room"],["Wick's End",.92,3,"","port"]]:
+	for row in [["Wick's End",.48,0,"","rescue"],["Wick's End",.48,1,"","rebuild"],["Wick's End",.94,0,"","kindle"],["Start",.5,0,"","ash"],["Start",.5,4,"","four"],["Start",.5,8,"","eight"],["Start",.5,8,"dawn","morning"],["Start",.50,8,"crowned","blood"],["Wick's End",.94,8,"hearths","warm"],["Start",.94,8,"twins","lights"],["Start",.27,2,"","firstlight"],["Wick's End",.94,2,"","room"],["Wick's End",.92,3,"","port"]]:
 		result.append([row[0],1.85,row[1],Vector2.ZERO,row[4],{"lantern_test":new(),"state":row,"wait":240}])
 	return result
 
@@ -63,6 +63,65 @@ func run(m,f,folder:String)->bool:
 			m.hero.global_position=lamps.torches[wick][0].global_position+Vector2(36,24)
 			m.cam.global_position=m.hero.global_position
 			m.cam.reset_smoothing()
+		if kind in ["rescue","rebuild"]:
+			m.hero.global_position=m.wick.center+Vector2(0,97)
+			m.cam.global_position=m.hero.global_position
+			m.cam.reset_smoothing()
+			m.cam.zoom=Vector2.ONE*1.48
+	if kind=="rescue":
+		var w=m.wick
+		if t==5:
+			s.active=true
+			s.ch=0
+			s._t=0.
+			s.update(.5)
+			test(s.ch==1 and s._queue.has("guttering") and s.choices.has("wick_wave"),"arrival starts watch")
+			s._queue.clear()
+			s._after.clear()
+		if t==11:
+			test(w.attackers.size()==2 and w.raid_rate(wick)==0.,"two attackers without extra raids")
+			w._leave()
+			w.tick(.1)
+			test(w.attackers.size()==2,"leaving does not clear the attack")
+		if t==20: snap(m.get_viewport(),folder+"/defend")
+		if t==34: m.hero.want_attack(Vector2.RIGHT)
+		if t==48 or t==101:
+			for e in w.attackers.values():
+				if is_instance_valid(e) and not e.dead: c._strike(e,Vector2.RIGHT,{"mult":40.})
+		if t==58:
+			var data=JSON.parse_string(JSON.stringify(s.save_state()))
+			test(data.choices.get("wick_wave",-1)==1,"second wave checkpoint")
+			w.tick(2.)
+			test(w.attackers.size()==2 and w.attackers[0].kind=="charger","charge and flank")
+		if t==79: snap(m.get_viewport(),folder+"/charge")
+		if t==117:
+			test(s.choices.get("wick_saved",false) and not s.choices.has("wick_wave") and s.ch==1,"square saved before Warden")
+			s.active=false
+		return t>=121
+	if kind=="rebuild":
+		var w=m.wick
+		if t==1: s.choices.wick_day=m.day_n
+		if t==15:
+			test(w.growth()==1 and w.raid_rate(wick)<.6,"herbalist and watch")
+			snap(m.get_viewport(),folder+"/return")
+			m.day_n+=1
+			w._refresh=0.
+		if t==28:
+			test(w.stage==2,"merchant returns after midnight")
+			m.day_n+=2
+			w._refresh=0.
+		if t==41:
+			test(w.stage==3 and w.raid_rate(wick)<.21 and w.greeting(wick,"bard","")!="","harvest, recognition and reduced attacks")
+			m.people._refresh()
+			w._settle()
+			w._settle()
+			var staff=0
+			for npc in m.people._towns[wick].people:
+				if npc.has_meta("wick_stall"): staff+=1
+			test(staff==2,"one of each vendor")
+			snap(m.get_viewport(),folder+"/harvest")
+			m.day_n-=3
+		return t>=49
 	if kind=="kindle":
 		if t==20:
 			s.ch=1

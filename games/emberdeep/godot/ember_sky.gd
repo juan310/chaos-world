@@ -65,7 +65,7 @@ func tick(dt:float):
 	var night:float=m._sky()[1]
 	var dawn:=1.-smoothstep(.008,.11,absf(m.day_t-.27))
 	var out:bool=not m.indoors()
-	_ribbon.visible=(out or (m._in_city and m._city_id!="lumen" and m._room==null)) and not m._big_map and not m._show_info and not m.play.menu_open() and not m.combat.in_fight() and not m.touch.active
+	_ribbon.visible=(out or (m._in_city and m._city_id!="lumen" and m._room==null)) and not m._big_map and not m._show_info and not m.play.menu_open() and not m.combat.in_fight() and (m.touch==null or not m.touch.active)
 	var state:=Vector4(m.day_t,night,recovery,float(mode))
 	for mat in [_rays,_glints,_ribbon.material]:
 		mat.set_shader_parameter("sky",state)

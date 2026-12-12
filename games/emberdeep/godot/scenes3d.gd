@@ -1443,7 +1443,7 @@ func _s_guttering() -> void:
 	_shot(6.5, Vector3(3.5, 1.5, 6.6), Vector3(2.0, 1.25, 3.0), Vector3(3.2, 1.5, 5.8), Vector3(2.0, 1.3, 3.0), "Warden-Mayor Esk",
 		"The Gloam Warden took our Hearthshard down into the Emberdeep. Without it the hearth dies, and the town with it.", 42.0)
 	_shot(5.5, Vector3(0, 0.8, 7.6), Vector3(0, 1, 0), Vector3(0, 0.9, 5.2), Vector3(0, 1, 0), "Warden-Mayor Esk",
-		"Bring it back, Torch-bearer.")
+		"Wolves in the square! Help the watch, then bring our shard home.")
 
 
 func _s_warden() -> void:

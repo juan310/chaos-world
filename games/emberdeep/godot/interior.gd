@@ -649,7 +649,7 @@ func shade(sky_col: Color, night: float, lantern_at: Vector2, lantern: bool) -> 
 	var day := 1.0 - night
 	_glass = Color(0.12, 0.14, 0.22).lerp(sky_col.lightened(0.25), day)
 	_back.queue_redraw()
-	var amb := Color(0.30, 0.27, 0.27).lerp(Color(0.52, 0.48, 0.45), day * 0.8)
+	var amb := Color(0.37, 0.35, 0.39).lerp(Color(0.52, 0.48, 0.45), day * 0.8)
 	if bright > 0.0:                                 # Claude, 2026-12-10: Solmere's rooms are warm and well lit
 		amb = amb.lerp(Color(0.78, 0.68, 0.56).lerp(Color(1.0, 0.95, 0.86), day), bright)
 	_dmat.set_shader_parameter("ambient", Vector3(amb.r, amb.g, amb.b))

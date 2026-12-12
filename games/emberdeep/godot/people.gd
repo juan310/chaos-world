@@ -426,7 +426,7 @@ func _raids(delta: float) -> void:
 		var tw: Dictionary = _towns[nm]
 		if str(tw["kind"]) == "village" and randf() < 0.5:
 			continue
-		tw["raid_t"] = float(tw["raid_t"]) - delta
+		tw["raid_t"] = float(tw["raid_t"]) - delta * main.wick.raid_rate(nm)
 		if float(tw["raid_t"]) > 0.0:
 			continue
 		tw["raid_t"] = randf_range(110.0, 190.0)
@@ -514,7 +514,7 @@ func _talk(p) -> void:
 	var at: Vector2 = p.global_position
 	var R: Array = ROLES[role]
 	var opts: Array = []
-	opts.append_array(society._lines("\"%s\"" % R[3], Color(1.0, 0.92, 0.75)))
+	opts.append_array(society._lines("\"%s\"" % main.wick.greeting(nm,role,R[3]), Color(1.0, 0.92, 0.75)))
 	var key := "%s|%s" % [nm, role]
 	var open = _open_work(key)
 	match role:
@@ -524,6 +524,7 @@ func _talk(p) -> void:
 			opts.append(["Give a coin and listen", 5, play.gold >= 5, "call", func(): _whisper(nm)])
 		"merchant", "herbalist":
 			var pc := 15 if role == "herbalist" else 18
+			if nm==main.lamps.WICK and main.wick.stage>=1: pc-=5
 			opts.append(["Buy a healing draught", pc, play.gold >= pc and play.potions < play.potion_max, "call", func(): _potion(pc)])
 			if role == "merchant":
 				opts.append(["See the wares (the market)", 0, true, "call", func(): play.market_at(at)])

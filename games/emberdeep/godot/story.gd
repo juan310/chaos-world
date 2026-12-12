@@ -164,6 +164,7 @@ func update(delta: float) -> void:
 		"reach":
 			if c.id=="home" and not main.lamps.lit("Wick's End"): return
 			if _near(str(c["arg"]), 10.0) or (c.id=="home" and not main.indoors()):
+				if c.id=="lamp": choices.wick_wave=0
 				_done()
 		"reach_any":
 			for nm in c["arg"]:
@@ -171,6 +172,7 @@ func update(delta: float) -> void:
 					_done()
 					break
 		"clear":
+			if choices.has("wick_wave"): return
 			if choices.get("searching",false):
 				if not main.indoors() and not _near("The Spiral Stair",10): _away_from_stair=true
 				if (road_shards()==5 and not choices.get("pilgrimage",false)) or (_away_from_stair and _near("The Spiral Stair",8)):
@@ -258,6 +260,7 @@ func _advance() -> void:
 
 ## the goal under the chapter's title, with its count
 func _goal_words() -> String:
+	if choices.has("wick_wave"): return "Defend Wick's End square  ·  Wave %d/2" % (1+int(choices.wick_wave))
 	var c := chapter()
 	if choices.get("searching",false):
 		if road_shards()==5: return "Visit a shrine for the trials or return to the Spiral Stair"
@@ -449,6 +452,7 @@ func hud_lines() -> Array:
 
 ## where the goal is (Vector2.INF when it has no one place)
 func target() -> Vector2:
+	if active and choices.has("wick_wave"): return main.wick.target()
 	if not active:
 		return Vector2.INF
 	var c := chapter()

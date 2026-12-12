@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 		if _wait <= 0.0:
 			_wait = _rng.randf_range(20.0, 45.0)
 			_night = _night_key()
-			if _rng.randf() < 0.6:
+			if _rng.randf() < 0.6 * main.wick.raid_rate(q[0]):
 				begin(q)
 		return
 	_step(delta)

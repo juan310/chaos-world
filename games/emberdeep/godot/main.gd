@@ -140,6 +140,7 @@ var day_t := 0.30
 var zoom_i := 3
 var _dark_mat: ShaderMaterial
 var lamps
+var wick
 var skyfire
 var _lights: Array = []           # [pos, radius px, colour, strength, flicker]
 var _sheet: Texture2D
@@ -368,6 +369,8 @@ func _ready() -> void:
 	lamps=preload("res://lamplighter.gd").new()
 	add_child(lamps)
 	lamps.setup(self)
+	wick=preload("res://wickwatch.gd").new()
+	wick.setup(self)
 	skyfire=preload("res://ember_sky.gd").new()
 	add_child(skyfire)
 	skyfire.setup(self)
@@ -795,6 +798,7 @@ func _process(delta: float) -> void:
 	if story != null:
 		story.update(delta)
 	lamps.tick(delta)
+	wick.tick(delta)
 	skyfire.tick(delta)
 	var t0 := day_t
 	day_t = fposmod(day_t + delta / DAY_LEN, 1.0)
