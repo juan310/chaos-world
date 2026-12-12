@@ -231,6 +231,12 @@ func step(dt: float) -> void:
 				if elapsed>=impact()-.72:
 					lock=true
 					boss.combat.sfx("gong",.68)
+			if lock and count==0:
+				# The camera foreshortens blows along Y. Step with the free
+				# knuckles and keep the grounded club head on the fracture.
+				var step_in:=smoothstep(impact()-.41,impact(),elapsed)
+				var aim:=center+Vector2(0,axis.y*85.)*step_in
+				boss._try_move(aim-boss.global_position)
 			if elapsed>=impact() and count==0:
 				count=1
 				boss.combat.explode(mark,GOLD,64.)
@@ -391,7 +397,13 @@ func _draw() -> void:
 			if elapsed<impact():
 				draw_line(center,mark,Color(HOT,.53),3.)
 				rune(mark,70,HOT if lock else GOLD,elapsed/impact(),false)
-			else: rune(center,42,SAFE,1.-(elapsed-impact())/(total-impact()))
+			else:
+				draw_arc(boss.global_position,42,0,TAU*clampf(1.-(elapsed-impact())/(total-impact()),0.,1.),38,SAFE,2.5)
+				for j in 7:
+					var ray:=Vector2.from_angle(j*.93)
+					var split:=mark+ray*36.
+					draw_line(mark,split,Color("140c16"),4.)
+					draw_line(split,split+ray.rotated(.5)*27,Color("140c16"),3.)
 		"threefold":
 			for j in range(count,3):
 				var dir:=axis.rotated((j-1)*.65)

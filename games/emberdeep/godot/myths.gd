@@ -16,7 +16,7 @@ const DECKS=[
 	[["breath","charge","fan"],["pools","sweep"],["spiral","doom"]],
 	[["fan","pools","blink"],["pull","spiral"],["cross","doom"]]]
 const RULES={
-	"deadfall":["Shatter the club","Stand on the fracture, then dodge when the ring locks",3.7],
+	"deadfall":["Gravebreaker","Stand on the fracture, then dodge when the ring locks",3.7],
 	"threefold":["Three breaths","Cross each lane after its jaws snap",4.25],
 	"gaze":["Stone gaze","Face away while the eye is open",4.05]}
 

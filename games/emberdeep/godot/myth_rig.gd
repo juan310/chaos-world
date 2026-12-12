@@ -111,6 +111,7 @@ func _ape(move:String,key:float,stun:float):
 	var pose:=_pose(Drawn.BACKHAND if sweep else Drawn.HAMMER,key)
 	var gait:=sin(stride)*speed
 	var idle:=sin(clock*2.9)
+	var settle:=smoothstep(2.,3.,key)*(1.-smoothstep(4.,5.,key))
 	chest.position=Vector3(gait,14.+pose[6]+idle*.35+absf(gait)*.86-stun*4,0)
 	chest.rotation=Vector3(float(pose[4])+stun*.38,float(pose[5])*.45+.15*gait,.075*gait)
 	head.rotation.x=-chest.rotation.x*.67+idle*.056
@@ -126,7 +127,7 @@ func _ape(move:String,key:float,stun:float):
 	for limb in arms:
 		var s:int=limb[3]
 		var socket:=chest.transform*Vector3(10*s,8,1)
-		var wrist:=Vector3(13.,3.2,11.)
+		var wrist:=Vector3(14.,3.2,11.)
 		if s<0: wrist=Vector3(pose[0],pose[1],pose[2])
 		wrist.y+=maxf(0.,-cos(stride)*s)*speed*3.
 		wrist.z+=s*gait*5.
@@ -134,7 +135,8 @@ func _ape(move:String,key:float,stun:float):
 		_shaft(limb[0],socket,elbow)
 		_shaft(limb[1],elbow,wrist)
 		limb[2].position=wrist
-	club.rotation=Vector3(pose[3],float(pose[5])*.93-.07,-.08)
+	var carry:=1.-smoothstep(0.,1.75,key)+smoothstep(4.,5.,key)
+	club.rotation=Vector3(float(pose[3])+.055*settle,float(pose[5])*.93-.98*carry,-.06)
 
 func animate(dt:float,aim:Vector2,walk:float,move:String,key:float,lift:float,stun:float,flash:float,rush:float):
 	if trim=="cinderhound":

@@ -54,8 +54,8 @@ func run(m,f,folder:String)->bool:
 		d.has_key=true
 		h.global_position=d.position+d.room_centre(1)+Vector2(0,112)
 		b.position=d.position+d.room_centre(1)-Vector2(0,16)
-		b._cd=1.1
-		b.engage()
+		b._cd=8.
+		b._to_state("chase")
 		m.cam.position=d.position+d.room_centre(1)-Vector2(0,37)
 		m.cam.reset_smoothing()
 		talk(m.fireside,d)
@@ -63,6 +63,7 @@ func run(m,f,folder:String)->bool:
 	if t<45: return false
 	if t==45:
 		b._drop_tel()
+		b.position=d.position+d.room_centre(1)-Vector2(0,16)
 		b._challenge_due=true
 		b._begin_tell(h.global_position-b.position)
 		test(o.live,"start "+o.key)
@@ -70,17 +71,17 @@ func run(m,f,folder:String)->bool:
 	if not done and o.live:
 		if i==0:
 			if not o.lock: h.position=o.sites[0]
-			elif o.elapsed<o.impact(): h.position=h.position.move_toward(o.mark+o.axis.orthogonal()*103,6.)
+			elif o.elapsed<o.impact(): h.position=h.position.move_toward(o.mark+o.axis.orthogonal()*103,12.)
 			elif o.elapsed>o.impact()+.45:
 				test(o.count==1 and not o.miss,"club trapped")
-				b.challenge_hit({})
+				c._strike(b,Vector2.RIGHT,{"mult":1.,"stop":0.,"kb":0.})
 		if i==1: h.position=o.center-o.axis*88.
 		if i==2: h.facing=2
 		for s in [0.35,1.12,1.9,2.42,3.5]:
 			if o.elapsed>=s and not shown.has(s):
 				shown[s]=true
 				Snap.snap(m.get_viewport(),folder+"/trial%d_%d"%[i,int(s*100)])
-		if i==0 and t%2==1 and counter<95:
+		if i==0 and counter<120:
 			counter+=1
 			Snap.snap(m.get_viewport(),folder+"/club_%03d"%counter)
 	if not done and not o.live:
@@ -109,6 +110,7 @@ func run(m,f,folder:String)->bool:
 		b._ordinary=0
 		b._next=["sweep","breath","fan"][i]
 		b._begin_tell(h.position-b.position)
+	if a>=9 and a<=80 and i==0: Snap.snap(m.get_viewport(),folder+"/swing_%03d"%(a-8))
 	if a==45: Snap.snap(m.get_viewport(),folder+"/attack%d"%i)
 	if a==85:
 		test(b.cap_blow(b.hp_max)<=b.hp_max*.34+1.,"phase cap")

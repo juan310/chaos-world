@@ -17,13 +17,13 @@ const BONES={
 # Shoulder socket offsets are solved in root coordinates. Keys store the wrist
 # xyz, club pitch, spine bend and twist, rise. The free hand braces at impact.
 const HAMMER=[
-	[-12,5,9,1.61,.24,.0,0],[-15,14,13,1.08,.06,.32,-2],
-	[-9,33,4,-.3,-.29,.25,2],[-2,7,21,1.77,.62,-.22,-3],
-	[-4,6,18,1.72,.52,-.15,-2],[-12,5,9,1.61,.24,.0,0]]
+	[-14,6,9,1.58,.24,.0,0],[-15,14,13,1.08,.06,.32,-2],
+	[-11,31,4,-.24,-.29,.25,2],[-1,6,11,1.8,.52,.04,-3],
+	[-1,6,11,1.8,.52,.04,-3],[-14,6,9,1.58,.24,.0,0]]
 const BACKHAND=[
-	[-12,5,9,1.61,.24,.0,0],[-17,11,9,1.38,.1,-.5,-1],
+	[-14,6,9,1.58,.24,.0,0],[-17,11,9,1.38,.1,-.5,-1],
 	[-21,15,4,1.34,.06,-.88,-2],[1,11,21,1.59,.34,.09,-1],
-	[9,10,10,1.52,.3,1.,-1],[-12,5,9,1.61,.24,.0,0]]
+	[9,10,10,1.52,.3,1.,-1],[-14,6,9,1.58,.24,.0,0]]
 # CERBERUS • three muzzles, brimstone collars, embers under soot
 const HOUND=["wolf","cinderhound","532737 e66c37 ffca39","threefold",
 	"s...... sm..... xss..sm xmmsmmg .xmsmsg .xssmse .xmxxms .xeoexs ..xmsmg ..xmmsx"]
