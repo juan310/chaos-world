@@ -367,7 +367,9 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 	if e.has_method("challenge_hit"): e.challenge_hit(opts)
 	if e.has_method("cap_blow"):
 		dmg = e.cap_blow(dmg)
+	var hp_before:float=e.hp if e.has_method("frontier_gap") else 0.0
 	var killed: bool = e.take_hit(dmg, dir, float(opts.get("kb", 60.0)) * (1.25 if crit else 1.0), bool(opts.get("stagger", true)), stop / 60.0)
+	if e.has_method("frontier_gap") and e.frontier_gap()>0: dmg=hp_before-e.hp
 	var fire: float = opts.get("burn",0.0)
 	if suit=="forge" and opts.get("id","") in ["h1","h2"]: fire+=0.65
 	if fire>0.0 and not killed and e.has_method("burn"):
@@ -415,7 +417,9 @@ func dot(e, amount: float, col: Color) -> void:
 	if e.has_method("cap_blow"):
 		amount = e.cap_blow(amount)
 		if amount <= 0: return
+	var hp_before:float=e.hp if e.has_method("frontier_gap") else 0.0
 	var killed: bool = e.take_hit(amount, Vector2.ZERO, 0.0, false, 0.0)
+	if e.has_method("frontier_gap") and e.frontier_gap()>0: amount=hp_before-e.hp
 	number(foe_label_anchor(e) + Vector2(0, -10), str(int(amount)), col, false)
 	if killed:
 		_killed(e)
@@ -961,6 +965,7 @@ class Telegraph extends Node2D:
 	var dir := Vector2.ZERO
 	var arc := 360.0
 	var lane := 0.0
+	var cinders:=false
 	var width := 0.0
 	var safe := false
 
@@ -998,6 +1003,23 @@ class Telegraph extends Node2D:
 			draw_polyline(so + PackedVector2Array([so[0]]), Color(0.85, 0.97, 1.0, 1.0), 3.0)
 			var inner := _shape(radius * (0.35 + 0.5 * fmod(t * 0.9, 1.0)))
 			draw_polyline(inner + PackedVector2Array([inner[0]]), Color(1.0, 1.0, 1.0, 0.7 * (1.0 - fmod(t * 0.9, 1.0))), 2.0)
+			return
+		if cinders:
+			# Twin ember furrows, with a hot leading edge. Leave the centre clear to see the hero.
+			var normal:=dir.orthogonal()
+			draw_line(Vector2.ZERO,dir*lane,Color(1.0,0.2,0.04,0.10+0.1*u),width,true)
+			for side in [-1,1]:
+				var edge:Vector2=normal*width*0.5*side
+				for k in 24:
+					var f:=float(k)/24.0
+					var from:=edge+dir*lane*f
+					var to:=from+dir*lane/24.0
+					draw_line(from,to,Color("ba3e23"),2.0,true)
+					if f>u: continue
+					var spark:=to+normal*(3.0*sin(k*3.4+side*0.88+t*7))
+					draw_line(from,spark,Color(1,.36,.08,.6),4,true)
+					draw_line(from,spark,Color(1,.82,.36,.95),1.4,true)
+					if k%3==0: draw_circle(spark+normal*side*(1+u*6),1.4,Color("ffa539"))
 			return
 		var outline := _shape(radius)
 		draw_polyline(outline + PackedVector2Array([outline[0]]), Color(1.0, 0.25, 0.15, 0.55 + 0.4 * flash), 2.0)

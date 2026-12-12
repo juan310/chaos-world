@@ -6,6 +6,7 @@ var frames:=0
 var states:=[]
 var hp0:float
 var tests:=false
+var probed:=false
 
 static func shots()->Array:
 	var out:=[]
@@ -60,6 +61,10 @@ func run(m,f,folder:String)->bool:
 	if not is_instance_valid(enemy): return true
 	elapsed+=m.get_process_delta_time()
 	if enemy.state not in states: states.append(enemy.state)
+	if not probed and enemy.kind in ["kilnhorn","crownwraith"] and enemy.state=="tell" and enemy._st>=0.24:
+		enemy.take_hit(6.0,Vector2.RIGHT,45.0,true,0.0)
+		print("WILD resisted light interrupt ",enemy.state=="tell")
+		probed=true
 	if elapsed>=frames*0.10 and frames<34:
 		var cover:bool=enemy.state=="attack" and not tests
 		grab(m,folder,f.id,frames,cover)
@@ -67,6 +72,10 @@ func run(m,f,folder:String)->bool:
 		frames+=1
 	if elapsed>=3.4:
 		print("WILD ",f.id," states ",states," hero damage ",hp0-m.combat.hp," frames ",frames)
+		if f.id=="crownwraith":
+			var xp:int=m.combat.xp
+			m.combat.dot(enemy,enemy.hp+1.0,Color.WHITE)
+			print("WILD level 10 kill XP ",m.combat.xp-xp)
 		return true
 	return false
 

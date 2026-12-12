@@ -174,9 +174,9 @@ func _catalog() -> void:
 	_add("door_stone", "Stone doorway", "Rooms", "door", "stone", [0, 2, 3], "", false, "walk through it")
 	_add("window_timber", "Timber window", "Rooms", "window", "timber", [0, 3, 0], "", false, "glows at night")
 	_add("window_stone", "Stone window", "Rooms", "window", "stone", [0, 0, 4], "", false, "glows at night")
-	_add("roof_thatch", "Thatch roof", "Rooms", "roof", "thatch", [0, 1, 0], "", false, "fades while you stand under it")
-	_add("roof_slate", "Slate roof", "Rooms", "roof", "slate", [0, 0, 2], "", false, "fades while you stand under it")
-	_add("roof_tile", "Red tile roof", "Rooms", "roof", "tile", [0, 1, 1], "", false, "fades while you stand under it")
+	_add("roof_thatch", "Thatch roof", "Rooms", "roof", "thatch", [0, 1, 0], "", false, "lifts while you stand under it")
+	_add("roof_slate", "Slate roof", "Rooms", "roof", "slate", [0, 0, 2], "", false, "lifts while you stand under it")
+	_add("roof_tile", "Red tile roof", "Rooms", "roof", "tile", [0, 1, 1], "", false, "lifts while you stand under it")
 	# furniture: the pictures the houses in town are furnished with
 	var fur := [["i_bed", "Bed", [0, 6, 0], "rest", "rest, save, and rise here"], ["i_hearth", "Hearth", [0, 0, 8], "warm", "warms and heals"],
 		["i_chest", "Chest", [150, 4, 0], "stash", "your stash: 30 pieces of gear"], ["i_table", "Table", [0, 4, 0], "", ""],
@@ -749,7 +749,8 @@ func _draw_roofs(ci: CanvasItem) -> void:
 	var T: float = main.T
 	for c in _grid["roof"]:
 		var it: Dictionary = _grid["roof"][c]
-		var a := 0.16 if _roof_group.get(c, -1) == _faded and _faded >= 0 else 1.0
+		if _roof_group.get(c, -1) == _faded and _faded >= 0: continue
+		var a := 1.0
 		_roof_tile(ci, c, cat[it["k"]]["src"], Color(1, 1, 1, a))
 
 
@@ -760,6 +761,14 @@ func _roof_tile(ci: CanvasItem, c: Vector2i, style: String, tint: Color) -> void
 	var line: Color = cols[1]
 	var r := Rect2(Vector2(c) * T + Vector2(0, -WALL_H), Vector2(T, T))
 	var has := func(d: Vector2i) -> bool: return _grid["roof"].has(c + d) and _grid["roof"][c + d]["k"] == _grid["roof"].get(c, {}).get("k", "")
+	# Split each continuous run into a sunlit slope, a capped ridge and a shaded slope.
+	var top:=c.y
+	var bottom:=c.y
+	while has.call(Vector2i(0,top-c.y-1)): top-=1
+	while has.call(Vector2i(0,bottom-c.y+1)): bottom+=1
+	var ridge:=top+int((bottom-top)*0.36)
+	if c.y<ridge: base_c=base_c.darkened(0.29)
+	elif c.y>ridge: base_c=base_c.lightened(0.1*(bottom-c.y)/maxf(1.0,bottom-ridge))
 	ci.draw_rect(r, base_c * tint)
 	for k in 4:                                       # courses of thatch, slate or tile
 		var y := r.position.y + 6.0 + k * 8.0
@@ -769,6 +778,16 @@ func _roof_tile(ci: CanvasItem, c: Vector2i, style: String, tint: Color) -> void
 			for j in 2:
 				var x := r.position.x + off + j * 16.0
 				ci.draw_line(Vector2(x, y - 8.0), Vector2(x, y), line * tint, 1.0)
+		var seam:=r.position+Vector2(0,8*k)
+		ci.draw_rect(Rect2(seam,Vector2(T,1)),base_c.lightened(0.16)*tint)
+		var offset:=posmod(c.x*43+c.y*71+k*23,24)
+		ci.draw_rect(Rect2(seam+Vector2(offset,2),Vector2(6,2)),base_c.lightened(0.085)*tint)
+	if c.y==ridge and bottom-top>=2:
+		ci.draw_rect(Rect2(r.position,Vector2(T,10)),line.darkened(0.4)*tint)
+		for x in [0,16]:
+			var loc:=r.position+Vector2(x,1)
+			ci.draw_rect(Rect2(loc,Vector2(15,6)),base_c.lightened(0.14)*tint)
+			ci.draw_rect(Rect2(loc,Vector2(15,2)),base_c.lightened(0.46)*tint)
 	if not has.call(Vector2i.UP):
 		ci.draw_rect(Rect2(r.position, Vector2(T, 3)), base_c.lightened(0.3) * tint)
 	if not has.call(Vector2i.DOWN):                   # the eaves, and their shadow on the wall below

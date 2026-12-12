@@ -628,7 +628,9 @@ func _begin_tell(to_h: Vector2) -> void:
 			_leap_to = position + bv
 			combat.bloom(position + Vector2(0, -body_h * 0.7), 18.0, Color(1.0, 0.6, 0.2), t)
 		"charge":
-			_tel = combat.telegraph_lane(position, _dir, float(K["lunge"]) * float(K["act"]) + 20.0, 34.0, t)
+			var kiln:=kind=="kilnhorn"
+			_tel = combat.telegraph_lane(position, _dir, float(K["lunge"]) * float(K["act"]) + 20.0, (radius+18.0)*2 if kiln else 34.0, t)
+			if kiln: _tel.set("cinders",true)
 		"spread":
 			combat.bloom(position + Vector2(0, -body_h * 0.6), 40.0, Color(0.45, 1.0, 0.6), t)
 		"wail":
@@ -762,7 +764,7 @@ func _attack_step(delta: float) -> void:
 			return
 		position += step
 		if int(_st * 30.0) % 3 == 0:
-			combat.burst(global_position, Color(0.6, 0.55, 0.5), 2, 8.0, true)
+			combat.burst(global_position, Color("ff893e") if kind=="kilnhorn" else Color(0.6, 0.55, 0.5), 2, 8.0, true)
 		if not _did_hit and position.distance_to(_tpos()) < radius + 18.0:
 			_did_hit = true
 			_hurt(dmg, position)
