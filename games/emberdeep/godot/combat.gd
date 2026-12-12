@@ -168,7 +168,9 @@ func _process(delta: float) -> void:
 	if cam != null:
 		var s := trauma * trauma * 7.0 / maxf(cam.zoom.x, 0.25)
 		kick *= exp(-13.0 * delta)                      # Claude, 2026-12-11: a push of the view that dies away
-		cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * s + kick / maxf(cam.zoom.x, 0.25)
+		# Continuous shake keeps hit-stop readable without a new random offset each frame.
+		var shake:=Vector2(sin(53.*_clock)+.37*sin(79.*_clock),sin(43.*_clock+.3)+.3*sin(69.*_clock))
+		cam.offset = shake*.62*s + kick / maxf(cam.zoom.x, 0.25)
 	if _clock - last_fight > 5.0 and hp < hp_max:       # out of a fight, the hero mends (faster with Vigor)
 		hp = minf(hp_max, hp + delta * (4.0 + 0.35 * stats["vigor"]))
 	for i in range(ice.size() - 1, -1, -1):

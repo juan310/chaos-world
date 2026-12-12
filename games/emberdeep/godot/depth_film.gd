@@ -63,9 +63,9 @@ func floor_test(m,d,folder:String)->bool:
 				lv+=1
 			print("DEPTH previous XP replay ",lv)
 		hits=c.hits
-		if num==1:
+		if num==0:
 			for slot in ["legs","armour","waist","arms","helmet"]:
-				m.play.loot.worn[slot]=m.play.loot.silk_piece(slot,33)
+				m.play.loot.worn[slot]=m.play.loot.silk_piece(slot,8)
 			m.play.loot.apply()
 		for ally in [m.pip,m.ione]:
 			if is_instance_valid(ally): ally.set_away(true)
@@ -92,7 +92,9 @@ func floor_test(m,d,folder:String)->bool:
 		m.cam.position=h.global_position+Vector2.UP*38.
 		m.cam.reset_smoothing()
 		m.play._banner_t=0.
-	if t==63: snap(m.get_viewport(),dir+"lord")
+	if t==63:
+		print("DEPTH outfit ",d.place_name," ",m.play.loot.worn.helmet.get("name","starter"))
+		snap(m.get_viewport(),dir+"lord")
 	if t>=65 and t<175:
 		var delta:Vector2=d.boss.global_position-h.global_position
 		if delta.length()>54: h.set_move_input(delta.normalized())
@@ -128,7 +130,7 @@ func scene(m,f,folder:String)->bool:
 	var t:int=m._film_t
 	if t==1:
 		m.cut.play(f.debrief,false)
-		print("DEPTH scene ",f.debrief," ",m.cut._shots.size())
+		print("DEPTH scene ",f.debrief," ",m.cut._shots.size()," ",m.play.loot.worn.helmet.get("name","starter"))
 		m.cut.seek(m.cut.shot_time(0))
 	if (t-1)%14==0:
 		m.cut.seek(m.cut.shot_time((t-1)/14))
