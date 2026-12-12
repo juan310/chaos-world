@@ -427,6 +427,8 @@ func step(delta: float) -> void:
 		dashed.emit()
 		if combat != null:
 			combat.sfx("dash")
+			if combat.level >= 40 and ride_lift <= 0.0:
+				combat.burst(global_position, Color("ffdf80"), 12, 30.)
 		if combat != null and combat.calling != null:   # Claude, 2026-12-10: a dash begun as the blow falls is a perfect dodge
 			combat.calling.dash_began()
 	if _buf != "" and _dash_t <= 0.0 and _can_start(_buf):
@@ -442,7 +444,7 @@ func step(delta: float) -> void:
 	if _dash_t > 0.0:
 		_dash_t -= delta
 		invulnerable = _dash_t > DASH_TIME * (1.0 - DASH_IFRAMES)
-		velocity = _dash_dir * DASH_SPEED
+		velocity = _dash_dir * DASH_SPEED * (1.2 if combat != null and combat.level >= 40 and ride_lift <= 0.0 else 1.0)
 		var before := global_position
 		move_and_slide()
 		var d := (global_position - before).length()

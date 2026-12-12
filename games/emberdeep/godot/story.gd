@@ -6,7 +6,7 @@ extends Node
 ##   * Morrow's two duels and the Regent's fight spawn at their castles when you come near; each ends in a choice
 ##   * the 3D story scenes (scenes3d.gd) play as chapters open and close; the journal can play any you have seen again
 ##   * the goal sits at the top of the bounty list, and the gold arrow points to it when no bounty has a place
-##   * the ending: three choices at the bottom of the Spiral Stair, each with its scene and an epilogue
+##   * the ending: three choices and a hidden fourth at the bottom of the Spiral Stair, each with its scene and an epilogue
 ## Saved with the game (play.gd keeps it under "story").
 
 const T := 32.0
@@ -98,6 +98,15 @@ func ready_up(d) -> void:
 			if main.cut.SCENES.has(str(queued)) and not seen.has(queued): _queue.append(str(queued))
 		if ch==8 and choices.get("morrow1")=="slain" and _ask=="":
 			ch=9
+	# Older runs keep their chapter. An unfinished prologue gets the missing scene
+	# in sequence. Completed prologues can revisit it in the journal.
+	if active and not seen.has("elyndra") and not _queue.has("elyndra"):
+		if _queue.has("lamp"):
+			_queue.insert(_queue.find("lamp"),"elyndra")
+		elif ch > 0 or seen.has("lamp"):
+			seen.elyndra=true
+			for i in MEMORIES.size():
+				if combat.level >= (i+1)*10: seen[MEMORIES[i]]=true
 	if active and ch == 0 and not seen.has("sunfall") and _queue.is_empty():
 		_open_chapter()
 
@@ -144,6 +153,7 @@ func update(delta: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 0.4
+	if _ask in ["","ending"] and memory_check(): return
 	if _ask != "":                                  # a choice was put off (Esc): ask again
 		if not play._menu_open:
 			_ask_again()
@@ -162,7 +172,7 @@ func update(delta: float) -> void:
 		"clear":
 			if choices.get("searching",false):
 				if not main.indoors() and not _near("The Spiral Stair",10): _away_from_stair=true
-				if road_shards()==5 or (_away_from_stair and _near("The Spiral Stair",8)):
+				if (road_shards()==5 and not choices.get("pilgrimage",false)) or (_away_from_stair and _near("The Spiral Stair",8)):
 					choices.erase("searching")
 					_ask="ending"
 				return
@@ -249,6 +259,7 @@ func _advance() -> void:
 func _goal_words() -> String:
 	var c := chapter()
 	if choices.get("searching",false):
+		if road_shards()==5: return "Visit a shrine for the trials or return to the Spiral Stair"
 		return "Find the remaining Sunshards or return to the Spiral Stair"
 	var g: String = str(c["goal"])
 	if "%d" in g:
@@ -365,13 +376,16 @@ func _ending_menu() -> void:
 	opts.append(["The Ember Crown: take the Heart's fire into yourself", 0, true, "call", func(): _ending("crowned")])
 	opts.append(["Many Hearths: a spark of Cinder for every town" + ("" if six else "   (needs six shards)"), 0, six,
 		"call", func(): _ending("hearths")])
-	if not all8:
-		opts.append(["Seek the remaining shards before choosing",0,true,"call",_go_back])
+	if all8 and seen.has("mirror"):
+		opts.append(["The Ninth Light · Share the burden and bring Elyndra home",0,true,"call",func(): _ending("twins")])
+	else:
+		opts.append(["Seek the remaining shards before choosing" if not all8 else "Go back · Explore Elyndra’s trials at a shrine",0,true,"call",_go_back])
 	play._open("The Heart of the Gloam", opts)
 
 func _go_back():
 	play._menu_open=false
 	choices["searching"]=true
+	choices["pilgrimage"]=road_shards()==5
 	_ask=""
 	_away_from_stair=false
 	play.save_game()
@@ -390,7 +404,7 @@ func _ending(which: String) -> void:
 
 
 func _epilogue() -> void:
-	var words := {"dawn": "Morning, at last.", "crowned": "Long live the living sun.", "hearths": "No town will ever be dark again."}
+	var words := {"twins":"The morning belongs to all of us.", "dawn": "Morning, at last.", "crowned": "Long live the living sun.", "hearths": "No town will ever be dark again."}
 	play._banner("THE EIGHT RAYS", str(words.get(choices.get("ending", ""), "")))
 	var lines: Array = []
 	if choices.has("regent"):
@@ -447,6 +461,7 @@ func target() -> Vector2:
 		"event":
 			nm = "Last Bell"
 		"roads":
+			if road_shards()==5: nm="The Spiral Stair"
 			var bd := 1e18
 			for k in ROADS:
 				if shards.has(str(ROADS[k][0])):
@@ -486,3 +501,53 @@ func journal_lines() -> Array:
 	out.append(["   Sunshards %d / 8   %s%s" % [names.size(), ", ".join(names), "   ·   the Ember Crown" if shards.has("crown") else ""],
 		Color(1.0, 0.85, 0.5)])
 	return out
+
+const MEMORIES := ["mercy","instinct","sacred","wings","awaken"]
+const CHOIR := "The Silent Choir"
+const VIGIL := "The First Vigil"
+const TRIALS := {CHOIR:20,VIGIL:40}
+var _memory_after := 0.0
+
+func memory_check() -> bool:
+	if not seen.has("elyndra") or main.indoors() or play.menu_open() or combat.in_fight() or combat.hp <= 0: return false
+	if not _queue.is_empty() or (is_instance_valid(foe) and not foe.dead): return false
+	var next := ""
+	if play.cleared.has(VIGIL) and not seen.has("mirror"): next="mirror"
+	elif combat._clock >= _memory_after:
+		for i in MEMORIES.size():
+			if combat.level >= 10*(i+1) and not seen.has(MEMORIES[i]):
+				next=MEMORIES[i]
+				break
+	if next=="": return false
+	_queue.append(next)
+	_memory_after=combat._clock+25.0
+	return true
+
+func home_dream():
+	if active and seen.has("elyndra") and not seen.has("dream") and not _queue.has("dream") and not choices.has("ending"):
+		_queue.append("dream")
+
+func at_shrine() -> bool:
+	if main.indoors() or combat.in_fight() or combat.hp<=0: return false
+	for p in play._places:
+		if p[1]=="shrine" and play.visited.has(p[0]) and main.hero.global_position.distance_to(p[2]) < p[3]+2*T:
+			return true
+	return false
+
+func can_enter(place:String) -> bool:
+	return TRIALS.has(place) and not play.cleared.has(place) and combat.level>=TRIALS[place] and \
+		(place!=VIGIL or play.cleared.has(CHOIR)) and at_shrine()
+
+func add_temples(opts:Array):
+	if not at_shrine(): return
+	for place in TRIALS:
+		var trial:String=place
+		if play.cleared.has(trial): continue
+		var label:="Face your first life" if trial==VIGIL else "Silence the fallen knights"
+		if trial==VIGIL and not play.cleared.has(CHOIR): label="Clear the Choir first"
+		opts.append(["Lv %d · %s · %s" % [TRIALS[trial],trial,label],0,can_enter(trial),"call",func(): enter_trial(trial)])
+
+func enter_trial(place:String):
+	if not can_enter(place): return
+	play._menu_open=false
+	main._enter_dungeon([main.hero.global_position-Vector2(0,40),0,0,0,{"name":place,"kind":"crypt" if place==CHOIR else "dungeon"}])

@@ -55,7 +55,7 @@ func garden():
 		var size:=rng.randf_range(.013,.067)
 		c._box(Vector3.ONE*size,stars,at)
 		if i%13==0: c._halo(at,Color(1,.64,.24,.62),1.7)
-	for spec in [[-10,-2.15,-8,.83],[11.2,-2.1,-10,.86],[-16,5.1,-24,.68],[17,3,-25,.65]]:
+	for spec in [[-10,-2.15,-8,.83],[11.2,-2.1,-10,.86]]:
 		var isle:Node3D=c._n(Vector3(spec[0],spec[1],spec[2]))
 		isle.scale=Vector3.ONE*float(spec[3])
 		c._cyl(3.2,.3,4,rock,Vector3.DOWN*2,isle,11)
@@ -86,13 +86,16 @@ func garden():
 		var r:=rng.randf_range(4.3,6.14)
 		var point:=Vector3(r*cos(a),.12,1+r*sin(a))
 		var flower:Node3D=c._n(point)
-		flower.scale=Vector3.ONE*rng.randf_range(.65,1.4)
+		flower.scale=Vector3.ONE*rng.randf_range(.45,1.32)
+		flower.rotation.z=.24*sin(23.*a)
 		c._cyl(.02,.024,.45,grass,Vector3.UP*.17,flower,5)
 		c._ball(.09,stars,Vector3.UP*.41,flower,5)
 		for petal in 4:
 			var phi:=float(petal)*PI*.5+a
 			var leaf=c._ball(.115,c._col(SUN if j%3 else PEARL),Vector3(.106*cos(phi),.45,.106*sin(phi)),flower,5)
-			leaf.scale.y=.54
+			leaf.scale.y=.35
+			leaf.rotation.y=-phi
+			leaf.rotation.z=.65
 		if j%6==0: c._halo(point+Vector3.UP*.45,Color(1,.47,.11,.55),1.1)
 	c._parts(Vector3(0,1,1),Vector3(6,2,3.6),124,Color(1,.73,.24),.046,Vector3(.08,.36,0),5.)
 	c._light(Vector3(0,2,1),SUN,3.5,7)
@@ -171,7 +174,7 @@ const MEMORIES:={
 	"instinct":["Linn","When the bell swings back, step through. Trust me, Aurel.",
 		"You","Aurel. That was my name. We used to run between the bells.",
 		"Warrior’s Instinct","A perfect dodge restores an extra 10 Ember and grants a moment of protection."],
-	"sacred":["Elyndra","The fire behind that door held the sun in the sky. You stood watch over it.",
+	"sacred":["Elyndra","You guarded the seal that held the sun in the sky. Then the bell tower caught fire.",
 		"You","Then I heard Linn calling from the other side.",
 		"Sacred Flame","Melee finishers kindle a second flame that burns for two seconds."],
 	"wings":["You","I broke the seal to save my sister. I brought down the sun.",

@@ -3551,6 +3551,7 @@ func _place_near(at: Vector2, kinds: Array, r: float) -> Dictionary:
 ## a dread one's own (far higher)
 func _dungeon_level(d: Array) -> int:
 	var pname := str(d[4]["name"])
+	if story != null and story.TRIALS.has(pname): return story.TRIALS[pname]
 	if Dungeon.DREAD.has(pname):
 		return int(Dungeon.DREAD[pname])
 	var reg := maxi(1, _region_at(d[0]))

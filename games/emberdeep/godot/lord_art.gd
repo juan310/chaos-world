@@ -2,6 +2,10 @@ extends RefCounted
 ## Editable pixel drawings. Front elevations read from left edge to centre seam.
 ## Name | build | regalia | enamel, rim, gem | encounter | crown and face rows
 const SHEETS = {
+	"Aurel, First Torch-bearer":["knight","sword","19475d f9c467 fff4b9","duel",
+		"g...... ag..... xsg..a. xmsggs. xdmsssg xddmmmm xmsssss xdxwwww xddxxxx xddmssm xxdmms. .xdms.. ..xs..."],
+	"The Voiceless Cantor":["knight","shield","3b254f ac84ed e86391","flank",
+		"..x...g ..sx.gg x.mssg. xmmms.. xdmmmss xxddmmm xmgmssm xdwwgww xdxmxmx xdsmmsm xddmsm. xxdsm.. ..xxs.."],
 	"Morrow, the Regent's Knight":["knight","oath","403848 9e9bac ff3817","oath",
 		"x...... x.m.... xmms... xdmsdmm xdmssmsg xmdmdmsg xdmdmmg xmdxxdg xdxeexa xmdwwww xddxwwx xmdxxd xmdmd"],
 	"Maelis, the Regent of Ash":["wraith","royal","403238 c49142 ff8945","regent",

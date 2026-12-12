@@ -55,6 +55,8 @@ var _dot: Texture2D
 var _px: Texture2D
 var _glow: Texture2D
 var _iframes := 0.0
+var _mercy_cd := 0.0
+var dawn_time := 0.0
 var _clock := 0.0
 var _flash_layer: ColorRect
 var ice: Array = []                   # frost on the ground (a dragon's breath): [pos, radius, seconds left]
@@ -140,6 +142,8 @@ func _make_dot(r: int, soft: bool) -> Texture2D:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_mercy_cd = maxf(0.0, _mercy_cd - delta)
+	dawn_time = maxf(0.0, dawn_time - delta)
 	_iframes = maxf(0.0, _iframes - delta)
 	hidden_t = maxf(0.0, hidden_t - delta)
 	if streak_t > 0.0:
@@ -234,7 +238,7 @@ func release_token(e) -> void:
 
 
 func hero_damage() -> float:
-	return (10.0 + 2.2 * (level - 1)) * (1.25 if honed_t > 0.0 else 1.0) * blade_mult \
+	return (10.0 + 2.2 * (level - 1)) * (1.25 if honed_t > 0.0 else 1.0) * blade_mult * (1.25 if dawn_time > 0.0 else 1.0) \
 		* (1.0 + 0.03 * stats["might"] + float(gear["dmg"]) + home_dmg + soc_dmg)
 
 
@@ -372,8 +376,11 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 	if e.has_method("frontier_gap") and e.frontier_gap()>0: dmg=hp_before-e.hp
 	var fire: float = opts.get("burn",0.0)
 	if suit=="forge" and opts.get("id","") in ["h1","h2"]: fire+=0.65
+	var sacred := level >= 30 and str(opts.get("id","")) == "fin"
+	if sacred: fire += 0.6
 	if fire>0.0 and not killed and e.has_method("burn"):
-		e.burn(hero_damage()*fire,1.5)
+		e.burn(hero_damage()*fire,2.0 if sacred else 1.5)
+		if sacred: burst(e.global_position, Color("fff1a4"), 12, 36.)
 	if suit=="rose" and killed and hp>0: heal(hp_max*0.04)
 	if suit=="rime" and crit and not killed and e.has_method("afflict") and not opts.get("cond",{}).has("chill"):
 		e.afflict("chill",2.0)
@@ -440,6 +447,10 @@ func heal(amount: float) -> void:
 
 func _killed(e) -> void:
 	kills += 1
+	if level >= 10 and hp > 0.0 and hp < hp_max and _mercy_cd <= 0.0:
+		heal(hp_max * 0.05)
+		_mercy_cd = 12.0
+		ring(hero.global_position, 32., Color("ffda7b"), 0.45, 2.)
 	sfx("gong" if e.boss else "kill", 0.8 if e.elite else 1.0)
 	ember = minf(100.0, ember + 12.0)
 	sun = minf(100.0, sun + (20.0 if e.boss else 8.0 if e.elite else 4.0))
@@ -561,6 +572,7 @@ func spend(id: String) -> void:
 	cooldowns[id] = s[1] * maxf(0.6, 1.0 - 0.01 * stats["spirit"])
 	if id == "sunflare":
 		sun = 0.0
+		awaken()
 	else:
 		ember -= s[0]
 
@@ -1170,3 +1182,40 @@ class Bolt extends Node2D:
 					combat.shove_hero(Vector2.ZERO, float(opts["chill"]))
 				combat.bloom(position, 28.0, col, 0.25)
 				queue_free()
+
+func awaken() -> void:
+	if level < 50: return
+	if dawn_time <= 0.0:
+		var mantle := DawnMantle.new()
+		mantle.source = self
+		hero.add_child(mantle)
+		mantle.z_index = -1
+	dawn_time = 8.0
+	burst(hero.global_position, Color("ffe885"), 16, 46.)
+	ring(hero.global_position, 90., Color("ffb441"), 0.55)
+
+# Light follows the existing armour, with no duplicate hero sprite.
+class DawnMantle extends Node2D:
+	var source
+	func _process(_dt:float):
+		if not is_instance_valid(source) or source.dawn_time <= 0.0:
+			queue_free()
+			return
+		queue_redraw()
+	func _draw():
+		var t:float=source.dawn_time
+		var fade:=clampf(minf(8.0-t,t)*3.,0.,1.)
+		var root:=Vector2(0,-29.-source.hero.ride_lift)
+		var gold:=Color(1.,.65,.14,.67*fade)
+		var white:=Color(1.,.98,.69,.91*fade)
+		draw_arc(root,34.,0.,TAU,48,gold,1.5,true)
+		for i in 8:
+			var d:=Vector2.from_angle(t*.7+i*PI/4.)
+			draw_line(root+d*31.,root+d*39.,white,2.,true)
+		for s in [-1,1]:
+			for i in 6:
+				var p:=root+Vector2(s*7.,i*2.)
+				var bend:=p+Vector2(s*(23.-i*2.),-9.-sin(t*4.)*4.)
+				var tip:=bend+Vector2(s*(22.-i*3.),-27.+i*6.)
+				draw_colored_polygon(PackedVector2Array([p,bend,tip,bend+Vector2(0,5.)]),gold)
+				draw_line(bend,tip,white,1.4,true)

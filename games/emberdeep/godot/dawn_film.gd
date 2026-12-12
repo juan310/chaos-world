@@ -5,11 +5,13 @@ static func shots(full:bool)->Array:
 	if full: list=["elyndra"]
 	for id in list:
 		out.append(["Wick's End",1.6,.5,Vector2.ZERO,id,{"story":id,"dawnfilm":new(),"full":full,"wait":900}])
+	if not full: out.append(["Wick's End",1.6,.5,Vector2.ZERO,"Trials",{"trial_dawn":true,"dawnfilm":new(),"wait":120}])
 	return out
 
 func run(m,f,folder:String)->bool:
 	m._film_t+=1
 	var t:int=m._film_t
+	if f.has("trial_dawn"): return trials(m,t,folder)
 	var s=m.cut
 	if t<4: return false
 	var j:=t-4
@@ -39,3 +41,91 @@ func capture(vp:Viewport,folder:String,id:String,j:int):
 	var im:=vp.get_texture().get_image()
 	im.resize(1152,648,Image.INTERPOLATE_LANCZOS)
 	im.save_jpg("%s/%s_%03d.jpg"%[folder,id,j],.93)
+
+func check(result:bool,what:String):
+	print("REBORN ", "OK " if result else "FAIL ",what)
+
+func trials(m,t:int,folder:String)->bool:
+	if not m._film: return true
+	var s=m.story
+	var p=m.play
+	var c=m.combat
+	if t==2:
+		s.active=true
+		s.ready_up({})
+		check(s._queue==["sunfall","elyndra","lamp"],"opening order")
+		var data=s.save_state()
+		s._after.clear()
+		s._queue.clear()
+		s.ready_up(data)
+		check(s._queue==["sunfall","elyndra","lamp"],"prologue round trip")
+		s._queue.clear()
+		s.seen.elyndra=true
+		s.home_dream()
+		s.home_dream()
+		check(s._queue==["dream"],"dream once")
+		s._queue.clear()
+		c.last_fight=-99.
+		for i in 5:
+			c.level=10*(i+1)
+			s._memory_after=0.
+			check(s.memory_check() and s._queue==[s.MEMORIES[i]],s.MEMORIES[i])
+			s.seen[s.MEMORIES[i]]=true
+			s._queue.clear()
+		s.active=false
+		var before:float=c.hero_damage()
+		c.awaken()
+		check(c.dawn_time==8. and is_equal_approx(c.hero_damage(),before*1.25),"awakening")
+		for row in p._places:
+			if row[1]=="shrine":
+				p.visited[row[0]]=true
+				m.hero.global_position=row[2]
+				break
+		c.level=19
+		check(not s.can_enter(s.CHOIR),"lv19 locked")
+		c.level=20
+		check(s.can_enter(s.CHOIR) and not s.can_enter(s.VIGIL),"first shrine")
+		p.scenes_menu()
+		p._choose(0)
+	if t==6 or t==30:
+		var first:=t==6
+		var title:String=s.CHOIR if first else s.VIGIL
+		var boss_name:String="The Voiceless Cantor" if first else "Aurel, First Torch-bearer"
+		var dn=m._dun
+		check(dn!=null and dn.place_name==title and dn.boss.display_name==boss_name,title+" boss")
+		if dn!=null:
+			m.hero.global_position=dn.boss.global_position+Vector2(0,112)
+			m.cam.global_position=m.hero.global_position-Vector2(0,56)
+			m.cam.reset_smoothing()
+	if t==12 or t==36:
+		capture(m.get_viewport(),folder,"trial",0 if t==12 else 1)
+	if t==16 or t==40:
+		if m._dun!=null:
+			var before:int=p.loot.bag.size()+p.loot.silk_cache.size()
+			p.dungeon_cleared(m._dun.place_name,"Trial")
+			check(p.loot.bag.size()+p.loot.silk_cache.size()==before+3,"three rewards")
+			m._leave_dungeon()
+	if t==22:
+		c.last_fight=-99.
+		c.level=40
+		check(not s.can_enter(s.CHOIR) and s.can_enter(s.VIGIL),"second shrine")
+		p.scenes_menu()
+		p._choose(0)
+	if t==45:
+		c.last_fight=-99.
+		for key in ["hearth","bell","tide","forge","glass","thorn","pearl","storm"]: s.shards[key]=true
+		s._ending_menu()
+		check("Go back" in p._menu.back()[0],"all shards can defer")
+		p._choose(p._menu.size()-1)
+		check(s.memory_check() and s._queue==["mirror"],"reconciliation")
+		s._queue.clear()
+		s.seen.mirror=true
+		s._ending_menu()
+		check("Ninth Light" in p._menu.back()[0],"secret unlocked")
+	if t==49: capture(m.get_viewport(),folder,"trial",2)
+	if t==52:
+		p._choose(p._menu.size()-1)
+		check(s.choices.get("ending")=="twins" and s._queue==["twins"],"ending queued")
+		s._after.clear()
+		return finish(m)
+	return false

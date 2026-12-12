@@ -181,6 +181,7 @@ func use(k: String) -> void:
 	match k:
 		"cabin", "rest":
 			main._sleep(false)
+			if main.story != null: main.story.home_dream()
 			play.save_game()
 		"warm":
 			main.hero.chill_t = 0.0

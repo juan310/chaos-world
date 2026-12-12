@@ -461,6 +461,7 @@ func spend(s: String) -> void:
 	cds[s] = cd_full(s)
 	if DEF[s].get("ult", false):
 		combat.sun = 0.0
+		combat.awaken()
 		return
 	var c := cost(s)
 	if s == "firebolt" and P("emberkin", 5) and randf() < 0.2:
@@ -1806,6 +1807,9 @@ func dodged(_from: Vector2, _by) -> void:
 	if _dodge_cd > 0.0:
 		return
 	_dodge_cd = 1.2
+	if combat.level >= 20:
+		combat.ember = minf(100.,combat.ember+10.)
+		combat._iframes = maxf(combat._iframes,0.38)
 	_say("PERFECT DODGE", Color(0.7, 0.92, 1.0))
 	combat.sfx("parry", 1.5, -6.0)
 	buff("surecrit", 2.5)

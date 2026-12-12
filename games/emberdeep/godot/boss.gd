@@ -622,6 +622,12 @@ const DUELS := {
 		"moves":[["nova","rain"],["fan","spiral"],["doom","pools"]],"col":Color("ffa33a")}
 }
 const DEEP := {
+	"The Silent Choir":{"name":"The Voiceless Cantor","kind":"knight","size":1.56,"col":Color("de8afa"),"hp":1.18,"dmg":1.0,
+		"moves":[["sweep","fan","slam"],["pull","nova"],["cross","summon"]],
+		"cries":["The choir sings through the cracks in his shield.","The fallen answer one last call."]},
+	"The First Vigil":{"name":"Aurel, First Torch-bearer","kind":"knight","size":1.52,"col":Color("ffc552"),"hp":1.35,"dmg":1.1,
+		"moves":[["charge","sweep","cross"],["blink","slam"],["rain","nova"]],
+		"cries":["Aurel hears the bell. His guard breaks.","I can still reach her!"]},
 	"Emberdeep": {"name": "The Gloam Warden", "kind": "warden", "size": 1.0, "col": Color(0.75, 0.45, 1.0), "hp": 0.8, "dmg": 0.8,
 		"moves": [["slam", "sweep", "nova"], ["charge"], ["rain"]],
 		"cries": ["The Warden lifts the stolen lantern: the hall goes dim.", "\"The hearth is MINE.\""]},

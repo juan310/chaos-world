@@ -101,6 +101,7 @@ var _menu: Array = []              # [label, cost, enabled, action, arg]
 var _menu_i := 0
 var _menu_rects: Array = []
 var _menu_at := Vector2.ZERO
+var _journal_btn := Rect2()
 var _journal := false
 var _hud: Control
 var _drink_cd := 0.0
@@ -1194,7 +1195,8 @@ func handle_input(e: InputEvent) -> bool:
 			return e is InputEventMouseButton
 		return false
 	if _journal:
-		if main.story != null and ((e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_V) \
+		var tapped:bool = (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed and _journal_btn.has_point(e.position)
+		if main.story != null and (tapped or (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_V) \
 				or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_Y)):
 			_journal = false                         # Claude, 2026-12-07: the story's scenes, again
 			scenes_menu()
@@ -1392,6 +1394,7 @@ func _draw_arrow(c: Control, f: Font, vp: Vector2) -> void:
 func scenes_menu() -> void:
 	var opts: Array = []
 	var cut = main.cut
+	main.story.add_temples(opts)
 	for id in cut.ORDER:
 		if main.story.seen.has(id):
 			var k: Array = cut.SCENES[id]
@@ -1468,7 +1471,7 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 		var sj: Array = main.story.journal_lines()
 		if not sj.is_empty():
 			lines.append_array(sj)
-			lines.append(["   scenes seen %d   (V: watch them again)" % main.story.seen.size(), Color(0.8, 0.8, 0.85)])
+			lines.append(["   V / Y · Replays and shrine trials (Lv 20 / 40)" if not cleared.has(main.story.VIGIL) else "   V / Y · Replays   ·   Bring all eight shards to the Heart", Color(0.8, 0.8, 0.85)])
 			lines.append(["", Color.WHITE])
 	lines.append(["BOUNTIES", Color(1.0, 0.8, 0.45)])
 	if bounties.is_empty():
@@ -1531,7 +1534,8 @@ func _draw_journal(c: Control, f: Font, vp: Vector2) -> void:
 	var h := 64.0 + lh * lines.size() + 20.0
 	var r := Rect2((vp.x - w) * 0.5, vp.y * 0.5 - h * 0.5, w, h)
 	_panel(c, r)
-	c.draw_string(f, r.position + Vector2(0, 36), "JOURNAL", HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color(1.0, 0.85, 0.5))
+	_journal_btn=Rect2(r.position,Vector2(w,48))
+	c.draw_string(f, r.position + Vector2(0, 36), "JOURNAL    /    Scenes ›", HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color(1.0, 0.85, 0.5))
 	for i in lines.size():
 		c.draw_string(f, r.position + Vector2(24, 70 + i * lh), str(lines[i][0]), HORIZONTAL_ALIGNMENT_LEFT, w - 40,
 			int(clampf(lh * 0.62, 12.0, 16.0)), lines[i][1])
@@ -1694,6 +1698,13 @@ func dungeon_cleared(place: String, what: String) -> void:
 			_banner("HUNT COMPLETE",reward)
 			save_game()
 			return
+	if main.story != null and main.story.TRIALS.has(place) and not cleared.has(place):
+		var first:bool = place==main.story.CHOIR
+		var depth:int = main.story.TRIALS[place]
+		for slot in (["helmet","arms","armour"] if first else ["waist","legs"]):
+			loot.give(Loot.Sets.piece("dawn",slot,depth),hero.global_position)
+		if not first: loot.give(Loot.Sets.weapon("dawn",depth),hero.global_position)
+		reward = "Three Sunward pieces · Bag or Cache" if first else "Sunward complete · Dawnspire · Bag or Cache"
 	cleared[place] = true
 	visited[place] = true
 	var lv: int = main._dun.level if main._dun != null else combat.level
