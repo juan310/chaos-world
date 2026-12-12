@@ -206,7 +206,7 @@ func update(delta: float) -> void:
 	var m = play.main
 	var busy: bool = m.cut != null and m.cut.playing
 	if not intro_done:
-		if not busy and not play._menu_open:
+		if not busy and not play.menu_open() and play.calling.id!="":
 			_card_wait -= delta
 			if _card_wait <= 0.0:
 				card_open = true

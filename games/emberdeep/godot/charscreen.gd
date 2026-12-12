@@ -206,6 +206,8 @@ func _take_calling() -> void:
 			return
 		play.gold -= play.recall_cost()
 	cl.choose(which)
+	# Let Cinder take over after the first choice. Respecs stay on the skills tab.
+	if pick_must: open=false
 	pick = false
 	pick_must = false
 	srow = 0
