@@ -407,7 +407,19 @@ func _strike(e, dir: Vector2, opts: Dictionary) -> void:
 		_fx(sigil)
 		bloom(p,54.0 if killed else 20.0,col,0.37 if killed else 0.12)
 	sfx("crit" if crit else "hit", 1.0, -7.0 if opts.get("ally", false) else 0.0)
-	sparks(p, dir, col, 14 if crit else 6, 1.5 if crit else 1.0)
+	var hero_hit:bool=not opts.get("ally",false) and not opts.get("quiet",false)
+	var weight:bool=crit or broken or opts.get("id","") in ["h1","h2","a3","fin","cleave","da"]
+	if hero_hit and dmg>0:
+		var point:Vector2=p-dir*minf(14.,e.body_h*.17)
+		var fx_color:Color=col if element!="" or opts.get("fire",false) else Color("ffac45" if weight else "77cfff")
+		var impact:=preload("res://edge_fx.gd").new()
+		impact.setup(point,dir,fx_color,weight,-1. if hits%2==0 else 1.)
+		impact.material=_add
+		_fx(impact)
+		bloom(point,36. if weight else 20.,Color(fx_color,.55),.17)
+		sparks(point,dir,fx_color,9 if weight else 4,1.3 if weight else .8)
+	else:
+		sparks(p,dir,col,3,.75)
 	if crit:
 		ring(p, 30.0, Color(1.0, 0.82, 0.3), 0.22, 3.0, 0.3)
 		trauma = minf(1.0, trauma + 0.12)
@@ -457,7 +469,7 @@ func _killed(e) -> void:
 	sun = minf(100.0, sun + (20.0 if e.boss else 8.0 if e.elite else 4.0))
 	hero.freeze_t = maxf(hero.freeze_t, 0.12 if (e.elite or e.boss) else 0.05)
 	trauma = minf(1.0, trauma + (0.5 if e.boss else 0.25 if e.elite else 0.1))
-	var gain: int = (6 + 3 * e.level) * (15 if e.boss else 3 if e.elite else 1)
+	var gain:=reward_for(int(e.level),e.boss,e.elite,level)
 	if e.kind in ["lanternmoth","saltspine","kilnhorn","crownwraith"]: gain+=ceili(gain*0.25)
 	var spacing := 32.0 / maxf(0.5, cam.zoom.x if cam != null else 1.0)
 	number(foe_label_anchor(e) - Vector2(0,10+spacing), "+%d xp" % gain, Color(0.75, 0.9, 1.0), false)
@@ -495,8 +507,17 @@ func give_xp(gain: int) -> void:
 		leveled.emit(level)
 
 
+# First act covers levels 1-10. Honour the levels and unspent XP on older saves.
+static func reward_for(lv:int,chief:bool,elite_foe:bool,player:int)->int:
+	var base:=(6+3*lv)*(7 if chief else 2 if elite_foe else 1)
+	# No hard cap. Low-level hunting still helps but loses value after three levels.
+	return maxi(1,roundi(base*maxf(.18,1.-.105*maxi(0,player-lv-3))))
+
+static func xp_cost(lv:int)->int:
+	return 90+55*lv+20*mini(lv,14)
+
 func xp_need() -> int:
-	return 40 + 30 * level
+	return xp_cost(level)
 
 
 # ------------------------------------------------------------------------------------------------ the hero is hit

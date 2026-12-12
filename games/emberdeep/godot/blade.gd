@@ -48,7 +48,7 @@ func trace_edge(t: float, active: bool, hot: bool) -> void:
 			return
 		if t < _stroke[-1].w:
 			_stroke.clear()
-	var life := 0.094 if hot else 0.068
+	var life := 0.128 if hot else 0.092
 	while not _stroke.is_empty() and t - _stroke[0].w > life:
 		_stroke.pop_front()
 	_stroke.append(Vector4(position.x, position.y, rotation, t))
@@ -63,7 +63,7 @@ func _draw() -> void:
 	draw_set_transform_matrix(transform.affine_inverse())
 	var tint := Color("ffb758") if _hot else Color("a6dbff")
 	if element!="": tint=FX.TONE[element]
-	var life := 0.094 if _hot else 0.068
+	var life := 0.128 if _hot else 0.092
 	for i in range(1, _stroke.size()):
 		var prev := _stroke[i-1]
 		var cur := _stroke[i]
@@ -86,9 +86,13 @@ func _draw() -> void:
 			var strength := energy * (1.0 - (_stroke[-1].w - t1) / life) * wb
 			var tip_a := a + u * reach
 			var tip_b := b + v * reach
+			# A separate hairline follows the hottest outer edge, never across the fist.
+			if energy>.4:
+				draw_line(tip_a+u*3.,tip_b+v*3.,Color(tint,.62*strength),1.45)
+				if _hot: draw_line(tip_a-u*8.,tip_b-v*8.,Color(tint,.45*strength),1.)
 			for layer in 2:
-				var width := reach * 0.37 if layer == 0 else 1.5
-				var ink := Color(tint, 0.50 * strength) if layer == 0 else Color(1,0.97,0.86,0.88 * strength)
+				var width := reach * 0.43 if layer == 0 else 1.8
+				var ink := Color(tint, 0.63 * strength) if layer == 0 else Color(1,0.97,0.86,0.88 * strength)
 				var inside := Color(ink, 0.0) if layer == 0 else ink
 				var base_a := tip_a - u * width * wa
 				var base_b := tip_b - v * width * wb

@@ -258,6 +258,29 @@ func portrait() -> Texture2D:
 		_update_portrait()
 	return _portrait.get_texture()
 
+# Capture the same hood, plates, sleeves and gloves used on this save.
+func story_back(parent:Node) -> Texture2D:
+	var vp:=SubViewport.new()
+	vp.size=Vector2i(48,64)
+	vp.transparent_bg=true
+	vp.disable_3d=true
+	vp.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	parent.add_child(vp)
+	var body:=Parts.new()
+	body._hood=_parts._hood
+	body.kit=_parts.kit
+	body.position=Vector2(24,60)
+	for s in [-1,1]:
+		var arm:=Arm.new()
+		arm.position=body.position
+		arm.armor_style=body.kit.get("arms",-1)
+		vp.add_child(arm)
+		arm.reach(Vector2(s*8,-30),Vector2(s*13,-19),s)
+	vp.add_child(body)
+	body.pose("hero_up",false,Vector2(0,-14),0,Vector2.UP,0,0,0,0,0,1)
+	vp.render_target_update_mode=SubViewport.UPDATE_ONCE
+	return vp.get_texture()
+
 func weapon_kind() -> String:
 	return _blade.kind if _blade != null else "sword"
 

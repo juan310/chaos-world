@@ -84,6 +84,13 @@ func crown(d: Dictionary) -> void:
 	hp_max = roundf(60.0 * (10.0 + 2.2 * (level - 1)) * (1.0 + 0.04 * level) * float(d.get("hp", 1.0)))
 	hp = hp_max
 	dmg = 16.0 * (1.0 + 0.06 * (level - 1)) * float(d.get("dmg", 1.0))
+	if display_name in ["The Gloam Warden","Old Thornhide"]:
+		# Preserve telegraphs. Raise pressure on a fresh run and on an overlevelled save.
+		var oak:=display_name=="Old Thornhide"
+		hp_max=roundf(hp_max*(1.28 if oak else 1.22))
+		hp=hp_max
+		dmg=maxf(dmg,(21. if oak else 17.)*(1.+.085*(level-1)))
+		K.cd*=.88 if oak else .92
 	modulate = d.get("tint", Color.WHITE)
 	_aura = Polygon2D.new()
 	var pts := PackedVector2Array()

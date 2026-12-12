@@ -38,8 +38,11 @@ func greeting(town:String,role:String,usual:String)->String:
 	if town!=HOME: return usual
 	if m.story.choices.has("wick_wave"): return "They're in the square! Please help the watch!"
 	if stage<=0:
-		if m.story.choices.has("wick_saved"): return "You saved us. Bring back the shard and we'll light the streets together."
+		if m.story.ch==2: return "You've brought it back! Raise your lantern by the well, or light a fireplace inside."
+		if m.story.ch==1: return "Find the Hearthshard in the Emberdeep. The Gloam Warden stole it. Without it, we won't last another winter."
 		return usual
+	if role in ["captain","scholar","crier"] and m.story.ch==3:
+		return m.story.road_tip()
 	match role:
 		"merchant","herbalist": return "For the hero of Wick's End? Five gold off every draught. My family owes you more."
 		"guard","captain": return "We used to lose someone every watch. Now the howls turn away from your fire."

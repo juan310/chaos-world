@@ -2120,6 +2120,8 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
 		]
+	if a.size()>2 and a[2]=="depths":
+		_film_list=preload("res://depth_film.gd").shots()
 	if a.size()>2 and a[2]=="lamps":
 		_film_list=preload("res://lantern_film.gd").shots()
 	if a.size()>2 and a[2] in ["dawncheck","dawnfilm"]:
@@ -2678,6 +2680,7 @@ func _film_lord(f: Dictionary) -> bool:
 
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
+	if f.has("debrief"): return f.check.scene(self,f,_shots_dir)
 	if f.has("lantern_test"): return f.lantern_test.run(self,f,_shots_dir)
 	if f.has("dawnfilm"): return f.dawnfilm.run(self,f,_shots_dir)
 	if f.has("range_test"): return f.range_test.run(self,f,_shots_dir)
@@ -3661,7 +3664,11 @@ func _enter_dungeon(d: Array) -> void:
 	combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.6)
 	_air_visible(false)
 	play._banner(pname.to_upper(), "%s   ·   level %d%s" % [dn.kind_label, dn.level, "   ·   cleared" if dn.cleared else ""])
-	if Dungeon.Sets.PLACE.has(pname):
+	if pname=="Emberdeep" and story.ch==1:
+		_say("Pip: Find the Keybearer beyond the ambush hall. The Warden keeps our Hearthshard behind the iron gate.")
+	elif story.ROADS.has(pname) and not story.shards.has(story.ROADS[pname][0]):
+		_say("Cinder: I can feel %s. Find the Keybearer and open the last gate."%story.ROADS[pname][1])
+	elif Dungeon.Sets.PLACE.has(pname):
 		var set_name: String = Dungeon.Sets.DATA[Dungeon.Sets.PLACE[pname]].title
 		_say(("Boss rematch" if dn.set_rematch else ("Dread hunt" if dn.dread else "Boss hunt")) + "   ·   40% chance of " + set_name + (" armor, 20% weapon." if Dungeon.Sets.RELICS.has(Dungeon.Sets.PLACE[pname]) else " armor."))
 	elif dn.dread:
@@ -3717,7 +3724,7 @@ func _dungeon_step(delta: float) -> void:
 	if is_instance_valid(dn.boss) and dn.boss is Dungeon.Widow and not dn.boss.dead and dn.boss.mode!="nest":
 		# Keep both pearl shrines and the entire climbing wall in view.
 		cam.position = dn.boss.hall.get_center()-Vector2(0,38)
-	if local.distance_to(dn.entry()) < 3.0 * T:
+	if local.distance_to(dn.entry()) < 3.0 * T and not dn.opened.has(-2):
 		_hint.text = "Walk down the steps to climb out"
 	if dn.at_exit(local) and not _film:
 		_leave_dungeon()
@@ -5184,7 +5191,7 @@ func _film_dungeon(f: Dictionary) -> bool:
 		var bd := 1e18
 		for cell in _doors:
 			for d in _doors[cell]:
-				if d.size() > 4 and ((f.get("dun")=="trial" and d[4].name==_film_list[_film_i][0]) or str(_bld[d[1]]["room"]) == str(f.get("want", "dungeon")) or (need != "" and str(_bld[d[1]]["room"]) in ["dungeon", "crypt"])):
+				if d.size() > 4 and ((f.get("dun") in ["trial","passage"] and d[4].name==_film_list[_film_i][0]) or str(_bld[d[1]]["room"]) == str(f.get("want", "dungeon")) or (need != "" and str(_bld[d[1]]["room"]) in ["dungeon", "crypt"])):
 					var dd: float = d[0].distance_squared_to(hero.global_position)
 					if dd < bd:
 						bd = dd
@@ -5228,6 +5235,7 @@ func _film_dungeon(f: Dictionary) -> bool:
 	var dn = _dun
 	if dn == null:
 		return _film_t > 60
+	if what=="passage": return f.check.floor_test(self,dn,_shots_dir)
 	if what=="trial":
 		if not f.has("trial"): f.trial=preload("res://lords_film.gd").new()
 		return f.trial.frame(self,dn,_shots_dir,_film_i)

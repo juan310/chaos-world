@@ -773,9 +773,12 @@ func _actor(nm: String, at: Vector3, o := {}) -> Sprite3D:
 	var meta: Dictionary = main._meta
 	var r: Array = meta.get(nm, meta["hero_down"])
 	var s := Sprite3D.new()
-	s.texture = main._sheet
-	s.region_enabled = true
-	s.region_rect = Rect2(r[0], r[1], r[2], r[3])
+	if nm in ["hero_down","hero_up"] and not o.has("lie"):
+		s.texture=main.hero.portrait() if nm=="hero_down" else main.hero.story_back(_root)
+	else:
+		s.texture = main._sheet
+		s.region_enabled = true
+		s.region_rect = Rect2(r[0], r[1], r[2], r[3])
 	s.pixel_size = float(o.get("px", 0.03))
 	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y if not o.has("lean") and not o.has("lie") else BaseMaterial3D.BILLBOARD_DISABLED
 	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -1441,10 +1444,34 @@ func _s_guttering() -> void:
 	_shot(5.5, Vector3(-0.5, 1.4, 6.6), Vector3(-1.6, 1.1, 4.5), Vector3(-0.8, 1.35, 6.1), Vector3(-1.6, 1.15, 4.5), "Pip",
 		"That lantern... that's Gran's! That's Maren's! Where did you find it?", 40.0)
 	_shot(6.5, Vector3(3.5, 1.5, 6.6), Vector3(2.0, 1.25, 3.0), Vector3(3.2, 1.5, 5.8), Vector3(2.0, 1.3, 3.0), "Warden-Mayor Esk",
-		"The Gloam Warden took our Hearthshard down into the Emberdeep. Without it the hearth dies, and the town with it.", 42.0)
+		"Find our Hearthshard in the Emberdeep. The Gloam Warden took it. Bring it back before our last fire dies.", 42.0)
 	_shot(5.5, Vector3(0, 0.8, 7.6), Vector3(0, 1, 0), Vector3(0, 0.9, 5.2), Vector3(0, 1, 0), "Warden-Mayor Esk",
 		"Wolves in the square! Help the watch, then bring our shard home.")
 
+
+func _fallen_lord(title:String,kind:String,at:Vector3,yaw:float,height:float,start:float,finish:float) -> Node3D:
+	var base:=_n(at)
+	base.scale=Vector3.ONE*height
+	base.rotation.y=yaw
+	var body:=preload("res://lord_rig.gd").new()
+	body.design=preload("res://lord_art.gd").design(title,kind)
+	body.sculpt(base)
+	# The rig controller stays off the canvas. Free it with its film set.
+	base.tree_exiting.connect(body.free)
+	_blob(at,1.4)
+	_fx.append(func(t:float):
+		var fold:=_ease(start,finish-1.7,t)
+		var gone:=_ease(finish-2.6,finish,t)
+		body.clock=t
+		body.animate(0.,Vector2.DOWN,0.,"call",0.,0.,fold,0.,1.-fold)
+		body.chest.rotation.x+=fold*.51
+		body.head.rotation.x+=fold*.4
+		for leg in body.legs:
+			leg[0].rotation.x+=fold*.91
+			leg[1].rotation.x-=fold*1.66
+		base.position=at-Vector3.UP*height*(3.9*fold+43.*gone)
+		base.visible=gone<.995)
+	return base
 
 func _s_warden() -> void:
 	_sky(Color(0.0, 0.0, 0.0), Color(0.01, 0.01, 0.01), Color(0.02, 0.04, 0.03), 0.04, Color(0.35, 0.4, 0.36), 0.6)
@@ -1471,8 +1498,8 @@ func _s_warden() -> void:
 	_fire(Vector3(5.5, 2.2, 4.8), 0.4, WARM)
 	_brazier(Vector3(-4.0, 0, -3.5))
 	_brazier(Vector3(4.2, 0, -1.0))
-	var wd := _actor("warden", Vector3(0, 0, 0), {"tint": Color(0.8, 0.95, 0.85)})
-	var gl := _light(Vector3(0.6, 2.6, 0.6), Color(0.35, 1.0, 0.5), 3.5, 13.0, null, true)
+	var wd := _fallen_lord("The Gloam Warden","warden",Vector3.ZERO,.18,.103,4.,11.)
+	var gl := _light(Vector3(0.6, 2.6, 0.6), Color(0.69, 0.31, 1.0), 3.5, 13.0, null, true)
 	var gw := _air("gloam", Vector3(0, 1.5, 0), Vector3(1.5, 1.2, 1.5), 30)
 	_hero(Vector3(-1.6, 0, 4.2), Vector3(0.3, 0, -1))
 	var sh := _shard(Vector3(0, 0.4, 0))
@@ -1480,8 +1507,7 @@ func _s_warden() -> void:
 	var cin := _cinder(Vector3(-1.2, 1.2, 4.2))
 	_fx.append(func(t: float):
 		var gone := _ease(7.5, 11.5, t)
-		wd.position = Vector3(sin(t * 30.0) * 0.04 * (1.0 - gone), -2.4 * gone, 0)
-		wd.modulate = Color(0.8, 0.95, 0.85, 1.0 - gone)
+		wd.position.x = sin(t * 30.0) * 0.028 * (1.0 - gone)
 		gl.set_meta("base", 3.5 * (1.0 - gone) * (0.7 + 0.3 * sin(t * 17.0)))
 		gw.emitting = gone < 0.8
 		var fly := _ease(15.5, 18.0, t)
@@ -1490,11 +1516,11 @@ func _s_warden() -> void:
 	_shot(5.5, Vector3(5.0, 1.3, 7.5), Vector3(0, 2.0, 0), Vector3(3.0, 1.5, 8.0), Vector3(0, 2.0, 0), "",
 		"The Gloam Warden falls.")
 	_shot(5.0, Vector3(1.6, 2.2, 3.4), Vector3(0, 1.9, 0), Vector3(1.1, 1.9, 2.9), Vector3(0, 1.4, 0), "",
-		"Its green lantern cracks, and the light that ate the torches goes out.", 45.0)
+		"The Warden's grip breaks. A spark answers your lantern.", 45.0)
 	_shot(5.5, Vector3(3.6, 1.0, 2.5), Vector3(0, 1.2, 0), Vector3(3.0, 2.6, 3.0), Vector3(0, 2.2, 0), "",
 		"Out of the dark rises the Hearthshard, a piece of the fallen sun.")
 	_shot(6.0, Vector3(-1.0, 1.8, 0.6), Vector3(-1.5, 1.4, 4.2), Vector3(-0.6, 2.0, 0.4), Vector3(-1.0, 1.8, 3.0), "Cinder",
-		"Warm... I remember warm. Let's take it home.")
+		"I can carry the Hearthshard. Take me to Wick's End and light a torch or a fireplace.")
 
 
 func _s_relit() -> void:
@@ -1528,7 +1554,7 @@ func _s_relit() -> void:
 	_shot(6.0, Vector3(18, 14, 26), Vector3(0, 10, 0), Vector3(26, 24, 36), Vector3(0, 22, -10), "",
 		"Then the shard throws five beams into the night, toward five far hearths that have gone dark.")
 	_shot(5.5, Vector3(-2.6, 1.5, 6.9), Vector3(-1.6, 1.1, 4.0), Vector3(-2.4, 1.5, 6.6), Vector3(-1.6, 1.15, 4.0), "Pip",
-		"Five roads, then. You're not walking them alone.", 40.0)
+		main.story.road_tip(), 40.0)
 
 
 ## the five shard scenes share their end: the shard rises from `at`, its light warm
@@ -1726,16 +1752,16 @@ func _s_root() -> void:
 		var at := Vector3(cos(a), 0, sin(a)) * _rng.randf_range(12.0, 30.0)
 		at.y = float(hf.call(at.x, at.z))
 		_oak(at, _rng.randf_range(6.0, 10.0))
-	_actor("wolf", Vector3(-4.2, 0, 0.5), {"tint": Color(0.8, 0.88, 0.8)})
+	_fallen_lord("Old Thornhide","wolf",Vector3(-2.1,0,.4),.65,.105,1.7,6.4)
 	_actor("briar", Vector3(1.8, 0, 3.5), {"tint": Color(0.85, 0.92, 0.85)})
 	_hero(Vector3(-0.4, 0, 4.0), Vector3(0, 0, -1))
 	var sh := _shard(Vector3(0, 0.3, 0.6), Color(0.75, 1.0, 0.45))
 	_rise(sh, Vector3(0, 0.3, 0.6), 12.5, 16.0, 1.6)
 	_air("flies", Vector3(0, 1.5, 0), Vector3(10, 1.5, 8), 70)
-	_shot(6.5, Vector3(3, 1, 6), Vector3(0, 2, -5), Vector3(2, 3, 5), Vector3(0, 10, -5), "",
-		"Old Rootback slept on the Thorn Shard, with a dying tree on its back.")
+	_shot(6.5, Vector3(1, 1.6, 5.2), Vector3(-2, 1.4, .4), Vector3(.6, 2.3, 6.6), Vector3(-1.6, 1.3, .4), "",
+		"Old Thornhide loosens his jaws. In the roots, something begins to glow.")
 	_shot(6.0, Vector3(2.6, 1.4, 6.0), Vector3(1.8, 1.25, 3.5), Vector3(2.4, 1.4, 5.5), Vector3(1.8, 1.3, 3.5), "Briar",
-		"You didn't burn it. The Elders will hear of that.", 40.0)
+		"You spared the oak. Take the Thorn Shard beneath it. The Elders will remember.", 40.0)
 	_shot(6.0, Vector3(-2.5, 1.0, 4.0), Vector3(0, 1.0, 0.6), Vector3(-3, 2.5, 5.5), Vector3(0, 1.8, 0.6), "",
 		"The Thorn Shard. The old forest breathes again.")
 

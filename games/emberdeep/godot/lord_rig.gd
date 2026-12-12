@@ -95,10 +95,6 @@ func piece(parent: Node3D,id: String,at: Vector3,depth: float,stretch:=Vector3.O
 	return mesh
 
 func _ready() -> void:
-	build=design[0]
-	trim=design[1]
-	beast=build in ["rat","wolf"]
-	ink=Art.inks(design)
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	stage=SubViewport.new()
 	stage.own_world_3d=true
@@ -112,6 +108,14 @@ func _ready() -> void:
 	camera.size=76
 	stage.add_child(camera)
 	camera.look_at_from_position(Vector3(0,61,156),Vector3(0,17,0))
+	sculpt(stage_root())
+
+# The film stage shares the combat mesh, material and joints without a second camera.
+func sculpt(anchor:Node3D) -> void:
+	build=design[0]
+	trim=design[1]
+	beast=build in ["rat","wolf"]
+	ink=Art.inks(design)
 	paint=ShaderMaterial.new()
 	var shader:=Shader.new()
 	shader.code="""shader_type spatial;
@@ -129,7 +133,7 @@ void fragment(){
 	paint.shader=shader
 	var eye: Color=ink.e
 	paint.set_shader_parameter("eye",Vector3(eye.r,eye.g,eye.b))
-	root3=joint(stage_root(),Vector3.ZERO)
+	root3=joint(anchor,Vector3.ZERO)
 	chest=joint(root3,Vector3(0,12,0))
 	head=joint(chest,Vector3(0,11,1))
 	piece(head,"face",Vector3(0,4,0),6)
@@ -227,7 +231,7 @@ func _upright() -> void:
 
 func animate(dt:float, aim:Vector2, walk:float, move:String, key:float, lift:float, stun:float, flash:float, rush:float) -> void:
 	if not is_node_ready() and head==null: return
-	stage.render_target_update_mode=SubViewport.UPDATE_ONCE
+	if stage!=null: stage.render_target_update_mode=SubViewport.UPDATE_ONCE
 	clock+=dt
 	var target:=atan2(aim.x,aim.y)
 	turn=rotate_toward(turn,target,dt*8)

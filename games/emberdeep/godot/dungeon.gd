@@ -50,6 +50,8 @@ var main
 var sheet: Texture2D
 var meta: Dictionary = {}
 
+var last_hall:=0
+var vaults:=[]
 var W := 0
 var H := 0
 var grid := PackedByteArray()         # 1 = floor
@@ -212,56 +214,55 @@ func _gen() -> void:
 			for x in range(door_col - 1, door_col + 2):
 				_dig(x, y)
 		return
-	W = (70 if kind == "dungeon" else 58) + (10 if dread else 0)
-	H = (54 if kind == "dungeon" else 44) + (8 if dread else 0)
-	grid.resize(W * H)
+	# A procession of galleries. The open end of each wing turns up to the next.
+	# The displaced middle room changes the bend. Vaults are optional side rooms.
+	var rows:=(4 if kind=="crypt" else 5)+(1 if dread else 0)
+	var stride:=_rng.randi_range(21,25)
+	W=6*stride
+	H=24*(rows+1)+22
+	grid.resize(W*H)
 	grid.fill(0)
 	rooms.clear()
-	var ew := 9
-	var eh := 7
-	rooms.append(Rect2i(W / 2 - ew / 2, H - eh - 5, ew, eh))
-	var bw := 15
-	var bh := 11
-	rooms.append(Rect2i(clampi(W / 2 - bw / 2 + _rng.randi_range(-14, 14), 3, W - bw - 3), 3, bw, bh))
-	var want := (9 if kind == "dungeon" else 7) + (2 if dread else 0)
-	var tries := 0
-	while rooms.size() < want and tries < 600:
-		tries += 1
-		var w := _rng.randi_range(7, 12)
-		var h := _rng.randi_range(6, 9)
-		var r := Rect2i(_rng.randi_range(3, W - w - 3), _rng.randi_range(3, H - h - 6), w, h)
-		var ok := true
-		for o in rooms:
-			if r.grow(3).intersects(o):
-				ok = false
-				break
-		if ok:
-			rooms.append(r)
-	for r in rooms:
-		for y in range(r.position.y, r.end.y):
-			for x in range(r.position.x, r.end.x):
-				_dig(x, y)
-	# passages: each room joins the nearest room already joined (a tree), then one loop
-	var joined: Array = [0]
-	var left: Array = []
-	for i in range(1, rooms.size()):
-		left.append(i)
-	while not left.is_empty():
-		var ba := 0
-		var bb := 0
-		var bd := 1e18
-		for a in joined:
-			for b in left:
-				var d := Vector2(_mid(a)).distance_squared_to(Vector2(_mid(b)))
-				if d < bd:
-					bd = d
-					ba = a
-					bb = b
-		_passage(_mid(ba), _mid(bb))
-		joined.append(bb)
-		left.erase(bb)
-	if rooms.size() > 4:
-		_passage(_mid(2), _mid(rooms.size() - 1))
+	var side:=1 if _rng.randi_range(0,1)==0 else -1
+	var start_x:=W/2-side*stride
+	rooms.append(Rect2i(start_x-5,H-13,11,8))
+	rooms.append(Rect2i(0,3,15,11))
+	var route:=[0]
+	var branches:=[]
+	for row in rows:
+		var cy:=H-31-row*24
+		for col in 3:
+			var x:=W/2+(col-1)*side*stride+_rng.randi_range(-2,2)
+			var y:=cy+_rng.randi_range(-2,2)
+			var shape:Vector2i=[Vector2i(15,8),Vector2i(9,14),Vector2i(11,10),Vector2i(13,12)][_rng.randi_range(0,3)]
+			if col==1:
+				x+=_rng.randi_range(-3,3)
+				y+=_rng.randi_range(-3,3)
+			if row==1 and col==1: shape=Vector2i(15,13)
+			route.append(rooms.size())
+			rooms.append(Rect2i(Vector2i(x,y)-shape/2,shape))
+		if row%2==0:
+			branches.append([route[-1],Vector2i(W/2+2*side*stride,cy-7),side])
+		side=-side
+	last_hall=route[-1]
+	rooms[1]=Rect2i(_mid(last_hall).x-7,3,15,11)
+	route.append(1)
+	for vault in branches:
+		vaults.append(rooms.size())
+		rooms.append(Rect2i(vault[1]-Vector2i(5,4),Vector2i(11,9)))
+	for room in rooms:
+		for y in range(room.position.y,room.end.y):
+			for x in range(room.position.x,room.end.x): _dig(x,y)
+	for i in range(1,route.size()):
+		_passage(_mid(route[i-1]),_mid(route[i]))
+	for j in branches.size():
+		var v:Array=branches[j]
+		_passage(_mid(v[0]),_mid(vaults[j]))
+		# A two-way detour rejoins only the adjacent landing, never a later wing.
+		if v[0]<last_hall:
+			var join:=Vector2i(v[1].x,_mid(v[0]+1).y)
+			_passage(v[1],join)
+			_passage(join,_mid(v[0]+1))
 	var r0: Rect2i = rooms[0]
 	door_col = r0.position.x + r0.size.x / 2
 	for y in range(r0.end.y, r0.end.y + 3):
@@ -601,7 +602,8 @@ func _chests() -> void:
 	if pit:
 		return
 	var idx := 0
-	for i in range(2, rooms.size(), 2):
+	for i in range(2, rooms.size()):
+		if i not in vaults and i%3!=0: continue
 		var c := _spot(i, "corner")
 		if c.x < 0:
 			c = _spot(i, "side")
@@ -643,11 +645,16 @@ func _monsters() -> void:
 		return
 	for i in range(2, rooms.size()):
 		var r: Rect2i = rooms[i]
-		if i == ambush_room:
+		if i == ambush_room or (i==6 and opened.has(-2)):
 			continue                                 # Claude, 2026-12-07: it looks empty...
-		var n := 2 + _rng.randi() % 3 + (1 if dread else 0)
+		var n := 2 + _rng.randi() % 2 + (1 if dread else 0)
+		if i in vaults: n=2
+		if i==last_hall-1: continue # the quiet shrine before the last guard post
 		for k in n:
 			var kind_s: String = main._kind_for(region, _rng.randi() % 3)
+			if k==0 and i>=5:
+				if place_name=="Emberdeep": kind_s=["bulwark","bowman","skel","charger"][i%4]
+				elif place_name=="Hollow Oak Den": kind_s=["wolf","charger","spider","bowman"][i%4]
 			if main.is_elite_kind(kind_s) or kind_s in ["gargoyle", "vampire"]:   # Claude, 2026-12-07
 				kind_s = "skel"
 			if kind == "crypt" and _rng.randf() < 0.5:
@@ -673,7 +680,7 @@ func _monsters() -> void:
 	if open_rooms.is_empty():
 		open_rooms = [0]
 	var ek := "knight" if region in [3, 4, 5, 7, 8, 9, 10] or kind == "crypt" else "ratking"
-	var ri: int = open_rooms[_rng.randi() % open_rooms.size()]
+	var ri: int = last_hall-2 if last_hall-2 in open_rooms else open_rooms.back()
 	var el = _foe(ek, _cell_in(rooms[ri]), level + 1, false)
 	_affix(el, 2 if dread else 1)
 	if _gate_sets.has("boss") and _gate_sets["boss"]["shut"]:
@@ -715,7 +722,13 @@ func _foe(k: String, at: Vector2, lv: int, chief: bool):
 	cr.position = at + position
 	actors.add_child(cr)
 	cr.setup(sheet, meta)
-	if not chief: main.train_foe(cr,region)
+	if not chief:
+		main.train_foe(cr,region)
+		# A veteran still benefits from gear. Do not turn every dungeon into level scaling.
+		var gap:=clampi(int(main.combat.level)-lv-3,0,14)
+		cr.hp_max=ceilf(cr.hp_max*(1.20+.075*gap))
+		cr.hp=cr.hp_max
+		cr.dmg*=1.15+.04*gap
 	if dread:
 		cr.set_meta("dread", true)
 	if chief:
@@ -759,6 +772,8 @@ func _on_killed(e) -> void:
 		if not set_rematch:
 			_chest(Vector2((rb.position.x + rb.size.x * 0.5) * T, (rb.position.y + 2.2) * T), 99, true)
 		main.play.dungeon_cleared(place_name, kind_label)
+		if place_name=="Emberdeep" and main.story.ch==1:
+			main._say("Cinder: The Hearthshard! Take the hoard, then use my light to leave this hall.")
 
 
 ## each frame from the game: open the chests the hero walks into; spring the ambush, take the key, touch the shrine,
@@ -776,7 +791,40 @@ func step(hero_local: Vector2) -> String:
 			c[0].modulate = Color(0.55, 0.5, 0.5)
 			c[0].get_child(c[0].get_child_count() - 1).visible = false
 			main.play.dungeon_chest(place_name, int(c[1]), bool(c[2]), c[0].global_position, level)
+	if not pit and hint=="":
+		var room:=_room_of(Vector2i(hero_local/T))
+		if room==1 and cleared:
+			hint="Collect the hoard at the north wall" if hoard_waits() else "Lantern  ·  Return to the surface" if main.touch.active else "L / LT  ·  Lantern passage to the surface"
+		elif room==0 and opened.has(-2):
+			hint="Lantern  ·  Return to the cleared ambush hall" if main.touch.active else "L / LT  ·  Return to the cleared ambush hall"
+		elif room in vaults: hint="Side vault  ·  Search the corners for treasure"
+		elif room>=2:
+			var mark:="The keybearer" if room==last_hall-2 and not has_key else ("Ember sanctuary" if room==last_hall-1 else "Boss threshold" if room==last_hall else "Gallery")
+			hint="%s  ·  %d / %d" % [mark,room-1,last_hall-1]
+			if room!=last_hall and ambush_state!=1:
+				hint+="  ·  "+main._dir_words(room_centre(room+1)-hero_local).get_slice("to the ",1)
 	return hint
+
+func hoard_waits()->bool:
+	for item in chests:
+		if item[2] and not item[3]: return true
+	return false
+
+func lantern_passage()->bool:
+	if pit or main.combat.hp<=0.: return false
+	var here:=_room_of(Vector2i((main.hero.global_position-position)/T))
+	if here==1 and cleared and not hoard_waits():
+		main._leave_dungeon()
+		return true
+	if here!=0 or not opened.has(-2) or main.combat.in_fight() or ambush_state==1: return false
+	var dest:=position+room_centre(6)
+	main.hero.global_position=dest
+	for ally in [main.pip,main.ione]:
+		if is_instance_valid(ally): ally.global_position=dest+Vector2(-24 if ally==main.pip else 24,18)
+	main.cam.position=dest
+	main.cam.reset_smoothing()
+	main.combat.ring(dest,80,Color("ffd87f"),.45)
+	return true
 
 
 # ------------------------------------------------------------------------------------------------ gates, traps, ambush
@@ -829,7 +877,7 @@ func _plan_gates() -> void:
 		if r.size.x >= 8 and r.size.y >= 6 and _before_gate.has(_mid(i)):
 			cands.append(i)
 	if cands.size() >= 2:                            # (never the only room on the way)
-		ambush_room = cands[_rng.randi() % cands.size()]
+		ambush_room = 6 if 6 in cands else cands[0]
 		_gate_sets["ambush"] = {"cells": _mouths(ambush_room), "shut": false, "body": null}
 
 
@@ -904,7 +952,7 @@ func _shrine() -> void:
 	if cands.is_empty():
 		return
 	var c := Vector2i(-1, -1)                         # a back wall if one is free, else a side, else any room's corner
-	var first: int = _rng.randi() % cands.size()
+	var first: int = maxi(0,cands.find(last_hall-1))
 	for where in ["back", "side", "corner"]:
 		for k in cands.size():
 			c = _spot(cands[(first + k) % cands.size()], where)
@@ -935,6 +983,7 @@ func _place_traps() -> void:
 	if pit:
 		return
 	for i in range(1, rooms.size()):
+		if i in [6,last_hall-1]: continue
 		if i == 1 and not dread:
 			continue
 		var r: Rect2i = rooms[i]
@@ -1011,6 +1060,7 @@ func _casks() -> void:
 		var r: Rect2i = rooms[i]
 		if i == 1 and place_name == Widow.CAVE:
 			continue
+		if i in [6,last_hall-1]: continue
 		if rg.randf() > 0.6 or r.size.x < 5 or r.size.y < 5:
 			continue
 		var first := Vector2i(-1, -1)
@@ -1118,6 +1168,7 @@ func _chasms() -> void:
 		keep.append(shrine_node.position - position)
 	for i in range(2, rooms.size()):
 		var r: Rect2i = rooms[i]
+		if i in [6,last_hall-1,last_hall-2,ambush_room]: continue
 		if r.size.x < 8 or r.size.y < 7 or rg.randf() > 0.4:
 			continue
 		for t in 12:
@@ -1408,11 +1459,12 @@ func _wave(n: int) -> void:
 func _end_ambush() -> void:
 	ambush_state = 2
 	_open_gate("ambush")
+	opened[-2]=true
 	main.play.dungeon_flag(place_name, -2)
 	var r: Rect2i = rooms[ambush_room]
 	_chest(Vector2((r.position.x + r.size.x * 0.5) * T, (r.position.y + r.size.y * 0.5) * T), 50, false)
 	main.combat.number(main.hero.global_position + Vector2(0, -96), "AMBUSH BEATEN", Color(1.0, 0.85, 0.4), true)
-	main._say("The last one falls. The gates grind open - and something was left behind.")
+	main._say("Pip: This hall is safe. Next time, use your lantern at the entrance to come straight here.")
 
 
 ## the traps, the ambush, the key, the shrine, the sealed gate's hint

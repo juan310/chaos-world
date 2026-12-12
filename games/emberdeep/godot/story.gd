@@ -259,12 +259,33 @@ func _advance() -> void:
 
 
 ## the goal under the chapter's title, with its count
+func next_road()->String:
+	var best:=""
+	var dist:=INF
+	for k in ROADS:
+		if shards.has(ROADS[k][0]) or play.cleared.has(k): continue
+		var p:Dictionary=main.world.place(k)
+		if p.is_empty(): continue
+		var d:float=main.outside_at().distance_squared_to(Vector2(p.x,p.y))
+		if d<dist:
+			dist=d
+			best=k
+	return best
+
+func road_tip()->String:
+	var next:=next_road()
+	if next=="": return "All roads lead to Last Bell. Carry the light to the capital."
+	return "Last Bell opens for three road shards. Search %s for %s."%[next,ROADS[next][1]]
+
 func _goal_words() -> String:
 	if choices.has("wick_wave"): return "Defend Wick's End square  ·  Wave %d/2" % (1+int(choices.wick_wave))
 	var c := chapter()
 	if choices.get("searching",false):
 		if road_shards()==5: return "Visit a shrine for the trials or return to the Spiral Stair"
 		return "Find the remaining Sunshards or return to the Spiral Stair"
+	if c.id=="roads" and road_shards()<3:
+		var next:=next_road()
+		if next!="": return "%s  ·  %s  (%d/3)"%[ROADS[next][1],next,road_shards()]
 	var g: String = str(c["goal"])
 	if "%d" in g:
 		g = g % (road_shards() if str(c["step"]) == "roads" else isle_shards())
@@ -467,18 +488,7 @@ func target() -> Vector2:
 		"event":
 			nm = "Last Bell"
 		"roads":
-			if road_shards()==5: nm="The Spiral Stair"
-			var bd := 1e18
-			for k in ROADS:
-				if shards.has(str(ROADS[k][0])):
-					continue
-				var p: Dictionary = main.world.place(k)
-				if p.is_empty():
-					continue
-				var d: float = main.hero.global_position.distance_squared_to(Vector2(p["x"], p["y"]))
-				if d < bd:
-					bd = d
-					nm = k
+			nm="The Spiral Stair" if road_shards()==5 else next_road()
 		"isles":
 			for k in ISLES:
 				if not shards.has(str(ISLES[k][0])):

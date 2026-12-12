@@ -122,6 +122,7 @@ func near_fire(town:String)->bool:
 	return b!=null and b.global_position.distance_to(m.hero.global_position)<=REACH
 
 func kindling()->bool:
+	if m._dun!=null: return m._dun.lantern_passage()
 	var town:=location()
 	if lit(town) or not near_fire(town): return false
 	if town==WICK and m.story.choices.has("wick_wave"):
