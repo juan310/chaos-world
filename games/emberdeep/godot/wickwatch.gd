@@ -57,6 +57,15 @@ func _prop(key:String,x:int,y:int):
 	art.position=center+Vector2(x,y)
 	m.world._entities.add_child(art)
 	_props.append(art)
+	if key.begins_with("h_stall"):
+		var counter:=StaticBody2D.new()
+		var solid:=CollisionShape2D.new()
+		var base:=RectangleShape2D.new()
+		base.size=Vector2(46 if key=="h_stall_0" else 61,20)
+		solid.shape=base
+		counter.position=Vector2(0 if key=="h_stall_0" else -9,-10)
+		counter.add_child(solid)
+		art.add_child(counter)
 
 func _rebuild(next:int):
 	for prop in _props: prop.queue_free()
@@ -70,8 +79,9 @@ func _rebuild(next:int):
 	if stage>=2: _prop("p_barrels_0",295,23)
 	if stage==3:
 		for sign_x in [-1,1]:
-			_prop("p_wheat_0",sign_x*236,160)
-			for i in 6: _prop("b_flowers_0",sign_x*(197+i*14),166+int(sin(i*3.7)*6.))
+			_prop("p_garden_3" if sign_x<0 else "p_garden_2",sign_x*234,227)
+			_prop("p_planter_0",sign_x*184,201)
+			for i in 8: _prop("b_flowers_0",sign_x*(176+i*14),226+int(sin(i*3.7)*8.))
 
 func _settle():
 	var tw:Dictionary=m.people._towns.get(HOME,{})
@@ -82,14 +92,17 @@ func _settle():
 	if m.is_night(): return
 	for vendor in [["herbalist",1,-208],["merchant",2,222]]:
 		if stage<vendor[1]: continue
-		var occupied:=false
+		var keeper=null
+		var post:=center+Vector2(vendor[2],49)
 		for p in tw.people:
-			if is_instance_valid(p) and not p.is_queued_for_deletion() and p.has_meta("wick_stall") and p.role==vendor[0]:
-				occupied=true
+			if is_instance_valid(p) and not p.is_queued_for_deletion() and p.role==vendor[0]:
+				keeper=p
 				break
-		if not occupied:
-			var person=m.people._spawn(HOME,vendor[0],center+Vector2(vendor[2],49),true)
-			if person!=null: person.set_meta("wick_stall",true)
+		if keeper==null: keeper=m.people._spawn(HOME,vendor[0],post,true)
+		if keeper!=null and not keeper.has_meta("wick_stall"):
+			keeper.post=post
+			keeper.stand=true
+			keeper.set_meta("wick_stall",true)
 
 func target()->Vector2:
 	for e in attackers.values():

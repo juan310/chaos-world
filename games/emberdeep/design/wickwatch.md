@@ -8,7 +8,7 @@ Keep the four streets clear, including the open approach south of the well.
     crates               torch          barrels
      herbs            stone well         cloth
      keeper    torch bench   bench torch keeper
-          corn     lamp      lamp     corn
+          crops    lamp      lamp     crops
           flowers     road           flowers
 
 The vendors' spots hold a cart and a stack of firewood during the attack. Two wolves

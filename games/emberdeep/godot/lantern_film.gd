@@ -32,7 +32,7 @@ func run(m,f,folder:String)->bool:
 	m._note_until=0.
 	m._banner.modulate.a=0
 	m._banner_sub.modulate.a=0
-	c.last_fight=-100.
+	if kind!="rescue": c.last_fight=-100.
 	m.hero.set_move_input(Vector2.ZERO)
 	if t==1:
 		m.hero.lantern=true
@@ -71,6 +71,9 @@ func run(m,f,folder:String)->bool:
 	if kind=="rescue":
 		var w=m.wick
 		if t==5:
+			c.hp_max=100.
+			c.hp=100.
+			m._film_wait=900
 			s.active=true
 			s.ch=0
 			s._t=0.
@@ -84,20 +87,34 @@ func run(m,f,folder:String)->bool:
 			w.tick(.1)
 			test(w.attackers.size()==2,"leaving does not clear the attack")
 		if t==20: snap(m.get_viewport(),folder+"/defend")
-		if t==34: m.hero.want_attack(Vector2.RIGHT)
-		if t==48 or t==101:
+		if t>=21:
+			var near=null
+			var best:=INF
 			for e in w.attackers.values():
-				if is_instance_valid(e) and not e.dead: c._strike(e,Vector2.RIGHT,{"mult":40.})
-		if t==58:
-			var data=JSON.parse_string(JSON.stringify(s.save_state()))
-			test(data.choices.get("wick_wave",-1)==1,"second wave checkpoint")
-			w.tick(2.)
-			test(w.attackers.size()==2 and w.attackers[0].kind=="charger","charge and flank")
-		if t==79: snap(m.get_viewport(),folder+"/charge")
-		if t==117:
-			test(s.choices.get("wick_saved",false) and not s.choices.has("wick_wave") and s.ch==1,"square saved before Warden")
-			s.active=false
-		return t>=121
+				if not is_instance_valid(e) or e.dead: continue
+				var dist:float=e.global_position.distance_to(m.hero.global_position)
+				if dist<best:
+					best=dist
+					near=e
+			if near!=null:
+				var direction:Vector2=m.hero.global_position.direction_to(near.global_position)
+				if best>48.: m.hero.set_move_input(direction)
+				elif m.hero._buf=="": m.hero.want_attack(direction)
+			if not f.has("checkpoint") and s.choices.get("wick_wave",0)==1:
+				var data=JSON.parse_string(JSON.stringify(s.save_state()))
+				test(data.choices.get("wick_wave",-1)==1,"second wave checkpoint")
+				f.checkpoint=true
+			if f.has("checkpoint") and not f.has("charge") and w.attackers.has(0):
+				test(w.attackers.size()==2 and w.attackers[0].kind=="charger","charge and flank")
+				f.charge=t
+			if t==int(f.get("charge",-100))+20: snap(m.get_viewport(),folder+"/charge")
+			if t%3==0 and t<=600: snap(m.get_viewport(),folder+"/watch_%03d"%(t/3))
+			if s.choices.get("wick_saved",false) or t>=830:
+				print("WATCH frames ",t," hits ",c.hits," hp ",c.hp," of ",c.hp_max)
+				test(f.has("charge") and c.hits>0 and c.hp>0 and s.choices.get("wick_saved",false) and not s.choices.has("wick_wave") and s.ch==1,"level one square defense before Warden")
+				s.active=false
+				return true
+		return false
 	if kind=="rebuild":
 		var w=m.wick
 		if t==1: s.choices.wick_day=m.day_n
@@ -117,11 +134,21 @@ func run(m,f,folder:String)->bool:
 			w._settle()
 			var staff=0
 			for npc in m.people._towns[wick].people:
-				if npc.has_meta("wick_stall"): staff+=1
+				if npc.has_meta("wick_stall"):
+					staff+=1
+					if npc.role=="merchant": f.trader=npc
 			test(staff==2,"one of each vendor")
 			snap(m.get_viewport(),folder+"/harvest")
 			m.day_n-=3
-		return t>=49
+		if t==44 and f.has("trader"):
+			m.people._talk(f.trader)
+			var discount:=false
+			for item in p._menu:
+				if item[0]=="Buy a healing draught" and item[1]==13: discount=true
+			test(discount,"actual merchant dialogue and price")
+		if t==52: snap(m.get_viewport(),folder+"/thanks")
+		if t==55: p.film("close")
+		return t>=59
 	if kind=="kindle":
 		if t==20:
 			s.ch=1
@@ -164,12 +191,12 @@ func run(m,f,folder:String)->bool:
 			if m._room!=null:
 				for u in m._room.uses:
 					if u[1]=="warm": m.hero.global_position=m._room.global_position+u[0]
-		if t==29: snap(m.get_viewport(),folder+"/room_cold")
-		if t==33:
+		if t==70: snap(m.get_viewport(),folder+"/room_cold")
+		if t==75:
 			m._use()
 			test(lamps.lit(wick) and m._room!=null and m._room.fire_on,"indoor action lights district")
-		if t==47: snap(m.get_viewport(),folder+"/room_lit")
-		return t>=50
+		if t==103: snap(m.get_viewport(),folder+"/room_lit")
+		return t>=108
 	if kind=="port":
 		if t==8: m.enter_city("Gallowsport",true,"solmere")
 		if t==19:

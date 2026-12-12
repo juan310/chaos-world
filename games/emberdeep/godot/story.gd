@@ -443,6 +443,7 @@ func hud_lines() -> Array:
 		return []
 	var c := chapter()
 	var g := _goal_words()
+	if choices.has("wick_wave"): c={"act":"Prologue","title":"The Siege of Wick's End","step":"reach"}
 	var tg := target()
 	if tg != Vector2.INF and str(c["step"]) != "none":
 		var d: Vector2 = tg - main.hero.global_position

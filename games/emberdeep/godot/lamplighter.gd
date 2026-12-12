@@ -159,6 +159,7 @@ func use_lantern():
 		if m.hero.lantern: m.combat.burst(m.hero.global_position,Color("ffd079"),6,16.)
 
 func hint()->String:
+	if current==WICK and m.story.choices.has("wick_wave"): return ""
 	if current=="" or lit(current) or m.combat.in_fight() or m._dun!=null: return ""
 	if m._room!=null and not by_hearth(): return ""
 	var b=nearest_fire(current)
@@ -166,7 +167,6 @@ func hint()->String:
 	if not near_fire(current):
 		var v:Vector2=b.global_position-m.hero.global_position
 		return "Cold torch  ·  %d steps %s" % [ceili(v.length()/32.),m._dir_words(v).get_slice("to the ",1)]
-	if current==WICK and m.story.choices.has("wick_wave"): return ""
 	if current==WICK and m.story.ch<2: return "Cold hearth  ·  Recover the Hearthshard from the Warden"
 	var key:="Lantern" if m.touch!=null and m.touch.active else ("E / L" if by_hearth() else "L / LT")
 	return key+"  ·  Light "+current+" with your lantern"

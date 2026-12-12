@@ -719,7 +719,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		var i := 0 if e.axis == JOY_AXIS_TRIGGER_LEFT else 1
 		var down: bool = e.axis_value > 0.5
 		if down and not _trig[i] and _room == null:
-			if i==0 and not combat.in_fight() and lamps.kindling(): return
+			if i==0 and not combat.in_fight() and lamps.kindling():
+				_trig[i]=true
+				return
 			_slot(1 if i == 0 else 3, _pad_aim())
 		_trig[i] = down
 
@@ -3778,7 +3780,7 @@ func _use() -> void:
 			hero.chill_t = 0.0
 			_say("The bitter brew burns going down, and the cold leaves you.")
 		"talk":
-			_say(_talk())
+			_say(wick.greeting(lamps.location(),"resident",_talk()))
 		_:                                           # Claude, 2026-12-07: locals, guild agents, companions, lords
 			society.use(str(u[1]), at)
 
