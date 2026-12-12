@@ -9,7 +9,7 @@ var initial_level:=1
 static func shots()->Array:
 	var out:=[]
 	var check:=new()
-	for place in ["Emberdeep","Hollow Oak Den","Old Barrow","The Rat Warrens"]:
+	for place in ["Emberdeep","Hollow Oak Den","Old Barrow","The Rat Warrens","The Catacombs","The Spiral Stair"]:
 		out.append([place,2.,.45,Vector2.ZERO,place,{"dun":"passage","check":check,"wait":700}])
 	for id in ["warden","relit","root"]:
 		out.append(["Wick's End",1.8,.43,Vector2.ZERO,id,{"debrief":id,"check":check,"wait":260}])
@@ -33,7 +33,7 @@ func sample(m,d):
 	total+=gain
 	var balance:=total
 	initial_level=1
-	while balance>=Combat.xp_cost(initial_level):
+	while initial_level<Combat.LEVEL_CAP and balance>=Combat.xp_cost(initial_level):
 		balance-=Combat.xp_cost(initial_level)
 		initial_level+=1
 	print("BUDGET ",d.place_name," depth ",d.level," foes ",d.foes.size()," xp ",gain," total ",total," projected Lv ",initial_level," boss hp ",d.boss.hp_max," dmg ",d.boss.dmg)
@@ -50,6 +50,10 @@ func floor_test(m,d,folder:String)->bool:
 		verify(d.rooms.size()>=16 and d.ambush_room==6,"long route with ambush")
 		verify(d._before_gate.has(d._mid(d.last_hall-2)) and not d._before_gate.has(d._mid(1)) and d._reach({}).has(d._mid(1)),"key before gate")
 		if num<2: sample(m,d)
+		elif num>=4:
+			var lord=d.boss
+			print("DEPTH danger ",d.place_name," Lv ",lord.level," HP ",lord.hp_max," damage ",lord.dmg)
+			verify(lord.level>=30 and lord.dmg>65.,"late lord pressure")
 		if num==0:
 			var raw:=784
 			for lv in range(1,26): raw+=40+30*lv
@@ -97,6 +101,21 @@ func floor_test(m,d,folder:String)->bool:
 	if t==177:
 		print("DEPTH hits ",c.hits-hits)
 		if num==0: verify(c.hits>hits,"hero landed real attacks")
+		if d.place_name=="The Spiral Stair":
+			verify(d.boss.level==Combat.LEVEL_CAP,"final dungeon level")
+			c.level=Combat.LEVEL_CAP-1
+			c.xp=c.xp_need()-1
+			c.last_fight=c._clock
+			c.hp=120.
+			var before:int=c.points
+			c.give_xp(1000000)
+			c.give_xp(1000000)
+			verify(c.at_cap() and c.level==60 and c.xp==0 and c.points==before+3 and c.xp_progress()==1.,"level cap on overflow and repeat awards")
+			verify(c.hp<=130.,"no free combat refill")
+			verify(Combat.reward_for(8,false,false,30)<3,"trivial farm returns")
+			c.level=72
+			c.give_xp(100000)
+			verify(c.level==72 and c.points==before+3,"legacy veteran kept without runaway levelling")
 		h.set_move_input(Vector2.ZERO)
 		# Only test return interaction here. Boss mechanics have a separate trial.
 		d.cleared=true

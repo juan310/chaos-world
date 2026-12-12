@@ -702,8 +702,8 @@ func _draw_hero(c: Control, f: Font, b: Rect2) -> void:
 	c.draw_texture_rect(play.hero.portrait(), Rect2(x + (250.0 - pw) * 0.5, y + 6.0, pw, ph), false)
 	var ly := y + ph + 32.0
 	c.draw_string(f, Vector2(x, ly), "Level %d   %s" % [combat.level, play.calling.title()], HORIZONTAL_ALIGNMENT_CENTER, 250.0, 24, GOLD)
-	_bar(c, Rect2(x + 24.0, ly + 12.0, 202.0, 8.0), float(combat.xp) / float(combat.xp_need()), Color(0.55, 0.75, 1.0))
-	c.draw_string(f, Vector2(x, ly + 38.0), "%d / %d to the next level" % [combat.xp, combat.xp_need()], HORIZONTAL_ALIGNMENT_CENTER, 250.0, 13, DIM)
+	_bar(c, Rect2(x + 24.0, ly + 12.0, 202.0, 8.0), combat.xp_progress(), Color(0.55, 0.75, 1.0))
+	c.draw_string(f, Vector2(x, ly + 38.0), "Maximum level reached" if combat.at_cap() else "%d / %d to the next level" % [combat.xp, combat.xp_need()], HORIZONTAL_ALIGNMENT_CENTER, 250.0, 13, DIM)
 	ly += 64.0
 	for s in loot.SLOTS:
 		var it: Dictionary = loot.worn[s]

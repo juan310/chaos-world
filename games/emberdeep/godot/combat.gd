@@ -22,6 +22,13 @@ const SKILLS := {"cleave": [30.0, 3.5, "Cleave", "Q"], "charge": [25.0, 4.5, "Ch
 const SKILL_ORDER := ["cleave", "charge", "firebolt", "wave", "sunflare"]
 ## Claude, 2026-12-07: stat points. Every level brings POINTS_PER_LEVEL to spend (P, or Stats on a phone):
 const POINTS_PER_LEVEL := 3
+# The Spiral Stair is level 58 with a level 60 lord. Older heroes keep their builds.
+const LEVEL_CAP := 60
+func at_cap()->bool:
+	return level>=LEVEL_CAP
+
+func xp_progress()->float:
+	return 1.0 if at_cap() else clampf(float(xp)/xp_need(),0.,1.)
 const STATS := ["might", "vigor", "agility", "spirit", "pack"]
 const STAT_INFO := {
 	"might": ["Might", "+3% damage, +2% critical damage"],
@@ -472,8 +479,10 @@ func _killed(e) -> void:
 	var gain:=reward_for(int(e.level),e.boss,e.elite,level)
 	if e.kind in ["lanternmoth","saltspine","kilnhorn","crownwraith"]: gain+=ceili(gain*0.25)
 	var spacing := 32.0 / maxf(0.5, cam.zoom.x if cam != null else 1.0)
-	number(foe_label_anchor(e) - Vector2(0,10+spacing), "+%d xp" % gain, Color(0.75, 0.9, 1.0), false)
-	give_xp(gain)
+	if e.has_meta("rematch"): gain=maxi(1,roundi(.2*gain))
+	if not at_cap():
+		number(foe_label_anchor(e) - Vector2(0,10+spacing), "+%d xp" % roundi(gain*xp_mult*soc_xp), Color(0.75, 0.9, 1.0), false)
+		give_xp(gain)
 	if calling != null:
 		calling.on_kill(e)
 	killed.emit(e)
@@ -491,16 +500,19 @@ func _killed(e) -> void:
 
 ## experience from anything (a kill, a found chest): levels come as it fills
 func give_xp(gain: int) -> void:
+	if at_cap() or gain<=0: return
 	gain = int(round(gain * xp_mult * soc_xp))
 	xp += gain
-	while xp >= xp_need():
+	while not at_cap() and xp >= xp_need():
 		xp -= xp_need()
 		level += 1
+		if at_cap(): xp=0
 		points += POINTS_PER_LEVEL
 		if calling != null:
 			calling.sp += 1                        # Claude, 2026-12-10: a skill point a level
 		hp_max += 10.0
-		hp = hp_max
+		# Level-ups during a battle no longer double as a free full potion.
+		hp = minf(hp_max,hp+10.0) if in_fight() else hp_max
 		ring(hero.global_position + Vector2(0, -20), 90.0, Color(1.0, 0.85, 0.4), 0.6, 4.0)
 		number(hero.global_position + Vector2(0, -80), "LEVEL %d" % level, Color(1.0, 0.85, 0.4), true)
 		sfx("level")
@@ -510,11 +522,13 @@ func give_xp(gain: int) -> void:
 # First act covers levels 1-10. Honour the levels and unspent XP on older saves.
 static func reward_for(lv:int,chief:bool,elite_foe:bool,player:int)->int:
 	var base:=(6+3*lv)*(7 if chief else 2 if elite_foe else 1)
-	# No hard cap. Low-level hunting still helps but loses value after three levels.
-	return maxi(1,roundi(base*maxf(.18,1.-.105*maxi(0,player-lv-3))))
+	# Reward dangerous expeditions. Trivial enemies still drop materials and gear.
+	if player>=LEVEL_CAP: return 0
+	return maxi(1,roundi(base*maxf(.04,1.-.12*maxi(0,player-lv-3))))
 
 static func xp_cost(lv:int)->int:
-	return 90+55*lv+20*mini(lv,14)
+	var late:=maxi(0,lv-14)
+	return 90+75*lv+4*late*late
 
 func xp_need() -> int:
 	return xp_cost(level)

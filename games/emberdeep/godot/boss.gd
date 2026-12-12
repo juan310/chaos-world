@@ -91,6 +91,13 @@ func crown(d: Dictionary) -> void:
 		hp=hp_max
 		dmg=maxf(dmg,(21. if oak else 17.)*(1.+.085*(level-1)))
 		K.cd*=.88 if oak else .92
+	# Armour fills five slots. Later lords punish missed dodges, without
+	# shortening the wind-up, reducing the dodge window or bypassing armour.
+	var danger:=clampf((level-10.)/50.,0.,1.)
+	hp_max=roundf(hp_max*(1.+.38*danger))
+	hp=hp_max
+	dmg*=1.+1.85*danger
+	K.cd*=1.-.19*danger
 	modulate = d.get("tint", Color.WHITE)
 	_aura = Polygon2D.new()
 	var pts := PackedVector2Array()

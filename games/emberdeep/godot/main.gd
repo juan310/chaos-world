@@ -1064,6 +1064,15 @@ func frontier_kind(region:int, night:bool)->String:
 func train_foe(cr,region:int):
 	if cr.boss or not FRONTIER.has(region): return
 	cr.frontier_level=play._region_level(region)
+	# Strength comes from the local threat, never the hero's current stats.
+	# Outside Cinderfall, veterans face stronger packs with shorter recovery.
+	var rank:=clampf((float(cr.level)-8.)/42.,0.,1.)
+	cr.hp_max=ceilf(cr.hp_max*(1.+.72*rank))
+	cr.hp=cr.hp_max
+	cr.dmg*=1.+1.25*rank
+	if cr.K.has("cd"):
+		cr.K=cr.K.duplicate()
+		cr.K.cd*=1.-.16*rank
 
 func _update_critters(delta: float) -> void:
 	_spawn_t -= delta
@@ -1366,7 +1375,7 @@ func _draw_bars() -> void:
 	var glow := 0.75 + 0.25 * sin(_now() * 6.0) if full else 1.0
 	_meter(c, Rect2(x, y, 290, 9), combat.sun / 100.0, Color(1.0, 0.85, 0.35) * glow, "Sun - ready (C)" if full else "")
 	y += 15.0
-	_meter(c, Rect2(x, y, 290, 5), float(combat.xp) / float(combat.xp_need()), Color(0.55, 0.75, 1.0), "")
+	_meter(c, Rect2(x, y, 290, 5), combat.xp_progress(), Color(0.55, 0.75, 1.0), "")
 	# skills, bottom middle (on a phone the touch buttons show them instead)
 	var cl = play.calling                        # Claude, 2026-12-10: the calling's bar
 	var bar: Array = cl.bar()

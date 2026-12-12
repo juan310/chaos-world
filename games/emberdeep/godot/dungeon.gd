@@ -757,6 +757,7 @@ func _lord(d: Dictionary, at: Vector2, lv: int):
 	actors.add_child(cr)
 	cr.setup(sheet, meta)
 	cr.crown(d)
+	if set_rematch: cr.set_meta("rematch",true)
 	if dread:
 		cr.set_meta("dread", true)
 	foes.append(cr)
