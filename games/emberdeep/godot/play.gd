@@ -85,6 +85,7 @@ var story_data = null              # Claude, 2026-12-07: the main story from the
 var sol_data = null                # Claude, 2026-12-10: Solmere, the pets, and whether the game was kept in the city
 var pets_data = null
 var mounts_data = null             # Claude, 2026-12-10
+var bell_data = null
 var lum_data = null                # Claude, 2026-12-10: Lumenhollow
 var city_data = null
 var _places: Array = []            # [name, kind, pos px, radius px, region]
@@ -913,6 +914,10 @@ func sail_menu(from: String) -> void:
 		var lf := int(round(main.lumen.FARE * (main.society.sail_mult() if main.society != null else 1.0)))
 		opts.insert(1 if main._city_atlas != null else 0, ["Lumenhollow, the City Below  -  glowing lakes, parks, houses to own%s" % ("" if main.lumen.visits > 0 else "  (new)"),
 			lf, true, "call", func(): main.enter_city(from, false, "lumen"), null, Color(0.6, 0.95, 0.9)])
+	if main.bell != null and main._city_atlas != null and main._under_atlas != null:
+		var fare_b := 0 if main.bell.fixed else int(round(main.bell.FARE * main.society.sail_mult()))
+		opts.insert(mini(2,opts.size()), ["Bellwater  -  the tide clock, sandbars, bridge relay"+("  (new)" if main.bell.visits == 0 else ""),
+			fare_b,true,"call",func(): main.enter_city(from,false,"bell"),null,Color("80f3de")])
 	opts.append(["Stay ashore", 0, true, "leave", null])
 	_open("Sail from %s" % from, opts)
 
@@ -951,6 +956,8 @@ func save_game(force := false) -> void:
 		d["city"] = [main._city_from[0].x, main._city_from[0].y, str(main._city_from[1]), main._city_id]
 	if main.lumen != null:
 		d["lumen"] = main.lumen.save_state()
+	if main.bell != null:
+		d["bellwater"] = main.bell.save_state()
 	var f := FileAccess.open(_save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(d))
@@ -1022,6 +1029,7 @@ func load_game(force := false) -> bool:
 	pets_data = d.get("pets")
 	mounts_data = d.get("mounts")
 	lum_data = d.get("lumen")
+	bell_data = d.get("bellwater")
 	city_data = d.get("city")
 	tutor.load_state(d.get("tips"))                 # Claude, 2026-12-09: what the game has already taught
 	pit_best = int(d.get("pit", 0))

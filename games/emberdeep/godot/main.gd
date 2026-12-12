@@ -224,6 +224,7 @@ var _pit_next := false             # Claude, 2026-12-10: the next way down is th
 var _dun_door: Array = []         # the cave mouth or crypt door they went down by
 var city = null                   # Claude, 2026-12-10: Solmere's streets (city.gd), built the first time a ship gets there
 var solmere                       # its people, quests, factions and rooms (solmere.gd)
+var bell
 var lumen                         # Claude, 2026-12-10: Lumenhollow's people, quests, factions, rooms and houses (lumen.gd)
 var town                          # the city the party is in (solmere or lumen); city is its streets
 var _film_try := 0                   # Claude, 2026-12-11: the film's search for a dungeon with a pit: places tried,
@@ -329,6 +330,10 @@ func _ready() -> void:
 	add_child(lumen)
 	lumen.setup(self)
 	lumen.load_state(play.lum_data)
+	bell = load("res://bellwater.gd").new()
+	add_child(bell)
+	bell.setup(self)
+	bell.load_state(play.bell_data)
 	pets = load("res://pets.gd").new()
 	add_child(pets)
 	pets.atlas = _city_atlas
@@ -2035,6 +2040,8 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
 		]
+	if a.size() > 2 and a[2] == "bellwater":
+		_film_list = load("res://bell_film.gd").shots()
 	if a.size() > 2 and a[2] == "city":
 		# Claude, 2026-12-10: Solmere, the Sunlit City: the ship there, its streets by day and night, its rooms, people and pets
 		_film_list = [
@@ -3255,8 +3262,9 @@ func enter_city(from: String, quiet := false, which := "solmere") -> void:
 	if _in_city and which == _city_id:
 		return
 	if not _cities.has(which):
-		var c = load("res://deepcity.gd" if which == "lumen" else "res://city.gd").new()
-		c.position = CITY2_AT if which == "lumen" else CITY_AT
+		var paths := {"bell":"res://bell_isles.gd", "lumen":"res://deepcity.gd", "solmere":"res://city.gd"}
+		var c = load(paths.get(which,paths.solmere)).new()
+		c.position = {"bell": Vector2(-90000, -52000), "lumen":CITY2_AT}.get(which,CITY_AT)
 		add_child(c)
 		c.setup(self)
 		c.shown(false)
@@ -3276,7 +3284,8 @@ func enter_city(from: String, quiet := false, which := "solmere") -> void:
 	_in_city = true
 	_city_id = which
 	city = to
-	town = lumen if which == "lumen" else solmere
+	town = bell if which == "bell" else (lumen if which == "lumen" else solmere)
+	_big_map = false
 	_streets(true)
 	_to_streets()
 	hero.global_position = city.global_position + city.arrive()
@@ -3297,7 +3306,10 @@ func enter_city(from: String, quiet := false, which := "solmere") -> void:
 	town.visits += 1
 	if not quiet:
 		combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 1.2)
-		if which == "lumen":
+		if which == "bell":
+			play._banner("BELLWATER", "The Clock Isles")
+			_say("Speak with Ora at the end of the pier. Press M for the tide chart.")
+		elif which == "lumen":
 			play._banner("LUMENHOLLOW", "the City Below")
 			_say("The barge slides under the mountain. Then the dark opens: a lake that shines from beneath, and a city of lanterns on its shore.")
 			play.tutor.tip("lumen")
@@ -3318,6 +3330,7 @@ func leave_city(pos: Vector2, pname: String) -> void:
 		mounts.dismount(true)
 	_streets(false)
 	_in_city = false
+	_big_map = false
 	_streets(true)
 	_to_streets()
 	play._teleport(pos + Vector2(0, 2.0 * T))
@@ -3847,6 +3860,9 @@ func _film_pit(f: Dictionary) -> bool:
 
 ## Claude, 2026-12-10: Solmere. Each shot puts the party where it should be (a street, a room) and does one thing there.
 func _film_city(f: Dictionary) -> bool:
+	if f.has("bell_test"):
+		if not f.has("driver"): f.driver = load("res://bell_film.gd").new()
+		return f.driver.step(self,f,_shots_dir)
 	_film_t += 1
 	var what := str(f["city"])
 	if _film_t < 20:
