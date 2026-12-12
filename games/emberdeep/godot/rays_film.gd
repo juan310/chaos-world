@@ -6,10 +6,10 @@ const New=["papers","oath","ashwall","pearl","tempest","portlight","clockport","
 static func shots()->Array:
 	var result:=[]
 	for id in New:
-		result.append(["Wick's End",1.6,.5,Vector2.ZERO,id,{"story":id,"rays":new(),"wait":86}])
+		result.append(["Wick's End",1.6,.5,Vector2.ZERO,id,{"story":id,"rays":new(),"wait":135}])
 	for id in Scenes.ORDER:
 		if id not in New:
-			result.append(["Wick's End",1.6,.5,Vector2.ZERO,id,{"story":id,"rays":new(),"wait":21}])
+			result.append(["Wick's End",1.6,.5,Vector2.ZERO,id,{"story":id,"rays":new(),"wait":30 if id=="hearths" else 21}])
 	return result
 
 func check(ok:bool,label:String):
@@ -24,18 +24,20 @@ func run(m,f,folder:String)->bool:
 			check(k in Scenes.ORDER and ResourceLoader.exists(Score.DIR+Score.THEMES[k]+".ogg"),"cue "+k)
 		for name in ["road","ride","night","town","flags","battle","web","wing","wrath","siege","win","lost"]:
 			check(ResourceLoader.exists(Score.DIR+name+".ogg"),"file "+name)
-	if id in New and t>=4 and t<82:
+	if id in New and t>=4:
 		var j:=t-4
-		var shot:=int(j/26.)
-		var offset:=0.
-		for i in shot: offset+=float(m.cut._shots[i].d)
-		m.cut.seek(offset+1.+(j%26)*.126)
-		if (j%26)%2==0 or id=="tempest":
-			capture(m.get_viewport(),folder,id,j)
-	if m._film_wait==2:
+		if j>=roundi(m.cut._len*8): return true
+		m.cut.seek(j/8.)
+		capture(m.get_viewport(),folder,id,j)
+	if (id in New and t==32) or (id not in New and t==19):
 		var s=m.music
 		check(s.mood==Score.THEMES[id] and s._voices[s._front].playing,"playing "+id+" / "+s.mood)
-		if id=="hearths": branches(m)
+		if id=="hearths":
+			branches(m)
+			m.music.film_on=false
+			for v in m.music._voices:
+				v.stop()
+				v.stream=null
 	return false
 
 func branches(m):
@@ -60,7 +62,9 @@ func branches(m):
 	check(s._queue==["pearl","tempest"],"queued on resume")
 	s.ch=13
 	s._go_back()
-	check(s._ask=="" and s.target()!=Vector2.INF if s.active else s.choices.get("searching")==true,"defer ending")
+	s.active=true
+	check(s._ask=="" and s.target()!=Vector2.INF and s.choices.get("searching")==true,"defer ending")
+	s.active=false
 	var music=m.music
 	var foe=m._spawn_enemy("knight",m.hero.global_position+Vector2(75,0),32,"morrow")
 	foe.boss=true

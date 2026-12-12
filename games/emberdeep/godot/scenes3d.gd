@@ -2149,11 +2149,11 @@ func _s_papers():
 	_actor("pip",Vector3(1.16,0,1.18))
 	var spark:=_cinder(Vector3.ZERO)
 	_fx.append(func(t:float):
-		spark.position=Vector3(1.8-_ease(0,6,t)*1.56,1.39+.1*sin(t*1.8),.3+.12*cos(t)))
+		spark.position=Vector3(1.8-_ease(0,6,t)*1.56-.82*_ease(9,11,t),1.39+.1*sin(t*1.8)+.59*_ease(9,11,t),.3+.12*cos(t)))
 	_air("embers",Vector3(0,2,0),Vector3(4,2,4),50)
 	_shot(4.7,Vector3(3,3,6),Vector3(0,1,0),Vector3(2,2.3,4),Vector3(0,1,0),"Pip","Hollis hid a copy under the register. Look at the seal.")
-	_shot(5.2,Vector3(.1,2.68,.86),Vector3(0,1,0),Vector3(-.28,2.13,.83),Vector3(0,1,.19),"A decree in Maelis’s hand","Bar the gates after the ninth bell. Let the Hush take the lower streets.")
-	_shot(4.8,Vector3(-2.1,2.4,-1.9),Vector3(.6,1.2,.9),Vector3(-1.6,2,-1.2),Vector3(.9,1.15,1),"Pip","Gran’s name is on the list. Take this to Morrow at Kingsgate.")
+	_shot(5.2,Vector3(.09,2.53,.41),Vector3(0,1,0),Vector3(-.1,2.22,.46),Vector3(0,1,.19),"Maelis, daughter of Corvin, Voice of the Hush","Bar the gates at the ninth bell. Leave the lower streets to me.",42.0)
+	_shot(4.8,Vector3(.1,2.35,-2.25),Vector3(.9,1.45,.9),Vector3(.31,2.03,-1.64),Vector3(1,1.32,1),"Pip","Gran’s name is on the list. Take this to Morrow at Kingsgate.")
 
 func _s_oath():
 	_witness(false)
@@ -2173,6 +2173,12 @@ func _witness(second:bool):
 		_tower(Vector3(5*x,0,-6),2.1,10.6)
 		_brazier(Vector3(3.1*x,0,-2.5))
 		_lamp(Vector3(4*x,0,1),GOLD)
+	if second:
+		_dead_tree(Vector3(-3.5,0,-2.6),5.4)
+		_dead_tree(Vector3(5.8,0,3.8),7)
+		for i in 6:
+			_rock(Vector3(-3-i*.53,0,-1.9+.3*sin(i)),.42+.21*sin(i))
+		_air("mist",Vector3(0,.35,-1),Vector3(10,.12,4),10)
 	_actor("morrow",Vector3(0,0,-1))
 	_hero(Vector3(-1.55,0,2.4),Vector3(.3,0,-1))
 	var spark:=_cinder(Vector3.ZERO)
@@ -2181,12 +2187,17 @@ func _witness(second:bool):
 		doors[0].rotation.y=-1.37*(1-_ease(0,4,t))
 		doors[1].rotation.y=-doors[0].rotation.y)
 	_air("ash",Vector3(0,4,0),Vector3(11,4,9),150)
+	if second:
+		_shot(4.4,Vector3(6,7,1),Vector3(-1,0,0),Vector3(4,4,1),Vector3(-1,1,0),"Morrow","I read it twelve times. I even held it to the light.")
+		_shot(4.7,Vector3(-2.7,1.1,-.2),Vector3(0,1,-1),Vector3(-1.83,1.23,-.3),Vector3(0,1.19,-1),"Morrow","She signed it. I was the one who turned the key.")
+		_shot(4,Vector3(-3.8,1.6,-.84),Vector3(-.94,1.25,1.18),Vector3(-3.1,1.5,-.9),Vector3(-1.24,1.1,1.23),"Cinder","Then put down your sword, Morrow. Open the gate.")
+		return
 	_shot(4.4,Vector3(1,4,12),Vector3(0,3,-5),Vector3(-.1,2,7),Vector3(0,1.4,-1),"Morrow",
-		"I read it twelve times. I even held it to the light." if second else "Fold that paper away. My orders are to burn it, and whoever brings it.")
+		"Fold that paper away. My orders are to burn it, and whoever brings it.")
 	_shot(4.7,Vector3(1.45,1.66,1.6),Vector3(0,1.15,-1),Vector3(.64,1.49,.93),Vector3(0,1.27,-1),"Morrow",
-		"She signed it. I was the one who turned the key." if second else "I stood here the night they closed the city. I heard them knocking.")
+		"I stood here the night they closed the city. I heard them knocking.")
 	_shot(4,Vector3(4.5,1.6,2),Vector3(-.8,1,.7),Vector3(3.8,1.2,.8),Vector3(-.7,1,.7),"Cinder",
-		"Then put down your sword, Morrow. Open the gate." if second else "If you win, give him the page. Let him read the names.")
+		"If you win, give him the page. Let him read the names.")
 
 
 func _s_pearl():
@@ -2215,21 +2226,25 @@ func _isle_echo(storm:bool):
 		_cyl(.62,.62,.064,_glow(hue,2),pt+Vector3.UP*(height-.45),ring,8)
 	var center:=Vector3(0,.1,0)
 	_rise(_shard(center,hue),center,3.2,7.2,1.81)
-	_hero(Vector3(-1.38,.1,1.46),Vector3(.67,0,-1))
-	_cinder(Vector3(-.95,1.6,1.22))
+	_hero(Vector3(-1.94,.1,1.46),Vector3(.67,0,-1))
+	_cinder(Vector3(-1.39,1.6,1.22))
 	_air("mist",Vector3(0,1,-5),Vector3(20,3,17),24)
 	_parts(Vector3(0,0,0),Vector3(3,.1,3),140,hue,.055,Vector3(0,1.7,0),2.2)
 	if storm:
+		sea.position.y=-8
+		for i in 10:
+			_rock(Vector3(-22+i*5,-2,-16),3+absf(sin(i*3.6))*5,Color("29273e"))
+		_air("mist",Vector3(0,-1.5,-4),Vector3(15,.5,8),40)
 		var arcs:=_n()
 		for side in [-1,1]:
 			var p:=Vector3(0,1.8,0)
 			for j in 12:
 				var q:=p+Vector3(side*_rng.randf_range(-.42,1.4),.7,_rng.randf_range(-.8,.8))
-				var bolt:=_beam(p,q,hue,.053)
+				var bolt:=_beam(p,q,Color("efe4ff"),.108)
 				bolt.reparent(arcs,false)
 				p=q
 		_fx.append(func(t:float):
-			arcs.visible=(t>6.4 and t<6.68) or (t>7.46 and t<7.86)
+			arcs.visible=(t>6.38 and t<6.93) or (t>7.42 and t<8.13)
 			_flash=.21*maxf(0,1-absf(t-7.5)*4)
 			ring.position.y=3.2*_ease(5,11,t))
 	else:
@@ -2238,7 +2253,7 @@ func _isle_echo(storm:bool):
 			ring.position.y=-2+2*_ease(1.8,8,t))
 	_shot(4.6,Vector3(-8,6,12),Vector3(0,1,-2),Vector3(-5,4,8),Vector3(0,1,0),"",
 		"At the Storm Eye, the last thunderclap rolls back into the sky." if storm else "The Tide Temple lets out sixty years of breath.")
-	_shot(4.7,Vector3(2,1,4),Vector3(0,1,0),Vector3(-.1,1.2,3),Vector3(0,2.12,0),"Cinder",
+	_shot(4.7,Vector3(1.1,.9,5.3),Vector3(0,1.5,0),Vector3(.15,1.2,3.4),Vector3(0,2.12,0),"Cinder",
 		"I used to count the seconds between the flash and the sound." if storm else "I know that tune. Maren used to hum it when she cleaned the glass.")
 	_shot(5.5,Vector3(3,2.5,3),Vector3(-.64,1.5,.3),Vector3(6,5,7),Vector3(0,1,0),"Cinder",
 		"The Storm Shard remembers what came before the flash. We were afraid." if storm else "Listen to the Pearl Shard. There are two voices singing. Both are mine.")
@@ -2293,20 +2308,26 @@ func _landfall(port:int):
 			_cyl(1.8,.06,4+sin(j)*2,_col(Color("181628")),Vector3(j*4,13,-7),null,6)
 			_rock(Vector3(j*6,9,-28),11,Color("171c30"))
 		for side in [-1,1]:
-			_rock(Vector3(16*side,4,-5),10,Color("142032"))
+			_rock(Vector3(18*side,4,-5),9,Color("142032"))
 			for j in 6:
 				_shard(Vector3(side*(6.2+.19*j),2.1+.86*j,-5),gleam)
 		_parts(Vector3(0,2,1),Vector3(13,3,6),240,gleam,.067,Vector3(0,.5,0),4)
 		_tower(Vector3(0,1,-12),2.7,8)
+		for j in 14:
+			var point:=Vector3(-7+j,1.8+sin(j)*.2,-3.81)
+			_halo(point,gleam,1.22)
+			_ball(.12,_glow(gleam),point)
+			_halo(Vector3(point.x,.16,-1.8+sin(j*3)),gleam,.75)
 	var boat:=_ship(Vector3.ZERO,.32)
 	_hero(Vector3(0,.98,2.6),Vector3.BACK,{"p":boat})
 	_cinder(Vector3(.58,2.3,2.85),boat)
 	_fx.append(func(t:float):
-		boat.position=Vector3(-4+.62*t,sin(1.7*t)*.09,5-.32*t)
+		boat.position=Vector3(-5+.72*t,sin(1.7*t)*.09,5-.32*t)
 		boat.rotation.z=.036*sin(1.4*t))
-	_shot(4.3,Vector3(-7,7,24),Vector3(0,4,-7),Vector3(-3,5,18),Vector3(0,4,-7),"",
+	_shot(4.3,Vector3(6,8,25),Vector3(-2,4,-7),Vector3(4,6,20),Vector3(-1,4,-7),"",
 		["Each night Solmere keeps one fire burning for the last boat in.","Bellwater runs on a clock that has forgotten how to strike.","The ferryman puts his lantern out at the mouth of the cave."][port])
-	_shot(4.6,Vector3(5,3,11),Vector3(-.5,2.6,3),Vector3(5,4,10),Vector3(1,3.4,1),"Cinder",
+	_shot(4.6,Vector3(5,3,11),Vector3(-.5,2.05,5),Vector3(6,3,10),Vector3(2,2.28,4.8),"Cinder",
 		["Look. Someone’s still waiting for us.","The hands keep trying. Can you hear the gears catch?","I thought I’d never see stars again."][port])
-	_shot(4.8,Vector3(6,6,11),Vector3(-3,6,-6),Vector3(3,7,4),Vector3(-1,6,-7),"",
+	var look:=Vector3(-8,8,-5) if port==0 else (Vector3(0,8,-6) if port==1 else Vector3(0,3,-6))
+	_shot(4.8,Vector3(-3,7,8),look,Vector3(-2,7,3),look,"",
 		["On the quay a bell rings. The Beacon turns out to sea again.","Find Ora on the pier. She knows why her sister stopped the tide.","Every light beneath the lake has a twin in a window above it."][port])

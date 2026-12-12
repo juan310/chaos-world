@@ -328,6 +328,7 @@ func _morrow(key: String, how: String) -> void:
 
 func _morrow_joins() -> void:
 	society.recruited["morrow"] = true
+	play.save_game()
 	play._banner("MORROW KNEELS", "his blade is yours - change your party with O")
 
 
@@ -408,6 +409,7 @@ func _play_next() -> void:
 	var id: String = _queue.pop_front()
 	seen[id] = true
 	main.cut.play(id)
+	play.save_game()
 
 
 ## the journal: play again a scene you have seen
