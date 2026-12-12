@@ -401,7 +401,7 @@ func _draw() -> void:
 		if side:
 			# The collar rides the shoulder. The fold opens progressively
 			# down the mantle, keeping its hem a few pixels behind the hip.
-			var cloth_art := Outfit.art("cape",kit.armour) if kit.has("armour") else pixel(TAIL)
+			var cloth_art := Outfit.art("cape",kit.get("cloak",kit.get("armour"))) if kit.has("cloak") or kit.has("armour") else pixel(TAIL)
 			var drag := -_drag.x * _mirror
 			for y in cloth_art.get_height():
 				var u := y / 22.0
@@ -409,8 +409,8 @@ func _draw() -> void:
 				var strip := Rect2(0,y,cloth_art.get_width(),1)
 				draw_texture_rect_region(cloth_art, Rect2(Vector2(-16 - dx,y - 3),strip.size),strip)
 		else:
-			if kit.has("armour"):
-				draw_texture(Outfit.art("back",kit.armour),Vector2(-12,-3))
+			if kit.has("armour") or kit.has("cloak"):
+				draw_texture(Outfit.art("back",kit.get("cloak",kit.get("armour"))),Vector2(-12,-3))
 			else:
 				draw_texture(pixel(MANTLE), Vector2(-12,-3))
 	var far := 0 if _mirror > 0 else 1
@@ -429,7 +429,7 @@ func _draw() -> void:
 			draw_texture_rect_region(tunic,Rect2(-7 if side else -10,-5,span.x,4),Rect2(0,12,span.x,4))
 	if back:
 		draw_set_transform(shoulder.round(), cloth, scale_x)
-		var cloak := Outfit.art("back",kit.armour) if kit.has("armour") else pixel(BACK)
+		var cloak := Outfit.art("back",kit.get("cloak",kit.get("armour"))) if kit.has("cloak") or kit.has("armour") else pixel(BACK)
 		var cape := Vector2(24, 14 if seated else cloak.get_height())
 		draw_texture_rect_region(cloak, Rect2(Vector2(-12,-4 + roundf(_drag.y * 0.4)), cape), Rect2(Vector2.ZERO, cape))
 		draw_set_transform(_hip, _lean, scale_x)
@@ -437,6 +437,9 @@ func _draw() -> void:
 			draw_texture(Outfit.art("spine",kit.armour),Vector2(-12,-18))
 	if kit.has("armour") and Outfit.Knights.INK.has(kit.armour):
 		_gleam(kit.armour,Vector2(8 if side else 0,-11),8)
+	if kit.has("charm") and not back:
+		draw_texture(Outfit.art("collar",kit.charm),Vector2(-6 if side else -8,-16))
+		_gleam(kit.charm,Vector2(2 if side else 0,-11),5)
 	if kit.has("waist"):
 		var sash := Outfit.art("sash" if side else "belt",kit.waist)
 		var cut := Vector2(sash.get_width(),5 if seated else sash.get_height())

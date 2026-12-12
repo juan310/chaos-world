@@ -1132,6 +1132,10 @@ func _update_critters(delta: float) -> void:
 		if ordinary and local_kind!="" and roll<3: kk=local_kind
 		var lv0 := int(sp[2]) if sp.size() > 2 else 1
 		if local_kind!="": lv0=maxi(lv0,play._region_level(reg))
+		var hunt:=Abyss.hunt(pos,day_n,int(combat.level)) if ordinary and reg>1 and lv0>=8 else -1
+		if hunt>=0:
+			kk=Abyss.Mark.HOST[hunt]
+			lv0=maxi(lv0,int(combat.level))+3
 		_critters[key] = _spawn_enemy(kk, pos, lv0)
 		train_foe(_critters[key],reg)
 		# Occasional mixed patrols. Keep both members on land and out of immediate striking range.
@@ -1145,7 +1149,9 @@ func _update_critters(delta: float) -> void:
 				_critters[key+"#scout"]=scout
 		_critters[key].set_meta("night", nt)
 		var pk := int(sp[4]) if sp.size() > 4 else 0
-		if pk >= 6 and (pk / 4 + day_n) % (29 if _region_at(pos) == 1 else 13) == 5:
+		if hunt>=0:
+			Abyss.Mark.mark(_critters[key],hunt,true)
+		elif pk >= 6 and (pk / 4 + day_n) % (29 if _region_at(pos) == 1 else 13) == 5:
 			mark_elite(_critters[key], pk + day_n)       # Claude, 2026-12-10: a marked one; they move with the days
 		if Critter.KINDS.get(kk, {}).get("pack", false):   # Claude, 2026-12-07: wolves run in threes
 			for j in 2:
@@ -2147,6 +2153,8 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
 		]
+	if a.size()>2 and a[2]=="abyss":
+		_film_list=preload("res://abyss_film.gd").shots()
 	if a.size()>2 and a[2]=="wicktalk":
 		_film_list=preload("res://wick_film.gd").shots()
 	if a.size()>2 and a[2]=="depths":
@@ -2710,6 +2718,7 @@ func _film_lord(f: Dictionary) -> bool:
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
 	if f.has("debrief"): return f.check.scene(self,f,_shots_dir)
+	if f.has("abyss_test"): return f.abyss_test.run(self,f,_shots_dir)
 	if f.has("conversation_test"): return f.conversation_test.run(self,f,_shots_dir)
 	if f.has("lantern_test"): return f.lantern_test.run(self,f,_shots_dir)
 	if f.has("dawnfilm"): return f.dawnfilm.run(self,f,_shots_dir)
@@ -3634,6 +3643,8 @@ func _dungeon_level(d: Array) -> int:
 	return lv + 1
 
 
+const Abyss=preload("res://abyss.gd")
+
 func _enter_dungeon(d: Array) -> void:
 	var place: Dictionary = d[4]
 	var pname := str(place["name"])
@@ -3641,6 +3652,10 @@ func _enter_dungeon(d: Array) -> void:
 		if is_instance_valid(e) and not e.dead and e.has_method("calm"):
 			e.calm()
 	var dn = Dungeon.new()
+	dn.domain=int(place.get("abyss",-1))
+	if dn.domain>=0 and not Abyss.unlocked(play,dn.domain):
+		dn.free()
+		return
 	dn.place_name = pname
 	dn.kind = "crypt" if str(place["kind"]) == "crypt" else "dungeon"
 	dn.dread = Dungeon.DREAD.has(pname)
@@ -3657,6 +3672,11 @@ func _enter_dungeon(d: Array) -> void:
 		dn.kind = "dungeon"
 		dn.kind_label = "Pit"
 		dn.level = maxi(1, int(combat.level))
+	if dn.domain>=0:
+		dn.dread=true
+		dn.level=Abyss.Levels[dn.domain]
+		dn.region=[4,5,3,7,8,9,10][dn.domain]
+		dn.kind_label="Demon Domain"
 	dn.seed_n = absi(hash(pname)) % 1000003 + 1
 	dn.cleared = play.cleared.has(pname)
 	dn.opened = play.dungeon_opened(pname)
@@ -3694,7 +3714,9 @@ func _enter_dungeon(d: Array) -> void:
 	combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.6)
 	_air_visible(false)
 	play._banner(pname.to_upper(), "%s   ·   level %d%s" % [dn.kind_label, dn.level, "   ·   cleared" if dn.cleared else ""])
-	if pname=="Emberdeep" and story.ch==1:
+	if dn.domain>=0:
+		_say(Abyss.Lords[dn.domain]+": "+Abyss.Stories[dn.domain])
+	elif pname=="Emberdeep" and story.ch==1:
 		_say("Pip: Find the Keybearer beyond the ambush hall. The Warden keeps our Hearthshard behind the iron gate.")
 	elif story.ROADS.has(pname) and not story.shards.has(story.ROADS[pname][0]):
 		_say("Cinder: I can feel %s. Find the Keybearer and open the last gate."%story.ROADS[pname][1])
@@ -3744,6 +3766,8 @@ func _dungeon_step(delta: float) -> void:
 	var dn = _dun
 	cam.position = hero.global_position + hero.velocity * 0.12
 	var local: Vector2 = hero.global_position - dn.global_position
+	if dn.domain>=0:
+		cam.position.y-=120.*(1.-smoothstep(30.,260.,local.distance_to(dn.entry())))
 	dn.shade(local, hero.lantern)
 	if _fallen > 0.0:
 		_fallen -= delta

@@ -73,6 +73,9 @@ var _add: CanvasItemMaterial
 var _used := {}                       # cells taken by furniture
 var _rng := RandomNumberGenerator.new()
 # Claude, 2026-12-07: traps, gates, the ambush, the key, the shrine
+const Abyss=preload("res://abyss.gd")
+const Vista=preload("res://abyss_view.gd")
+var domain:=-1
 var dread := false
 var casks: Array = []                 # Claude, 2026-12-10: ember casks (hazard.gd)
 var traps: Array = []                 # {kind "spikes"/"flame", rect (local px), phase, period, hit, light}
@@ -115,7 +118,7 @@ var pit_foes: Array = []
 
 func setup() -> void:
 	_rng.seed = seed_n
-	set_rematch = cleared and Sets.PLACE.has(place_name)
+	set_rematch = cleared and (domain>=0 or Sets.PLACE.has(place_name))
 	widow_rematch = set_rematch and place_name == Widow.CAVE
 	if set_rematch: cleared = false
 	has_key = opened.has(-1) or set_rematch
@@ -163,6 +166,10 @@ func setup() -> void:
 			_gate_sets[nm]["shut"] = false
 			_shut(nm)
 	_make_dark()
+	if domain>=0:
+		for i in [0,1]:
+			lights.append([room_centre(i),360.,Color(Abyss.Flames[domain]).lightened(.3),.75,.05])
+		add_child(Vista.new())
 	main.combat.killed.connect(_on_killed)
 
 
@@ -195,6 +202,9 @@ func is_blocked(p: Vector2) -> bool:
 
 
 func _gen() -> void:
+	if domain>=0:
+		Abyss.carve(self)
+		return
 	if pit:
 		W = 44
 		H = 40
@@ -399,6 +409,9 @@ func _make_dark() -> void:
 func shade(lantern_at: Vector2, lantern: bool) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	_dmat.set_shader_parameter("ambient", Vector3(0.27, 0.24, 0.27) if not dread else Vector3(0.21, 0.15, 0.16))
+	if domain>=0:
+		var amb:=Color(Abyss.Floors[domain]).lightened(.42)
+		_dmat.set_shader_parameter("ambient",Vector3(amb.r,amb.g,amb.b))
 	_dmat.set_shader_parameter("night", 1.0)
 	var pos := PackedColorArray()
 	var cols := PackedColorArray()
@@ -432,13 +445,17 @@ func _tex_region(name: String) -> Rect2:
 
 func _draw_floor() -> void:
 	var c := _floor
-	c.draw_rect(Rect2(-4 * T, -4 * T, (W + 8) * T, (H + 8) * T), Color(0.03, 0.02, 0.03))
+	if domain<0: c.draw_rect(Rect2(-4 * T, -4 * T, (W + 8) * T, (H + 8) * T), Color(0.03, 0.02, 0.03))
 	var fl := _tex_region("f_flagstone" if kind == "crypt" else "f_earth")
 	var wl := _tex_region("w_stone")
 	var tint := Color(0.78, 0.76, 0.82) if kind == "crypt" else Color(0.7, 0.62, 0.58)
 	if dread:                                         # Claude, 2026-12-07: a dread place's stone runs rust-red
 		tint = tint * Color(1.0, 0.78, 0.74)
 	var wtint := Color(0.62, 0.6, 0.68) if kind == "crypt" else Color(0.58, 0.5, 0.48)
+	if domain>=0:
+		fl=_tex_region("f_flagstone")
+		tint=Color(Abyss.Floors[domain]).lightened(.35)
+		wtint=tint.darkened(.19)
 	if place_name == Widow.CAVE:
 		fl = _tex_region("f_flagstone")
 		tint = Color(0.42,0.55,0.65)
@@ -478,6 +495,7 @@ func _draw_floor() -> void:
 				c.draw_rect(Rect2(r.position, Vector2(3, T)), Color(0.24, 0.2, 0.2))
 			if is_floor(x + 1, y):
 				c.draw_rect(Rect2(r.position + Vector2(T - 3, 0), Vector2(3, T)), Color(0.24, 0.2, 0.2))
+	if domain>=0: Vista.dress(self)
 	# torch brackets
 	for g in _flames:
 		var p: Vector2 = g.position
@@ -661,7 +679,10 @@ func _monsters() -> void:
 				kind_s = ["skel", "shade", "zombie", "ghoul"][_rng.randi() % 4]
 			if k==0 and main.FRONTIER.has(region) and (i+seed_n)%3!=0:
 				kind_s=main.frontier_kind(region,(i+seed_n)%3==2)
-			if k==0 and main.story != null and main.story.TRIALS.has(place_name):
+			if domain>=0 and k<2:
+				var family:int=posmod(domain+i+k,3)
+				Abyss.Mark.mark(_foe(Abyss.Mark.HOST[family],_cell_in(r),level,false),family,false)
+			elif k==0 and main.story != null and main.story.TRIALS.has(place_name):
 				var fallen=_foe("knight",_cell_in(r),level,false)
 				fallen.display_name="Fallen Sun Knight"
 				fallen.modulate=Color("d291f8")
@@ -693,6 +714,7 @@ func _monsters() -> void:
 		var rb: Rect2i = rooms[1]
 		# Claude, 2026-12-10: the place's own lord, with its moves and phases; never weaker than the hero who comes
 		var bd: Dictionary = Boss.for_place(place_name, kind == "crypt", region, seed_n)
+		if domain>=0: bd=Abyss.crown(domain)
 		boss = _lord(bd, Vector2((rb.position.x + rb.size.x * 0.5) * T, (rb.position.y + 4) * T),
 			maxi(level + 2, int(main.combat.level)))
 		if dread:                                    # a dread boss is a wall to climb
@@ -801,6 +823,7 @@ func step(hero_local: Vector2) -> String:
 		elif room in vaults: hint="Side vault  ·  Search the corners for treasure"
 		elif room>=2:
 			var mark:="The keybearer" if room==last_hall-2 and not has_key else ("Ember sanctuary" if room==last_hall-1 else "Boss threshold" if room==last_hall else "Gallery")
+			if domain>=0 and mark=="Gallery": mark=Abyss.Districts[domain][clampi(3*(room-2)/last_hall,0,2)]
 			hint="%s  ·  %d / %d" % [mark,room-1,last_hall-1]
 			if room!=last_hall and ambush_state!=1:
 				hint+="  ·  "+main._dir_words(room_centre(room+1)-hero_local).get_slice("to the ",1)

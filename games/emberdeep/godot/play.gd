@@ -385,7 +385,8 @@ func _on_killed(e) -> void:
 	spill(e.global_position, value, pot)
 	var fuel:float=main.lamps.drop_for(boss,elite) if main.lamps!=null else 0.
 	if fuel>0.: _coin(e.global_position,0,false,fuel)
-	loot.drop_from(e)
+	if e.has_meta("infernal_hunt"): Abyss.bounty(self,e)
+	else: loot.drop_from(e)
 	if e.get("lord") == true:                        # Claude, 2026-12-10: a lord of the land falls
 		lords[str(e.get_meta("region", 0))] = true
 		loot.drop_from(e)                             # a second piece from its hoard
@@ -824,6 +825,7 @@ func _menu_pick(k: int) -> int:
 
 
 ## fast travel: every lit beacon and explored town, nearest first; not while a foe is on you
+const Abyss=preload("res://abyss.gd")
 func travel_menu() -> void:
 	if main.indoors():
 		_say("Step outside to travel.")
@@ -845,6 +847,7 @@ func travel_menu() -> void:
 	spots.sort_custom(func(a, b): return a[0] < b[0])
 	var opts: Array = []
 	# Claude, 2026-12-10: the Ember Pit is always a step away
+	opts.append(["Demon Gates   ·   Chain Whip & seven domains",0,true,"call",Abyss.menu.bind(self)])
 	opts.append(["The Ember Pit: waves for gold and gear  (best: wave %d)" % pit_best, 0, true, "call", pit_menu])
 	for sp in spots:
 		var p: Array = sp[1]
@@ -1695,6 +1698,15 @@ func dungeon_chest(place: String, idx: int, big: bool, at: Vector2, lv: int) -> 
 
 func dungeon_cleared(place: String, what: String) -> void:
 	var reward := ""
+	if main._dun!=null and main._dun.domain>=0 and place==main._dun.place_name:
+		var relic:=Abyss.prize(main._dun.domain)
+		var before:int=loot.silk_cache.size()
+		loot.give(relic,main._dun.boss.global_position)
+		reward=relic.name+(" in Cache" if loot.silk_cache.size()>before else " in Bag")
+		if cleared.has(place):
+			_banner("LORD DEFEATED",reward)
+			save_game()
+			return
 	var id: String=Loot.Sets.PLACE.get(place,"")
 	if id!="" and main._dun!=null and is_instance_valid(main._dun.boss) and main._dun.place_name==place:
 		var lord = main._dun.boss

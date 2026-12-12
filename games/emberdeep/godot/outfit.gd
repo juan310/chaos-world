@@ -243,12 +243,15 @@ static var _textures := {}
 
 static func build(worn: Dictionary) -> Dictionary:
 	var kit := {}
-	for slot in ["helmet","armour","arms","waist","legs"]:
+	for slot in ["helmet","armour","arms","waist","legs","cloak","charm"]:
 		var item: Dictionary = worn.get(slot,{})
 		if item.is_empty(): continue
 		var rank := clampi(int(item.get("r",0)),0,4)
 		var title := str(item.get("name",""))
-		if Regalia.IDS.has(item.get("set_id","")):
+		if item.has("seal"):
+			kit[slot]=71+int(item.seal)
+		elif slot=="charm": continue
+		elif Regalia.IDS.has(item.get("set_id","")):
 			kit[slot]=Regalia.IDS[item.set_id]
 		elif item.get("set_id")=="widow":
 			kit[slot] = SILK
@@ -283,7 +286,7 @@ static func art(id: String, style: int) -> Texture2D:
 	var key := id + str(style)
 	if _textures.has(key): return _textures[key]
 	var pattern: Array = {
-		"visor":VISOR, "temple":TEMPLE, "nape":NAPE, "crest":CREST, "fin":FIN,
+		"collar":Knights.DRAW[75].collar, "visor":VISOR, "temple":TEMPLE, "nape":NAPE, "crest":CREST, "fin":FIN,
 		"front":PLATE, "spine":SPINE, "flank":FLANK, "skirt":SKIRT, "back":TRAIN,
 		"belt":BELT, "sash":SASH, "cape":CAPE, "arm":PAULDRON, "bracer":CUFF,
 		"fist":FIST, "palm":PALM, "thigh":THIGH, "shin":SHIN, "sole":SABATON, "rider":RIDER

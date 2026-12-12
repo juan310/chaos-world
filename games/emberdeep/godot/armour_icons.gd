@@ -51,6 +51,8 @@ static func fitted(it: Dictionary) -> Texture2D:
 	var im := Image.create_empty(32,32,false,Image.FORMAT_RGBA8)
 	var layers := []
 	match slot:
+		"cloak": layers=[["back",4,4]]
+		"charm": layers=[["collar",8,12]]
 		"helmet":
 			layers=[["visor",2,5]]
 			if Outfit.Regalia.DRAW.has(style) or Outfit.Knights.DRAW.has(style):

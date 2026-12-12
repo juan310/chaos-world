@@ -4,12 +4,29 @@ extends RefCounted
 const SUN := 35
 const STORM := 36
 const HOLLOW := 37
+# Seven Seals. Gauntlets, greaves, belt, cloak, gorget, cuirass, crown.
 const INK := {
+	71:["110d1f","271024","612333","9a3940","d86d40","ffb451","fff7dd","ff470c","fff1a9","783b32"],
+	72:["090f24","15223b","124663","237798","59a6bd","9ae5eb","efffff","10ebdc","efffff","68452f"],
+	73:["0d101b","152625","2e5039","40803b","6fa463","cfe586","feffcb","92ff28","ecffbf","68452f"],
+	74:["090f25","212149","354694","6481ce","83adf9","bce2ff","ffffff","87ffff","fbfffd","563e8f"],
+	75:["211223","371934","704539","bd793c","e2ab50","ffdb79","fffdf5","ffaf14","fff8c7","925035"],
+	76:["11071a","240b24","4d1637","8a2149","c44a61","ecad82","ffdcca","ff1741","ffd8bc","67314d"],
+	77:["0c081b","1d122f","341357","60289a","9e57d0","d39eff","fff5fb","c143ff","ffdcff","783b63"],
 	SUN:["201322","4c2941","965133","b78a50","dad4bd","fff3c9","ffffff","ffaf16","fffba3","7f4326"],
 	STORM:["0c1228","181f43","213a73","3764a0","739bcf","c3e3ff","ffffff","09d6ff","a7ffff","885936"],
 	HOLLOW:["0c0819","1b1028","352048","563364","88548a","d99baf","fff9e1","c043ff","ffbaff","8d4c4c"]
 }
 const DRAW := {
+	71:{"arm":["x......x..","xhx..xxox.","xoohxhsohx","xwhmhtshhx",".xhpsmoofx",".xhhpsmxhx","..xshhhpx.","...xptmhx.","....xxxx.."],
+	"bracer":[".xxxxx.","xhshhhx","xtmofhx","xhsohtx","xpthhmx","xshhshx",".xtppx.","..xxx.."]},
+	72:{"shin":["..x...xx.",".xhxxhsx.","xhmshox..","xsfomhxx.","xhhoomshx",".xpmhshx.",".xhmotx..",".xpmhhxx.","xhshmshhx","xtppppttx","xxxxxxxxx"]},
+	73:{"belt":["...h......hx","...sh....xoh","xxxmhxxxxhmh","xshmshmhhmsf","xtptmohpmhfo","xhhshmosmhos","xxxtpshhphmm","..xxhmx..xhm","...xox....xh","..xox.....xp","..xx.......h"]},
+	74:{"back":["....xxxxxxxx","...xhmtpttph","..xhsmpptmoh","..xhmmpmooft",".xhsmtofhhtt",".xhmsfohmppt",".xhsfhmpptoh",".xhfmtppmosh","xhmhmtposhmt","xhthmpofhmtp","xhmomtshmptp","xhmfhtmmpttm","xhoshmptmtmh","xhmhmtpsmohs","xtshmtshhmmt","xhmmtshmpptm","xhmptshmptms","xhmpthmmpshm","xhmpthmpshmt","xhmxmhpshmtt","xox.xhphxxth","xx..xohx..xh","....xx.....x"]},
+	75:{"collar":["h..............h","xshx........xhsx",".xmshxxxxxxhsmx.","..xphhhmmhhhpx..","...xxhmoomhxx...",".....xhoffhx....","......xhhx......",".......xx......."]},
+	76:{"front":["...xxxxxxx","..xhhhmxsh",".xhstmtshm","xhsmptxhho","xhmshhpmof","xtomsshhho","xphohmttsh","xhmohhhhms",".xhmptssht",".xphsshxoh","..xmhtphhf","..xhmhhxho","..xptsmhhm","...xhptmsh","...xphhhht"]},
+	77:{"visor":["....x......xxx","...xhx..xxxhhm","...xhmxxhsmttp","...xhmhhsmmptm","..xhshmsmmtmsm",".xhmmhmmtmsmho",".xhmphmhshmhos","xhmppmhshmhofo","xshhmtmhmthhof","xhmshhptmhmsho","xptmmshhhshmth","xhhmtpphmmtshh","xpmshhxxhhhhtm","xmppxofoxxtphh","xhmxxxofoffooh",".xmhhtxxoooooh",".xmtshmhxxxmhh",".xhmpmmhsshmth","..xhmhtmmhhmph","..xtshhmhtmmth","...xhmhmtmhmph","...xptshmhmhth","....xmthhmmtph",".....xhmhhmpph","......xmhsmhhx",".......xxhhxx."],
+	"crest":["...x........","..xhx.......",".xhsx.......","xhmx........","xhpx...x....","xhmx..xhx...",".xhshxmhx...",".xhmohmmx...","..xhsfohhx..","...xshhmshx.","....xxmtphhx","......xxxxxx"]},
 	SUN:{
 	"visor":[
 	"...........xxx","........xxxtsh","......xxshhthw",".....xhhsssthw","....xhsssmmthw",

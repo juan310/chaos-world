@@ -2,6 +2,20 @@ extends RefCounted
 ## Editable pixel drawings. Front elevations read from left edge to centre seam.
 ## Name | build | regalia | enamel, rim, gem | encounter | crown and face rows
 const SHEETS = {
+	"Varruk the Crucible":["giant","hammer","732535 ffaa57 ff4812","quench",
+		"..s..... .sg..... .sg...xe .sgx.xmg .xmsgdmg ..xdmsmm xsxxdggg xmmsxxxx .xdxeeee .xsdxdgd ..xmsggg ..xmdxgx ...xgede ...xdxgx ....xgxg"],
+	"Neris of the Undertow":["wraith","tide","095376 96f2ff 21ffce","ebb",
+		".s.....g .ms...sg xms...sw xms.xsgm .xmssmmd ..xmmsmg ...xsmge .sgxxdgm .xmmxoee ..xmddxm ...xmsdm ..smxdsw .sm.xxdm s...x.ms"],
+	"Ossik the Hollow":["wolf","briar","28461a c7ee79 9bff1d","roots",
+		"x..g.... xm.s..s. xsmg.xsg .xdmxsgm ..xdggmd .xssddmg xsggsssg .xdxxxsm ..xeoexe .xggxxxs .xsxgsgx ..xgdxxd ...gxgxg ...s.x.x"],
+	"Ilyra of Still Glass":["knight","lance","394988 aeeaff a09aff","glass",
+		".......w ..w...ws ..sw..gs ...gs.sg x..sgxgm xs..xgme .xssmdeo ..xmssgm ..xdmxsg .xsgxeoe .smxsdxx .s.xmssg ...xxdms ....xxds .....xmg"],
+	"Orasan the False Sun":["wing","storm","774028 fff0a1 ffa507","verdict",
+		"g...s..w .s..gg.w ..s.sg.g ...sxsgs gs.xssms .xgdmgeo ..xgdsgg ..xssggg .sgxxdxs .xdgoooe ..xgdxxs ...xssmg ..gsxdmg .s..xxgs ......xg"],
+	"Vael the Last Toll":["wraith","bell","740c40 ff927f ff1643","bell",
+		".....gsx ....gxms .g.sgxmms .sgdssgg ..xxmsmd ...xemee ..xssmsg ..xgdxdx .xgxdexe xgxxdxox xssmmsgg .xgddxmg .xx.x.dg ..g.x..g ..e....e"],
+	"Azrath the Unlit":["giant","halo","331660 e0acff c244ff","heartfire",
+		".w.....x .sg...xe .sgx.xgg .xsgxdge ..xdsgme gx.xdsgs xsddxmsm .xsgddgg ..xoxxse .xgxeoee xsmxaxdx sx.xggms ...xdsxe ...gxmxg ..s.xgxg .....s.x"],
 	"Aurel, First Torch-bearer":["knight","sword","19475d f9c467 fff4b9","duel",
 		"g...... ag..... xsg..a. xmsggs. xdmsssg xddmmmm xmsssss xdxwwww xddxxxx xddmssm xxdmms. .xdms.. ..xs..."],
 	"The Voiceless Cantor":["knight","shield","3b254f ac84ed e86391","flank",

@@ -206,7 +206,7 @@ func set_weapon(it: Dictionary) -> void:
 		return
 	var kind := "sword" if it.is_empty() else Blade.kind_of(str(it.get("name", "")))
 	if combat != null and combat.calling != null:      # Claude, 2026-12-10: a calling's own weapon (staff, bow, dagger, mace)
-		kind = combat.calling.weapon_look(kind)
+		if kind!="whip": kind = combat.calling.weapon_look(kind)
 	_blade.set_look(kind, int(it.get("r",0)), str(it.get("name","")))
 	if combat!=null and _blade.element=="": _blade.element=combat.gear.get("element","")
 
@@ -320,6 +320,16 @@ func parried() -> void:
 
 
 func _act_def(id: String) -> Dictionary:
+	if weapon_kind()=="whip" and id in PLAIN and id!="guard":
+		var lash:Dictionary=ACTS[id].duplicate()
+		var hard:=id in ["a3","h1","h2","fin"]
+		lash.reach=146. if hard else 126.
+		lash.arc=60. if hard else 42.
+		lash.s=maxf(.14,lash.s)
+		lash.m*=.92
+		lash.lunge=70.
+		lash.lash=true
+		return lash
 	var cl = combat.calling if combat != null else null
 	if cl != null:
 		if cl.DEF.has(id):
@@ -771,6 +781,10 @@ func _on_blow(center: Vector2) -> void:
 	var reach: float = _ad["reach"]
 	if combat != null and act in PLAIN and act != "guard":          # Claude, 2026-12-11: the view is thrown a little with the blow
 		combat.nudge(_aim * (1.5 if act in ["a1", "a2"] else 3.5))
+	if _ad.get("lash",false):
+		combat.sparks(center+_aim*reach,_aim,Color("ffb04e"),7,1.0)
+		combat.sfx("swing",1.28)
+		return
 	if _ad.get("shot", false) and combat.calling != null:   # Claude, 2026-12-10: a staff's ember, a bow's arrow
 		combat.calling.basic_shot(act, center, _aim)
 		return
@@ -1327,7 +1341,15 @@ func _pose_blade(view: String) -> void:
 	var trace := _cut >= 0 and act_t >= _s * (0.0 if _cut == 3 else 0.40)
 	if trace:
 		trace = act_t <= _s + float(_ad["a"]) + 0.09
-	_blade.trace_edge(act_t, trace, _cut >= 2)
+	if _blade.kind=="whip":
+		_blade.coil=0.
+		_blade.direction=_aim
+		_blade.turn=_sweep
+		if act!="" and _ad.get("lash",false):
+			_blade.length_px=_ad.reach
+			_blade.coil=clampf(act_t/maxf(.01,_s)*3.,0.,3.) + clampf((act_t-_s)/maxf(.01,_ad.a),0.,1.) + 2.*clampf((act_t-_s-_ad.a)/maxf(.01,_ad.r),0.,1.)
+		_blade.queue_redraw()
+	_blade.trace_edge(act_t, trace and _blade.kind!="whip", _cut >= 2)
 	_blade.flare(flare_col, flare)
 	_blade.modulate = _parts.modulate
 	_pose_arms(view, hb)

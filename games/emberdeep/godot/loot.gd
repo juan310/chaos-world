@@ -18,10 +18,10 @@ const BAG_MAX := 40                   # Claude, 2026-12-09: places in the bag (8
 const CARRY_BASE := 60.0
 const WEIGHT := {"weapon": 4.0, "armour": 6.0, "charm": 1.0}
 const HEAVY := {"mace": 2.0, "glaive": 2.0, "axe": 1.0, "warpick": 1.0, "plate": 3.0, "cuirass": 2.0, "hauberk": 1.0}
-const SLOTS := ["weapon", "helmet", "armour", "arms", "waist", "legs", "charm"]
+const SLOTS := ["weapon", "helmet", "armour", "arms", "waist", "legs", "charm","cloak"]
 const LIGHT := ["helmet","arms","waist","legs"]
 const DRAW := ["weapon","armour","charm","weapon","armour","charm","helmet","arms","waist","legs"]
-const MAIN := {"weapon": "dmg", "armour": "hp", "helmet":"hp", "arms":"hp", "legs":"hp", "waist":"hp", "charm": "crit"}
+const MAIN := {"cloak":"hp","weapon": "dmg", "armour": "hp", "helmet":"hp", "arms":"hp", "legs":"hp", "waist":"hp", "charm": "crit"}
 const EXTRA := ["critx", "harm", "ember", "gold", "dmg", "crit", "hp"]
 const WORD := {"dmg": "Cruel", "crit": "Keen", "critx": "Brutal", "hp": "Stout", "harm": "Warded", "ember": "Kindled", "gold": "Lucky"}
 const OF := ["of the Deep", "of Ash", "of the Gloam", "of Embers", "of the Hollow King", "of the Last Bell", "of Cinders"]
@@ -44,7 +44,7 @@ const ODDS := {"foe": [70, 24, 5, 1, 0], "elite": [25, 42, 24, 8, 1], "boss": [0
 var play
 var combat
 var bag: Array = []
-var worn := {"weapon": {}, "armour": {}, "charm": {}, "arms":{}, "legs":{}, "waist":{}, "helmet":{}}
+var worn := {"weapon": {}, "armour": {}, "charm": {}, "arms":{}, "legs":{}, "waist":{}, "helmet":{}, "cloak":{}}
 var found := 0
 var _hp_given := 0.0                  # health the worn gear has added to combat.hp_max
 var _stock := {}                      # market name -> [ticket, items]
@@ -203,6 +203,7 @@ func describe(it: Dictionary) -> String:
 			"harm": bits.append("-%.1f%% harm" % (v * 100.0))
 			"ember": bits.append("+%d%% Ember on hit" % int(round(v * 100.0)))
 			"gold": bits.append("+%d%% gold" % int(round(v * 100.0)))
+	if it.has("seal"): bits.append("Seven Seals %d/7"%seal_count())
 	return ", ".join(bits)
 
 
@@ -261,7 +262,7 @@ func drop_from(e) -> void:
 
 
 func _hunt_item(it: Dictionary) -> bool:
-	return Sets.DATA.has(it.get("set_id")) or Sets.RELICS.has(it.get("relic_id"))
+	return it.has("seal") or it.has("unique_hunt") or Sets.DATA.has(it.get("set_id")) or Sets.RELICS.has(it.get("relic_id"))
 
 func give(it: Dictionary, at: Vector2, label_at := Vector2.INF) -> void:
 	if label_at==Vector2.INF: label_at=at+Vector2(0,-74)
@@ -323,10 +324,22 @@ func total(key: String) -> float:
 
 
 ## the worn pieces' powers into the fight
+func seal_count()->int:
+	var seals:={}
+	for slot in worn:
+		if worn[slot].has("seal"): seals[int(worn[slot].seal)]=true
+	return seals.size()
+
 func apply() -> void:
 	for key in ["dmg","crit","critx","ember","harm","gold"]:
 		combat.gear[key] = total(key)
 	combat.gear["full_set"] = ""
+	var seals:=seal_count()
+	if seals>=3: combat.gear.ember+=.25
+	if seals>=5: combat.gear.dmg+=.20
+	if seals==7:
+		combat.gear.crit+=.12
+		combat.gear.critx+=.55
 	for id in Sets.DATA:
 		var count := set_count(id)
 		if count<2: continue

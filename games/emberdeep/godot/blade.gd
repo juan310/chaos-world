@@ -5,8 +5,8 @@ extends Node2D
 ## The hero (hero.gd) poses it every frame: pose(hand, angle, behind). It points along +x from the grip.
 
 const RCOL := [Color(0.9, 0.88, 0.84), Color(0.45, 0.68, 1.0), Color(1.0, 0.85, 0.3), Color(0.82, 0.45, 1.0), Color(1.0, 0.55, 0.15)]
-const KINDS := ["sword", "axe", "mace", "glaive", "falchion", "warpick"]
-const LOOKS := ["sword", "axe", "mace", "glaive", "falchion", "warpick", "staff", "bow", "dagger"]   # Claude, 2026-12-10: + the callings' own
+const KINDS := ["whip", "sword", "axe", "mace", "glaive", "falchion", "warpick"]
+const LOOKS := ["whip", "sword", "axe", "mace", "glaive", "falchion", "warpick", "staff", "bow", "dagger"]   # Claude, 2026-12-10: + the callings' own
 const W := 62
 const H := 17
 const GX := 6                          # the grip: where the hand holds it
@@ -55,7 +55,17 @@ func trace_edge(t: float, active: bool, hot: bool) -> void:
 	queue_redraw()
 
 
+const Lash=preload("res://lash.gd")
+var coil:=0.
+var turn:=1.
+var direction:=Vector2.RIGHT
+var length_px:=110.
+static var handles:={}
+
 func _draw() -> void:
+	if kind=="whip":
+		Lash.draw(self,coil,turn,direction,length_px)
+		return
 	if _stroke.size() < 2:
 		return
 	# Subdivide fast arcs between physics samples. Two narrow bands,
@@ -149,6 +159,9 @@ static func icon(k: String, r: int, title := "") -> Texture2D:
 	var kk := artwork(k if k in LOOKS else "sword",title)
 	var key := "%s%d" % [kk, clampi(r, 0, 4)]
 	if not _cache.has(key):
+		if kk=="whip":
+			_cache[key]=[Lash.icon(RCOL[clampi(r,0,4)],true),8.]
+			return _cache[key][0]
 		var res := _paint(kk, clampi(r, 0, 4))
 		_cache[key] = [ImageTexture.create_from_image(res[0]), float(res[1])]
 	return _cache[key][0]
@@ -161,6 +174,10 @@ func set_look(k: String, r: int, title := "") -> void:
 	if _spr == null:
 		return
 	_spr.texture = icon(kind,rarity,title)
+	if kind=="whip":
+		if not handles.has(rarity): handles[rarity]=Lash.icon(RCOL[rarity],false)
+		_spr.texture=handles[rarity]
+	queue_redraw()
 	var key := "%s%d" % [artwork(kind,title), rarity]
 	reach = _cache[key][1]
 	_glow.position = Vector2(reach * 0.6, 0)

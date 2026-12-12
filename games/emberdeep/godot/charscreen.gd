@@ -12,16 +12,16 @@ extends RefCounted
 
 const Blade = preload("res://blade.gd")
 const TABS := [["hero", "Hero", "P"], ["skills", "Skills", "N"], ["bag", "Bag", "I"], ["help", "Help", "F1"]]
-const COLS := 8
+const COLS := 9
 const ROWS := 5
-const CELL := 62.0
-const GAP := 6.0
+const CELL := 55.0
+const GAP := 5.0
 const INK := Color(1.0, 0.95, 0.85)
 const DIM := Color(0.72, 0.68, 0.64)
 const GOLD := Color(1.0, 0.82, 0.4)
 const EDGE := Color(0.75, 0.55, 0.3)
 const ArmourIcons = preload("res://armour_icons.gd")
-const SLOT_NAME := {"weapon":"Weapon","helmet":"Helmet","armour":"Chest","arms":"Arms","waist":"Waist","legs":"Legs","charm":"Charm"}
+const SLOT_NAME := {"weapon":"Weapon","helmet":"Helmet","armour":"Chest","arms":"Arms","waist":"Waist","legs":"Legs","charm":"Charm","cloak":"Cloak"}
 const STAT_COL := {"might": Color(1.0, 0.5, 0.35), "vigor": Color(0.45, 0.9, 0.45), "agility": Color(0.5, 0.85, 1.0),
 	"spirit": Color(0.8, 0.6, 1.0), "pack": Color(0.95, 0.8, 0.5)}
 ## the Help page: [title, [[left, right], ...]]
@@ -62,7 +62,9 @@ const HELP := [
 		["Esc", "save and leave. The game also saves by itself, often."],
 	]],
 	["Armor and sets", [
-		["Five slots", "Helmet, chest, arms, waist and legs. Mix them freely."],
+		["Seven Seals", "Travel > Demon Gates for a whip and seven domains from level 40."],
+		["Armor", "Helmet, chest, arms, waist, legs, charm and cloak."],
+		["Seal bonuses", "3 gain 25% Ember, 5 add 20% damage, 7 add 12% crit and 55% crit damage."],
 		["Rarity", "Common, Magic, Rare, Epic, Legendary."],
 		["Ordinary armor", "Higher ranks can roll more powers. Compare before swapping."],
 		["Legendary chests", "Each of these works on its own."],
@@ -607,7 +609,7 @@ func _bar(c: Control, r: Rect2, u: float, col: Color) -> void:
 func _icon(c: Control, it: Dictionary, r: Rect2) -> void:
 	var col: Color = loot.colour(it)
 	var mid := r.get_center()
-	if str(it["slot"]) in ArmourIcons.CUTS:
+	if it.has("seal") or str(it["slot"]) in ArmourIcons.CUTS:
 		var icon_tex := ArmourIcons.fitted(it)
 		var side := floorf(r.size.x-6.0)
 		c.draw_texture_rect(icon_tex,Rect2(mid-Vector2.ONE*side*0.5,Vector2.ONE*side),false)
