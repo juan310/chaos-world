@@ -277,9 +277,12 @@ func _ready() -> void:
 		add_child(tf)
 		tf.film(_shots_dir)
 		return
+	music = preload("res://score.gd").new()
+	add_child(music)
 	if not _film or (a.size() > 2 and a[2] == "boot"):  # ("film boot": the title picks page I by itself, then the world is built as ever)
 		var ti = load("res://title.gd").new()
 		add_child(ti)
+		if not _film and ti._pages[ti.sel].get("score",true): music.title()
 		if _film:
 			ti.film_pick(_shots_dir)
 		save_slot = await ti.chosen
@@ -369,8 +372,6 @@ func _ready() -> void:
 	siege = load("res://siege.gd").new()            # Claude, 2026-12-10: night sieges
 	add_child(siege)
 	siege.setup(self)
-	music = load("res://music.gd").new()            # Claude, 2026-12-10: five loops made here, none while filming
-	add_child(music)
 	music.setup(self)
 	touch = Touch.new()
 	add_child(touch)
@@ -2048,6 +2049,9 @@ func _film_setup() -> void:
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: a wave beaten, a breath before the next", {"pit": "beaten", "wait": 700}],
 			["Wick's End", 1.6, 0.45, Vector2.ZERO, "the Ember Pit: wave 5, an elite leads", {"pit": "five", "wait": 700}],
 		]
+	if a.size()>2 and a[2]=="rays":
+		_film_list=load("res://rays_film.gd").shots()
+		music.film_on=true
 	if a.size() > 2 and a[2] == "bellwater":
 		_film_list = load("res://bell_film.gd").shots()
 	if a.size() > 2 and a[2] == "city":
@@ -2594,6 +2598,8 @@ func _film_lord(f: Dictionary) -> bool:
 
 ## the film's autopilot for a fight shot; true when the picture should be taken now
 func _film_fight(f: Dictionary) -> bool:
+	if f.has("rays"):
+		return f.rays.run(self,f,_shots_dir)
 	if f.has("outfit"):
 		if not f.has("trial"): f.trial = preload("res://outfit_film.gd").new()
 		if str(f.outfit)=="knights": return f.trial.knights(self,_shots_dir)
@@ -3313,6 +3319,9 @@ func enter_city(from: String, quiet := false, which := "solmere") -> void:
 	_door_cool = 1.0
 	town.visits += 1
 	if not quiet:
+		if story.active:
+			var intro:String={"solmere":"portlight","lumen":"undertow","bell":"clockport"}[which]
+			if not story.seen.has(intro) and not story._queue.has(intro): story._queue.append(intro)
 		combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 1.2)
 		if which == "bell":
 			play._banner("BELLWATER", "The Clock Isles")

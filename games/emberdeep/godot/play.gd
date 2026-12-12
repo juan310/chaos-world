@@ -1091,6 +1091,7 @@ func _choose(i: int) -> void:
 			main.combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.6)
 			main.enter_pit()
 		"travel":
+			main.music.accent("ride",7.0)
 			main.combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 0.9)
 			_teleport(o[4] + Vector2(0, 2.0 * T))
 			_say("You travel to %s." % str(o[0]).get_slice("   ", 0))
@@ -1104,6 +1105,7 @@ func _choose(i: int) -> void:
 			stats_list()
 			_menu_i = i
 		"sail":
+			main.music.accent("sea",9.0)
 			main.combat.screen_flash(Color(0.0, 0.0, 0.0, 1.0), 1.2)
 			_teleport(o[4] + Vector2(0, 2.0 * T))
 			main._door_cool = 4.0

@@ -64,7 +64,7 @@ static func read(n: int) -> Dictionary:
 		if all.has(str(cs["id"])):
 			who = str(all[str(cs["id"])]["n"])
 	var out := {"level": int(d.get("level", 1)), "who": who, "day": maxi(1, int(d.get("dayn", 1))), "gold": int(d.get("gold", 0)),
-		"kills": int(d.get("kills", 0)), "when": ""}
+		"kills": int(d.get("kills", 0)), "when": "", "score": bool(d.get("music",true)) and bool(d.get("sound",true))}
 	var t := FileAccess.get_modified_time(p)
 	if t > 0:
 		var q := Time.get_datetime_dict_from_unix_time(t + int(Time.get_time_zone_from_system().get("bias", 0)) * 60)

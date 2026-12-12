@@ -26,11 +26,11 @@ const CHAPTERS := [
 	{"id": "audience", "act": "Act III", "title": "The King Who Forgets", "goal": "Seek an audience with King Corvin (Last Bell's great hall)",
 		"step": "event", "arg": "king", "done": "king"},
 	{"id": "catacombs", "act": "Act III", "title": "What the Catacombs Keep", "goal": "Clear the Catacombs: find Hollis Vane's papers",
-		"step": "clear", "arg": "The Catacombs"},
+		"step": "clear", "arg": "The Catacombs", "done":"papers"},
 	{"id": "duel1", "act": "Act III", "title": "The First Duel", "goal": "Face Morrow at Kingsgate Castle",
-		"step": "duel", "arg": "Kingsgate Castle", "foe": "Morrow, the Regent's Knight", "kind": "knight", "skin": "morrow", "lv": 32},
+		"step": "duel", "arg": "Kingsgate Castle", "foe": "Morrow, the Regent's Knight", "kind": "knight", "skin": "morrow", "meet":"oath", "lv": 32},
 	{"id": "duel2", "act": "Act III", "title": "The Second Duel", "goal": "Face Morrow again at Ashwall Castle",
-		"step": "duel", "arg": "Ashwall Castle", "foe": "Morrow, the Regent's Knight", "kind": "knight", "skin": "morrow", "lv": 35},
+		"step": "duel", "arg": "Ashwall Castle", "foe": "Morrow, the Regent's Knight", "kind": "knight", "skin": "morrow", "meet":"ashwall", "lv": 35},
 	{"id": "regent", "act": "Act III", "title": "The Regent of Ash", "goal": "Face the Regent in the Sunken Palace",
 		"step": "duel", "arg": "The Sunken Palace", "foe": "Maelis, the Regent of Ash", "kind": "lich", "skin": "regent", "lv": 38,
 		"meet": "regent"},
@@ -54,8 +54,8 @@ const ROADS := {
 	"Hollow Oak Den": ["thorn", "the Thorn Shard", "root"],
 }
 const ISLES := {
-	"The Tide Temple": ["pearl", "the Pearl Shard", ""],
-	"The Storm Eye": ["storm", "the Storm Shard", ""],
+	"The Tide Temple": ["pearl", "the Pearl Shard", "pearl"],
+	"The Storm Eye": ["storm", "the Storm Shard", "tempest"],
 }
 
 var main
@@ -94,12 +94,16 @@ func ready_up(d) -> void:
 		if c is Dictionary:
 			choices = c
 		_ask = str(d.get("ask", ""))
-	if active and ch == 0 and not seen.has("sunfall"):
+		for queued in d.get("pending",[]):
+			if main.cut.SCENES.has(str(queued)) and not seen.has(queued): _queue.append(str(queued))
+		if ch==8 and choices.get("morrow1")=="slain" and _ask=="":
+			ch=9
+	if active and ch == 0 and not seen.has("sunfall") and _queue.is_empty():
 		_open_chapter()
 
 
 func save_state() -> Dictionary:
-	return {"ch": ch, "shards": shards.keys(), "seen": seen.keys(), "choices": choices, "ask": _ask}
+	return {"ch": ch, "shards": shards.keys(), "seen": seen.keys(), "choices": choices, "ask": _ask, "pending":_queue.duplicate()}
 
 
 func chapter() -> Dictionary:
@@ -126,6 +130,7 @@ func isle_shards() -> int:
 func update(delta: float) -> void:
 	if not active:
 		return
+	if not _queue.is_empty() and play.menu_open(): return
 	if not _queue.is_empty() and main.cut != null and not main.cut.playing:
 		_play_next()
 		return
@@ -155,6 +160,12 @@ func update(delta: float) -> void:
 					_done()
 					break
 		"clear":
+			if choices.get("searching",false):
+				if not main.indoors() and not _near("The Spiral Stair",10): _away_from_stair=true
+				if road_shards()==5 or (_away_from_stair and _near("The Spiral Stair",8)):
+					choices.erase("searching")
+					_ask="ending"
+				return
 			if play.cleared.has(str(c["arg"])) and main._dun == null:
 				_done()
 		"roads":
@@ -192,7 +203,7 @@ func _win(dungeon: String, s: Array) -> void:
 		return
 	shards[str(s[0])] = true
 	society.add_renown(40, "a Sunshard returned")
-	play._banner(str(s[1]).to_upper(), "%d of the eight Sunshards burn in your lantern" % shards.size())
+	play._banner(str(s[1]).to_upper(), "%d of the eight Sunshards burn in your lantern" % (shards.size()-int(shards.has("crown"))))
 	if str(s[2]) != "":
 		_queue.append(str(s[2]))
 	play.save_game()
@@ -204,10 +215,10 @@ func _open_chapter() -> void:
 	for s in c.get("open", []):
 		_queue.append(str(s))
 	_after.append(func(): play._banner("%s: %s" % [str(c["act"]).to_upper(), str(c["title"]).to_upper()], _goal_words()))
-	if str(c["step"]) == "roads":                   # shards won before Act II count now, quietly
+	if str(c["step"]) == "roads":                   # recover early clears with their own memories
 		for k in ROADS:
 			if play.cleared.has(k):
-				shards[str(ROADS[k][0])] = true
+				_win(k, ROADS[k])
 
 
 func _done() -> void:
@@ -227,6 +238,9 @@ func _advance() -> void:
 		_ask = "ending"
 		return
 	ch += 1
+	if chapter().id=="duel2" and choices.get("morrow1")=="slain":
+		ch+=1
+		play._say("A sealed order in Morrow’s coat names the Sunken Palace. The Regent waits there.")
 	_open_chapter()
 	play.save_game()
 
@@ -234,6 +248,8 @@ func _advance() -> void:
 ## the goal under the chapter's title, with its count
 func _goal_words() -> String:
 	var c := chapter()
+	if choices.get("searching",false):
+		return "Find the remaining Sunshards or return to the Spiral Stair"
 	var g: String = str(c["goal"])
 	if "%d" in g:
 		g = g % (road_shards() if str(c["step"]) == "roads" else isle_shards())
@@ -348,7 +364,18 @@ func _ending_menu() -> void:
 	opts.append(["The Ember Crown: take the Heart's fire into yourself", 0, true, "call", func(): _ending("crowned")])
 	opts.append(["Many Hearths: a spark of Cinder for every town" + ("" if six else "   (needs six shards)"), 0, six,
 		"call", func(): _ending("hearths")])
+	if not all8:
+		opts.append(["Seek the remaining shards before choosing",0,true,"call",_go_back])
 	play._open("The Heart of the Gloam", opts)
+
+func _go_back():
+	play._menu_open=false
+	choices["searching"]=true
+	_ask=""
+	_away_from_stair=false
+	play.save_game()
+
+var _away_from_stair:=false
 
 
 func _ending(which: String) -> void:
@@ -369,7 +396,9 @@ func _epilogue() -> void:
 		lines.append("Maelis tends her father's memory garden." if choices["regent"] == "spared" else "The Regent's tomb has no name.")
 	var mem := shards.size() - (1 if shards.has("crown") else 0)
 	lines.append("The old king called his daughter by name." if mem >= 6 else "The old king never knew her.")
-	if choices.has("morrow2"):
+	if choices.get("morrow1")=="slain":
+		lines.append("The watch at Kingsgate keeps an empty place for Morrow.")
+	elif choices.has("morrow2"):
 		lines.append("Morrow guards the new hearth of Last Bell." if choices["morrow2"] == "spared" else "Morrow's sword hangs in Kingsgate.")
 	play._say("   ".join(lines))
 
@@ -407,7 +436,8 @@ func target() -> Vector2:
 		return Vector2.INF
 	var c := chapter()
 	var nm := ""
-	match str(c["step"]):
+	var step:String="roads" if choices.get("searching",false) else str(c["step"])
+	match step:
 		"reach", "clear", "duel":
 			nm = str(c["arg"])
 		"reach_any":

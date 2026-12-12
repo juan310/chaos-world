@@ -19,6 +19,10 @@ const GLOAM := Color(0.62, 0.3, 0.95)
 
 ## id -> [kicker, title]
 const SCENES := {
+	"papers":["Act III","A Name in the Wax"], "oath":["Act III","Orders at Kingsgate"],
+	"ashwall":["Act III","A Second Reading"], "pearl":["Act IV","The Breath Below"],
+	"tempest":["Act IV","A Storm in Reverse"], "portlight":["Solmere","The Last Boat In"],
+	"undertow":["Lumenhollow","Stars Below"], "clockport":["Bellwater","The Missing Stroke"],
 	"sunfall": ["Prologue", "The Sunfall"], "lamp": ["Prologue", "The Lamp in the Ash"],
 	"guttering": ["Act I", "The Guttering Town"], "warden": ["Act I", "The Warden Falls"], "relit": ["Act I", "The Hearth Relit"],
 	"bell": ["Act II", "The Drowned Bell"], "ledger": ["Act II", "The Salt Ledger"], "forge": ["Act II", "The Cold Forge"],
@@ -29,7 +33,7 @@ const SCENES := {
 	"dawn": ["The End", "Dawn"], "crowned": ["The End", "The Ember King"], "hearths": ["The End", "Many Hearths"],
 }
 const ORDER := ["sunfall", "lamp", "guttering", "warden", "relit", "bell", "ledger", "forge", "furnace", "root", "gates", "king",
-	"regent", "morrow", "fog", "rim", "heart", "dawn", "crowned", "hearths"]
+	"papers", "oath", "ashwall", "regent", "morrow", "fog", "pearl", "tempest", "rim", "heart", "dawn", "crowned", "hearths", "portlight", "undertow", "clockport"]
 
 var main
 var playing := false
@@ -1759,7 +1763,7 @@ func _s_gates() -> void:
 		(hs[0] as Node3D).position = p
 		(hs[1] as Node3D).position = p)
 	_shot(6.5, Vector3(1.5, 2.5, 30), Vector3(0, 6, 0), Vector3(1.2, 2.3, 22), Vector3(0, 6, 0), "",
-		"Three shards burn in your lantern. On the Crown Way, the bells of Last Bell begin to ring.")
+		"The shards in your lantern hum. From the capital, a bell answers.")
 	_shot(6.0, Vector3(-7, 2.2, 16), Vector3(0, 3.5, 0), Vector3(-5.5, 2.0, 13), Vector3(0, 3.5, 0), "",
 		"For the first time in thirty years, the gates of the capital open.")
 	_shot(6.0, Vector3(2.2, 1.7, 10.0), Vector3(1.0, 1.4, 6.5), Vector3(2.0, 1.7, 9.6), Vector3(0.6, 1.6, 2.0), "Captain of the Watch",
@@ -2055,14 +2059,15 @@ func _s_crowned() -> void:
 	var cr := _crown(me + Vector3(0, 1.95, 0))
 	_halo(me + Vector3(0, 1.0, 0), Color(1.0, 0.75, 0.35), 5.0)
 	_light(me + Vector3(0, 1.6, 1.0), Color(1.0, 0.8, 0.45), 4.0, 14.0, null, true)
-	_actor("morrow", Vector3(0, 0.05, -22.6), {"lean": 0.35, "squash": 0.8, "turn": PI, "tint": gold})
+	var sworn:bool=main.story.choices.get("morrow2")=="spared" and main.story.choices.get("morrow1")!="slain"
+	_actor("morrow" if sworn else "royal", Vector3(0, 0.05, -22.6), {"lean": 0.35, "squash": 0.8, "turn": PI, "tint": gold})
 	for i in 2:
 		for sx in [-3.2, 3.2]:
 			_actor("royal", Vector3(sx, 0, -12.0 - i * 6.0), {"lean": -0.25, "squash": 0.85, "tint": gold})
 	_fx.append(func(t: float): cr.rotation.y = t * 0.5)
 	_shot(6.5, Vector3(0, 3, 2), Vector3(0, 2, -26), Vector3(0, 2.6, -10), Vector3(0, 2, -26), "",
 		"You take the Heart's fire into yourself, and the Ember Crown upon your brow.")
-	_shot(6.0, Vector3(1.2, 1.2, -19.2), Vector3(0, 1.1, -22.6), Vector3(1.0, 1.1, -19.8), Vector3(0, 1.4, -24.5), "Morrow",
+	_shot(6.0, Vector3(1.2, 1.2, -19.2), Vector3(0, 1.1, -22.6), Vector3(1.0, 1.1, -19.8), Vector3(0, 1.4, -24.5), "Morrow" if sworn else "Captain of the Watch",
 		"Long live the living sun.")
 	_shot(6.5, Vector3(0, 2.3, -21.6), Vector3(0, 2.2, -26.2), Vector3(0, 2.4, -22.6), Vector3(0, 2.4, -26.2), "",
 		"Wherever you walk, it is day. Everywhere else, it is night. In time, you forget why.", 40.0)
@@ -2117,3 +2122,191 @@ func _s_hearths() -> void:
 		"There will never be a sun again. But no town will ever be dark.")
 	_shot(6.0, hill + Vector3(1.5, 2.2, 6.0), hill + Vector3(0, 0, -60), hill + Vector3(1.8, 2.5, 8.0), hill + Vector3(0, -2, -80), "Pip",
 		"Gran would have liked this.")
+
+# The court evidence and the two duels. Reuse the existing stage kit and cast.
+func _s_papers():
+	_sky(Color("100f21"),Color("47334c"),Color("2b2336"),.04,Color("827592"),.42)
+	var stone:=_wallm("w_stone",Color("887690"))
+	_box(Vector3(24,.4,24),stone,Vector3(0,-.2,0))
+	_box(Vector3(24,10,1),stone,Vector3(0,5,-5))
+	for x in [-4,-2,2,4]:
+		_cyl(.42,.6,8,stone,Vector3(x,4,-3))
+	_brazier(Vector3(-2,0,-1.5))
+	_brazier(Vector3(2,0,-1.5))
+	_box(Vector3(3,1.02,1.75),_wallm("f_planks"),Vector3(0,.51,0))
+	var ink:=_col(Color("553127"))
+	var wax:=_col(Color("a01e26"))
+	for k in 4:
+		var leaf:=_n(Vector3(.02*k,1.04+k*.012,0))
+		leaf.rotation.y=.17*k-.44
+		_box(Vector3(.9,.009,1.32),_col(Color("ffc88b")),Vector3.ZERO,leaf)
+		for line in 8:
+			_box(Vector3(.52+.13*sin(line*14),.006,.014),ink,Vector3(0,.006,-.51+.08*line),leaf)
+	_cyl(.14,.16,.04,wax,Vector3(0,1.11,.36))
+	for j in 4:
+		_box(Vector3(.018,.008,.2),_col(GOLD),Vector3(0,1.133,.36)).rotation.y=j*PI/4
+	_hero(Vector3(-1,0,1.45),Vector3.FORWARD)
+	_actor("pip",Vector3(1.16,0,1.18))
+	var spark:=_cinder(Vector3.ZERO)
+	_fx.append(func(t:float):
+		spark.position=Vector3(1.8-_ease(0,6,t)*1.56,1.39+.1*sin(t*1.8),.3+.12*cos(t)))
+	_air("embers",Vector3(0,2,0),Vector3(4,2,4),50)
+	_shot(4.7,Vector3(3,3,6),Vector3(0,1,0),Vector3(2,2.3,4),Vector3(0,1,0),"Pip","Hollis hid a copy under the register. Look at the seal.")
+	_shot(5.2,Vector3(.1,2.68,.86),Vector3(0,1,0),Vector3(-.28,2.13,.83),Vector3(0,1,.19),"A decree in Maelis’s hand","Bar the gates after the ninth bell. Let the Hush take the lower streets.")
+	_shot(4.8,Vector3(-2.1,2.4,-1.9),Vector3(.6,1.2,.9),Vector3(-1.6,2,-1.2),Vector3(.9,1.15,1),"Pip","Gran’s name is on the list. Take this to Morrow at Kingsgate.")
+
+func _s_oath():
+	_witness(false)
+
+func _s_ashwall():
+	_witness(true)
+
+func _witness(second:bool):
+	var hue:=Color("6d75ac") if second else Color("ffa06a")
+	_sky(Color("22233f"),hue,hue.darkened(.5),.023,hue.lightened(.18),.57)
+	_sun_light(Vector3(-39,49,0),hue,1.18)
+	_box(Vector3(50,.3,48),_wallm("w_stone",Color("8f8297")) ,Vector3(0,-.15,0))
+	_wallseg(Vector3(-24,0,-6),Vector3(-3,0,-6))
+	_wallseg(Vector3(3,0,-6),Vector3(24,0,-6))
+	var doors:=_gate(Vector3(0,0,-6),0,6)
+	for x in [-1,1]:
+		_tower(Vector3(5*x,0,-6),2.1,10.6)
+		_brazier(Vector3(3.1*x,0,-2.5))
+		_lamp(Vector3(4*x,0,1),GOLD)
+	_actor("morrow",Vector3(0,0,-1))
+	_hero(Vector3(-1.55,0,2.4),Vector3(.3,0,-1))
+	var spark:=_cinder(Vector3.ZERO)
+	_fx.append(func(t:float):
+		spark.position=Vector3(-1.3+.78*_ease(2,10,t),1.55+sin(2*t)*.1,2-1.4*_ease(4,11,t))
+		doors[0].rotation.y=-1.37*(1-_ease(0,4,t))
+		doors[1].rotation.y=-doors[0].rotation.y)
+	_air("ash",Vector3(0,4,0),Vector3(11,4,9),150)
+	_shot(4.4,Vector3(1,4,12),Vector3(0,3,-5),Vector3(-.1,2,7),Vector3(0,1.4,-1),"Morrow",
+		"I read it twelve times. I even held it to the light." if second else "Fold that paper away. My orders are to burn it, and whoever brings it.")
+	_shot(4.7,Vector3(1.45,1.66,1.6),Vector3(0,1.15,-1),Vector3(.64,1.49,.93),Vector3(0,1.27,-1),"Morrow",
+		"She signed it. I was the one who turned the key." if second else "I stood here the night they closed the city. I heard them knocking.")
+	_shot(4,Vector3(4.5,1.6,2),Vector3(-.8,1,.7),Vector3(3.8,1.2,.8),Vector3(-.7,1,.7),"Cinder",
+		"Then put down your sword, Morrow. Open the gate." if second else "If you win, give him the page. Let him read the names.")
+
+
+func _s_pearl():
+	_isle_echo(false)
+
+func _s_tempest():
+	_isle_echo(true)
+
+func _isle_echo(storm:bool):
+	var hue:=Color("bca5ff") if storm else Color("5cece7")
+	_sky(Color("120e2b"),hue.darkened(.43),hue.darkened(.6),.036,hue.lightened(.2),.54)
+	_sun_light(Vector3(-53,65,0),hue,.71)
+	var sea:=_water(Vector2(220,220),Vector3(0,-.8,0),Color("071938"),hue.darkened(.4))
+	var rock:=_wallm("w_stone",Color("78859d"))
+	for i in 4:
+		var r:=5.4-i*.7
+		_cyl(r,r+.22,.4,rock,Vector3(0,-1.25+i*.38,0),null,16)
+	var ring:=_n()
+	for j in 12:
+		var a:=TAU*j/12
+		var pt:=Vector3(sin(a)*6.4,-1.9,cos(a)*6.4)
+		if pt.z>2.8: continue
+		var height:=5.5+2.3*cos(a*3)
+		_cyl(.46,.76,height,rock,pt+Vector3.UP*height*.5,ring,8)
+		_cyl(.78,.58,.29,rock,pt+Vector3.UP*height,ring,8)
+		_cyl(.62,.62,.064,_glow(hue,2),pt+Vector3.UP*(height-.45),ring,8)
+	var center:=Vector3(0,.1,0)
+	_rise(_shard(center,hue),center,3.2,7.2,1.81)
+	_hero(Vector3(-1.38,.1,1.46),Vector3(.67,0,-1))
+	_cinder(Vector3(-.95,1.6,1.22))
+	_air("mist",Vector3(0,1,-5),Vector3(20,3,17),24)
+	_parts(Vector3(0,0,0),Vector3(3,.1,3),140,hue,.055,Vector3(0,1.7,0),2.2)
+	if storm:
+		var arcs:=_n()
+		for side in [-1,1]:
+			var p:=Vector3(0,1.8,0)
+			for j in 12:
+				var q:=p+Vector3(side*_rng.randf_range(-.42,1.4),.7,_rng.randf_range(-.8,.8))
+				var bolt:=_beam(p,q,hue,.053)
+				bolt.reparent(arcs,false)
+				p=q
+		_fx.append(func(t:float):
+			arcs.visible=(t>6.4 and t<6.68) or (t>7.46 and t<7.86)
+			_flash=.21*maxf(0,1-absf(t-7.5)*4)
+			ring.position.y=3.2*_ease(5,11,t))
+	else:
+		_fx.append(func(t:float):
+			sea.position.y=.89-1.73*_ease(.3,5.4,t)
+			ring.position.y=-2+2*_ease(1.8,8,t))
+	_shot(4.6,Vector3(-8,6,12),Vector3(0,1,-2),Vector3(-5,4,8),Vector3(0,1,0),"",
+		"At the Storm Eye, the last thunderclap rolls back into the sky." if storm else "The Tide Temple lets out sixty years of breath.")
+	_shot(4.7,Vector3(2,1,4),Vector3(0,1,0),Vector3(-.1,1.2,3),Vector3(0,2.12,0),"Cinder",
+		"I used to count the seconds between the flash and the sound." if storm else "I know that tune. Maren used to hum it when she cleaned the glass.")
+	_shot(5.5,Vector3(3,2.5,3),Vector3(-.64,1.5,.3),Vector3(6,5,7),Vector3(0,1,0),"Cinder",
+		"The Storm Shard remembers what came before the flash. We were afraid." if storm else "Listen to the Pearl Shard. There are two voices singing. Both are mine.")
+
+func _s_portlight():
+	_landfall(0)
+
+func _s_clockport():
+	_landfall(1)
+
+func _s_undertow():
+	_landfall(2)
+
+func _landfall(port:int):
+	var horizon:Color=[Color("ffc27d"),Color("a4b4cd"),Color("1e4660")][port]
+	var gleam:Color=[Color("ffdc93"),Color("6cf7f7"),Color("5ce9f1")][port]
+	_sky(Color("141634") if port else Color("709abc"),horizon,horizon.darkened(.48),.017,horizon.lightened(.28),.64 if port!=2 else .34)
+	_sun_light(Vector3(-28,-56,0),horizon,1.2 if port!=2 else .27)
+	_water(Vector2(350,350),Vector3.ZERO,Color("0a3048"),gleam.darkened(.42))
+	var dock:=_wallm("w_stone",Color("a7a1a3"))
+	_box(Vector3(92,3,30),dock,Vector3(0,-.26,-19))
+	for j in range(-5,6):
+		if abs(j)<1: continue
+		var h:=4.8+1.8*sin(5*j)
+		_light_windows(_house(Vector3(j*6,1.24,-10),0,5.8,5,h,"w_timber",_roofc(absi(j))))
+		_light_windows(_house(Vector3(j*6-2,1.24,-17),0,6,6,h+3,"w_stone",_roofc(absi(j)+2)))
+		_lamp(Vector3(j*5,1.25,-4.5),GOLD)
+	for x in [-2,2]:
+		_box(Vector3(3.2,.5,10),_wallm("f_planks"),Vector3(x*4,1,1))
+		_brazier(Vector3(x*4,1.25,5.3),WARM)
+	if port==0:
+		_lighthouse(Vector3(-10,1,-5))
+		_tower(Vector3(1,1,-12),3,10)
+		_sun(Vector3(37,16,-82),7)
+	elif port==1:
+		_tower(Vector3(0,1,-9),3.6,11)
+		for x in [-6,6]: _tower(Vector3(x,1,-9),2.3,8)
+		var face:=Vector3(0,8.9,-5.33)
+		_cyl(2.14,2.14,.2,_glow(GOLD,1.1),face).rotation.x=PI/2
+		_cyl(1.94,1.94,.24,_col(Color("122b46")),face).rotation.x=PI/2
+		for i in 12:
+			var tick:=_n(face+Vector3.BACK*.15)
+			tick.rotation.z=i*TAU/12
+			_box(Vector3(.085,.22,.08),_glow(GOLD),Vector3.UP*1.68,tick)
+		var hand:=_n(face+Vector3.BACK*.19)
+		_box(Vector3(.1,1.5,.1),_glow(gleam),Vector3.UP*.75,hand)
+		_box(Vector3(1.1,.13,.09),_glow(GOLD),face+Vector3(.55,0,.18))
+		_fx.append(func(t:float): hand.rotation.z=-.32+.15*sin(t*5))
+	else:
+		for j in range(-6,7):
+			_rock(Vector3(j*6,19,-8),6+cos(j),Color("1b1c35"))
+			_cyl(1.8,.06,4+sin(j)*2,_col(Color("181628")),Vector3(j*4,13,-7),null,6)
+			_rock(Vector3(j*6,9,-28),11,Color("171c30"))
+		for side in [-1,1]:
+			_rock(Vector3(16*side,4,-5),10,Color("142032"))
+			for j in 6:
+				_shard(Vector3(side*(6.2+.19*j),2.1+.86*j,-5),gleam)
+		_parts(Vector3(0,2,1),Vector3(13,3,6),240,gleam,.067,Vector3(0,.5,0),4)
+		_tower(Vector3(0,1,-12),2.7,8)
+	var boat:=_ship(Vector3.ZERO,.32)
+	_hero(Vector3(0,.98,2.6),Vector3.BACK,{"p":boat})
+	_cinder(Vector3(.58,2.3,2.85),boat)
+	_fx.append(func(t:float):
+		boat.position=Vector3(-4+.62*t,sin(1.7*t)*.09,5-.32*t)
+		boat.rotation.z=.036*sin(1.4*t))
+	_shot(4.3,Vector3(-7,7,24),Vector3(0,4,-7),Vector3(-3,5,18),Vector3(0,4,-7),"",
+		["Each night Solmere keeps one fire burning for the last boat in.","Bellwater runs on a clock that has forgotten how to strike.","The ferryman puts his lantern out at the mouth of the cave."][port])
+	_shot(4.6,Vector3(5,3,11),Vector3(-.5,2.6,3),Vector3(5,4,10),Vector3(1,3.4,1),"Cinder",
+		["Look. Someone’s still waiting for us.","The hands keep trying. Can you hear the gears catch?","I thought I’d never see stars again."][port])
+	_shot(4.8,Vector3(6,6,11),Vector3(-3,6,-6),Vector3(3,7,4),Vector3(-1,6,-7),"",
+		["On the quay a bell rings. The Beacon turns out to sea again.","Find Ora on the pier. She knows why her sister stopped the tide.","Every light beneath the lake has a twin in a window above it."][port])
