@@ -65,12 +65,13 @@ func floor_test(m,d,folder:String)->bool:
 			m.play.loot.apply()
 		for ally in [m.pip,m.ione]:
 			if is_instance_valid(ally): ally.set_away(true)
-		m.cam.zoom=Vector2.ONE*2.55
+		m.cam.zoom=Vector2.ONE*2.2
 	if t==18:
 		d._spring_ambush()
 		verify(d._gate_sets.ambush.shut,"ambush seals")
 		for e in d.ambush_foes: c.dot(e,100000.,Color.WHITE)
-	if t==23:
+	# Crypt undead can drop to one HP. Finish them on the ground in either wave.
+	if t>=19 and t<29:
 		for e in d.ambush_foes:
 			if is_instance_valid(e) and not e.dead: c.dot(e,100000.,Color.WHITE)
 	if t==29:
@@ -79,11 +80,12 @@ func floor_test(m,d,folder:String)->bool:
 		verify(d.lantern_passage() and h.global_position.distance_to(d.position+d.room_centre(6))<2.,"lantern checkpoint")
 	if t==39:
 		c.dot(d.keybearer,100000.,Color.WHITE)
+		if is_instance_valid(d.keybearer) and not d.keybearer.dead: c.dot(d.keybearer,100000.,Color.WHITE)
 		if is_instance_valid(d.key_node): h.global_position=d.key_node.global_position
 	if t==44:
 		verify(d.has_key and not d._gate_sets.boss.shut,"hall key opens boss path")
 		h.global_position=d.position+d.room_centre(1)+Vector2(0,84)
-		m.cam.position=h.global_position
+		m.cam.position=h.global_position+Vector2.UP*38.
 		m.cam.reset_smoothing()
 		m.play._banner_t=0.
 	if t==63: snap(m.get_viewport(),dir+"lord")

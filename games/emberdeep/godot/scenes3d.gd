@@ -304,9 +304,9 @@ func _draw_ui() -> void:
 	var k: Array = SCENES[id]
 	var ta := clampf(_t / 0.7, 0.0, 1.0) * clampf((3.6 - _t) / 0.8, 0.0, 1.0)
 	if ta > 0.0:
-		var title_y:=vp.y*0.40 if garden==null else bar*.19
+		var title_y:=bar*.17
 		_ui.draw_string(f, Vector2(0, title_y+14), str(k[0]).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, vp.x, 20, Color(GOLD, ta * 0.9))
-		_ui.draw_string(f, Vector2(0, title_y + 56.0), str(k[1]), HORIZONTAL_ALIGNMENT_CENTER, vp.x, 46 if garden==null else 32, Color(1.0, 0.95, 0.85, ta))
+		_ui.draw_string(f, Vector2(0, title_y + 56.0), str(k[1]), HORIZONTAL_ALIGNMENT_CENTER, vp.x, 32, Color(1.0, 0.95, 0.85, ta))
 	var fade := 1.0 - clampf(_t / 0.9, 0.0, 1.0)
 	fade = maxf(fade, 1.0 - clampf((_len - _t) / 0.9, 0.0, 1.0))
 	if fade > 0.0:
@@ -1461,15 +1461,15 @@ func _fallen_lord(title:String,kind:String,at:Vector3,yaw:float,height:float,sta
 	_blob(at,1.4)
 	_fx.append(func(t:float):
 		var fold:=_ease(start,finish-1.7,t)
-		var gone:=_ease(finish-2.6,finish,t)
+		var gone:=_ease(finish-1.35,finish,t)
 		body.clock=t
 		body.animate(0.,Vector2.DOWN,0.,"call",0.,0.,fold,0.,1.-fold)
-		body.chest.rotation.x+=fold*.51
-		body.head.rotation.x+=fold*.4
+		body.chest.rotation.x+=fold*.13
+		body.head.rotation.x+=fold*.12
 		for leg in body.legs:
 			leg[0].rotation.x+=fold*.91
 			leg[1].rotation.x-=fold*1.66
-		base.position=at-Vector3.UP*height*(3.9*fold+43.*gone)
+		base.position=at-Vector3.UP*height*(2.2*fold+43.*gone)
 		base.visible=gone<.995)
 	return base
 
@@ -1510,16 +1510,16 @@ func _s_warden() -> void:
 		wd.position.x = sin(t * 30.0) * 0.028 * (1.0 - gone)
 		gl.set_meta("base", 3.5 * (1.0 - gone) * (0.7 + 0.3 * sin(t * 17.0)))
 		gw.emitting = gone < 0.8
-		var fly := _ease(15.5, 18.0, t)
+		var fly := _ease(12.0, 15.5, t)*(1.-_ease(15.5,17.5,t))
 		var o := Vector3(cos(t * 2.0) * 0.6, 2.2 + 0.1 * sin(t * 3.0), sin(t * 2.0) * 0.6)
-		cin.position = Vector3(-1.2, 1.2, 4.2).lerp(o, fly))
+		cin.position = Vector3(-.76, 1.3+.12*sin(3.*t), 4.13).lerp(o, fly))
 	_shot(5.5, Vector3(5.0, 1.3, 7.5), Vector3(0, 2.0, 0), Vector3(3.0, 1.5, 8.0), Vector3(0, 2.0, 0), "",
 		"The Gloam Warden falls.")
-	_shot(5.0, Vector3(1.6, 2.2, 3.4), Vector3(0, 1.9, 0), Vector3(1.1, 1.9, 2.9), Vector3(0, 1.4, 0), "",
+	_shot(5.0, Vector3(2.1, 2.4, 4.6), Vector3(0, 1.8, .7), Vector3(1.7, 1.6, 3.9), Vector3(0, .95, 1.0), "",
 		"The Warden's grip breaks. A spark answers your lantern.", 45.0)
 	_shot(5.5, Vector3(3.6, 1.0, 2.5), Vector3(0, 1.2, 0), Vector3(3.0, 2.6, 3.0), Vector3(0, 2.2, 0), "",
 		"Out of the dark rises the Hearthshard, a piece of the fallen sun.")
-	_shot(6.0, Vector3(-1.0, 1.8, 0.6), Vector3(-1.5, 1.4, 4.2), Vector3(-0.6, 2.0, 0.4), Vector3(-1.0, 1.8, 3.0), "Cinder",
+	_shot(6.0, Vector3(-1.0, 1.8, 0.6), Vector3(-1.25, 1.1, 4.2), Vector3(-0.6, 1.5, 1.1), Vector3(-1.1, 1.25, 4.2), "Cinder",
 		"I can carry the Hearthshard. Take me to Wick's End and light a torch or a fireplace.")
 
 
@@ -1553,7 +1553,7 @@ func _s_relit() -> void:
 		"Wick's End burns bright for the first time in a year.")
 	_shot(6.0, Vector3(18, 14, 26), Vector3(0, 10, 0), Vector3(26, 24, 36), Vector3(0, 22, -10), "",
 		"Then the shard throws five beams into the night, toward five far hearths that have gone dark.")
-	_shot(5.5, Vector3(-2.6, 1.5, 6.9), Vector3(-1.6, 1.1, 4.0), Vector3(-2.4, 1.5, 6.6), Vector3(-1.6, 1.15, 4.0), "Pip",
+	_shot(5.5, Vector3(-1.9, 1.5, 7.7), Vector3(-1.1, .96, 4.0), Vector3(-1.75, 1.5, 7.5), Vector3(-1.1, 1.02, 4.0), "Pip",
 		main.story.road_tip(), 40.0)
 
 
@@ -1758,9 +1758,9 @@ func _s_root() -> void:
 	var sh := _shard(Vector3(0, 0.3, 0.6), Color(0.75, 1.0, 0.45))
 	_rise(sh, Vector3(0, 0.3, 0.6), 12.5, 16.0, 1.6)
 	_air("flies", Vector3(0, 1.5, 0), Vector3(10, 1.5, 8), 70)
-	_shot(6.5, Vector3(1, 1.6, 5.2), Vector3(-2, 1.4, .4), Vector3(.6, 2.3, 6.6), Vector3(-1.6, 1.3, .4), "",
+	_shot(6.5, Vector3(-1.9, 1.6, 6.9), Vector3(-1.7, 1.4, .4), Vector3(-2.8, 2.3, 7.2), Vector3(-1.5, 1.25, .4), "",
 		"Old Thornhide loosens his jaws. In the roots, something begins to glow.")
-	_shot(6.0, Vector3(2.6, 1.4, 6.0), Vector3(1.8, 1.25, 3.5), Vector3(2.4, 1.4, 5.5), Vector3(1.8, 1.3, 3.5), "Briar",
+	_shot(6.0, Vector3(2.2, 1.4, 6.65), Vector3(1.8, 1., 3.5), Vector3(1.9, 1.4, 6.45), Vector3(1.8, 1.05, 3.5), "Briar",
 		"You spared the oak. Take the Thorn Shard beneath it. The Elders will remember.", 40.0)
 	_shot(6.0, Vector3(-2.5, 1.0, 4.0), Vector3(0, 1.0, 0.6), Vector3(-3, 2.5, 5.5), Vector3(0, 1.8, 0.6), "",
 		"The Thorn Shard. The old forest breathes again.")
