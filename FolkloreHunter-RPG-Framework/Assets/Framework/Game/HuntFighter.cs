@@ -116,6 +116,7 @@ namespace FH.Game
             arrowTemplate = WorldKit.Find(H.Visual, "Hunt_Arrow");
             quiver = WorldKit.Find(H.Visual, "Hunt_Quiver");
             nocked = WorldKit.Find(H.Visual, "Hunt_NockedArrow");
+            LayArrow();
             var katana = WorldKit.Find(H.Visual, "Hunt_Katana");
             katanaGlow = WorldKit.Find(H.Visual, "Hunt_KatanaGlow");
             if (katana && katanaGlow && katanaGlow.parent != katana) katanaGlow.SetParent(katana, true);   // the edge goes where the blade goes
@@ -134,6 +135,18 @@ namespace FH.Game
             H.BladeHit -= OnBladeHit; H.BladeHit += OnBladeHit;
             H.ShotLoosed -= OnShotLoosed; H.ShotLoosed += OnShotLoosed;
             Equip(set);
+        }
+
+        /// <summary>Claude, 2027-01-01: the string hand hooks the string with its fingers along the arrow and its thumb side up
+        /// (combat_clips.py), so the arrow lies along the way the fingers point (+Z of the hand slot). The models have it along
+        /// the slot's length (+Y): turned once per body.</summary>
+        void LayArrow()
+        {
+            if (!nocked || !nocked.parent || !WeaponSkin.ArrowPoints(nocked, nocked.parent, out var nock, out var tip)) return;
+            var along = nocked.parent.InverseTransformDirection(tip - nock);
+            if (along.y < .7f) return;                 // already lies along the fingers
+            var q = Quaternion.Euler(90, 0, 0);
+            nocked.localPosition = q * nocked.localPosition; nocked.localRotation = q * nocked.localRotation;
         }
 
         /// <summary>The hunter's model was replaced (a new look): weapon placements, the katana's scale and the blade

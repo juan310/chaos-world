@@ -28,6 +28,7 @@ namespace FH.Game
 
         IEnumerator Start()
         {
+            AudioListener.volume = 0; AudioListener.pause = true;      // filming makes no noise (Sir, 2027-01-01)
             S = GetComponent<GameSession>();
             var part = Show.Split(','); string weapon = part[0], body = part.Length > 1 ? part[1] : "Male";
             string from = part.Length > 2 ? part[2] : "side";
@@ -48,6 +49,7 @@ namespace FH.Game
             origin = S.World.ProvingOrigin + new Vector3(-20, 0, -20);
             Time.captureFramerate = Fps;
             yield return null;
+            AudioListener.volume = 0;
             recording = true; StartCoroutine(Record());
             switch (weapon)
             {
