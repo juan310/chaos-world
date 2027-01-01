@@ -324,10 +324,10 @@ namespace FH.Game
                 float reach = Attack.Def.forwardStep; if (Anim.Strike != null) { reach -= Anim.StrikeReach; if (reach < .12f || (hm != null && hm.travel != 0)) reach = 0; }
                 if (Attack.Phase == AttackPhase.Windup && reach > 0)
                     Move(transform.forward * reach / Mathf.Max(.05f, Attack.Def.windup), dt);
-                if (chargeSetOff && hm != null && Charge(hm) && Anim.Current.EndsWith(hm.anim) && Anim.State(hm.anim) is AnimationState run)
+                if (chargeSetOff && hm != null && Charge(hm) && Anim.Current.EndsWith(hm.anim) && Anim.State(hm.anim) is AnimationState legs)
                 {   // the legs gather speed with the body
-                    if (Attack.Phase == AttackPhase.Windup) run.speed = chargeRate * Mathf.Clamp(Attack.Time / Mathf.Max(.05f, hm.windup) * .8f, .3f, 1);
-                    else { run.speed = chargeRate; chargeSetOff = false; }
+                    if (Attack.Phase == AttackPhase.Windup) legs.speed = chargeRate * Mathf.Clamp(Attack.Time / Mathf.Max(.05f, hm.windup) * .8f, .3f, 1);
+                    else { legs.speed = chargeRate; chargeSetOff = false; }
                 }
                 if (Attack.Phase == AttackPhase.Active && hm != null) TravelMove(hm, dir, dt);
                 else if (hm != null && hm.travel > 0 && Charge(hm))

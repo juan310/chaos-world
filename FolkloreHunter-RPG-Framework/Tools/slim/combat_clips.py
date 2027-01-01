@@ -372,6 +372,7 @@ class Maker:
                 P['hipsAt'] = P['hipsAt'] + off
                 for S in 'LR': P['ankle' + S] = tuple(Vector(P['ankle' + S]) + off)
 
+        shield = weapon_of(name) == 'S'
         def posed(i):
             t = L * i / n
             P = dict(frames[i])
@@ -379,6 +380,7 @@ class Maker:
             if not spec.get('planted'): P['hipsAt'] = P['hipsAt'] + Vector((0, r, 0))      # planted: the body goes with the push, the feet stay until they step
             for S in 'LR': P['ankle' + S] = tuple(Vector(P['ankle' + S]) + Vector((0, r, 0)))
             if over: P = self.steer(P, over, t)
+            if shield: P = self.carried(P, 1 - max(0.0, min(1.0, choreo.sample(over, t).get('wl', 0) if over else 0)))
             return self.reach(self.gaze(P))
         done = [posed(i) for i in range(n + 1)]
         if spec.get('impact') and name in CUTS: self.edged(done)
@@ -387,6 +389,25 @@ class Maker:
         done = self.clear(done, name, loop)
         self.rig.settle(done, loop, self.home(name))
         return done
+
+    def carried(self, P, w):
+        """The shield the way a fighter carries it (Claude, 2027-01-01; Sir: look how other games hold it): the elbow bent by the ribs,
+        the hand before the left breast, the face to the front and left, the rim up. It goes with the chest, not with the swing of
+        the captured empty hand, and makes room to the left when the sword arm comes across."""
+        if w <= 0: return P
+        q = P['qchest']; ka = self.rig.arm_len; f = q @ Vector((0, -1, 0)); flat = Vector((f.x, f.y, 0))
+        level = Vector((0, -1, 0)).rotation_difference(flat.normalized()) if flat.length > .05 else q
+        if flat.length > .05: level = Quaternion((0, 0, 1), math.atan2(flat.x, -flat.y))
+        q = q.slerp(level, .92 * smooth((flat.length - .15) / .35))
+        over = 0.0
+        if P.get('relR'): over = smooth(((q.inverted() @ Vector(P['handR'])).x / ka - .2) / .5)
+        room = lambda a, b: q @ (Vector(a).lerp(Vector(b), over))
+        P = dict(P); want = dict(hand=room((.14, -.5, -.3), (.42, -.3, -.34)) * ka, blade=room((.45, -.9, .0), (.95, -.35, .0)), edge=q @ Vector((0, .0, 1)), elbow=room((.55, .45, -.8), (.5, .6, -.7)))
+        for m, v in want.items():
+            c = Vector(P[m + 'L'])
+            if m != 'hand': v.normalize(); c.normalize()
+            P[m + 'L'] = tuple(c.lerp(v, w))
+        return P
 
     def clear(self, poses, name, loop=False):
         """What the hands hold stays out of the body (the captures were made with an empty left hand and a stick): where the
