@@ -45,6 +45,7 @@ namespace FH.Game
 
         static Material Warn => WorldKit.Transparent("Telegraph ring", new Color(.95f, .18f, .08f, .35f));
         static Material RoarWarn => WorldKit.Transparent("Roar warning", new Color(1f, .7f, .15f, .22f));
+        static Material Swept => WorldKit.Transparent("Breath ground", new Color(.95f, .3f, .08f, .1f));
         static Material Wave => WorldKit.Transparent("Shockwave", new Color(1f, .5f, .15f, .6f));
 
         void BuildDecal()
@@ -134,7 +135,8 @@ namespace FH.Game
             }
             if (Attack.breath && Owner)
             {
-                if (decal) decal.SetActive(true);                 // the swept ground stays marked until the fire is out
+                // the swept ground stays marked until the fire is out, but faintly: the fire itself shows the danger now
+                if (decal) { decal.SetActive(true); var mr = decal.GetComponent<MeshRenderer>(); if (mr) mr.sharedMaterial = Swept; }
                 Breath = MonsterBreath.Begin(S, Owner, Attack); WorldKit.Sound(Origin, "hit", .4f);
                 return;
             }

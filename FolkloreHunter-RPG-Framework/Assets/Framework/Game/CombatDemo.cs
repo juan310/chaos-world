@@ -148,7 +148,7 @@ namespace FH.Game
             H.Teleport(S.SafeGround(centre + new Vector3(-7, 0, -4)), 90); H.Stamina.Current = H.Stamina.Max; if (F.Sheathed) F.SetSheathed(false);
             S.CameraRig.Yaw = -90; S.CameraRig.Pitch = 14; S.CameraRig.Distance = 8; S.CameraRig.Snap();
             S.ProvingRig.MonstersPassive = false; var m = S.ProvingRig.Spawn(foe); if (!m) { Debug.Log("FH_COMBAT_DEMO no model for " + foe); yield break; }
-            m.Passive = false; H.LockTarget = m; fightFoe = m; eye = (H.transform.position + m.transform.position) * .5f;
+            S.ProvingRig.ShowOverlay = false; m.Passive = false; H.LockTarget = m; fightFoe = m; eye = (H.transform.position + m.transform.position) * .5f;
             var bd = CharacterFactory.ActualBounds(m.Visual.gameObject); var hb = CharacterFactory.ActualBounds(H.Visual.gameObject); var hd = WorldKit.Find(m.Visual, "head");
             string size = ",\"foeBounds\":\"" + bd.size.ToString("0.00", CultureInfo.InvariantCulture) + "\",\"foeScale\":\"" + hd.lossyScale.ToString("0.000", CultureInfo.InvariantCulture) + "\",\"headAt\":" + (hd.position.y - m.transform.position.y).ToString("0.00", CultureInfo.InvariantCulture) + ",\"hunterTall\":" + hb.size.y.ToString("0.00", CultureInfo.InvariantCulture) + ",\"foeWalks\":" + m.Anim.NaturalSpeed("Walking_A", null, null, null).ToString("0.00", CultureInfo.InvariantCulture);
             yield return Hold(1f); m.Calm(.2f); m.Brain.ForceNext(m.Def.attacks.Find(a => a.id == m.Def.roarAttack)); 
