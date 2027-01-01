@@ -324,6 +324,12 @@ namespace FH.Game
                 if (Attack.Phase == AttackPhase.Windup && reach > 0)
                     Move(transform.forward * reach / Mathf.Max(.05f, Attack.Def.windup), dt);
                 if (Attack.Phase == AttackPhase.Active && hm != null) TravelMove(hm, dir, dt);
+                else if (hm != null && hm.travel > 0 && Charge(hm))
+                {   // setting off and pulling up: the feet already run, so the body goes with them
+                    float k = Attack.Phase == AttackPhase.Windup ? Attack.Time / Mathf.Max(.05f, hm.windup) : Mathf.Max(0, 1 - (Attack.Time - hm.windup - hm.active) / .2f);
+                    Move(transform.forward * hm.travel * k * .8f, dt);
+                    if (Attack.Phase == AttackPhase.Recovery && Anim.Current.EndsWith("Lance_Charge")) Anim.Play("Idle", true, 1, false, .2f);
+                }
                 if (Attack.DamageWindowOpen && !ranged) SweepBlade();
                 if (attackBuffered && Attack.InChainWindow) { attackBuffered = false; StartNextAttack(); }
                 if (attackBuffered && Time.time > bufferExpires) attackBuffered = false;
@@ -427,7 +433,7 @@ namespace FH.Game
                     if (stepClock <= 0) { stepClock = canRun ? .24f : .36f; WorldKit.Sound(transform.position, "step", .08f); }
                 }
             }
-            else if (Anim.Striking && !Attack.Running && !locked) { }          // the recovery plays out into the stance; any input cuts it short
+            else if ((Anim.Striking || (Anim.Settling && !Dodging && !(HuntStyle && Hunt.OwnsIdlePose))) && !Attack.Running && !locked) { }          // the recovery plays out into the stance; any input cuts it short
             else if (!locked && !Attack.Running && !Dodging && castAt < 0 && !(HuntStyle && Hunt.OwnsIdlePose))
                 Anim.Play(Anim.Current.Contains("Hit") && Time.time < hurtUntil + .2f ? Anim.Current : Crouched ? "Crouch_Idle" : "Idle", true, 1, false, Crouched ? .2f : .12f);
 
@@ -653,9 +659,13 @@ namespace FH.Game
             castAt = -1;
             Attack.Start(a);
             prevTipValid = false;
-            Anim.PlayStrike(a.anim, a.windup + a.active * .5f, hand);
+            // Claude, 2027-01-01: a charge runs as long as it lasts, its legs at the pace of the ground
+            if (Charge(a)) { if (chargeNatural <= 0) chargeNatural = Mathf.Max(1, Anim.NaturalSpeed(a.anim, footL, footR, transform, true)); Anim.Play(a.anim, true, Mathf.Clamp(((HuntMoveDef)a).travel / chargeNatural, .6f, 2), true, .1f); }
+            else Anim.PlayStrike(a.anim, a.windup + a.active * .5f, hand);
             return true;
         }
+        float chargeNatural;
+        bool Charge(AttackDef a) => a is HuntMoveDef m && m.travel > 0 && Anim.Packed(Anim.State(a.anim)?.name) && CombatClips.Of(a.anim) == null;
 
         /// <summary>Hunt roll: in the stick direction; locked on it keeps facing the target and uses the matching
         /// directional roll (left, right, back). Cancels a move once the move allows it (checked by the caller).</summary>
@@ -928,7 +938,7 @@ namespace FH.Game
             if (Health <= 0)
             {
                 Health = 0; Dead = true; deathAt = Time.time; LockTarget = null;
-                Anim.Play("Death_A", false, 1, true, .05f);
+                Anim.Play(HuntStyle ? Hunt.DeathClip : "Death_A", false, 1, true, .05f);
                 return;
             }
             GamePad.Rumble(.7f, .45f, .25f);
@@ -979,7 +989,7 @@ namespace FH.Game
             if (Health <= 0)
             {
                 if (Mount) Mount.Dismount();       // dying in the saddle: off the mount, so the defeat runs as anywhere else
-                Dead = true; deathAt = Time.time; LockTarget = null; Attack.Cancel(); Anim.Play("Death_A", false, 1, true, .05f);
+                Dead = true; deathAt = Time.time; LockTarget = null; Attack.Cancel(); Anim.Play(HuntStyle ? Hunt.DeathClip : "Death_A", false, 1, true, .05f);
             }
         }
 

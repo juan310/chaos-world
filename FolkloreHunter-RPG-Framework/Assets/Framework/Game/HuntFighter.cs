@@ -404,13 +404,15 @@ namespace FH.Game
             if (Charging) Charging = false;
             // A roll keeps facing only when locked on with the weapon out; side slides and back-steps always do.
             bool keep = spec.KeepFacing || (kind == EvadeKind.Roll && KeepFacing && !Sheathed);
+            string made = kind == EvadeKind.Roll || kind == EvadeKind.Dive ? Own("Hunt_Roll") : kind == EvadeKind.SideSlide ? Own(side > 0 ? "Hunt_Dash_R" : "Hunt_Dash_L") : kind == EvadeKind.Backstep ? Own("Hunt_Dash_B") : null;
             string dash = side > 0 ? "Hunt_JumpDash_R" : "Hunt_JumpDash_L";
             if (!H.Anim.Has(dash)) dash = side > 0 ? "Dodge_Right" : "Dodge_Left";
             string clip = kind == EvadeKind.SideSlide ? dash : kind == EvadeKind.Backstep ? "Dodge_Backward" : kind == EvadeKind.Dive ? "Jump_Full_Short" : null;
             float clipSpeed = kind == EvadeKind.Dive ? Mathf.Clamp(H.Anim.Length("Jump_Full_Short") / (spec.Time + .1f), .6f, 2.5f)
                 : kind == EvadeKind.SideSlide && dash.StartsWith("Hunt_") ? Mathf.Clamp(H.Anim.Length(dash) / spec.Time, .8f, 2.5f)     // the whole hop in the dash's time
                 : spec.ClipSpeed;
-            if (!H.Roll(dir, keep, spec.Distance, spec.Time, spec.Stamina, spec.Invulnerable, clipSpeed, clip, kind == EvadeKind.Roll)) return;   // Claude, 2026-12-09: only rolls tumble
+            if (made != null) { clip = made; clipSpeed = (kind == EvadeKind.Roll || kind == EvadeKind.Dive ? RollUp : DashDown) / spec.Time; }        // made for the game: back on the feet as the move ends, the rest of the clip plays on
+            if (!H.Roll(dir, keep && !(made != null && kind == EvadeKind.Roll), spec.Distance, spec.Time, spec.Stamina, spec.Invulnerable, clipSpeed, clip, made == null && kind == EvadeKind.Roll)) return;   // Claude, 2026-12-09: only rolls tumble
             if (kind != EvadeKind.Roll) dodgeEndAt = now + spec.Time;    // steps and the dive: the stick does not turn the hunter
             lastRollEnd = now + spec.Time; buffered = HuntInput.None; Guarding = false; CounterStance = false; IaiStance = false;
             LastEvade = kind; Evades++;
@@ -443,7 +445,14 @@ namespace FH.Game
             {
                 string hop = ahead > 0 ? "Bow_Step_F" : "Bow_Step_B"; clip = H.Anim.Has(hop) ? hop : null;
             }
-            if (!H.Roll(d, true, distance, time, spec.Stamina, spec.Invulnerable, spec.ClipSpeed, clip)) { dodges.Reset(); return; }
+            float clipSpeed = spec.ClipSpeed;
+            if (clip == null && Class == WeaponClass.Lance && !Sheathed)
+            {
+                float aside = Vector3.Dot(d.normalized, H.transform.right);
+                clip = Own(Mathf.Abs(aside) > Mathf.Abs(ahead) ? (aside > 0 ? "Hunt_Dash_R" : "Hunt_Dash_L") : ahead > 0 ? "Hunt_Dash_F" : "Hunt_Dash_B");
+                if (clip != null) clipSpeed = DashDown / time;
+            }
+            if (!H.Roll(d, true, distance, time, spec.Stamina, spec.Invulnerable, clipSpeed, clip)) { dodges.Reset(); return; }
             dodgeEndAt = now + time; buffered = HuntInput.None; Guarding = false;
             LastEvade = kind; Evades++;
             if (Class == WeaponClass.Bow)
@@ -464,8 +473,9 @@ namespace FH.Game
             if (LastEvade == EvadeKind.Dive)
             {
                 recoverUntil = now + Evade.Spec(Set, EvadeKind.Dive, -1).Recover;
-                H.Anim.Play("Lie_StandUp", false, 2.4f, true, .05f);
-                var getUp = H.Anim.State("Lie_StandUp"); if (getUp != null) getUp.time = getUp.length * .3f;   // its first frames lie sunk into the floor (Claude Eyes)
+                bool rolled = H.Anim.Settling;            // dived over the shoulder and is on his feet again
+                if (!rolled) H.Anim.Play("Lie_StandUp", false, 2.4f, true, .05f);
+                var getUp = rolled ? null : H.Anim.State("Lie_StandUp"); if (getUp != null) getUp.time = getUp.length * .3f;   // its first frames lie sunk into the floor (Claude Eyes)
                 LastEvent = "dive (landing)";
             }
             if (foresightAt > 0)
@@ -1048,7 +1058,7 @@ namespace FH.Game
             switch (reaction)
             {
                 case HitReaction.Knockdown:
-                    H.Anim.Play("Lie_Down", false, 1.25f, true, .05f);
+                    { var c = Own("Hunt_Down"); H.Anim.Play(c ?? "Lie_Down", false, c != null ? 1 : 1.25f, true, .05f); }
                     H.Push(away * 5f, .35f);
                     downStart = now; downUntil = now + 1.25f;
                     H.HurtFor(1.25f);
@@ -1057,18 +1067,18 @@ namespace FH.Game
                     break;
                 case HitReaction.Roar:
                     // Ears covered: rooted and unable to act for a moment, no damage.
-                    H.Anim.Play("Block", false, 1.2f, true, .05f);
+                    { var c = Own("Hunt_Cower"); H.Anim.Play(c ?? "Block", false, c != null ? 1.3f / (seconds > 0 ? seconds : 1.1f) : 1.2f, true, .05f); }
                     reactionUntil = now + (seconds > 0 ? seconds : 1.1f); H.HurtFor(seconds > 0 ? seconds : 1.1f);
                     LastEvent = "covering ears (roar)";
                     break;
                 case HitReaction.Knockback:
-                    H.Anim.Play("Hit_B", false, 1.2f, true, .05f);
+                    { var c = Own("Hunt_Reel"); H.Anim.Play(c ?? "Hit_B", false, c != null ? 1 : 1.2f, true, .05f); }
                     H.Push(away * 4f, .3f);
                     reactionUntil = now + .6f; H.HurtFor(.6f);
                     LastEvent = "knocked back";
                     break;
                 default:
-                    H.Anim.Play("Hit_A", false, 1.3f, true, .05f);
+                    { var c = Own("Hunt_Flinch"); H.Anim.Play(c ?? "Hit_A", false, c != null ? 1 : 1.3f, true, .04f); }
                     H.Push(away * 2.5f, .2f);
                     reactionUntil = now + .38f; H.HurtFor(.42f);
                     LastEvent = "flinched";
@@ -1086,7 +1096,7 @@ namespace FH.Game
             if (downUntil > 0 && Time.time >= downUntil && !H.Dead && !H.Dodging)
             {
                 downUntil = 0;
-                H.Anim.Play("Lie_StandUp", false, 1.3f, true, .05f);
+                { var c = Own("Hunt_GetUp"); H.Anim.Play(c ?? "Lie_StandUp", false, c != null ? 1.35f : 1.3f, true, .05f); }
                 getUpUntil = Time.time + .75f;
                 H.InvulnerableFor(.75f);
                 LastEvent = "getting up";
@@ -1275,7 +1285,7 @@ namespace FH.Game
             H.CancelActions();
             var to = m.transform.position - H.transform.position; to.y = 0;
             if (to.sqrMagnitude > .01f) H.transform.rotation = Quaternion.LookRotation(to);
-            H.Anim.Play(H.Anim.Has("Hunt_Clash") ? "Hunt_Clash" : "Blocking", true, 1, true, .05f);
+            H.Anim.Play(ClashClip, true, 1, true, .08f);
             H.InvulnerableFor(ClashBout.Time + .3f);
             m.HitstopUntil = now + ClashBout.Time + .2f;
             Vector3 at = H.transform.position + Vector3.up * 1.1f + H.transform.forward * .7f;
@@ -1440,6 +1450,17 @@ namespace FH.Game
             }
         }
         /// <summary>The guard made for the game goes straight up (the pose is carried); the stock raise only on older bodies.</summary>
+        /// <summary>Claude, 2027-01-01: struck, knocked down, rolling and dashing have a clip for each weapon, as the arms hold
+        /// each one differently (combat_clips.py REACT): _S _K _L _B, _N with nothing drawn. Null on a body without them.</summary>
+        string Own(string clip)
+        {
+            string w = Sheathed ? "_N" : Class == WeaponClass.Katana ? "_K" : Class == WeaponClass.Lance ? "_L" : Class == WeaponClass.Bow ? "_B" : "_S";
+            var st = H.Anim.State(clip + w); return st != null && H.Anim.Packed(st.name) ? clip + w : null;
+        }
+        public string ClashClip => Own("Hunt_Clash") ?? (H.Anim.Has("Hunt_Clash") ? "Hunt_Clash" : "Blocking");
+        public string DeathClip => Own("Hunt_Death") ?? "Death_A";
+        /// <summary>Seconds into the roll's and the dash's clip at which both feet are down again.</summary>
+        const float RollUp = .43f, DashDown = .3f;
         bool OwnGuard => H.Anim.Packed(H.Anim.State(Class == WeaponClass.Lance ? "Lance_Guard" : "Blocking")?.name);
 
         static Vector3 Flat(Vector3 v) { v.y = 0; return v; }

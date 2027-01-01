@@ -42,6 +42,7 @@ namespace FH.Game
                 case "SnS_Spin": return "2H_Melee_Attack_Spin";
                 case "SnS_Rising_Slash": case "Katana_Rise": case "Katana_Cross": case "Katana_Fade": return "2H_Melee_Attack_Slice";
                 case "Lance_Thrust": case "Lance_Drive": return "1H_Melee_Attack_Stab";
+                case "Katana_Flurry": return "2H_Melee_Attack_Spinning";
                 case "Lance_Sweep": return "1H_Melee_Attack_Slice_Horizontal";
                 default: return clip;
             }

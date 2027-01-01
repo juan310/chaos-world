@@ -1287,7 +1287,7 @@ namespace FH.Game
             float firstFrame = H.Velocity.magnitude;
             Hold(PadButton.None, new Vector2(0, 1));
             float lastRoll = 0, clipFrom = -1, clipTo = -1; bool rollShot = false; float rollT0 = Time.time;
-            var rollState = H.Anim.State("Dodge_Forward");
+            var rollState = H.Anim.State("Hunt_Roll_N") ?? H.Anim.State("Dodge_Forward"); string rollName = rollState != null ? rollState.name : ""; bool own = rollName.EndsWith("Hunt_Roll_N") && H.Anim.Packed(rollName);
             while (H.Dodging)
             {
                 lastRoll = H.Velocity.magnitude;
@@ -1303,8 +1303,8 @@ namespace FH.Game
             // the roll is seen to roll: its clip goes from before the launch, through the dive and the tumble (about 0.45 to
             // 0.75 of the hunters' clip, Claude Eyes pose frames) while the hunter is rolling
             Check("weight: the roll shows its dive and tumble (the roll clip passes its launch and its tumble while rolling)",
-                  rollState != null && clipFrom >= 0 && clipFrom <= .45f && clipTo >= .75f,
-                  rollState == null ? "no Dodge_Forward clip" : "clip " + rollState.length.ToString("0.00", ci) + " s, played " + clipFrom.ToString("0.00", ci) + " to " + clipTo.ToString("0.00", ci) + " of it");
+                  rollState != null && clipFrom >= 0 && clipFrom <= .45f && clipTo * rollState.length >= (own ? .38f : .75f * rollState.length),      // the roll made for the game is up on its feet .43 s in
+                  rollState == null ? "no roll clip" : "clip " + rollState.length.ToString("0.00", ci) + " s, played " + clipFrom.ToString("0.00", ci) + " to " + clipTo.ToString("0.00", ci) + " of it");
             Release(); yield return Wait(.8f);
             Note("weight: accel " + HunterController.JogAccel + "/" + HunterController.SprintAccel + " m/s2, braking " + HunterController.StopDecel + " (pivot " + HunterController.PivotDecel
                  + "), turn " + HunterController.TurnRate(0).ToString("0") + "/" + HunterController.TurnRate(jog).ToString("0") + "/" + HunterController.TurnRate(HunterController.SprintSpeed).ToString("0") + " deg/s (still/jog/sprint), camera trail " + CameraRig.HuntLag + " s");
@@ -1451,7 +1451,7 @@ namespace FH.Game
                 var cf = Flat(S.CameraRig.Camera.transform.forward).normalized; var cr = Vector3.Cross(Vector3.up, cf);
                 var fwd = new Vector2(Vector3.Dot(H.transform.forward, cr), Vector3.Dot(H.transform.forward, cf));
                 Pad(PadButton.A, fwd); yield return Until(() => H.Dodging, .3f); yield return null;
-                var hs = H.Anim.State("Dodge_Forward");
+                var hs = H.Anim.Packed(H.Anim.State("Hunt_Dash_F_L")?.name) ? H.Anim.State("Hunt_Dash_F_L") : H.Anim.State("Dodge_Forward");
                 float hopAt = hs != null && H.Anim.Current == hs.name ? hs.time / Mathf.Max(.01f, hs.length) : -1;
                 Release(); yield return Until(() => !H.Dodging, .8f);
                 Check("a forward hop is a step, not the roll's tumble (its clip plays from the start)", F.LastEvade == EvadeKind.Hop && hopAt >= 0 && hopAt < .1f,
@@ -1748,7 +1748,7 @@ namespace FH.Game
                 Vector3 p0 = H.transform.position, f0 = H.transform.forward; int before = F.Evades;
                 bool sawClip = false, sawFrames = false;
                 Pad(PadButton.A, stick); yield return Frames(2);
-                sawClip = want == EvadeKind.SideSlide ? H.Anim.Current.Contains(stick.x > 0 ? "JumpDash_R" : "JumpDash_L") || H.Anim.Current.Contains(stick.x > 0 ? "Dodge_Right" : "Dodge_Left") : H.Anim.Current.Contains("Dodge_Backward");
+                sawClip = want == EvadeKind.SideSlide ? H.Anim.Current.Contains(stick.x > 0 ? "JumpDash_R" : "JumpDash_L") || H.Anim.Current.Contains(stick.x > 0 ? "Dodge_Right" : "Dodge_Left") || H.Anim.Current.Contains(stick.x > 0 ? "Hunt_Dash_R" : "Hunt_Dash_L") : H.Anim.Current.Contains("Dodge_Backward") || H.Anim.Current.Contains("Hunt_Dash_B");
                 Pad(PadButton.None); yield return Frames(1);
                 while (H.Dodging) { sawFrames |= H.Invulnerable; yield return null; }
                 Vector3 d = H.transform.position - p0; d.y = 0;
@@ -2090,7 +2090,7 @@ namespace FH.Game
                 var stick = new Vector2(Vector3.Dot(want, cr), Vector3.Dot(want, cf));
                 Pad(PadButton.A, stick); yield return Frames(2);
                 Hold(PadButton.None, stick);
-                var sideState = H.Anim.State("Dodge_Right"); float sFrom = -1, sTo = -1, sT0 = Time.time; int shots = 0;
+                var sideState = H.Anim.State("Hunt_Roll_S"); bool made = sideState != null && H.Anim.Packed(sideState.name); if (!made) sideState = H.Anim.State("Dodge_Right"); float sFrom = -1, sTo = -1, sT0 = Time.time; int shots = 0;
                 bool sideClip = sideState != null && H.Anim.Current == sideState.name;
                 while (H.Dodging)
                 {
@@ -2099,8 +2099,8 @@ namespace FH.Game
                     yield return null;
                 }
                 var ci2 = System.Globalization.CultureInfo.InvariantCulture;
-                Check("locked on, a diagonal roll is the side roll: it keeps facing the target and its clip (a short side jump) plays whole",
-                      F.LastEvade == EvadeKind.Roll && sideClip && H.LockTarget == m && sFrom >= 0 && sFrom <= .05f && sTo >= .9f,
+                Check("locked on, a diagonal roll: " + (made ? "it rolls the way the stick points, up on its feet again as it ends, and keeps the target" : "it keeps facing the target and its clip (a short side jump) plays whole"),
+                      F.LastEvade == EvadeKind.Roll && sideClip && H.LockTarget == m && sFrom >= 0 && sFrom <= .05f && (made ? sTo * sideState.length >= .38f : sTo >= .9f),
                       F.LastEvade + ", " + (sideState != null ? sideState.name + " " + sideState.length.ToString("0.00", ci2) + " s" : "no Dodge_Right") + ", played " + sFrom.ToString("0.00", ci2) + " to " + sTo.ToString("0.00", ci2));
                 Release(); yield return Wait(.4f);
             }

@@ -69,6 +69,16 @@ namespace FH.Game
         public CombatClips.Row Strike { get; private set; }
         AnimationState strikeState; float strikeStep, stepScale = 1;
         /// <summary>A fighting clip still has some of its recovery to play.</summary>
+        /// <summary>A hit taken, a roll, a dash or a get-up made for the game still has its way back into the stance to play (any input cuts it short).</summary>
+        public bool Settling
+        {
+            get
+            {
+                if (!oneShot || !Packed(Current) || !Plain(Current).StartsWith("Hunt_")) return false;
+                string c = Plain(Current); if (!(c.StartsWith("Hunt_Roll_") || c.StartsWith("Hunt_Dash_") || c.StartsWith("Hunt_Flinch_") || c.StartsWith("Hunt_Reel_") || c.StartsWith("Hunt_GetUp_") || c.StartsWith("Hunt_Cower_"))) return false;
+                var st = Anim[Current]; return st != null && st.enabled && st.time < st.length - .02f;
+            }
+        }
         public bool Striking => Strike != null && strikeState != null && strikeState.enabled && strikeState.time < strikeState.length - .02f;
         float snapFrom;
         /// <summary>Once a frame: from the end of the wind-up the blow goes at its own speed.</summary>

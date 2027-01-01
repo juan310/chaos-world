@@ -53,6 +53,7 @@ namespace FH.Game
             recording = true; StartCoroutine(Record());
             string foe = part.Length > 3 ? part[3] : "";
             if (foe != "") yield return Fight(weapon, foe);
+            else if (from.StartsWith("moves")) yield return Moves();
             else switch (weapon)
             {
                 case "lance": yield return Lance(); break;
@@ -101,6 +102,28 @@ namespace FH.Game
             Stage("Back-step, leaping slash, the rush, shield crash"); yield return Backstep(); yield return Chain(PadButton.Y, PadButton.Y, PadButton.Y, PadButton.Y, PadButton.Y); yield return Rest();
             Stage("Guard, then walk, run and cut"); Pad(PadButton.RB); yield return Hold(.8f); Pad(PadButton.None); yield return Hold(.4f);
             Pad(PadButton.None, new Vector2(1, 0)); yield return Hold(1.2f); yield return Combo(PadButton.Y, PadButton.Y, PadButton.Y); yield return Rest();
+        }
+
+        /// <summary>"weapon,Male,moves" (or movesfront): the same hits, rolls and dashes with any weapon, and the steps round a locked foe.</summary>
+        IEnumerator Moves()
+        {
+            foreach (var (r, name) in new[] { (HitReaction.Flinch, "A hit"), (HitReaction.Knockback, "A heavy hit"), (HitReaction.Roar, "A roar"), (HitReaction.Knockdown, "Knocked down, and up again") })
+            {
+                Stage(name); yield return Hold(.5f); F.React(r, r == HitReaction.Roar ? Vector3.zero : -H.transform.forward); yield return Hold(r == HitReaction.Knockdown ? 2.8f : 1.6f);
+            }
+            foreach (var (w, name) in new[] { (new Vector2(1, 0), "Forward"), (new Vector2(0, 1), "To the left"), (new Vector2(0, -1), "To the right"), (new Vector2(-1, 0), "Back") })
+            {
+                Stage(name); yield return Hold(.5f); Pad(PadButton.A, w); yield return null; yield return null; Pad(PadButton.None); yield return Hold(1.3f);
+            }
+            Stage("A roll out of a run"); Pad(PadButton.None, new Vector2(1, 0)); yield return Hold(.9f); Pad(PadButton.A, new Vector2(1, 0)); yield return null; yield return null; Pad(PadButton.None, new Vector2(1, 0)); yield return Hold(1f); yield return Rest();
+            if (F.Class == WeaponClass.Lance || F.Class == WeaponClass.SwordShield) { Stage("Shield against claw"); yield return Hold(.4f); var own = F.ClashClip; H.Anim.Play(own, true, 1, true, .08f); for (int i = 0; i < 45; i++) { H.Anim.Play(own, true); yield return null; } H.Anim.Play("Idle"); yield return Hold(.8f); }
+            Stage("Round a locked foe: left, right, back, in");
+            S.ProvingRig.ClearMonsters(); S.ProvingRig.MonstersPassive = true; var m = S.ProvingRig.Spawn("gravebound", true);
+            if (m) { m.Passive = true; H.Teleport(S.SafeGround(m.transform.position - new Vector3(4.5f, 0, 0)), 90); eye = H.transform.position; H.LockTarget = m; }
+            yield return Hold(.5f);
+            foreach (var w in new[] { new Vector2(0, 1), new Vector2(0, -1), new Vector2(-1, 0), new Vector2(1, 0) }) { Pad(PadButton.None, w); yield return Hold(1f); }
+            Pad(PadButton.None); yield return Hold(.7f); H.LockTarget = null; S.ProvingRig.ClearMonsters();
+            Stage("The last blow"); yield return Hold(.5f); H.Anim.Play(F.DeathClip, false, 1, true, .05f); for (int i = 0; i < 75; i++) { H.HurtFor(.2f); yield return null; }
         }
 
         IEnumerator Katana()
