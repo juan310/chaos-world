@@ -91,6 +91,10 @@ class Maker:
     def steer(self, P, over, t):
         O = choreo.sample(over, t)
         rig = self.rig; ka = rig.arm_len; k = rig.k
+        if O.get('mid') and 'handR' in O:
+            W = rig.solve({q: v for q, v in P.items() if q not in ('handL',) or v != 'twohand'})
+            m = (W['upperarm.r'].translation + W['upperarm.l'].translation) / 2 - W['upperarm.r'].translation
+            O['handR'] = tuple(Vector(O['handR']) + m / ka)
         for S in 'RL':
             w = max(0.0, min(1.0, O.get('w' + S.lower(), 0)))
             if S == 'L' and O.get('twohand'):
@@ -285,6 +289,35 @@ SWORD = {
     # the guard: low behind the shield, the sword drawn back ready
     'Blocking': dict(length=62 / 30, loop=True, body=[(0, 'Idle_Sword', 0, 0), (62 / 30, 'Idle_Sword', 62, 0)],
         over=[(0, dict(wl=1, handL=(-.22, -.62, -.02), **AWAY)), (1.03, dict(wl=1, handL=(-.22, -.62, -.04))), (62 / 30, dict(wl=1, handL=(-.22, -.62, -.02)))]),
+}
+
+
+# ---------------------------------------------------------------- katana
+# Both hands on the handle. The bodies are the same captured swings; the two hands are led from the middle of the shoulders:
+# raised, through the target with the arms long, and on past it.
+def two(**k): return dict(dict(wr=1, mid=True, twohand=True, gripL=-.14, elbowR=(-.8, .25, -.6), elbowL=(.8, .25, -.6)), **k)
+GUARD = dict(handR=(-.02, -.56, -.62), bladeR=(.05, -.78, .62), edgeR=(0, -.62, -.78))
+KATANA = {
+    '2H_Melee_Idle': dict(length=62 / 30, loop=True, body=[(0, 'Idle_Sword', 0, 0), (62 / 30, 'Idle_Sword', 62, 0)],
+        over=[(0, two(**GUARD)), (1.03, dict(handR=(-.02, -.56, -.65))), (62 / 30, dict(handR=(-.02, -.56, -.62)))]),
+    '2H_Melee_Attack_Chop': dict(impact=.26, length=1.35, scale=.6,
+        body=[(0, 'Sword_Attack_RM', 7.5, 0), (.15, 'Sword_Attack_RM', 11.8, 0), (.26, 'Sword_Attack_RM', 15.5, 0), (.36, 'Sword_Attack_RM', 18.4, 0), (.62, 'Sword_Attack_RM', 25, 0), (1.1, 'Sword_Attack_RM', 43, 0), (1.35, 'Idle_Sword', 0, 1.64)],
+        over=[(0, two(**GUARD)), (.13, dict(handR=(-.04, -.16, .62), bladeR=(-.1, .55, .8), edgeR=(0, -.8, .55), addchestR=(-10, 0, 0))), (.19, dict(handR=(-.02, -.34, .6), bladeR=(-.05, .1, 1), edgeR=(0, -1, .1))),
+              (.26, dict(handR=(0, -.86, -.08), bladeR=(0, -1, .1), edgeR=(0, -.1, -1), addchestR=(8, 0, 0))), (.34, dict(handR=(.04, -.66, -.66), bladeR=(.06, -.86, -.5), edgeR=(0, .5, -.86))),
+              (.6, dict(handR=(.04, -.62, -.68), bladeR=(.06, -.88, -.45), edgeR=(0, .45, -.88), addchestR=(4, 0, 0))), (1.05, dict(addchestR=(0, 0, 0), **GUARD)), (1.35, dict(GUARD))]),
+    '2H_Melee_Attack_Stab': dict(impact=.17, length=1.15, scale=.7,
+        body=[(0, 'Sword_Regular_A', 2.0, .1), (.17, 'Sword_Regular_B', 7.2, -.22), (.27, 'Sword_Regular_B', 11, -.2), (.38, 'Sword_Regular_B_Rec', 6, -.2), (.88, 'Sword_Regular_B_Rec', 21, -.2), (1.15, 'Idle_Sword', 0, 1.1)],
+        over=[(0, two(handR=(-.2, -.35, -.5), bladeR=(.08, -1, .1), edgeR=(0, -.1, -1))), (.08, dict(handR=(-.3, -.12, -.42), bladeR=(.14, -1, .06), addchestR=(0, 0, -14))), (.17, dict(handR=(0, -.93, -.08), bladeR=(0, -1, .04), addchestR=(4, 0, 6))),
+              (.34, dict(handR=(0, -.9, -.1))), (.6, dict(handR=(-.02, -.6, -.45), bladeR=(.03, -1, .2), addchestR=(0, 0, 0))), (.9, dict(GUARD)), (1.15, dict(GUARD))]),
+    'Katana_Rise': dict(impact=.22, length=1.25, scale=.7,
+        body=[(0, 'Sword_Regular_A', .6, 0), (.22, 'Sword_Regular_A', 6.6, 0), (.36, 'Sword_Regular_A', 10.6, 0), (.44, 'Sword_Regular_A_Rec', 2.5, 0), (.95, 'Sword_Regular_A_Rec', 18, 0), (1.25, 'Idle_Sword', 0, 1.27)],
+        over=[(0, two(**GUARD)), (.12, dict(handR=(-.42, .02, -.72), bladeR=(-.35, .75, -.55), edgeR=(0, -.55, -.75))), (.17, dict(handR=(-.3, -.4, -.72), bladeR=(-.3, -.35, -.9), edgeR=(0, -.9, .35))), (.22, dict(handR=(-.05, -.85, -.25), bladeR=(-.1, -1, .1), edgeR=(0, .1, 1))),
+              (.3, dict(handR=(.12, -.52, .52), bladeR=(.25, -.05, 1), edgeR=(.1, 1, .05))), (.5, dict(handR=(.14, -.44, .56), bladeR=(.3, .1, 1), edgeR=(.1, 1, -.1))), (.95, dict(GUARD)), (1.25, dict(GUARD))]),
+    # across from the left, the blade finishing out to the right
+    'Katana_Cross': dict(impact=.2, length=1.25, scale=.7,
+        body=[(0, 'Sword_Regular_B', 1.4, -.84), (.2, 'Sword_Regular_B', 7.4, -.84), (.36, 'Sword_Regular_B', 13, -.84), (.44, 'Sword_Regular_B_Rec', 6, -.84), (.95, 'Sword_Regular_B_Rec', 21, -.84), (1.25, 'Idle_Sword', 0, .43)],
+        over=[(0, two(handR=(.1, -.5, -.3), bladeR=(.3, -.5, .8), edgeR=(-.5, -.7, -.3))), (.1, dict(handR=(.42, -.3, -.02), bladeR=(.75, .6, .2), edgeR=(.6, -.75, 0))), (.155, dict(handR=(.34, -.6, -.08), bladeR=(.95, -.3, .1), edgeR=(-.3, -.95, 0))), (.2, dict(handR=(-.02, -.86, -.12), bladeR=(.1, -1, .02), edgeR=(-1, -.1, 0))),
+              (.28, dict(handR=(-.55, -.5, -.05), bladeR=(-1, -.1, .15), edgeR=(-.1, 1, 0))), (.5, dict(handR=(-.55, -.42, -.05), bladeR=(-.95, .25, .2), edgeR=(.25, .95, 0))), (.72, dict(handR=(-.3, -.5, -.4), bladeR=(-.6, -.7, .4), edgeR=(0, -.4, -.8))), (.98, dict(GUARD)), (1.25, dict(GUARD))]),
 }
 
 
