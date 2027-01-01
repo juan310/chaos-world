@@ -227,6 +227,28 @@ class Maker:
             g = [(math.exp(-(j * j) / 4.5), turn[i + j][0]) for j in range(-4, 5) if 0 <= i + j < n]; ang = sum(x * y for x, y in g) / sum(x for x, _ in g)
             if abs(ang) > 1e-3: P['edgeR'] = tuple(Quaternion(at[i][1], ang) @ Vector(P['edgeR']).normalized())
 
+    def unsnapped(self, poses, most):
+        """A hand that is told two opposite ways by neighbouring keys turned over within one frame, and the weapon with it: where
+        it turns more than `most` degrees from a frame to the next, the turn is spread over about five."""
+        n = len(poses); Q = {'L': [], 'R': []}
+        for P in poses:
+            W = self.rig.solve(P)
+            for S in 'LR':
+                q = W['handslot.' + S.lower()].to_quaternion()
+                if Q[S] and Q[S][-1].dot(q) < 0: q.negate()
+                Q[S].append(q)
+        for S in 'LR':
+            fast = [math.degrees(Q[S][i].rotation_difference(Q[S][i + 1]).angle) for i in range(n - 1)]; fast = [min(a, 360 - a) for a in fast]
+            for i, P in enumerate(poses):
+                w = max([smooth((fast[j] - most) / 25) * math.exp(-max(0, abs(j + .5 - i) - 2) ** 2 / 2) for j in range(max(0, i - 6), min(n - 1, i + 6))] or [0]) * smooth(i / 2) * smooth((n - 1 - i) / 2)
+                if w < .01 or P['hand' + S] == 'twohand': continue
+                v = Quaternion((0, 0, 0, 0))
+                for j in range(-5, 6):
+                    q = Q[S][min(n - 1, max(0, i + j))]; g = math.exp(-(j * j) / (2 * 1.8 ** 2)); v += q * g
+                q = Q[S][i].slerp(v.normalized(), w) if v.magnitude > .05 else Q[S][i]
+                P['blade' + S] = tuple(q @ Vector((0, 1, 0))); P['edge' + S] = tuple(q @ Vector((0, 0, 1)))
+        return [self.reach(P) for P in poses]
+
     def reach(self, P):
         """Both hands on the handle: when the left arm cannot get there, the right hand gives way toward it."""
         if P.get('handL') != 'twohand': return P
@@ -326,6 +348,9 @@ class Maker:
             return self.reach(self.gaze(P))
         done = [posed(i) for i in range(n + 1)]
         if spec.get('impact') and name in CUTS: self.edged(done)
+        done = [dict(P) for P in done]
+        if not loop: done = self.unsnapped(done, 125 if name in CUTS else 70)
+        self.rig.settle(done, loop)
 
         def fn(t): return done[max(0, min(n, int(round(t / L * n))))]
         old = bpy.data.actions.get(name)
@@ -610,6 +635,7 @@ def pushed(v, T, L):
     return [(0, 0)] + [(round(T * i / 5, 3), round(-(v * T * i / 5 - v / (2 * T) * (T * i / 5) ** 2), 3)) for i in range(1, 6)] + [(L, round(-v * T / 2, 3))]
 BOWARM = {q: HOLD[q] for q in ('handL', 'bladeL', 'edgeL', 'elbowL')}
 TUCK = dict(inb=1, wr=1, handR=(.02, -.5, -.42), bladeR=(-1, -.12, .18), edgeR=(-.18, 0, -1), elbowR=(-.9, .2, -.4))      # the blade out to the side, along the axis the body turns about
+OFFSTRING = dict({q: HOLD[q] for q in ('wq', 'pull', 'string', 'off', 'line')}, ws=0)        # the drawing hand away from the string
 ARMS = {        # ready, the jolt of a blow, rolled up, a dash, ears covered
     'S': dict(ready=dict(inb=0, wr=0, wl=0, **AWAY), jolt=dict(wr=.35, handR=(-.35, -.2, -.45), bladeR=(-.5, -.2, .9), edgeR=(0, -1, -.2), elbowR=(-.9, .5, -.3), wl=.35, handL=(.3, -.3, -.1)),
               tuck=dict(TUCK, wl=1, handL=(-.2, -.5, -.3), bladeL=(.1, -1, .1), edgeL=(0, .1, 1), elbowL=(.9, .1, -.4)),
@@ -623,9 +649,10 @@ ARMS = {        # ready, the jolt of a blow, rolled up, a dash, ears covered
               tuck=dict(TUCK, wl=1, handL=(-.15, -.45, -.2), bladeL=(.1, -1, .1), edgeL=(0, .1, 1)),
               dash=dict(LANCE_UP, inb=.25, handR=(-.16, .16, -.6), bladeR=(.04, -1, .16)),
               ears=dict(inb=0, wr=1, handR=(-.3, -.3, -.3), bladeR=(-.05, -.12, 1), edgeR=(0, -1, -.1), elbowR=(-1, .3, -.4), wl=1, handL=(-.2, -.42, .25), bladeL=(-.05, -1, .2), edgeL=(0, .2, 1))),
-    'B': dict(ready=dict(BOWARM, inb=0, wl=1, wr=.0, handR=(-.1, -.4, -.7), elbowR=(-.8, .5, -.3)), jolt=dict(wl=1, handL=(.35, -.45, -.3), bladeL=(.25, -.2, 1), edgeL=(.3, -1, -.1)),
-              tuck=dict(inb=1, wl=1, handL=(.05, -.5, -.3), bladeL=(1, -.1, .2), edgeL=(0, -1, 0), elbowL=(.9, .2, -.4), wr=1, handR=(.05, -.5, -.35), bladeR=(0, -.3, 1), edgeR=(0, -1, -.3), elbowR=(-.9, .2, -.4)),
-              dash=dict(wl=1), ears=dict(inb=1, wl=1, handL=(-.05, -.35, .1), bladeL=(.5, .2, .9), edgeL=(.4, -1, 0), elbowL=(1, -.2, -.3), wr=1, handR=(.14, -.1, .42), bladeR=(0, 0, 1), edgeR=(1, 0, 0), elbowR=(-1, -.5, .1))),
+    'B': dict(ready=dict({q: HOLD[q] for q in ('wl', 'wr', 'ws', 'wq', 'pull', 'string', 'off', 'line', 'handL', 'bladeL', 'edgeL', 'elbowL', 'elbowR')}, inb=0),          # as he stands ready: the arrow on the string, both low
+              jolt=dict(OFFSTRING, wr=0, wl=1, handL=(.35, -.45, -.3), bladeL=(.25, -.2, 1), edgeL=(.3, -1, -.1)),
+              tuck=dict(OFFSTRING, inb=1, wl=1, handL=(.05, -.5, -.3), bladeL=(1, -.1, .2), edgeL=(0, -1, 0), elbowL=(.9, .2, -.4), wr=1, handR=(.05, -.5, -.35), bladeR=(0, -.3, 1), edgeR=(0, -1, -.3), elbowR=(-.9, .2, -.4)),
+              dash=dict(wl=1), ears=dict(OFFSTRING, inb=1, wl=1, handL=(-.05, -.35, .1), bladeL=(.5, .2, .9), edgeL=(.4, -1, 0), elbowL=(1, -.2, -.3), wr=1, handR=(.14, -.1, .42), bladeR=(0, 0, 1), edgeR=(1, 0, 0), elbowR=(-1, -.5, .1))),
     'N': dict(ready=dict(inb=0, wr=0, wl=0), jolt=dict(), tuck=dict(), dash=dict(),
               ears=dict(inb=1, wr=1, handR=(.14, -.1, .42), bladeR=(0, 0, 1), edgeR=(1, 0, 0), elbowR=(-1, -.5, .1), wl=1, handL=(-.14, -.1, .42), bladeL=(0, 0, 1), edgeL=(-1, 0, 0), elbowL=(1, -.5, .1))),
 }

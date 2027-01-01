@@ -47,6 +47,13 @@ def frame(y_axis, z_hint):
     return Matrix((x, y, z)).transposed().to_quaternion()
 
 
+def turn_about(axis, a, b):
+    """The angle (radians, -pi..pi) about `axis` that brings direction a over direction b."""
+    a = a - axis * a.dot(axis); b = b - axis * b.dot(axis)
+    if a.length < 1e-5 or b.length < 1e-5: return 0.0
+    return math.atan2(axis.dot(a.cross(b)), a.dot(b))
+
+
 def swing(a, b):
     return Vector(a).normalized().rotation_difference(Vector(b).normalized())
 
@@ -85,6 +92,7 @@ class Rig:
         self.bones = arm.data.bones
         self.rest = {b.name: b.matrix_local.copy() for b in self.bones}
         self.R0 = {n: m.to_quaternion() for n, m in self.rest.items()}
+        self.turned = {}        # for checks: how far each upper arm and forearm is turned (degrees)
         self.h0 = {n: m.translation.copy() for n, m in self.rest.items()}
         self.dir0 = {b.name: (b.tail_local - b.head_local).normalized() for b in self.bones}
         self.len = {b.name: (b.tail_local - b.head_local).length for b in self.bones}
@@ -175,13 +183,21 @@ class Rig:
             Rh = Rhand @ self.R0[hd]
         else:
             wrist = tgt; Rh = None
-        pole = conv_dir(cq, P.get('elbow' + S_, (.3 if s == 'l' else -.3, .5, -1)))
+        pole = Vector(P['pole' + S_]) if 'pole' + S_ in P else conv_dir(cq, P.get('elbow' + S_, (.3 if s == 'l' else -.3, .5, -1)))
         E, Wp = self.two_bone(S, wrist, self.len[up], self.len[lo], pole)
-        Ru = swing(self.dir0[up], E - S) @ self.R0[up]
-        self.put(W, up, Ru, S)
-        Rl = swing(self.dir0[lo], Wp - E) @ self.R0[lo]
+        # Claude, 2027-01-01: each bone is swung from where its parent carries it (the chest, then the upper arm), not from its
+        # place in the world: a swing to the opposite side has no fixed way round, and the arm turned over between two frames.
+        # `roll` is how far the forearm turns with the hand (degrees); by itself half the hand's turn, which jumps when the hand
+        # passes half a turn: a clip gives the whole path (settle() below), and `rollup`, the little the upper arm takes of it.
+        Cq = (W['chest'].to_quaternion() @ self.R0['chest'].inverted()) if 'chest' in W else Quaternion()
+        du, dl = (E - S).normalized(), (Wp - E).normalized(); Tu = swing(Cq @ self.dir0[up], du) @ Cq
+        Tl = swing(Tu @ self.dir0[lo], dl) @ Tu; roll = 0.0; p = 0.0
         if Rh is not None:
-            Rl = self.half_twist(Rl, Rh @ self.R0[hd].inverted() @ self.R0[lo], Wp - E)
+            Th = Rh @ self.R0[hd].inverted(); Th = swing(Th @ self.dir0[lo], dl) @ Th        # the hand, its bend at the wrist taken out
+            p = math.degrees(turn_about(dl, Tl @ Vector((0, 0, 1)), Th @ Vector((0, 0, 1)))); roll = P.get('roll' + S_, p * .5)
+        mid = (Wp - S).normalized(); self.turned[s] = (p, (E - S) - mid * (E - S).dot(mid), Tl, dl)
+        self.put(W, up, Quaternion(du, math.radians(P.get('rollup' + S_, 0.0))) @ Tu @ self.R0[up], S)
+        Rl = Quaternion(dl, math.radians(roll)) @ Tl @ self.R0[lo]
         self.put(W, lo, Rl, E)
         if Rh is None:
             Rh = Rl @ self.R0[lo].inverted() @ self.R0[hd]       # a straight wrist
@@ -190,17 +206,43 @@ class Rig:
         self.put(W, hd, Rh, Wp)
         self.put(W, sl, Rh @ self.R0[hd].inverted() @ self.R0[sl])
 
-    @staticmethod
-    def half_twist(Rl, Rfollow, d):
-        """Turns the forearm about its own axis halfway toward the hand's twist (no candy-wrapper wrist). Rfollow is
-        the forearm's rotation if it turned fully with the hand."""
-        axis = Vector(d).normalized()
-        a = Rl @ Vector((1, 0, 0)); b = Rfollow @ Vector((1, 0, 0))
-        a = (a - axis * a.dot(axis)); b = (b - axis * b.dot(axis))
-        if a.length < 1e-4 or b.length < 1e-4: return Rl
-        ang = a.normalized().angle(b.normalized())
-        if a.cross(b).dot(axis) < 0: ang = -ang
-        return Quaternion(axis, ang * .5) @ Rl
+    def settle(self, poses, loop=False):
+        """The arms' two free turns, made smooth along a whole clip (the hands stay exactly where they are). The elbow: where it
+        would swing round the line from shoulder to hand within a frame or two, it takes about five. The forearm: the path that
+        keeps both the elbow and the wrist least wrung without turning fast."""
+        n = len(poses); wrap = lambda a: (a + 180) % 360 - 180
+        seen = []
+        for P in poses: self.solve(P); seen.append(dict(self.turned))
+        for s, S_ in (('l', 'L'), ('r', 'R')):
+            out = [x[s][1] for x in seen]; fast = [math.degrees(out[i].angle(out[i + 1], 0)) if out[i].length > .02 and out[i + 1].length > .02 else 0 for i in range(n - 1)]
+            for i, P in enumerate(poses):
+                w = max([min(1, max(0, (fast[j] - 30) / 30)) * math.exp(-max(0, abs(j + .5 - i) - 2) ** 2 / 2) for j in range(max(0, i - 6), min(n - 1, i + 6))] or [0])
+                if w < .01: continue
+                v = Vector()
+                for j in range(-5, 6):
+                    k = (i + j) % (n - 1) if loop else min(n - 1, max(0, i + j)); v += out[k].normalized() * math.exp(-(j * j) / (2 * 1.8 ** 2))
+                if v.length > .05: P['pole' + S_] = tuple(out[i].normalized().lerp(v.normalized(), w))
+        seen = []
+        for P in poses: self.solve(P); seen.append(dict(self.turned))
+        R = [10 * a for a in range(-18, 18)]; wrung = lambda a: (a / 90) ** 2 + (a / 110) ** 6
+        for s, S_ in (('l', 'L'), ('r', 'R')):
+            turn = [x[s][0] for x in seen]; here = [[wrung(a) + wrung(wrap(t - a)) for a in R] for t in turn]
+            # how far the forearm's own zero turns from a frame to the next (a folded elbow can throw it right round)
+            zero = [math.degrees(turn_about(b[s][3], swing(a[s][3], b[s][3]) @ a[s][2] @ Vector((0, 0, 1)), b[s][2] @ Vector((0, 0, 1)))) for a, b in zip(seen, seen[1:])]
+            best = [here[0]]; back = []
+            for i in range(1, n):
+                cost = [1.6 * (wrap(10 * d + zero[i - 1]) / 40) ** 2 for d in range(36)]; c = []; b = []      # by the change of roll, 0 to 350
+                for a in range(36):
+                    k = min(range(36), key=lambda q: best[-1][q] + cost[(a - q) % 36]); b.append(k); c.append(best[-1][k] + cost[(a - k) % 36] + here[i][a])
+                best.append(c); back.append(b)
+            k = min(range(36), key=lambda q: best[-1][q]); path = [k]
+            for b in reversed(back): k = b[k]; path.append(k)
+            path = [R[k] for k in reversed(path)]; real = [path[0]]; base = [0.0]        # `real`: the turn without the jumps of its zero
+            for i in range(1, n): base.append(base[-1] + zero[i - 1]); real.append(real[-1] + wrap(path[i] - path[i - 1] + zero[i - 1]))
+            at = lambda i: i % (n - 1) if loop else min(n - 1, max(0, i))
+            for i, P in enumerate(poses):        # the ten-degree steps smoothed away
+                P['roll' + S_] = wrap(sum(real[at(i + j)] * g for j, g in ((-1, .25), (0, .5), (1, .25))) - base[i]) if not loop or 0 < i < n - 1 else float(path[i])
+                P['rollup' + S_] = .3 * sum(path[at(i + j)] * math.exp(-(j * j) / 8) for j in range(-5, 6)) / sum(math.exp(-(j * j) / 8) for j in range(-5, 6))
 
     def leg_ik(self, W, s, P, Hq, hips):
         k = self.k; S_ = s.upper()
@@ -213,9 +255,14 @@ class Rig:
             # placed directly (motion capture): the ankle where given, the foot and toes turned as given
             ankle = Vector(P['ankle' + S_]); Fq = P['qfoot' + S_]
             pole = Vector(P.get('knee' + S_, (0, -1, 0)))
+            # Claude, 2027-01-01: a leg that is straight in the capture has no knee direction; with a shorter stride it must bend
+            # all the same, and it bent backwards for one frame. The less the capture's knee says, the more it points ahead of the hips.
+            ax = (ankle - S).normalized(); n = pole - ax * pole.dot(ax); ahead = ax.cross(Hq @ Vector((1, 0, 0)))
+            pole = n + ahead * max(0.0, .14 * k - n.length)
             E, Wp = self.two_bone(S, ankle, self.len[up], self.len[lo], pole)
-            self.put(W, up, swing(self.dir0[up], E - S) @ self.R0[up], S)
-            self.put(W, lo, swing(self.dir0[lo], Wp - E) @ self.R0[lo], E)
+            Tu = swing(Hq @ self.dir0[up], E - S) @ Hq
+            self.put(W, up, Tu @ self.R0[up], S)
+            self.put(W, lo, swing(Tu @ self.dir0[lo], Wp - E) @ Tu @ self.R0[lo], E)
             self.put(W, ft, Fq @ self.R0[ft], Wp)
             self.put(W, to, P.get('qtoes' + S_, Fq) @ self.R0[to])
             return
