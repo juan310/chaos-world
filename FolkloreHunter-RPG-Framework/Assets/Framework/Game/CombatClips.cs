@@ -33,6 +33,20 @@ namespace FH.Game
             return rows.TryGetValue(bar >= 0 ? clip.Substring(bar + 1) : clip, out var row) ? row : null;
         }
 
+        /// <summary>The older clip a body without the new ones plays instead.</summary>
+        public static string Stock(string clip)
+        {
+            switch (clip)
+            {
+                case "SnS_Heavy_Chop": return "2H_Melee_Attack_Chop";
+                case "SnS_Spin": return "2H_Melee_Attack_Spin";
+                case "SnS_Rising_Slash": case "Katana_Rise": case "Katana_Cross": case "Katana_Fade": return "2H_Melee_Attack_Slice";
+                case "Lance_Thrust": case "Lance_Drive": return "1H_Melee_Attack_Stab";
+                case "Lance_Sweep": return "1H_Melee_Attack_Slice_Horizontal";
+                default: return clip;
+            }
+        }
+
         /// <summary>Metres forward at <paramref name="t"/> seconds into the clip: smooth through the keys, never past one
         /// (the same monotone curve the clip's feet were held against: combat_clips.curve).</summary>
         public static float StepAt(Row r, float t)

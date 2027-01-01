@@ -44,6 +44,8 @@ namespace FH.Game
         /// <summary>Clips that stand in for others while a weapon is out: the ready stance for "Idle", the lance's own guard.</summary>
         public readonly Dictionary<string, string> Stances = new Dictionary<string, string>();
         string Stance(string name) => name != null && Stances.TryGetValue(name, out var s) && Has(s) ? s : name;
+        /// <summary>The stances and guards (loops a weapon is held in, not strides).</summary>
+        static readonly HashSet<string> Held = new HashSet<string> { "Idle_Combat", "2H_Melee_Idle", "Lance_Idle", "Lance_Guard", "Bow_Idle", "Blocking", "Katana_Iai" };
         bool oneShot, holding;
 
         /// <summary>The attack clip being played, with its steps (null for clips without any): it lives until another clip starts.</summary>
@@ -90,7 +92,7 @@ namespace FH.Game
             Strike = null; strikeState = null;
             // Claude, 2027-01-01: into and out of a one-shot move, a stance or a guard the pose is carried (PoseCarry);
             // from one stride to another the clips cross-fade as before
-            bool held = loop && Packed(st.name);                       // a stance or a guard
+            bool held = loop && Held.Contains(Plain(st.name)) && Packed(st.name);
             if (Carry && Carry.isActiveAndEnabled && (!loop || oneShot || held || holding))
             {
                 Carry.Begin(fade);
@@ -153,6 +155,7 @@ namespace FH.Game
         /// <summary>Plays a one-shot so that its fastest motion (the strike) lands at <paramref name="impactAt"/> seconds.</summary>
         public void PlayStrike(string name, float impactAt, Transform tracked, float fade = .08f)
         {
+            if (State(name) == null) name = CombatClips.Stock(name);      // a body without the new clips (the test body) swings the old ones
             var st = State(name);
             if (st == null) return;
             // Claude, 2027-01-01: the clips made for the game know when their blow lands; played on the move's time, with the
