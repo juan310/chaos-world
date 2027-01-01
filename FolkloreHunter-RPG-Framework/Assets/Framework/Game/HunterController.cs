@@ -673,11 +673,10 @@ namespace FH.Game
             Attack.Start(a);
             prevTipValid = false;
             // Claude, 2027-01-01: a charge runs as long as it lasts, its legs at the pace of the ground
-            if (Charge(a)) { if (chargeNatural <= 0) chargeNatural = Mathf.Max(1, Anim.NaturalSpeed(a.anim, footL, footR, transform, true)); Anim.Play(a.anim, true, Mathf.Clamp(((HuntMoveDef)a).travel / chargeNatural, .6f, 2), true, .1f); }
+            if (Charge(a)) Anim.Play(a.anim, true, Mathf.Clamp(((HuntMoveDef)a).travel / Mathf.Max(1, Pace(a.anim)), .6f, 2), true, .1f);
             else Anim.PlayStrike(a.anim, a.windup + a.active * .5f, hand);
             return true;
         }
-        float chargeNatural;
         bool Charge(AttackDef a) => a is HuntMoveDef m && m.travel > 0 && Anim.Packed(Anim.State(a.anim)?.name) && CombatClips.Of(a.anim) == null;
 
         /// <summary>Hunt roll: in the stick direction; locked on it keeps facing the target and uses the matching

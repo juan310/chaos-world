@@ -733,7 +733,7 @@ SWORD['Hunt_Clash'] = dict(length=1.2, loop=True, body=[(0, 'Push', 62, 0), (.55
 SWORD['Hunt_Clash']['over'][0][1].update(wl=1, handL=(-.2, -.6, .05), **AWAY)
 LANCE['Hunt_Clash_L'] = dict(SWORD['Hunt_Clash'], over=[(t, dict(o, **{'handR': (-.18, .1, -.62), 'bladeR': (.06, -1, .12), 'edgeR': (0, .1, 1), 'elbowR': (-.5, .9, .1)})) for t, o in SWORD['Hunt_Clash']['over']])
 # the lance charge: a sprint behind the shield, the point held still on the target while the legs run under it
-LANCE['Lance_Charge'] = dict(length=.72, loop=True, gait=dict(cap='Sprint', stride=.82, yaw=-10, toe=0, bob=.9, drop=-.07, lift=1), body=[(0, 'Fighting Idle', 0, 0), (.72, 'Fighting Idle', 0, 0)],
+LANCE['Lance_Charge'] = dict(length=.72, loop=True, gait=dict(cap='Sprint', stride=.62, yaw=-10, toe=0, bob=.9, drop=-.07, lift=1), body=[(0, 'Fighting Idle', 0, 0), (.72, 'Fighting Idle', 0, 0)],
     over=[(0, dict(LANCE_UP, handR=(-.14, .14, -.6), bladeR=(.05, -1, .02), handL=(-.12, -.6, .02), addspineR=(20, 0, 0), addchestR=(10, 0, -6), addheadR=(-20, 0, 0))), (.72, dict())])
 
 # the katana's third spirit cut: three cuts on one breath (down to the right, back up, across), so that the wheel which ends the
