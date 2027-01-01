@@ -138,8 +138,8 @@ MOCAP = [
     ('Gait_Walk', 'Walk', True, {'track': True}), ('Walking_A', 'Walk', True, {'track': True}),
     ('Gait_Jog', 'Jog', True, {'track': True}), ('Running_A', 'Jog', True, {'track': True}), ('Hunt_Jog', 'Jog', True, {'track': True}),
     ('Gait_Sprint', 'Sprint', True, {'track': True}), ('Hunt_Sprint', 'Sprint', True, {'track': True}),
-    ('Walking_Backwards', 'Walk_Backwards', True, {'track': True}), ('Running_Strafe_Left', 'Strafe_left', True, {'track': True}),
-    ('Running_Strafe_Right', 'Strafe_right', True, {'track': True}),
+    ('Walking_Backwards', 'Walk_Backwards', True, {'track': True}), ('Running_Strafe_Left', 'Strafe_right', True, {'track': True}),        # (the captures are named from the viewer's side)
+    ('Running_Strafe_Right', 'Strafe_left', True, {'track': True}),
     ('Dodge_Forward', 'Roll', False, {'pin': True}), ('Dodge_Backward', 'Dodge_back', False, {'pin': True}),
     ('Hit_A', 'Hit_Chest', False, {'pin': True}), ('Hit_B', 'Hit_Head', False, {'pin': True}), ('Death_A', 'Death_A', False, {}),
     ('Lie_StandUp', 'LayToIdle', False, {}), ('Use_Item', 'Consume', False, {}), ('Interact', 'Interact', False, {}),

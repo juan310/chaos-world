@@ -38,6 +38,17 @@ def copy_onto(act, arm, name):
     return new
 
 
+def goes_left(arm, act):
+    """Does a walk on the spot carry the body to its left? The standing foot (the lower one) then runs to its right (-X)."""
+    arm.animation_data.action = act
+    try: arm.animation_data.action_slot = act.slots[0]
+    except (AttributeError, IndexError): pass
+    f0, f1 = (int(round(x)) for x in act.frame_range); P = []
+    for f in range(f0, f1 + 1):
+        bpy.context.scene.frame_set(f); P.append([(arm.matrix_world @ arm.pose.bones['foot.' + s].matrix).translation.copy() for s in 'lr'])
+    return sum((q[i].x - p[i].x) for p, q in zip(P, P[1:]) for i in [0 if p[0].z + q[0].z < p[1].z + q[1].z else 1]) < 0
+
+
 argv = sys.argv[sys.argv.index('--') + 1:]
 caps, table, jobs = argv[0], argv[1], [argv[i:i + 3] for i in range(2, len(argv), 3)]
 bodies = []
@@ -53,6 +64,12 @@ for body, out, keep in jobs:
         _, _, old = load(keep)
         for n, a in old.items():
             if n not in made: made[n] = copy_onto(a, arm, n)
+    # Mesh2Motion's "Strafe_left" and "Strafe_right" are named from the viewer's side: each step must go the way its name says
+    for L, R in (('Running_Strafe_Left', 'Running_Strafe_Right'), ('Bow_Aim_Left', 'Bow_Aim_Right')):
+        if L not in made or R not in made: continue
+        way = goes_left(arm, made[L]), goes_left(arm, made[R])
+        if way == (False, True): made[L], made[R] = made[R], made[L]; print('COMBAT_SWAPPED', L, R, flush=True)
+        elif way != (True, False): raise SystemExit('the sidesteps %s and %s both go the same way' % (L, R))
     bones = arm.data.bones; s = arm.matrix_world.to_scale().x
     bodies.append({'model': os.path.basename(out).replace('_Clips.fbx', ''), 'thigh': round((bones['upperleg.l'].head_local - bones['lowerleg.l'].head_local).length * s, 4)})
     for a in list(bpy.data.actions):

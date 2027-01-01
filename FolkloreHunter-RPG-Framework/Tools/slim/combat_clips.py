@@ -563,8 +563,8 @@ def walking(length, **g): return dict(length=length, loop=True, gait=g, body=[(0
 BOW.update({
     'Bow_Aim_Walk': walking(1.0, cap='Walk', bob=.45, drop=-.06, lift=.6),
     'Bow_Aim_Back': walking(.8, cap='Walk_Backwards', lift=.75, bob=.45, drop=-.05),
-    'Bow_Aim_Left': walking(.7, cap='Strafe_left', bob=.5, drop=-.06),
-    'Bow_Aim_Right': walking(.7, cap='Strafe_left', rev=True, bob=.5, drop=-.06),       # the same steps back: the bow side stays in front
+    'Bow_Aim_Left': walking(.7, cap='Strafe_left', rev=True, bob=.5, drop=-.06),        # (Mesh2Motion's "Strafe_left" steps to the body's RIGHT: measured on the planted foot)
+    'Bow_Aim_Right': walking(.7, cap='Strafe_left', bob=.5, drop=-.06),                 # both from the one capture: the bow side stays in front
 })
 # the quick step (aside, back, or in toward the prey: the back hop played the other way round) with the bow half drawn
 for S_, cap, lean, tilt in (('L', 'Dodge_left', 4, -5), ('R', 'Dodge_right', 4, 5), ('B', 'Dodge_back', -5, 0), ('F', 'Dodge_back', 12, 0)):
