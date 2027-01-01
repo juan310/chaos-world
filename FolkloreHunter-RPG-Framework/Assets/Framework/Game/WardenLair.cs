@@ -243,7 +243,7 @@ namespace FH.Game
             if (look) look.Probes.Add(p);
         }
 
-        static Material FireMat
+        internal static Material FireMat
         {
             get
             {
@@ -564,6 +564,8 @@ namespace FH.Game
             }
         }
 
+        /// <summary>Thrown-up earth wears the soft puff too (its colour comes from the particles).</summary>
+        internal static Material DustMat => FogMat;
         static Material FogMat
         {
             get

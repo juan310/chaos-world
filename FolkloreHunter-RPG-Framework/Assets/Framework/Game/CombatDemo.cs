@@ -7,7 +7,7 @@ using FH.Core;
 
 namespace FH.Game
 {
-    /// <summary>Claude, 2027-01-01. --tour-combat "weapon[,Male|Female[,front]]": films a weapon's combos in the real player. The
+    /// <summary>Claude, 2027-01-01. --tour-combat "weapon[,Male|Female[,view[,monster]]]": films a weapon's combos, or a fight with a monster, in the real player. The
     /// Proving Grounds' open ground; the pad driven through GamePad.Inject (each press comes as the move under way lets the
     /// next one start, the way a player chains them); frames at a fixed 30 fps into Captures/CombatDemo/&lt;weapon&gt;_&lt;body&gt;, and
     /// pose.csv beside them (clip, its time, root, feet, toes, weapon tip) to measure foot sliding and weapon paths in the
@@ -32,8 +32,8 @@ namespace FH.Game
             S = GetComponent<GameSession>();
             var part = Show.Split(','); string weapon = part[0], body = part.Length > 1 ? part[1] : "Male";
             string from = part.Length > 2 ? part[2] : "side";
-            view = from.EndsWith("front") ? 52 : from == "behind" ? 90 : 0;      // from the side, or from in front of the right shoulder
-            near = from.StartsWith("close"); own = from != "game";
+            view = from.EndsWith("front") ? -52 : from == "behind" ? 90 : 0;      // from the side, or from in front
+            near = from.StartsWith("close"); own = from != "game"; wide = from == "wide";
             dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Captures", "CombatDemo", Show.Replace(',', '_')));
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
@@ -44,14 +44,16 @@ namespace FH.Game
             S.ProvingRig.SetWeapon(weapon);
             yield return new WaitForSecondsRealtime(1f);
             if (S.Hound) S.Hound.gameObject.SetActive(false);
-            foreach (var c in FindObjectsByType<Canvas>(FindObjectsInactive.Include)) c.enabled = false;      // the body, not the panels
+            if (own) foreach (var c in FindObjectsByType<Canvas>(FindObjectsInactive.Include)) c.enabled = false;      // the body, not the panels
             Bind(); Held();
             origin = S.World.ProvingOrigin + new Vector3(-20, 0, -20);
             Time.captureFramerate = Fps;
             yield return null;
             AudioListener.volume = 0;
             recording = true; StartCoroutine(Record());
-            switch (weapon)
+            string foe = part.Length > 3 ? part[3] : "";
+            if (foe != "") yield return Fight(weapon, foe);
+            else switch (weapon)
             {
                 case "lance": yield return Lance(); break;
                 case "katana": yield return Katana(); break;
@@ -60,7 +62,7 @@ namespace FH.Game
             }
             recording = false; Pad(PadButton.None); yield return null;
             File.WriteAllText(Path.Combine(dir, "pose.csv"), pose.ToString());
-            File.WriteAllText(Path.Combine(dir, "receipt.json"), "{\"source\":\"actual Unity player frames, pad driven through GamePad.Inject\",\"frames\":" + frame + ",\"fps\":" + Fps + ",\"look\":\"" + H.Look + "\",\"version\":\"" + Application.version + "\"}");
+            File.WriteAllText(Path.Combine(dir, "receipt.json"), "{\"source\":\"actual Unity player frames, pad driven through GamePad.Inject\",\"frames\":" + frame + ",\"fps\":" + Fps + ",\"look\":\"" + H.Look + "\",\"version\":\"" + Application.version + "\"" + notes + "}");
             Debug.Log("FH_COMBAT_DEMO " + weapon + " " + H.Look + " frames " + frame);
             Application.Quit(0);
         }
@@ -136,6 +138,70 @@ namespace FH.Game
             yield return Rest();
         }
 
+        /// <summary>A whole fight: the pad played the way a careful player plays it. Cuts while the foe is open, steps aside as a
+        /// blow comes (i-frames), keeps to its flank while it breathes fire, backs off to get its breath. The foe thinks for
+        /// itself. Two things are helped along for the film and written in the receipt: the hunter is healed when nearly
+        /// down, and after 55 s the foe is worn out so that its end is in the film.</summary>
+        IEnumerator Fight(string weapon, string foe)
+        {
+            var centre = S.World.ProvingOrigin; S.ProvingRig.ClearMonsters();
+            H.Teleport(S.SafeGround(centre + new Vector3(-7, 0, -4)), 90); H.Stamina.Current = H.Stamina.Max; if (F.Sheathed) F.SetSheathed(false);
+            S.CameraRig.Yaw = -90; S.CameraRig.Pitch = 14; S.CameraRig.Distance = 8; S.CameraRig.Snap();
+            S.ProvingRig.MonstersPassive = false; var m = S.ProvingRig.Spawn(foe); if (!m) { Debug.Log("FH_COMBAT_DEMO no model for " + foe); yield break; }
+            m.Passive = false; H.LockTarget = m; fightFoe = m; eye = (H.transform.position + m.transform.position) * .5f;
+            yield return Hold(1f); m.Calm(.2f); m.Brain.ForceNext(m.Def.attacks.Find(a => a.id == m.Def.roarAttack)); 
+            var beats = weapon == "katana" ? new[] { PadButton.Y, PadButton.Y, PadButton.Y, PadButton.RB, PadButton.RB, PadButton.RB } : weapon == "lance" ? new[] { PadButton.Y, PadButton.Y, PadButton.B } : new[] { PadButton.Y, PadButton.B, PadButton.Y | PadButton.B, PadButton.Y };
+            float reach = weapon == "lance" ? 2.6f : weapon == "bow" ? 9 : 1.5f, side = 1, drawn = -1; int beat = 0, seen = -1, press = 0, wait = 0, end = 75 * Fps, heals = 0, hitsTaken = 0; PadButton pressing = PadButton.None; float last = H.Health;
+            for (int f = 0; f < end && !H.Dead; f++)
+            {
+                if (!m || !m.Alive) { end = Mathf.Min(end, f + 5 * Fps); Pad(PadButton.None); yield return null; if (f > end - 2) break; continue; }
+                if (H.LockTarget != m) H.LockTarget = m;
+                if (H.Health < last - .5f) hitsTaken++; last = H.Health;
+                if (H.Health < H.Stats[Stat.MaxHealth] * .3f) { H.Health = last = H.Stats[Stat.MaxHealth]; heals++; }
+                if (f == 55 * Fps) m.Brain.Health = Mathf.Min(m.Brain.Health, m.Def.maxHealth * .05f);
+                var to = m.transform.position - H.transform.position; to.y = 0; float d = to.magnitude; var way = to / Mathf.Max(.01f, d); var left = Vector3.Cross(way, Vector3.up); float gap = d - m.Def.bodyRadius;
+                var b = m.Brain; var atk = b.CurrentAttack; bool winding = b.Mode == MonsterMode.Telegraph, striking = b.Mode == MonsterMode.Attack;
+                float lands = 99; bool meant = false;
+                if (atk != null && (winding || striking))
+                {
+                    float at = atk.Shape == AoeShape.None ? atk.telegraph : atk.Shape == AoeShape.Leap ? atk.telegraph + atk.active : atk.telegraph + atk.aoeDelay;
+                    lands = at - b.ModeTime - (striking ? atk.telegraph : 0);
+                    if (atk.lungeSpeed > 0) lands = atk.telegraph - b.ModeTime - (striking ? atk.telegraph : 0) + Mathf.Max(0, d - 5) / atk.lungeSpeed;
+                    meant = d < HuntBoss.ThreatRadius(atk) + 1;
+                }
+                Vector3 stick = Vector3.zero; var held = PadButton.None;
+                if (press > 0) { press--; held = pressing; }
+                else if (H.Dodging) { }
+                else if (meant && lands < .2f && lands > -.25f && seen != m.AttacksStarted && !(atk.breath))
+                {   // as the blow comes: aside, or back out of a slam
+                    seen = m.AttacksStarted; if (Random.value < .5f) side = -side;
+                    stick = atk.Shape == AoeShape.Circle || atk.Shape == AoeShape.Leap ? (-way + left * side * .5f).normalized : atk.Shape == AoeShape.Ring ? way : (left * side + way * .35f).normalized;
+                    pressing = held = PadButton.A; press = 1; drawn = -1; dodgeWay = stick;
+                }
+                else if (meant && atk.breath && (winding || striking))
+                {   // round to its side, close under the wing, where the fire does not reach
+                    float s = Vector3.Dot(m.transform.right, H.transform.position - m.transform.position) >= 0 ? 1 : -1;
+                    var spot = m.transform.position + m.transform.right * s * 3.1f - m.transform.forward * .6f; stick = spot - H.transform.position; stick.y = 0; if (stick.magnitude < .5f) stick = Vector3.zero; else stick.Normalize(); drawn = -1;
+                }
+                else if (weapon == "bow")
+                {
+                    if (drawn >= 0) { drawn += 1f / Fps; held = drawn < .95f ? PadButton.Y : PadButton.None; if (drawn >= .95f) { drawn = -1; wait = 14; } if (d < 7) stick = -way; else if (d > 12) stick = way; else stick = left * side * .6f; }
+                    else if (wait-- > 0 || d < 4.5f) stick = (-way + left * side * .6f).normalized;
+                    else drawn = 0;
+                }
+                else if (gap > reach) { stick = way; if (gap > 5 && H.Stamina.Current > 30) { } }
+                else if (H.Stamina.Current < 18 && F.Current == null) stick = (-way + left * side).normalized;
+                else if (!(meant && winding && lands < .45f) && (F.Current == null || HuntRoutes.CanChain(F.Current, H.Attack.Normalized + .1f)) && --wait <= 0)
+                {
+                    pressing = held = beats[beat++ % beats.Length]; press = 1; wait = 4; stick = way * .5f;
+                }
+                if (held == PadButton.A && press <= 1) stick = dodgeWay;
+                Pad(held, new Vector2(stick.x, stick.z)); yield return null;
+            }
+            Pad(PadButton.None); notes = ",\"foe\":\"" + foe + "\",\"hitsTaken\":" + hitsTaken + ",\"healedForTheFilm\":" + heals + ",\"foeWornOutForTheFilmAt\":55,\"foeHealthLeft\":" + (m ? m.Brain.Health : 0).ToString("0", CultureInfo.InvariantCulture);
+        }
+        Vector3 dodgeWay; MonsterActor fightFoe; bool wide; string notes = "";
+
         /// <summary>Back to the open ground, weapon out, facing right; the camera looks from the side.</summary>
         void Stage(string title)
         {
@@ -165,11 +231,20 @@ namespace FH.Game
             }
         }
 
+        Vector3 wideWay = Vector3.forward; float wideFar = 12;
         float view; bool near, own; Vector3 eye, gamePos; Quaternion gameRot; bool lent;
         void LateUpdate()
         {
             if (!recording || !own || lent) return;
             var c = S.CameraRig.Camera.transform; gamePos = c.position; gameRot = c.rotation; lent = true;
+            if (wide && fightFoe)
+            {   // both of them, from the side, turning slowly with the fight
+                var a = H.transform.position; var z = fightFoe.transform.position; var span = z - a; span.y = 0;
+                var mid = (a + z) * .5f; eye = Vector3.Lerp(eye, mid, .08f);
+                var across = Vector3.Cross(Vector3.up, span.normalized); if (across.sqrMagnitude > .1f) { if (Vector3.Dot(across, wideWay) < 0) across = -across; wideWay = Vector3.Slerp(wideWay, across, .035f); }
+                wideFar = Mathf.Lerp(wideFar, Mathf.Clamp(7.5f + span.magnitude * .55f, 9, 16), .05f);
+                c.position = eye + Vector3.up * 2.5f - wideWay * wideFar; c.rotation = Quaternion.LookRotation(eye + Vector3.up * 1.5f - c.position); return;
+            }
             eye = Vector3.Lerp(eye, H.transform.position, near ? .5f : .2f);
             var rot = Quaternion.Euler(near ? 6 : 10, view, 0);
             c.rotation = rot; c.position = eye + Vector3.up * (near ? 1.35f : 1.1f) - rot * Vector3.forward * (near ? 2.3f : 5f);

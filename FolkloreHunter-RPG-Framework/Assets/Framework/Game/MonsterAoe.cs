@@ -41,7 +41,7 @@ namespace FH.Game
             return x;
         }
 
-        void OnDestroy() => Active.Remove(this);
+        void OnDestroy() { Active.Remove(this); if (Breath) Breath.End(); }
 
         static Material Warn => WorldKit.Transparent("Telegraph ring", new Color(.95f, .18f, .08f, .35f));
         static Material RoarWarn => WorldKit.Transparent("Roar warning", new Color(1f, .7f, .15f, .22f));
@@ -107,7 +107,8 @@ namespace FH.Game
                 return;
             }
             if (Attack.Shape == AoeShape.Ring) Waves(now - FiredAt);
-            float total = Attack.Shape == AoeShape.Ring ? (Attack.pulses - 1) * Attack.pulseGap + HuntBoss.Lifetime(Attack) : .6f;
+            if (Breath) Burn(now - FiredAt);
+            float total = Attack.Shape == AoeShape.Ring ? (Attack.pulses - 1) * Attack.pulseGap + HuntBoss.Lifetime(Attack) : Attack.breath ? Attack.active + .1f : .6f;
             if (now - FiredAt > total) Destroy(gameObject);
         }
 
@@ -131,9 +132,30 @@ namespace FH.Game
                 if (hound && !hound.Ridden && Hit(hound.transform.position, 0)) { hound.Cower(Attack.roarTime); HoundHits++; }
                 return;
             }
+            if (Attack.breath && Owner)
+            {
+                if (decal) decal.SetActive(true);                 // the swept ground stays marked until the fire is out
+                Breath = MonsterBreath.Begin(S, Owner, Attack); WorldKit.Sound(Origin, "hit", .4f);
+                return;
+            }
+            if (Owner && Owner.Def.family == "quadruped" && shape != AoeShape.Burst) MonsterBreath.Dust(Origin + (shape == AoeShape.Circle ? Forward * Attack.aoeRadius * .45f : Vector3.zero), Mathf.Min(3, Attack.aoeRadius * .6f));
+            else
             WorldKit.Burst(Origin + Vector3.up * .2f, new Color(.75f, .6f, .45f), shape == AoeShape.Burst ? 14 : 22);
             WorldKit.Sound(Origin, "hit", .45f);
             if (shape != AoeShape.Ring) Strike(0, 0);
+        }
+
+        /// <summary>The fire this attack pours out (an attack with "breath"), while it burns.</summary>
+        public MonsterBreath Breath { get; private set; }
+
+        /// <summary>Whoever stands in the stream is burnt, and again after a while if they stay in it.</summary>
+        void Burn(float t)
+        {
+            bool alight = Owner && Owner.Alive && Owner.Brain.CurrentAttack == Attack && Owner.Brain.Mode == MonsterMode.Attack;
+            if (!alight) { Breath.End(); return; }
+            int pulse = (int)(t / .8f); var h = S.Hunter; var hound = S.Hound;
+            if (h && !h.Dead && !hunterPulses.Contains(pulse) && Breath.Burns(h.transform.position)) { hunterPulses.Add(pulse); var m = Breath.Mouth; StrikeHunter(h, () => h.ReceiveHit(Attack, m)); }
+            if (hound && !hound.Ridden && !houndPulses.Contains(pulse) && Breath.Burns(hound.transform.position)) { houndPulses.Add(pulse); HoundHits++; hound.TakeBlow(Attack, Breath.Mouth); }
         }
 
         bool Hit(Vector3 p, float t) => HuntBoss.Hits(Attack, Origin.x, Origin.z, Forward.x, Forward.z, p.x, p.z, t);

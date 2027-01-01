@@ -13,7 +13,7 @@ namespace FH.Tests
         [Test]
         public void HuntRulesMakeTheMonstersTougherAndAddBossAttacks()
         {
-            foreach (var id in new[] { "grave_warden", "thornback", "mirejaw" })
+            foreach (var id in new[] { "grave_warden", "thornback", "mirejaw", "kilnwing" })
             {
                 var d = Def(id); var h = HuntBoss.MakeHuntDef(d);
                 Assert.That(h.maxHealth, Is.GreaterThanOrEqualTo(d.maxHealth * 2), id + " health");

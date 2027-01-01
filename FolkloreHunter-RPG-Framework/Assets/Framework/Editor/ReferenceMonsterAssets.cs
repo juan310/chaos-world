@@ -27,7 +27,7 @@ public static class ReferenceMonsterAssets {
  /// <summary>The Briarhound companion (studio model from the concept art): albedo-only material for the creature path of
  /// CharacterFactory. Skipped when the model is not in this project.</summary>
  public static void PrepareCompanion() {
-  foreach(var name in new[]{"Briarhound","Wolf"})PrepareCompanion(name);     // Claude, 2026-12-09: the SightForge wolf too
+  foreach(var name in new[]{"Briarhound","Wolf","Kilnwing"})PrepareCompanion(name);     // Claude, 2026-12-09: the SightForge wolf too; 2027-01-01: the fire wyvern
  }
  static void PrepareCompanion(string name) {
   var model=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/Models/"+name+".fbx");

@@ -246,7 +246,13 @@ namespace FH.Game
                     {
                         var atk = Brain.CurrentAttack;
                         // The strike frame of the clip lands exactly when the active window opens.
-                        Anim.PlayStrike(atk.anim, atk.telegraph + atk.active * .5f, hand);
+                        if (atk.animHit > 0)
+                        {
+                            bool area = HuntRules && atk.Shape != AoeShape.None;
+                            float at = !area ? atk.telegraph + atk.active * .5f : atk.Shape == AoeShape.Leap ? atk.telegraph + atk.active : atk.telegraph + atk.aoeDelay;
+                            Anim.Play(atk.anim, false, atk.animHit / Mathf.Max(.05f, at), true, .14f);
+                        }
+                        else Anim.PlayStrike(atk.anim, atk.telegraph + atk.active * .5f, hand);
                         break;
                     }
                 case MonsterMode.Stagger: Anim.Play("Hit_A", false, .8f, true); break;
@@ -326,7 +332,14 @@ namespace FH.Game
                     Face(to, dt);
                     float stop = Def.attacks.Min(a => a.range) * .8f;
                     if (dist > stop) { move = to.normalized; speed = Def.chaseSpeed; Anim.Play("Walking_A", true, Gait(Def.chaseSpeed)); }
-                    else Anim.Play(Anim.Has("Idle_Combat") ? "Idle_Combat" : "Idle");
+                    // a beast steps round to face its prey; it does not turn on planted feet
+                    else if (IsCreature && Vector3.Angle(transform.forward, to) > (turning ? 6 : 20)) { turning = true; Anim.Play("Walking_A", true, Mathf.Clamp(Def.turnSpeed * .42f, .7f, 1.3f)); }
+                    else { turning = false; Anim.Play(Anim.Has("Idle_Combat") ? "Idle_Combat" : "Idle"); }
+                    break;
+                case MonsterMode.Recover when Brain.CurrentAttack != null && Brain.CurrentAttack.skid > 0 && Brain.ModeTime < .45f:
+                    // the weight of a charge carries it on with its feet planted
+                    move = transform.forward; speed = Brain.CurrentAttack.skid * 2 / .45f * (1 - Brain.ModeTime / .45f);
+                    if (Time.time > nextDust) { nextDust = Time.time + .09f; MonsterBreath.Dust(transform.position + transform.forward * .6f, Def.bodyRadius * 1.1f, 9); }
                     break;
                 case MonsterMode.Telegraph:
                     // Tracks the player during the wind-up, then commits: the swing direction locks before it lands.
@@ -398,6 +411,7 @@ namespace FH.Game
             return false;
         }
 
+        bool turning; float nextDust;
         float returnBest, returnStall, detourFor;
         Vector3 detour;
 

@@ -105,6 +105,11 @@ namespace FH.Core
         public float followChance;
         public bool gapCloser;              // charges / leaps: preferred when the hunter is far or healing
         public bool spin;                   // the monster turns a full circle during the active window (tail spin)
+        // Claude, 2027-01-01: for clips authored with a known blow
+        public float animHit;              // the clip's second that falls on the blow (0 = its fastest moment is looked for)
+        public float skid;                 // metres it slides on when a charge ends
+        public bool breath;                // a Cone poured out over the active time, along the way the head points
+        public float breathAngle = 24;     // how wide the stream itself is
         public AoeShape Shape => Enum.TryParse(aoe, true, out AoeShape s) ? s : AoeShape.None;
         public MonsterAttackDef Clone() => (MonsterAttackDef)MemberwiseClone();
     }

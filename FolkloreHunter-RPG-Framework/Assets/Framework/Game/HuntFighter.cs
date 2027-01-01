@@ -89,7 +89,7 @@ namespace FH.Game
         float bufferedAt, pendingLight = -1, pendingHeavy = -1;
         float guardRaisedAt = -99, lastPerfectGuard = -99, lastRollEnd = -99, sheatheDoneAt = -1, reactionUntil, downStart, downUntil, getUpUntil;
         HuntMoveDef chargeMove;
-        float chargeStart, counterStart, lastShotAt = -99, dodgeEndAt = -1;
+        float chargeStart, counterStart, lastShotAt = -99, dodgeEndAt = -1, drawStick;
         BowCharge bow;
         readonly DodgeChain dodges = new DodgeChain();
         int nextShotLevel = 1; bool nextIsPower;
@@ -850,7 +850,9 @@ namespace FH.Game
         {
             int level = bow.Held(now);
             if (level > ChargeLevel) { ChargeLevel = level; Pip(level); }
-            if (!Aiming && dir.sqrMagnitude > .05f && !KeepFacing) H.transform.rotation = Quaternion.Slerp(H.transform.rotation, Quaternion.LookRotation(dir), 1 - Mathf.Exp(-Time.deltaTime * 6));
+            // Claude, 2027-01-01: the held stick turns the archer; a flick with the dodge button is a step and keeps facing
+            drawStick = dir.sqrMagnitude > .05f && !H.Dodging ? drawStick + Time.deltaTime : 0;
+            if (!Aiming && drawStick > .12f && !KeepFacing) H.transform.rotation = Quaternion.Slerp(H.transform.rotation, Quaternion.LookRotation(dir), 1 - Mathf.Exp(-Time.deltaTime * 6));
             H.Stamina.Drain(Set.chargeStaminaPerSecond, Time.deltaTime);
             bool release = !InputRouter.Held(GameAction.Attack) || H.Stamina.Current <= 1;
             if (release && !H.Dodging) { int l = bow.Held(now); bow.CancelDraw(); ChargeLevel = 0; FireShot(Set.Move(Set.shot), l, false, dir); }
