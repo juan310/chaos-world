@@ -308,7 +308,8 @@ namespace FH.Game
                         if (p[f, i].y < low + near && p[f, i + 1].y < low + near) { var d = p[f, i + 1] - p[f, i]; d.y = 0; sum += d.magnitude; n++; }
             }
             float speed = n > 0 ? sum / (n * st.length / N) : 0;
-            if (Logged.Add(model + key)) Debug.Log("FH_GROUND " + model + " " + name + ": made for " + speed.ToString("0.00") + " m/s (" + n + " samples, " + st.length.ToString("0.00") + " s, " + footL.name + ")");
+            if (Logged.Add(model + key)) Debug.Log("FH_GROUND " + model + " " + name + ": made for " + speed.ToString("0.00") + " m/s (" + n + " samples, " + st.length.ToString("0.00") + " s, " + footL.name + ")"
+                + " L " + string.Join(" ", Enumerable.Range(0, N + 1).Select(i => (p[0, i].y * 100).ToString("0") + "/" + (p[0, i].z * 100).ToString("0"))) + " R " + string.Join(" ", Enumerable.Range(0, N + 1).Select(i => (p[1, i].y * 100).ToString("0") + "/" + (p[1, i].z * 100).ToString("0"))));
             strideCache[key] = speed; return speed;
         }
 

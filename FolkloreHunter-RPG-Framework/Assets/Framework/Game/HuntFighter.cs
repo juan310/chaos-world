@@ -1481,6 +1481,8 @@ namespace FH.Game
             var st = H.Anim.State(clip + w); return st != null && H.Anim.Packed(st.name) ? clip + w : null;
         }
         public string ClashClip => Own("Hunt_Clash") ?? (H.Anim.Has("Hunt_Clash") ? "Hunt_Clash" : "Blocking");
+        /// <summary>The run with this weapon in hand: the lance has its own (nothing else swings across its shield).</summary>
+        public string RunClip(string stock, bool sprint) => Sheathed ? stock : Own(sprint ? "Hunt_Dart" : "Hunt_Run") ?? stock;
         public string DeathClip => Own("Hunt_Death") ?? "Death_A";
         /// <summary>Seconds into the roll's and the dash's clip at which both feet are down again.</summary>
         const float RollUp = .43f, DashDown = .3f;

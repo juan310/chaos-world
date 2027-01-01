@@ -674,6 +674,9 @@ for W_, hold, rest in (('S', SWORD['Blocking'], 'Idle_Sword'), ('L', LANCE['Lanc
 # also carried the body a metre ahead of the point the game moves, so he jumped as he set off and as he stopped. Here the
 # steps are shortened to what the pace asks for, at a runner's own beat, and the body is over its point.
 for names_, cap, n_, L_, g in ((('Gait_Jog', 'Running_A', 'Hunt_Jog'), 'Jog', 28, .72, dict(stride=.38, lift=.75)), (('Gait_Sprint', 'Hunt_Sprint'), 'Sprint', 20, .64, dict(stride=.5, lift=.85))):
+    # with the lance and the tall shield the arms do not pump (the lance swung across the shield): both stay on the foe, the chest sways a little
+    A_ = ARMS['L']['ready']; REACT[('Hunt_Run_L', 'Hunt_Dart_L')[cap == 'Sprint']] = dict(length=L_, loop=True, gait=dict(cap=cap, yaw=0, toe=0, bob=.8, drop=-.02, **g), body=[(0, 'Fighting Idle', 0, 0), (L_, 'Fighting Idle', 0, 0)],
+        over=[(0, dict(A_, addspineR=(6, 0, 0), addchestR=(5, 0, -5), addheadR=(-6, 0, 3))), (L_ / 2, dict(A_, addchestR=(5, 0, 5), addheadR=(-6, 0, -3))), (L_, dict(A_, addchestR=(5, 0, -5), addheadR=(-6, 0, 3)))])
     for n in names_: REACT[n] = dict(length=L_, loop=True, gait=dict(cap=cap, yaw=0, toe=0, bob=.8, drop=-.02, **g), body=[(0, cap, 0, 0), (L_, cap, n_, 0)])
 # shield against claw: all his weight behind it, giving and taking a hand's breadth
 SWORD['Hunt_Clash'] = dict(length=1.2, loop=True, body=[(0, 'Push', 62, 0), (.55, 'Push', 69, 0), (1.2, 'Push', 62, 0)],

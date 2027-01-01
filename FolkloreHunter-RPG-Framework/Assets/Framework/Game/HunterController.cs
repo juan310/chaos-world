@@ -264,7 +264,7 @@ namespace FH.Game
             if (!Ready) return;
             UndoLean();
             // A fade or a window that does not pause time (dialogue, shop) holds the world: stand, don't run in place.
-            if (!session.Simulating) { if (Anim.Current.EndsWith("Walking_A") || Anim.Current.EndsWith("Running_A") || Anim.Current.Contains("Gait_") || Anim.Current.Contains("Hunt_Jog") || Anim.Current.Contains("Hunt_Sprint") || Anim.Current.Contains("Sneak_Walk") || Anim.Current.Contains("Crouch_Walk")) Anim.Play(Crouched ? "Crouch_Idle" : "Idle"); return; }
+            if (!session.Simulating) { if (Anim.Current.EndsWith("Walking_A") || Anim.Current.EndsWith("Running_A") || Anim.Current.Contains("Gait_") || Anim.Current.Contains("Hunt_Jog") || Anim.Current.Contains("Hunt_Sprint") || Anim.Current.Contains("Hunt_Run_") || Anim.Current.Contains("Hunt_Dart_") || Anim.Current.Contains("Hunt_Circle_") || Anim.Current.Contains("Hunt_Guard_") || Anim.Current.Contains("Sneak_Walk") || Anim.Current.Contains("Crouch_Walk")) Anim.Play(Crouched ? "Crouch_Idle" : "Idle"); return; }
             if (Riding) { Crouched = false; locoVel = Vector3.zero; leanRoll = leanPitch = 0; if (!Anim.Current.EndsWith("Ride_Idle")) Anim.Play("Ride_Idle"); Stamina.Tick(Time.deltaTime); return; }
             var mv = InputRouter.Move();
             var cam = session.CameraRig.Camera.transform;
@@ -414,6 +414,7 @@ namespace FH.Game
                     string gait = sprintGait ? sprintClip : jogGait ? jogClip : walkClip;
                     float natural = sprintGait ? sprintNatural : jogGait ? jogNatural : gait != "Walking_A" ? huntWalkNatural : walkNatural;
                     if (!Anim.Has(gait)) { gait = jogGait || sprintGait ? "Running_A" : "Walking_A"; natural = jogGait || sprintGait ? runNatural : walkNatural; }
+                    if (jogGait || sprintGait) gait = Hunt.RunClip(gait, sprintGait);      // (the same legs, so the same pace)
                     Anim.Play(gait, true, natural > .1f ? Mathf.Clamp(speed / natural, .5f, 3.6f) : 1, false, .08f);
                     stepClock -= dt;
                     if (stepClock <= 0) { stepClock = sprintGait ? .2f : jogGait ? .26f : .36f; WorldKit.Sound(transform.position, "step", pivoting ? .16f : .08f); }
