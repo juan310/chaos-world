@@ -2076,7 +2076,7 @@ namespace FH.Game
             Hold(PadButton.None, new Vector2(1, 0));
             yield return Wait(.7f);
             var toM = m.transform.position - H.transform.position; toM.y = 0;
-            Check("locked on, moving sideways plays the strafe", H.Anim.Current.Contains("Strafe"), H.Anim.Current);
+            Check("locked on, moving sideways plays the strafe", H.Anim.Current.Contains("Strafe") || H.Anim.Current.Contains("Hunt_Circle_"), H.Anim.Current);
             Check("while strafing the hunter keeps facing the target", Vector3.Angle(H.transform.forward, toM) < 30, Vector3.Angle(H.transform.forward, toM).ToString("0"));
             yield return Snap("p04-strafe-lock");
             Release();

@@ -122,7 +122,14 @@ namespace FH.Game
             if (m) { m.Passive = true; H.Teleport(S.SafeGround(m.transform.position - new Vector3(4.5f, 0, 0)), 90); eye = H.transform.position; H.LockTarget = m; }
             yield return Hold(.5f);
             foreach (var w in new[] { new Vector2(0, 1), new Vector2(0, -1), new Vector2(-1, 0), new Vector2(1, 0) }) { Pad(PadButton.None, w); yield return Hold(1f); }
-            Pad(PadButton.None); yield return Hold(.7f); H.LockTarget = null; S.ProvingRig.ClearMonsters();
+            Pad(PadButton.None); yield return Hold(.7f);
+            if (F.Class == WeaponClass.Lance || F.Class == WeaponClass.SwordShield)
+            {
+                Stage("Behind the raised shield: left, right, back, in"); H.LockTarget = m; Pad(PadButton.RB); yield return Hold(.6f);
+                foreach (var w in new[] { new Vector2(0, 1), new Vector2(0, -1), new Vector2(-1, 0), new Vector2(1, 0) }) { Pad(PadButton.RB, w); yield return Hold(1.1f); }
+                Pad(PadButton.RB); yield return Hold(.6f); Pad(PadButton.None); yield return Hold(.5f);
+            }
+            H.LockTarget = null; S.ProvingRig.ClearMonsters();
             Stage("The last blow"); yield return Hold(.5f); H.Anim.Play(F.DeathClip, false, 1, true, .05f); for (int i = 0; i < 75; i++) { H.HurtFor(.2f); yield return null; }
         }
 

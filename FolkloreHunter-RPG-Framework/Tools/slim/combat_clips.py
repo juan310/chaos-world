@@ -183,7 +183,13 @@ class Maker:
         for S in 'LR':
             a = Vector(G['ankle' + S]); z0 = rig.h0['foot.' + S.lower()].z
             if a.z > z0: a.z = z0 + (a.z - z0) * g.get('lift', 1)
+            a.y = G['hipsAt'].y + (a.y - G['hipsAt'].y) * g.get('stride', 1)        # shorter steps, so that the same speed over the ground takes more of them
             N['ankle' + S] = tuple(a + Vector(g.get('foot' + S, (0, 0, 0))) * k)
+        if 'turn' in g:        # the path of the feet turned (degrees, + to his left); hips and feet face `face` of the way, the spine shares the twist up to the chest
+            r = Quaternion((0, 0, 1), math.radians(g['turn'])); f = Quaternion((0, 0, 1), math.radians(g.get('face', .6) * g['turn']))
+            for S in 'LR': N['ankle' + S] = tuple(r @ Vector(N['ankle' + S])); N['qfoot' + S] = f @ G['qfoot' + S]; N['qtoes' + S] = f @ G['qtoes' + S]
+            h = r @ Vector((N['hipsAt'].x, N['hipsAt'].y, 0)); N['hipsAt'] = Vector((h.x, h.y, N['hipsAt'].z)); N['qhips'] = f @ G['qhips']
+            P['qspine'] = N['qhips'].slerp(P['qchest'], .5)
         w = 1.0
         if not g.get('loop', True):      # out of the archer's stance and back into it
             w = smooth(t / .08) * smooth((L - t) / .16)
@@ -655,6 +661,20 @@ for W_, A_ in ARMS.items():
             fs = (1, 4, 8, 13, 22) if D_ in 'LR' else (1, 5, 10, 16, 26) if D_ == 'B' else (20, 16, 10, 5, 0)
             REACT['Hunt_Dash_%s_%s' % (D_, W_)] = dict(length=.65, air=True, steps=[(0, 0), (.65, 0)], body=[(0, cap, fs[0], 0), (.07, cap, fs[1], 0), (.18, cap, fs[2], 0), (.3, cap, fs[3], 0), (.48, cap, fs[4], 0), (.65, rest, 0, None)],
                 over=[(0, dict(A_['ready'], addspineR=(0, 0, 0), addheadR=(0, 0, 0), addhips=(0, 0, 0), lift=0)), (.07, dict(A_['dash'], addspineR=lean, addheadR=(-22, 0, 0) if D_ in 'LR' else (0, 0, 0), addhips=(0, 0, -.05))), (.18, dict(lift=.03)), (.3, dict(lift=0, addhips=(0, 0, -.07))), (.48, dict(A_['ready'], addspineR=(0, 0, 0), addheadR=(0, 0, 0), addhips=(0, 0, 0))), (.65, dict())])
+    if W_ != 'N':         # round a locked foe at a jog, the chest and the weapon on it all the while: the eight ways but straight in
+        for D_, turn, rev in (('L', 88, False), ('R', -88, False), ('FL', 45, False), ('FR', -45, False), ('B', 0, True), ('BL', -45, True), ('BR', 45, True)):
+            REACT['Hunt_Circle_%s_%s' % (D_, W_)] = dict(length=.74, loop=True, gait=dict(cap='Jog', stride=.36, turn=turn, rev=rev, face=.62 if abs(turn) > 60 else .8, toe=0, bob=.55, drop=-.05, lift=.7 if rev else .85),
+                body=[(0, rest, 0, 0), (.74, rest, 0, 0)], over=[(0, dict(A_['ready'], addspineR=(0, 0, 0), addchestR=(4 if not rev else 0, 0, -2))), (.37, dict(addchestR=(5 if not rev else 1, 0, 2))), (.74, dict(addchestR=(4 if not rev else 0, 0, -2)))])
+# behind the raised shield: he slid with his legs standing still; now they walk, eight ways
+for W_, hold, rest in (('S', SWORD['Blocking'], 'Idle_Sword'), ('L', LANCE['Lance_Guard'], 'Fighting Idle')):
+    up = {q: v for q, v in hold['over'][0][1].items() if q not in ('lift',)}
+    for D_, turn, rev in (('F', 0, False), ('L', 86, False), ('R', -86, False), ('FL', 45, False), ('FR', -45, False), ('B', 0, True), ('BL', -45, True), ('BR', 45, True)):
+        REACT['Hunt_Guard_%s_%s' % (D_, W_)] = dict(length=.92, loop=True, gait=dict(cap='Walk', stride=.9, turn=turn, rev=rev, face=.55 if abs(turn) > 60 else .75, toe=0, bob=.5, drop=-.06, lift=.7), body=[(0, rest, 0, 0), (.92, rest, 0, 0)], over=[(0, dict(up)), (.92, dict(up))])
+# the run and the sprint. The captures run far faster than the game does, and slowed down to its pace they floated; the old clips
+# also carried the body a metre ahead of the point the game moves, so he jumped as he set off and as he stopped. Here the
+# steps are shortened to what the pace asks for, at a runner's own beat, and the body is over its point.
+for names_, cap, n_, L_, g in ((('Gait_Jog', 'Running_A', 'Hunt_Jog'), 'Jog', 28, .84, dict(stride=.6, lift=.8)), (('Gait_Sprint', 'Hunt_Sprint'), 'Sprint', 20, .76, dict(stride=.66, lift=.9))):
+    for n in names_: REACT[n] = dict(length=L_, loop=True, gait=dict(cap=cap, yaw=0, toe=0, bob=.8, drop=-.02, **g), body=[(0, cap, 0, 0), (L_, cap, n_, 0)])
 # shield against claw: all his weight behind it, giving and taking a hand's breadth
 SWORD['Hunt_Clash'] = dict(length=1.2, loop=True, body=[(0, 'Push', 62, 0), (.55, 'Push', 69, 0), (1.2, 'Push', 62, 0)],
     over=[(0, dict(wl=1, handL=(-.2, -.6, .05), **AWAY)), (.0, dict(wr=1, handR=(.2, -.5, -.18), bladeR=(.25, -.45, .9), edgeR=(0, -1, -.4), elbowR=(-1, .1, -.5), shake=.004, addhips=(0, 0, -.06), addspineR=(4, 0, 0))), (.3, dict(addhips=(.01, .05, -.05), handL=(-.2, -.5, .07))), (.62, dict(addhips=(0, -.05, -.09), handL=(-.2, -.66, .04), addspineR=(9, 0, -3))), (.9, dict(addhips=(-.01, .01, -.07))),

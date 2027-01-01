@@ -53,7 +53,7 @@ namespace FH.Game
         public bool ReportingRangedHit { get; private set; }
 
         GameSession session;
-        Transform hand, footL, footR, sword, blade;
+        Transform hand, footL, footR, toeL, toeR, sword, blade;
         Vector3 swordLocalA, swordLocalB;
         float rehitClock;
         WeaponDef weapon;
@@ -163,6 +163,7 @@ namespace FH.Game
             hand = WorldKit.Find(Visual, "handslot.r");
             WeaponSkin.Apply(Visual, hand);       // the starting weapon set's models, where they have been made
             var swordR = WorldKit.Find(Visual, "1H_Sword"); skinnedSword = swordR && swordR.GetComponent<Renderer>() ? swordR.GetComponent<Renderer>().sharedMaterial : null;
+            toeL = WorldKit.Find(Visual, "toes.l"); toeR = WorldKit.Find(Visual, "toes.r");
             footL = WorldKit.Find(Visual, "foot.l");
             footR = WorldKit.Find(Visual, "foot.r");
             spineBone = WorldKit.Find(Visual, "spine") ?? WorldKit.Find(Visual, "chest"); leanApplied = false;   // Claude, 2026-12-09
@@ -193,8 +194,8 @@ namespace FH.Game
             walkClip = gait && Anim.Has("Gait_Walk") ? "Gait_Walk" : "Walking_A";
             jogClip = gait ? "Gait_Jog" : "Hunt_Jog";
             sprintClip = gait && Anim.Has("Gait_Sprint") ? "Gait_Sprint" : "Hunt_Sprint";
-            jogNatural = Anim.Has(jogClip) ? Anim.NaturalSpeed(jogClip, footL, footR, transform, true) : runNatural;
-            sprintNatural = Anim.Has(sprintClip) ? Anim.NaturalSpeed(sprintClip, footL, footR, transform, true) : runNatural;
+            jogNatural = Anim.Has(jogClip) ? Pace(jogClip) : runNatural;
+            sprintNatural = Anim.Has(sprintClip) ? Pace(sprintClip) : runNatural;
             huntWalkNatural = walkClip != "Walking_A" ? Anim.NaturalSpeed(walkClip, footL, footR, transform, true) : walkNatural;
             sneakNatural = Anim.Has("Sneak_Walk") ? Anim.NaturalSpeed("Sneak_Walk", footL, footR, transform, true) : 0;
             crouchNatural = Anim.Has("Crouch_Walk") ? Anim.NaturalSpeed("Crouch_Walk", footL, footR, transform, true) : 0;
@@ -384,6 +385,10 @@ namespace FH.Game
             }
             else if (Attack.Running && Attack.Phase == AttackPhase.Recovery && Anim.Strike != null) { }      // the feet stand where the clip has them
             else if (Attack.Running && Attack.Phase == AttackPhase.Recovery) { moveDir = dir; speed = WalkSpeed * .3f; }
+            else if (!locked && HuntStyle && dir.sqrMagnitude <= .01f && Anim.Settling && !Hunt.OwnsIdlePose)
+            {   // Claude, 2027-01-01: nothing pressed: a roll or a dash rises out of its own speed (two steps of a jog cut its end off)
+                speed = Momentum(Vector3.zero, 0, dt, out moveDir); coasting = true;
+            }
             else if (!locked && HuntStyle && (dir.sqrMagnitude > .01f || locoVel.sqrMagnitude > .0025f))
             {
                 // Monster Hunter pace: a light push walks, full stick jogs, RT sprints (stamina); the weapon drawn slows it.
@@ -399,7 +404,7 @@ namespace FH.Game
                 // against a wall: stand (only once the body faces the way it is pushed; turning on the spot is not blocked)
                 blockedFor = pushing && actualSpeed < want * .25f && !pivoting && (Hunt.FacesTarget(out _) || Vector3.Dot(transform.forward, moveDir) > .7f) ? blockedFor + dt : 0;
                 if (blockedFor > .15f) { Anim.Play("Idle"); locoVel = Vector3.zero; }
-                else if (Hunt.LocomotionClip(pushing ? dir : moveDir, canRun, out var clip, out var natural2)) { Anim.Play(clip, true, natural2 > .1f ? Mathf.Clamp(speed / natural2, .5f, 2.5f) : 1); }
+                else if (Hunt.LocomotionClip(pushing ? dir : moveDir, canRun, out var clip, out var natural2)) { Anim.Play(clip, true, natural2 > .1f ? Mathf.Clamp(speed / natural2, .5f, 2.5f) : 1); stepClock -= dt; if (stepClock <= 0 && speed > .3f) { stepClock = speed > 2 ? .33f : .46f; WorldKit.Sound(transform.position, "step", .07f); } }
                 else if (!pushing && speed < 1.1f) Anim.Play("Idle", true, 1, false, .25f);      // the last of the slide settles into the stance
                 else
                 {
@@ -434,6 +439,7 @@ namespace FH.Game
                 }
             }
             else if ((Anim.Striking || (Anim.Settling && !Dodging && !(HuntStyle && Hunt.OwnsIdlePose))) && !Attack.Running && !locked) { }          // the recovery plays out into the stance; any input cuts it short
+            else if (HuntStyle && Hunt.Guarding && !locked && !Dodging && Anim.Current.Contains("Hunt_Guard_")) Anim.Play("Blocking", true, 1, false, .15f);      // standing again behind the shield
             else if (!locked && !Attack.Running && !Dodging && castAt < 0 && !(HuntStyle && Hunt.OwnsIdlePose))
                 Anim.Play(Anim.Current.Contains("Hit") && Time.time < hurtUntil + .2f ? Anim.Current : Crouched ? "Crouch_Idle" : "Idle", true, 1, false, Crouched ? .2f : .12f);
 
@@ -590,6 +596,12 @@ namespace FH.Game
         public void CancelActions() { Attack.Cancel(); attackBuffered = false; comboIndex = 0; castAt = -1; }
         public Transform Hand => hand;
         public Transform FootL => footL;
+        /// <summary>Claude, 2027-01-01: the pace a run was made for. The combat pack's runs are measured on the balls of the feet, which
+        /// is what holds the ground in a run; the body's own as before.</summary>
+        float Pace(string clip) => Anim.Packed(Anim.State(clip)?.name) && Anim.GroundSpeed(clip, ToeL, ToeR, transform) is var v && v > .5f ? v : Anim.NaturalSpeed(clip, footL, footR, transform, true);
+        /// <summary>The balls of the feet (the ankles if the rig has none): what stands on the ground in a run.</summary>
+        public Transform ToeL => toeL ? toeL : footL;
+        public Transform ToeR => toeR ? toeR : footR;
         public Transform FootR => footR;
         public Transform SwordTransform => sword;
 

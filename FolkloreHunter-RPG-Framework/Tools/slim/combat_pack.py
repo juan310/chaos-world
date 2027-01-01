@@ -74,7 +74,9 @@ for body, out, keep in jobs:
     bodies.append({'model': os.path.basename(out).replace('_Clips.fbx', ''), 'thigh': round((bones['upperleg.l'].head_local - bones['lowerleg.l'].head_local).length * s, 4)})
     for a in list(bpy.data.actions):
         if a not in made.values(): bpy.data.actions.remove(a)
+    for a in made.values(): a.name = 'tmp'           # two clips that trade names must not meet (one of them became "….001", 2027-01-01)
     for n, a in made.items(): a.name = n; a.use_fake_user = True
+    if any(a.name != n for n, a in made.items()): raise SystemExit('a clip lost its name: %s' % [(n, a.name) for n, a in made.items() if a.name != n])
     arm.animation_data.action = None
     for pb in arm.pose.bones: pb.matrix_basis = Matrix()
     for o in list(bpy.data.objects):

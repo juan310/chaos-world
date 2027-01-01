@@ -242,11 +242,28 @@ namespace FH.Game
             return dir.sqrMagnitude > .01f;
         }
 
+        string wayNow = "F";
+        /// <summary>Which of the eight ways a direction goes, seen from the hunter's facing: F, FR, R, BR, B, BL, L, FL. The way in use
+        /// is kept a few degrees past its edge, so that the legs do not flicker between two clips.</summary>
+        string Way(Vector3 dir)
+        {
+            string[] ways = { "F", "FR", "R", "BR", "B", "BL", "L", "FL" };
+            float a = Mathf.Atan2(Vector3.Dot(dir, H.transform.right), Vector3.Dot(dir, H.transform.forward)) * Mathf.Rad2Deg;
+            int had = System.Array.IndexOf(ways, wayNow);
+            if (Mathf.Abs(Mathf.DeltaAngle(a, had * 45)) > 29) wayNow = ways[(Mathf.RoundToInt(a / 45) + 8) % 8];
+            return wayNow;
+        }
+
         /// <summary>Strafe and backpedal clips while locked on; the aiming walk with the bow; the raised shield.</summary>
         public bool LocomotionClip(Vector3 dir, bool running, out string clip, out float natural)
         {
             clip = null; natural = 0;
-            if (Guarding) { clip = "Blocking"; return true; }
+            if (Guarding)
+            {   // Claude, 2027-01-01: he walks behind the shield (before, he slid with his legs standing still)
+                clip = Own("Hunt_Guard_" + Way(dir)) ?? "Blocking";
+                if (clip != "Blocking") { natural = H.Anim.GroundSpeed(clip, H.ToeL, H.ToeR, H.transform); if (natural < .3f) natural = 1.1f; }
+                return true;
+            }
             if ((Drawing || Aiming) && !Sheathed)
             {
                 // Claude, 2027-01-01: the archer's steps go the way the hunter goes, the chest stays side-on to the target
@@ -259,6 +276,12 @@ namespace FH.Game
             }
             if (!KeepFacing && !Sight || Sheathed) return false;
             float side = Vector3.Dot(dir, H.transform.right), front = Vector3.Dot(dir, H.transform.forward);
+            if (!Sheathed)
+            {   // Claude, 2027-01-01: footwork round a locked foe, the legs going the way he goes, the chest and the weapon on the foe
+                string way = Way(dir); if (way == "F") return false;
+                clip = Own("Hunt_Circle_" + way);
+                if (clip != null) { natural = H.Anim.GroundSpeed(clip, H.ToeL, H.ToeR, H.transform); if (natural < .5f) natural = 2.5f; return true; }
+            }
             if (front > Mathf.Abs(side)) return false;            // mostly forward: the normal walk/run
             if (front < -Mathf.Abs(side)) { clip = "Walking_Backwards"; natural = 1.1f; return true; }
             clip = side > 0 ? "Running_Strafe_Right" : "Running_Strafe_Left"; natural = 2.0f;
