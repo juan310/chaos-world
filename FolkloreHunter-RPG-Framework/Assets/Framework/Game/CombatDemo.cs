@@ -176,10 +176,10 @@ namespace FH.Game
         }
         void GiveBack() { if (!lent) return; lent = false; var c = S.CameraRig.Camera.transform; c.position = gamePos; c.rotation = gameRot; }
 
-        /// <summary>The stick for the game's camera: (1, 0) is always the way the hunter faces at the start, (0, 1) to the left of it.</summary>
+        /// <summary>The stick for the game's camera: (1, 0) is always the way the hunter faces at the start, (0, 1) to the left of it (the rig looks along -Yaw).</summary>
         void Pad(PadButton b, Vector2 stick = default)
         {
-            var v = Quaternion.Euler(0, S.CameraRig.Yaw, 0) * new Vector3(stick.x, 0, stick.y);      // (the rig looks along -Yaw) GamePad.Inject(b, new Vector2(v.x, v.z));
+            var v = Quaternion.Euler(0, S.CameraRig.Yaw, 0) * new Vector3(stick.x, 0, stick.y); GamePad.Inject(b, new Vector2(v.x, v.z));
         }
         static IEnumerator Hold(float seconds) { int n = Mathf.Max(1, Mathf.RoundToInt(seconds * Fps)); for (int i = 0; i < n; i++) yield return null; }
 
