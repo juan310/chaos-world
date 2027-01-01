@@ -48,6 +48,7 @@ class Source:
         arm['m2m_arm'] = L('upperarm_l', 'lowerarm_l') + L('lowerarm_l', 'hand_l')
         self.__dict__.setdefault('rest', {})[arm.name] = rest
         self.__dict__.setdefault('flip', {})[arm.name] = flip
+        self.__dict__.setdefault('place', {})[arm.name] = M.copy()
 
     def sample(self, arm, act, frame):
         ad = arm.animation_data or arm.animation_data_create()
@@ -57,7 +58,10 @@ class Source:
                 if act.slots: ad.action_slot = act.slots[0]
             except AttributeError: pass
         bpy.context.scene.frame_set(int(frame), subframe=frame - int(frame))
-        M = arm.matrix_world
+        # Claude, 2027-01-01: the library's Hit_Chest moves the whole armature object (27 cm aside, 58 cm up), and it stayed
+        # there for every capture read after it: the cuts, the block, the bash and the hits were all baked 58-64 cm in the
+        # air. The object's own place is not part of the motion: use the one it was imported with.
+        M = self.place[arm.name]
         return {b.name: M @ b.matrix for b in arm.pose.bones}
 
     def pose(self, rig, arm, Wp, pin=False, track=False):
