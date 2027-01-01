@@ -267,10 +267,10 @@ namespace FH.Game
             if ((Drawing || Aiming) && !Sheathed)
             {
                 // Claude, 2027-01-01: the archer's steps go the way the hunter goes, the chest stays side-on to the target
-                float s = Vector3.Dot(dir, H.transform.right), f = Vector3.Dot(dir, H.transform.forward);
-                clip = Mathf.Abs(s) > Mathf.Abs(f) * 1.2f ? s > 0 ? "Bow_Aim_Right" : "Bow_Aim_Left" : f < -.05f ? "Bow_Aim_Back" : "Bow_Aim_Walk";
+                string to = Way(dir);
+                clip = "Bow_Aim_" + (to == "F" ? "Walk" : to == "B" ? "Back" : to == "L" ? "Left" : to == "R" ? "Right" : to);
                 if (!H.Anim.Has(clip)) clip = "Bow_Aim_Walk";
-                natural = H.Anim.GroundSpeed(clip, H.FootL, H.FootR, H.transform);
+                natural = H.Anim.GroundSpeed(clip, H.ToeL, H.ToeR, H.transform);
                 if (natural < .2f) natural = 1.2f;
                 return true;
             }

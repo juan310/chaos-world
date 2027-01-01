@@ -617,9 +617,14 @@ UPPER = dict(aimed(0, 0, .69), **back(1), addheadR=(0, 0, 0))
 def walking(length, **g): return dict(length=length, loop=True, gait=g, body=[(0, 'Bow Pull Back', 33, 0), (length, 'Bow Pull Back', 33, 0)], over=[(0, dict(UPPER)), (length, dict(UPPER))])
 BOW.update({
     'Bow_Aim_Walk': walking(1.0, cap='Walk', bob=.45, drop=-.06, lift=.6),
-    'Bow_Aim_Back': walking(.8, cap='Walk_Backwards', lift=.75, bob=.45, drop=-.05),
-    'Bow_Aim_Left': walking(.7, cap='Strafe_left', rev=True, bob=.5, drop=-.06),        # (Mesh2Motion's "Strafe_left" steps to the body's RIGHT: measured on the planted foot)
-    'Bow_Aim_Right': walking(.7, cap='Strafe_left', bob=.5, drop=-.06),                 # both from the one capture: the bow side stays in front
+    'Bow_Aim_Back': walking(.92, cap='Walk', rev=True, stride=.9, bob=.45, drop=-.05, lift=.7),
+    # aside: the archer stands side-on, so to the right the legs walk on and to the left they walk back, the hips turned with the chest
+    'Bow_Aim_Right': walking(.92, cap='Walk', stride=.9, turn=-88, face=.55, bob=.45, drop=-.06, lift=.65),
+    'Bow_Aim_Left': walking(.92, cap='Walk', rev=True, stride=.9, turn=-88, face=.55, bob=.45, drop=-.06, lift=.65),
+    'Bow_Aim_FR': walking(.92, cap='Walk', stride=.9, turn=-45, face=.8, bob=.45, drop=-.06, lift=.65),
+    'Bow_Aim_BL': walking(.92, cap='Walk', rev=True, stride=.9, turn=-45, face=.8, bob=.45, drop=-.06, lift=.65),
+    'Bow_Aim_FL': walking(.92, cap='Walk', stride=.9, turn=45, face=-.25, bob=.45, drop=-.06, lift=.65),
+    'Bow_Aim_BR': walking(.92, cap='Walk', rev=True, stride=.9, turn=45, face=-.25, bob=.45, drop=-.06, lift=.65),
 })
 # the quick step (aside, back, or in toward the prey: the back hop played the other way round) with the bow half drawn
 for S_, cap, lean, tilt in (('L', 'Dodge_left', 4, -5), ('R', 'Dodge_right', 4, 5), ('B', 'Dodge_back', -5, 0), ('F', 'Dodge_back', 12, 0)):
@@ -728,7 +733,7 @@ SWORD['Hunt_Clash'] = dict(length=1.2, loop=True, body=[(0, 'Push', 62, 0), (.55
 SWORD['Hunt_Clash']['over'][0][1].update(wl=1, handL=(-.2, -.6, .05), **AWAY)
 LANCE['Hunt_Clash_L'] = dict(SWORD['Hunt_Clash'], over=[(t, dict(o, **{'handR': (-.18, .1, -.62), 'bladeR': (.06, -1, .12), 'edgeR': (0, .1, 1), 'elbowR': (-.5, .9, .1)})) for t, o in SWORD['Hunt_Clash']['over']])
 # the lance charge: a sprint behind the shield, the point held still on the target while the legs run under it
-LANCE['Lance_Charge'] = dict(length=.72, loop=True, gait=dict(cap='Sprint', yaw=-10, toe=0, bob=.9, drop=-.07, lift=1), body=[(0, 'Fighting Idle', 0, 0), (.72, 'Fighting Idle', 0, 0)],
+LANCE['Lance_Charge'] = dict(length=.72, loop=True, gait=dict(cap='Sprint', stride=.82, yaw=-10, toe=0, bob=.9, drop=-.07, lift=1), body=[(0, 'Fighting Idle', 0, 0), (.72, 'Fighting Idle', 0, 0)],
     over=[(0, dict(LANCE_UP, handR=(-.14, .14, -.6), bladeR=(.05, -1, .02), handL=(-.12, -.6, .02), addspineR=(20, 0, 0), addchestR=(10, 0, -6), addheadR=(-20, 0, 0))), (.72, dict())])
 
 # the katana's third spirit cut: three cuts on one breath (down to the right, back up, across), so that the wheel which ends the
