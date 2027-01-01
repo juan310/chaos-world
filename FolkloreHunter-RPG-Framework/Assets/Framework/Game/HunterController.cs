@@ -324,6 +324,11 @@ namespace FH.Game
                 float reach = Attack.Def.forwardStep; if (Anim.Strike != null) { reach -= Anim.StrikeReach; if (reach < .12f || (hm != null && hm.travel != 0)) reach = 0; }
                 if (Attack.Phase == AttackPhase.Windup && reach > 0)
                     Move(transform.forward * reach / Mathf.Max(.05f, Attack.Def.windup), dt);
+                if (chargeSetOff && hm != null && Charge(hm) && Anim.Current.EndsWith(hm.anim) && Anim.State(hm.anim) is AnimationState run)
+                {   // the legs gather speed with the body
+                    if (Attack.Phase == AttackPhase.Windup) run.speed = chargeRate * Mathf.Clamp(Attack.Time / Mathf.Max(.05f, hm.windup) * .8f, .3f, 1);
+                    else { run.speed = chargeRate; chargeSetOff = false; }
+                }
                 if (Attack.Phase == AttackPhase.Active && hm != null) TravelMove(hm, dir, dt);
                 else if (hm != null && hm.travel > 0 && Charge(hm))
                 {   // setting off and pulling up: the feet already run, so the body goes with them
@@ -673,10 +678,11 @@ namespace FH.Game
             Attack.Start(a);
             prevTipValid = false;
             // Claude, 2027-01-01: a charge runs as long as it lasts, its legs at the pace of the ground
-            if (Charge(a)) Anim.Play(a.anim, true, Mathf.Clamp(((HuntMoveDef)a).travel / Mathf.Max(1, Pace(a.anim)), .6f, 2), true, .1f);
+            if (Charge(a)) { chargeRate = Mathf.Clamp(((HuntMoveDef)a).travel / Mathf.Max(1, Pace(a.anim)), .6f, 2); chargeSetOff = true; Anim.Play(a.anim, true, chargeRate, true, .1f); }
             else Anim.PlayStrike(a.anim, a.windup + a.active * .5f, hand);
             return true;
         }
+        float chargeRate; bool chargeSetOff;
         bool Charge(AttackDef a) => a is HuntMoveDef m && m.travel > 0 && Anim.Packed(Anim.State(a.anim)?.name) && CombatClips.Of(a.anim) == null;
 
         /// <summary>Hunt roll: in the stick direction; locked on it keeps facing the target and uses the matching
