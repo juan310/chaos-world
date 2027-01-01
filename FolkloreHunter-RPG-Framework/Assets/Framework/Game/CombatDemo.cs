@@ -28,7 +28,7 @@ namespace FH.Game
         {
             S = GetComponent<GameSession>();
             var part = Show.Split(','); string weapon = part[0], body = part.Length > 1 ? part[1] : "Male";
-            view = part.Length > 2 && part[2] == "front" ? -52 : 0;      // from the side, or from in front of the right shoulder
+            view = part.Length > 2 && part[2] == "front" ? 52 : 0;      // from the side, or from in front of the right shoulder
             dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Captures", "CombatDemo", Show.Replace(',', '_')));
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
@@ -40,7 +40,7 @@ namespace FH.Game
             yield return new WaitForSecondsRealtime(1f);
             if (S.Hound) S.Hound.gameObject.SetActive(false);
             foreach (var c in FindObjectsByType<Canvas>(FindObjectsInactive.Include)) c.enabled = false;      // the body, not the panels
-            Bind();
+            Bind(); Held();
             origin = S.World.ProvingOrigin + new Vector3(-20, 0, -20);
             Time.captureFramerate = Fps;
             yield return null;
@@ -63,6 +63,26 @@ namespace FH.Game
         {
             toeL = WorldKit.Find(H.Visual, "toes.l"); toeR = WorldKit.Find(H.Visual, "toes.r"); footL = WorldKit.Find(H.Visual, "foot.l"); footR = WorldKit.Find(H.Visual, "foot.r");
             slotR = WorldKit.Find(H.Visual, "handslot.r"); slotL = WorldKit.Find(H.Visual, "handslot.l");
+        }
+
+        /// <summary>How the weapon lies in the hand, in the slot's own axes, for the blade's outer half (its thin way must be X,
+        /// its edge +Z) and for a bow (the wood's side away from the string must be the way the bow hand aims).</summary>
+        void Held()
+        {
+            var t = new StringBuilder(); var ci = CultureInfo.InvariantCulture;
+            foreach (var (name, slot) in new[] { ("1H_Sword", slotR), ("Hunt_Katana", slotR), ("Hunt_Lance", slotR), ("Hunt_Bow", slotL), ("Hunt_NockedArrow", slotR) })
+            {
+                var w = WorldKit.Find(H.Visual, name); var mf = w ? w.GetComponent<MeshFilter>() : null; if (!mf || !mf.sharedMesh || !slot) continue;
+                Vector3 lo = Vector3.positiveInfinity, hi = Vector3.negativeInfinity, all = Vector3.zero; int n = 0;
+                var v = mf.sharedMesh.vertices; float far = 0;
+                foreach (var p in v) far = Mathf.Max(far, Vector3.Distance(w.TransformPoint(p), slot.position));
+                foreach (var p in v) { var q = w.TransformPoint(p); if (Vector3.Distance(q, slot.position) < far * .5f) continue; var l = Quaternion.Inverse(slot.rotation) * (q - slot.position); lo = Vector3.Min(lo, l); hi = Vector3.Max(hi, l); all += l; n++; }
+                t.Append(name).Append(" parent ").Append(w.parent ? w.parent.name : "-").Append(" outer half min ").Append(lo.ToString("0.000", ci)).Append(" max ").Append(hi.ToString("0.000", ci)).Append(" mean ").Append((all / Mathf.Max(1, n)).ToString("0.000", ci));
+                var bs = w.GetComponent<BowString>();
+                if (bs) t.Append(" string ").Append((Quaternion.Inverse(slot.rotation) * (w.TransformPoint((bs.EndA + bs.EndB) * .5f) - slot.position)).ToString("0.000", ci));
+                t.Append('\n');
+            }
+            File.WriteAllText(Path.Combine(dir, "held.txt"), t.ToString());
         }
 
         IEnumerator Sword()

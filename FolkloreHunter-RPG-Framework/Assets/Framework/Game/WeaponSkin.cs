@@ -244,6 +244,14 @@ namespace FH.Game
             return Unit(wide, bend < 0 ? -1 : 1);
         }
 
+        /// <summary>The corners of a bow's string (its last submesh) or of all the rest.</summary>
+        static Vector3[] BowPart(Mesh m, Vector3[] v, bool cord)
+        {
+            if (m.subMeshCount < 2) return cord ? new Vector3[0] : v;
+            var of = new HashSet<int>(m.GetTriangles(m.subMeshCount - 1));
+            return v.Where((_, i) => of.Contains(i) == cord).ToArray();
+        }
+
         static Mesh Fit(Mesh src, Mesh old, Transform piece, Transform grip, Kind kind)
         {
             var nv = src.vertices; var nb = src.bounds; var ob = old.bounds; var ov = old.vertices;
@@ -274,11 +282,16 @@ namespace FH.Game
                     nLong *= WiderEnd(nv, nb, na[0], 0, .2f);
                     oLong *= Mathf.Sign(upOld[oa[0]] + 1e-6f);
                     break;
-                case Kind.Bow:         // grip side (where the wood is, not the string) toward the hand
+                case Kind.Bow:
                 {
-                    float mean = nv.Average(p => p[na[1]]) - nb.center[na[1]];
-                    nMid *= Mathf.Sign(mean + 1e-6f);
-                    oMid *= Mathf.Sign(hand[oa[1]] - ob.center[oa[1]] + 1e-6f);
+                    // Claude, 2027-01-01: the string toward the archer, the wood toward the target. Read from the string itself and
+                    // from the way the bow hand aims (+Z of its slot); it was guessed from where most of the wood lies, and the bow
+                    // was held back to front.
+                    var wood = BowPart(src, nv, false); var cord = BowPart(src, nv, true);
+                    float away = cord.Length > 0 ? wood.Average(p => p[na[1]]) - cord.Average(p => p[na[1]]) : nv.Average(p => p[na[1]]) - nb.center[na[1]];
+                    nMid *= Mathf.Sign(away + 1e-6f);
+                    Vector3 aim = grip ? piece.InverseTransformDirection(grip.forward) : ob.center - hand;
+                    oMid *= Mathf.Sign(aim[oa[1]] + 1e-6f);
                     break;
                 }
                 case Kind.Shield:      // the face: the thinnest axis; the boss (the centre's furthest point) away from the forearm
@@ -320,6 +333,12 @@ namespace FH.Game
                 int ol = oa[0]; float along = oLong[ol];                       // +1/-1: the hilt's direction on the old long axis
                 float lengthO = ob.size[ol];
                 shift[ol] = hand[ol] - along * .07f * lengthO - guardO[ol];     // the guard a hand's breadth from the hand, bladeward
+            }
+            if (kind == Kind.Bow && grip)
+            {
+                // the hand closes on the leather at the middle of the wood
+                int ax = na[0]; var held = BowPart(src, nv, false).Where(p => Mathf.Abs(p[ax] - nb.center[ax]) < nb.size[ax] * .07f).ToArray();
+                if (held.Length > 0) { var mid = Vector3.zero; foreach (var p in held) mid += p / held.Length; int om = oa[1]; shift[om] = hand[om] - (rot * ((mid - nb.center) * k))[om]; }
             }
             for (int i = 0; i < outV.Length; i++) outV[i] += shift;
             var n = src.normals; var outN = new Vector3[n.Length];

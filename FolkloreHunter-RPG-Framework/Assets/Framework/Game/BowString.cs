@@ -9,7 +9,7 @@ namespace FH.Game
     public class BowString : MonoBehaviour
     {
         public Vector3 EndA, EndB;            // the string's ends on the limb tips, in the bow's space
-        public float Width = .006f;
+        public float Width = .008f;
         public Transform Nock;                // the nocked arrow (its end nearer the string hand)
         public Transform StringHand;
         LineRenderer line;
@@ -32,7 +32,7 @@ namespace FH.Game
             cut.SetTriangles(new int[0], last); cut.subMeshCount = last;
             mf.sharedMesh = cut;
             var s = bow.gameObject.GetComponent<BowString>() ?? bow.gameObject.AddComponent<BowString>();
-            s.EndA = a; s.EndB = b; s.Width = Mathf.Max(.003f, Mathf.Min(size[(ax + 1) % 3], size[(ax + 2) % 3]) * bow.lossyScale.x);
+            s.EndA = a; s.EndB = b; s.Width = Mathf.Max(.007f, Mathf.Min(size[(ax + 1) % 3], size[(ax + 2) % 3]) * bow.lossyScale.x);
         }
 
         /// <summary>A bow modelled without a string: the string runs between its limb tips (the two ends of its length,
@@ -51,19 +51,28 @@ namespace FH.Game
             float len = size[L];
             var a = SideOf(b.min[L], b.min[L] + len * .03f); var c = SideOf(b.max[L] - len * .03f, b.max[L]);
             var s = bow.gameObject.GetComponent<BowString>() ?? bow.gameObject.AddComponent<BowString>();
-            s.EndA = a; s.EndB = c; s.Width = Mathf.Max(.003f, .004f * bow.lossyScale.x / Mathf.Max(1e-4f, bow.lossyScale.x));
+            s.EndA = a; s.EndB = c; s.Width = Mathf.Max(.007f, .004f * bow.lossyScale.x / Mathf.Max(1e-4f, bow.lossyScale.x));
         }
 
         void Start()
         {
-            var visual = transform.root;
-            if (!Nock) Nock = WorldKit.Find(visual, "Hunt_NockedArrow");
-            if (!StringHand) StringHand = WorldKit.Find(visual, "handslot.r");
-            nockR = Nock ? Nock.GetComponent<Renderer>() : null;
+            Seek();
             line = gameObject.AddComponent<LineRenderer>();
             line.useWorldSpace = true; line.widthMultiplier = Width; line.numCapVertices = 2;
             line.sharedMaterial = WorldKit.Mat("Bow string", new Color(.86f, .83f, .72f));
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        }
+
+        /// <summary>The arrow and the string hand of the body that holds this bow. (Looked for from the hunter's root they could
+        /// be the last body's, gone a moment later: the string then never moved.)</summary>
+        void Seek()
+        {
+            for (var t = transform.parent; t; t = t.parent)
+            {
+                var n = WorldKit.Find(t, "Hunt_NockedArrow"); var h = WorldKit.Find(t, "handslot.r");
+                if (!n || !h) continue;
+                Nock = n; StringHand = h; nockR = n.GetComponent<Renderer>(); return;
+            }
         }
 
         /// <summary>Where the string is pulled to this frame (the nock), or null when it rests straight.</summary>
@@ -72,6 +81,7 @@ namespace FH.Game
         void LateUpdate()
         {
             if (!line) return;
+            if (!nockR || !StringHand) Seek();
             var bowR = GetComponent<Renderer>();
             line.enabled = bowR && bowR.enabled;
             Vector3 a = transform.TransformPoint(EndA), b = transform.TransformPoint(EndB);
