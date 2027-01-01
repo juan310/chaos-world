@@ -21,16 +21,53 @@ namespace FH.Game
             // Claude, 2026-12-09: the model's clip pack (Models/<model>_Clips: skeleton and clips only, Tools/slim/clip_pack.py)
             // goes in first, so its clips replace the model's own of the same name (the hunters' fixed run, without
             // rebuilding the body)
-            int packed = 0;
+            int packed = 0; model = resource;
             foreach (var res in new[] { "Models/" + resource + "_Clips", "Models/" + resource })
                 foreach (var clip in Resources.LoadAll<AnimationClip>(res))
                 {
                     if (clip.name.StartsWith("__preview")) continue;
                     clip.legacy = true;
-                    if (Anim.GetClip(clip.name) == null) { Anim.AddClip(clip, clip.name); if (res.EndsWith("_Clips")) packed++; }
+                    if (Anim.GetClip(clip.name) == null) { Anim.AddClip(clip, clip.name); if (res.EndsWith("_Clips")) { packed++; pack.Add(Plain(clip.name)); } }
                 }
             if (packed > 0 && Logged.Add(resource)) Debug.Log("FH_CLIPPACK " + resource + ": " + packed + " clip(s) from its pack");
             Anim.cullingType = AnimationCullingType.AlwaysAnimate;
+        }
+
+        // ---------------- Claude, 2027-01-01: the fighting clips ----------------
+        readonly HashSet<string> pack = new HashSet<string>();
+        readonly string model;
+        static string Plain(string clip) { int bar = clip.LastIndexOf('|'); return bar >= 0 ? clip.Substring(bar + 1) : clip; }
+        /// <summary>The body's pack brought this clip (an older body keeps its own clip of the same name, with its own timing).</summary>
+        public bool Packed(string clip) => !string.IsNullOrEmpty(clip) && pack.Contains(Plain(clip));
+        /// <summary>Eases one-shot moves into one another (slim hunters); null on every other body, which cross-fades as before.</summary>
+        public PoseCarry Carry;
+        /// <summary>Clips that stand in for others while a weapon is out: the ready stance for "Idle", the lance's own guard.</summary>
+        public readonly Dictionary<string, string> Stances = new Dictionary<string, string>();
+        string Stance(string name) => name != null && Stances.TryGetValue(name, out var s) && Has(s) ? s : name;
+        bool oneShot, holding;
+
+        /// <summary>The attack clip being played, with its steps (null for clips without any): it lives until another clip starts.</summary>
+        public CombatClips.Row Strike { get; private set; }
+        AnimationState strikeState; float strikeStep, stepScale = 1;
+        /// <summary>A fighting clip still has some of its recovery to play.</summary>
+        public bool Striking => Strike != null && strikeState != null && strikeState.enabled && strikeState.time < strikeState.length - .02f;
+        /// <summary>Metres the body moved forward in the attack clip since the last call (zero when none plays).</summary>
+        public float TakeSteps()
+        {
+            if (Strike == null || strikeState == null || !strikeState.enabled) return 0;
+            float now = CombatClips.StepAt(Strike, strikeState.time), d = now - strikeStep; strikeStep = now;
+            return d * stepScale;
+        }
+        /// <summary>Metres the attack clip under way has gone forward when its blow lands.</summary>
+        public float StrikeReach => Strike == null ? 0 : CombatClips.StepAt(Strike, Strike.impact) * stepScale;
+        /// <summary>The steps of the clip under way are left out (a slash that is carried sideways instead).</summary>
+        public void DropSteps() => stepScale = 0;
+        float bodyScale;
+        float BodyScale()
+        {
+            if (bodyScale > 0) return bodyScale;
+            Transform a = WorldKit.Find(Anim.transform, "upperleg.l"), b = WorldKit.Find(Anim.transform, "lowerleg.l"); float made = CombatClips.Thigh(model);
+            return bodyScale = a && b && made > .01f ? Vector3.Distance(a.position, b.position) / made : 1;
         }
 
         public AnimationState State(string needle)
@@ -45,13 +82,27 @@ namespace FH.Game
 
         public void Play(string name, bool loop = true, float speed = 1, bool restart = false, float fade = .12f)
         {
-            var st = State(name);
+            var st = State(Stance(name));
             if (st == null) return;
             st.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
             st.speed = speed;
             if (Current == st.name && !restart) return;
-            if (restart) st.time = 0;
-            Anim.CrossFade(st.name, fade);
+            Strike = null; strikeState = null;
+            // Claude, 2027-01-01: into and out of a one-shot move, a stance or a guard the pose is carried (PoseCarry);
+            // from one stride to another the clips cross-fade as before
+            bool held = loop && Packed(st.name);                       // a stance or a guard
+            if (Carry && Carry.isActiveAndEnabled && (!loop || oneShot || held || holding))
+            {
+                Carry.Begin(fade);
+                if (restart || !st.enabled) st.time = 0;
+                Anim.Play(st.name);
+            }
+            else
+            {
+                if (restart) st.time = 0;
+                Anim.CrossFade(st.name, fade);
+            }
+            oneShot = !loop; holding = held;
             Current = st.name;
         }
 
@@ -59,6 +110,7 @@ namespace FH.Game
         /// frame, so `Animation.isPlaying` stays true for them; their own time is the test.</summary>
         public bool Finished(string clip)
         {
+            clip = Stance(clip);
             if (!Current.EndsWith(clip)) return false;
             var st = State(clip);
             return st == null || !st.enabled || st.normalizedTime >= 1;
@@ -81,6 +133,7 @@ namespace FH.Game
         {
             var st = State(name);
             if (st == null) return;
+            Strike = null; strikeState = null; oneShot = true;
             st.wrapMode = WrapMode.ClampForever; st.speed = -Mathf.Abs(speed); st.time = st.length;
             Anim.CrossFade(st.name, fade);
             Current = st.name;
@@ -91,6 +144,7 @@ namespace FH.Game
         {
             var st = State(name);
             if (st == null) return;
+            Strike = null; strikeState = null; oneShot = true;
             st.wrapMode = WrapMode.ClampForever; st.speed = 0; st.time = st.length * normalized;
             if (Current != st.name) Anim.CrossFade(st.name, fade);
             Current = st.name;
@@ -101,6 +155,15 @@ namespace FH.Game
         {
             var st = State(name);
             if (st == null) return;
+            // Claude, 2027-01-01: the clips made for the game know when their blow lands; played on the move's time, with the
+            // hunter carried along their own steps
+            var row = Packed(st.name) ? CombatClips.Of(st.name) : null;
+            if (row != null && row.impact > 0)
+            {
+                Play(name, false, row.impact / Mathf.Max(.05f, impactAt), true, .1f);
+                Strike = row; strikeState = State(name); strikeStep = CombatClips.StepAt(row, 0); stepScale = BodyScale();
+                return;
+            }
             float peak = PeakTime(name, tracked);
             float speed = Mathf.Clamp(peak * st.length / Mathf.Max(.05f, impactAt), .45f, 2.6f);
             Play(name, false, speed, true, fade);

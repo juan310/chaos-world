@@ -42,7 +42,7 @@ def mix(a, b, u):
 
 
 def curve(keys, t):
-    """Smooth through the keys without overshoot (monotone cubic): the game uses the same formula (AttackDef.StepAt)."""
+    """Smooth through the keys without overshoot (monotone cubic): the game uses the same formula (CombatClips.StepAt)."""
     if t <= keys[0][0]: return keys[0][1]
     if t >= keys[-1][0]: return keys[-1][1]
     i = max(j for j in range(len(keys) - 1) if keys[j][0] <= t)
@@ -412,8 +412,8 @@ LANCE = {
     # the third one: a full lunge behind the point
     'Lance_Drive': dict(impact=.205, length=1.15, scale=.55,
         body=[(0, 'Sword_Regular_A', 2.0, 0), (.1, 'Sword_Regular_B', 4.5, None), (.205, 'Sword_Regular_B', 7.6, None), (.31, 'Sword_Regular_B', 11, None), (.42, 'Sword_Regular_B_Rec', 6, None), (.85, 'Sword_Regular_B_Rec', 21, None), (1.15, 'Fighting Idle', 0, None)],
-        over=[(0, dict(LANCE_UP, addchestR=(0, 0, 0))), (.09, dict(handR=(-.2, .42, -.5), bladeR=(.06, -1, .04), addchestR=(0, 0, -14))), (.205, dict(handR=(.1, -.97, -.05), bladeR=(.02, -1, .03), elbowR=(-.6, .3, -.5), addchestR=(5, 0, 8))),
-              (.38, dict(handR=(.1, -.93, -.08))), (.75, dict(LANCE_UP, addchestR=(0, 0, 0))), (1.15, dict(LANCE_UP))]),
+        over=[(0, dict(LANCE_UP, addchestR=(0, 0, 0), addheadR=(0, 0, 0))), (.09, dict(handR=(-.2, .42, -.5), bladeR=(.06, -1, .04), addchestR=(0, 0, -14))), (.205, dict(handR=(.1, -.97, -.05), bladeR=(.02, -1, .03), elbowR=(-.6, .3, -.5), addchestR=(-6, 0, 8), addheadR=(-18, 0, 0))),
+              (.38, dict(handR=(.1, -.93, -.08))), (.75, dict(LANCE_UP, addchestR=(0, 0, 0), addheadR=(0, 0, 0))), (1.15, dict(LANCE_UP))]),
     # the shaft swung flat from the left all the way out to the right
     'Lance_Sweep': dict(impact=.28, length=1.35, scale=.5,
         body=[(0, 'Sword_Regular_B', 1.4, 0), (.28, 'Sword_Regular_B', 7.4, 0), (.44, 'Sword_Regular_B', 13, 0), (.53, 'Sword_Regular_B_Rec', 6, None), (1.05, 'Sword_Regular_B_Rec', 21, None), (1.35, 'Fighting Idle', 0, None)],
@@ -480,6 +480,11 @@ SWORD['Block_Hit'] = dict(length=.5, steps=[(0, 0), (.5, 0)], body=[(0, 'Idle_Sw
     over=[(0, dict(G, addhips=(0, 0, 0), addchestR=(0, 0, 0), addheadR=(0, 0, 0))), (.07, dict(handL=(-.16, -.34, .04), bladeL=(0, -1, .25), addhips=(0, .13, -.07), addchestR=(-9, 0, 10), addheadR=(8, 0, -6))), (.2, dict(handL=(-.18, -.42, .02), addhips=(0, .1, -.08), addchestR=(-4, 0, 6), addheadR=(3, 0, -3))),
           (.5, dict(G, addhips=(0, 0, 0), addchestR=(0, 0, 0), addheadR=(0, 0, 0)))])
 
+LG = dict(LANCE_UP, handL=(-.16, -.6, .0))
+LANCE['Lance_Block_Hit'] = dict(length=.5, steps=[(0, 0), (.5, 0)], body=[(0, 'Fighting Idle', 0, 0), (.5, 'Fighting Idle', 15, 0)],
+    over=[(0, dict(LG, addhips=(0, .02, -.09), addchestR=(8, 0, -8), addheadR=(0, 0, 0))), (.07, dict(handL=(-.12, -.36, .05), bladeL=(0, -1, .2), addhips=(0, .15, -.13), addchestR=(-3, 0, 4), addheadR=(8, 0, -5))), (.2, dict(handL=(-.14, -.44, .03), addhips=(0, .11, -.13), addchestR=(2, 0, 0), addheadR=(3, 0, -2))),
+          (.5, dict(LG, addhips=(0, .02, -.09), addchestR=(8, 0, -8), addheadR=(0, 0, 0)))])
+
 
 def tables():
     out = {}
@@ -487,7 +492,8 @@ def tables():
     return out
 
 
-def write_steps(path):
+def write_steps(path, bodies=()):
+    """The game's table: each attack clip's impact and steps (StepAt there is curve() here), and each body's thigh."""
     import json
-    T = tables(); D = {'clips': [{'clip': n, 'impact': T[n].get('impact', 0), 'steps': [x for p in (T[n].get('steps') or STEPS[n]) for x in p]} for n in sorted(T) if T[n].get('impact')]}
+    T = tables(); D = {'bodies': list(bodies), 'clips': [{'clip': n, 'impact': T[n].get('impact', 0), 'steps': [x for p in (T[n].get('steps') or STEPS[n]) for x in p]} for n in sorted(T) if T[n].get('impact')]}
     json.dump(D, open(path, 'w'), indent=None, separators=(',', ':')); return len(D['clips'])

@@ -151,6 +151,8 @@ namespace FH.Game
         void BindVisual()
         {
             Anim = new AnimationDriver(Visual, Look);
+            // Claude, 2027-01-01: the slim hunters' fighting clips: moves carried into one another, the body moved along their steps
+            if (Slim && Anim.Packed("1H_Melee_Attack_Slice_Diagonal")) { Anim.Carry = PoseCarry.Attach(Anim, Visual); if (Anim.Carry) Anim.Carry.Posed = StepAlong; }
             WearHair();
             rideHipsHeight = 0;                 // the seat height is measured again on this body
             // Stand in the idle pose at once, even with the world paused (character creation over the title).
@@ -315,8 +317,10 @@ namespace FH.Game
                     }
                     if (phase == AttackPhase.None) comboIndex = 0;
                 }
-                if (Attack.Phase == AttackPhase.Windup && Attack.Def.forwardStep > 0)
-                    Move(transform.forward * Attack.Def.forwardStep / Mathf.Max(.05f, Attack.Def.windup), dt);
+                // a clip with its own steps moves the hunter itself (StepAlong); a move that has to reach further glides the rest
+                float reach = Attack.Def.forwardStep; if (Anim.Strike != null) { reach -= Anim.StrikeReach; if (reach < .12f || (hm != null && hm.travel != 0)) reach = 0; }
+                if (Attack.Phase == AttackPhase.Windup && reach > 0)
+                    Move(transform.forward * reach / Mathf.Max(.05f, Attack.Def.windup), dt);
                 if (Attack.Phase == AttackPhase.Active && hm != null) TravelMove(hm, dir, dt);
                 if (Attack.DamageWindowOpen && !ranged) SweepBlade();
                 if (attackBuffered && Attack.InChainWindow) { attackBuffered = false; StartNextAttack(); }
@@ -370,6 +374,7 @@ namespace FH.Game
                 stepClock -= dt;
                 if (stepClock <= 0) { stepClock = sneak ? .5f : .6f; WorldKit.Sound(transform.position, "step", .03f); }
             }
+            else if (Attack.Running && Attack.Phase == AttackPhase.Recovery && Anim.Strike != null) { }      // the feet stand where the clip has them
             else if (Attack.Running && Attack.Phase == AttackPhase.Recovery) { moveDir = dir; speed = WalkSpeed * .3f; }
             else if (!locked && HuntStyle && (dir.sqrMagnitude > .01f || locoVel.sqrMagnitude > .0025f))
             {
@@ -420,6 +425,7 @@ namespace FH.Game
                     if (stepClock <= 0) { stepClock = canRun ? .24f : .36f; WorldKit.Sound(transform.position, "step", .08f); }
                 }
             }
+            else if (Anim.Striking && !Attack.Running && !locked) { }          // the recovery plays out into the stance; any input cuts it short
             else if (!locked && !Attack.Running && !Dodging && castAt < 0 && !(HuntStyle && Hunt.OwnsIdlePose))
                 Anim.Play(Anim.Current.Contains("Hit") && Time.time < hurtUntil + .2f ? Anim.Current : Crouched ? "Crouch_Idle" : "Idle", true, 1, false, Crouched ? .2f : .12f);
 
@@ -511,12 +517,21 @@ namespace FH.Game
                 Stamina.Drain(hm.staminaPerSecond, dt);
                 if (Stamina.Current <= .5f) { Attack.EndActive(); return; }
             }
-            if (hm.travel == 0) return;
+            if (hm.travel == 0 || Anim.Strike != null) return;
             if (hm.travel > 0 && dir.sqrMagnitude > .05f)                // a charge steers; a backward slide (Fade Slash) does not
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), hm.steer * dt);
             Move(transform.forward * hm.travel, dt);
             stepClock -= dt;
             if (stepClock <= 0) { stepClock = .2f; WorldKit.Sound(transform.position, "step", .1f); }
+        }
+
+        /// <summary>Claude, 2027-01-01. Moves the hunter along the attack clip's own steps, in time with the pose just shown.</summary>
+        void StepAlong()
+        {
+            float d = Anim.TakeSteps();
+            if (Mathf.Abs(d) < 1e-5f || Dead || Riding || session == null) return;
+            var delta = session.ConstrainMove(transform.position, transform.position + transform.forward * d) - transform.position; delta.y = 0;
+            Body.Move(delta);
         }
 
         void Gravity(float dt)

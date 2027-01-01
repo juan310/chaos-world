@@ -360,10 +360,14 @@ namespace FH.Game
             // Reeling from a blocked blow keeps the shield up (no fresh perfect-guard window from lowering and raising it).
             bool wantGuard = InputRouter.Held(GameAction.Guard) && !H.Attack.Running && !H.Dodging && !Charging && !CounterStance && (!Locked || now < blockStunUntil) && !H.Hurt;
             if (wantGuard && Sheathed) Draw();
-            if (wantGuard && !Guarding) { guardRaisedAt = now; H.Anim.Play("Block", false, 1.6f, true, .05f); LastEvent = "guard"; }
+            if (wantGuard && !Guarding)
+            {
+                guardRaisedAt = now; LastEvent = "guard";
+                if (OwnGuard) H.Anim.Play("Blocking", true, 1, false, .12f); else H.Anim.Play("Block", false, 1.6f, true, .05f);
+            }
             if (!wantGuard && Guarding && !CounterStance) H.Anim.Play("Idle", true, 1, false, .12f);
             Guarding = wantGuard;
-            if (Guarding && H.Anim.Finished("Block")) H.Anim.Play("Blocking");
+            if (Guarding && (H.Anim.Finished("Block") || H.Anim.Finished("Block_Hit"))) H.Anim.Play("Blocking");
         }
 
         // ---------------- evasions ----------------
@@ -506,6 +510,7 @@ namespace FH.Game
                 {
                     var slide = H.transform.right * Mathf.Sign(side);
                     Execute(Set.Move(Set.lateralFade), Vector3.zero);
+                    H.Anim.DropSteps();                         // carried sideways instead of back
                     H.Push(slide * (2 * 2.6f / .35f), .35f);    // about 2.6 m sideways
                     LastEvent = "lateral fade slash " + (side > 0 ? "right" : "left");
                     return;
@@ -1326,6 +1331,7 @@ namespace FH.Game
         public void SetSheathed(bool on)
         {
             Sheathed = on;
+            SetStance(!on);
             foreach (var p in pieces)
             {
                 if (p == null || !p.t || p.onBackAlways || !p.hand || !chest) continue;
@@ -1333,6 +1339,19 @@ namespace FH.Game
                 else { p.t.SetParent(p.hand, false); p.t.localPosition = p.handPos; p.t.localRotation = p.handRot; }
             }
         }
+
+        /// <summary>Claude, 2027-01-01. Weapon out: the hunter stands ready with it (each weapon's own stance instead of the
+        /// plain idle, the lance's guard behind its tall shield); away: the plain idle again.</summary>
+        void SetStance(bool drawn)
+        {
+            var stances = H.Anim.Stances; stances.Clear();
+            if (!drawn || Set == null) return;
+            void Use(string clip, string stance) { if (H.Anim.Packed(H.Anim.State(stance)?.name)) stances[clip] = stance; }
+            Use("Idle", Class == WeaponClass.Katana ? "2H_Melee_Idle" : Class == WeaponClass.Lance ? "Lance_Idle" : Class == WeaponClass.Bow ? "Bow_Idle" : "Idle_Combat");
+            if (Class == WeaponClass.Lance) { Use("Blocking", "Lance_Guard"); Use("Block_Hit", "Lance_Block_Hit"); }
+        }
+        /// <summary>The guard made for the game goes straight up (the pose is carried); the stock raise only on older bodies.</summary>
+        bool OwnGuard => H.Anim.Packed(H.Anim.State(Class == WeaponClass.Lance ? "Lance_Guard" : "Blocking")?.name);
 
         static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
 
