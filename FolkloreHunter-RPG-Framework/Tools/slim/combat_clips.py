@@ -156,6 +156,16 @@ class Maker:
                 P['ankle' + S] = tuple(Vector(P['ankle' + S]).lerp(v, w))
         return P
 
+    def gaze(self, P):
+        """Eyes on the enemy: the captures look at the floor in front of the feet. While the face points more or less ahead,
+        most of what it is off the target (straight ahead, a little down) is taken back, half by the neck."""
+        face = P['qhead'] @ Vector((0, -1, 0)); w = .75 * smooth((-face.y - .15) / .5)
+        if w <= 0: return P
+        q = face.rotation_difference(Vector((0, -1, -.06)).normalized()); ang = min(q.angle * w, math.radians(42)); ax = q.axis if q.angle > 1e-4 else Vector((1, 0, 0))
+        P = dict(P)
+        P['qneck'] = Quaternion(ax, ang * .5) @ P['qneck']; P['qhead'] = Quaternion(ax, ang) @ P['qhead']
+        return P
+
     def reach(self, P):
         """Both hands on the handle: when the left arm cannot get there, the right hand gives way toward it."""
         if P.get('handL') != 'twohand': return P
@@ -246,7 +256,7 @@ class Maker:
             P['hipsAt'] = P['hipsAt'] + Vector((0, r, 0))
             for S in 'LR': P['ankle' + S] = tuple(Vector(P['ankle' + S]) + Vector((0, r, 0)))
             if over: P = self.steer(P, over, t)
-            return self.reach(P)
+            return self.reach(self.gaze(P))
         old = bpy.data.actions.get(name)
         if old: bpy.data.actions.remove(old)
         act = choreo.bake_fn(self.rig, name, fn, spec['length'], loop=spec.get('loop', False))
