@@ -260,7 +260,7 @@ namespace FH.Game
             clip = null; natural = 0;
             if (Guarding)
             {   // Claude, 2027-01-01: he walks behind the shield (before, he slid with his legs standing still)
-                clip = Own("Hunt_Guard_" + Way(dir)) ?? "Blocking";
+                clip = Own("Hunt_Guard_" + (KeepFacing ? Way(dir) : "F")) ?? "Blocking";       // (with no foe to face he turns the way he goes)
                 if (clip != "Blocking") { natural = H.Anim.GroundSpeed(clip, H.ToeL, H.ToeR, H.transform); if (natural < .3f) natural = 1.1f; }
                 return true;
             }
@@ -1308,7 +1308,7 @@ namespace FH.Game
             H.CancelActions();
             var to = m.transform.position - H.transform.position; to.y = 0;
             if (to.sqrMagnitude > .01f) H.transform.rotation = Quaternion.LookRotation(to);
-            H.Anim.Play(ClashClip, true, 1, true, .08f);
+            H.Anim.Play(ClashClip, true, 1, true, .16f);
             H.InvulnerableFor(ClashBout.Time + .3f);
             m.HitstopUntil = now + ClashBout.Time + .2f;
             Vector3 at = H.transform.position + Vector3.up * 1.1f + H.transform.forward * .7f;

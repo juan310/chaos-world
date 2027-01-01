@@ -673,7 +673,7 @@ for W_, hold, rest in (('S', SWORD['Blocking'], 'Idle_Sword'), ('L', LANCE['Lanc
 # the run and the sprint. The captures run far faster than the game does, and slowed down to its pace they floated; the old clips
 # also carried the body a metre ahead of the point the game moves, so he jumped as he set off and as he stopped. Here the
 # steps are shortened to what the pace asks for, at a runner's own beat, and the body is over its point.
-for names_, cap, n_, L_, g in ((('Gait_Jog', 'Running_A', 'Hunt_Jog'), 'Jog', 28, .84, dict(stride=.6, lift=.8)), (('Gait_Sprint', 'Hunt_Sprint'), 'Sprint', 20, .76, dict(stride=.66, lift=.9))):
+for names_, cap, n_, L_, g in ((('Gait_Jog', 'Running_A', 'Hunt_Jog'), 'Jog', 28, .72, dict(stride=.38, lift=.75)), (('Gait_Sprint', 'Hunt_Sprint'), 'Sprint', 20, .64, dict(stride=.5, lift=.85))):
     for n in names_: REACT[n] = dict(length=L_, loop=True, gait=dict(cap=cap, yaw=0, toe=0, bob=.8, drop=-.02, **g), body=[(0, cap, 0, 0), (L_, cap, n_, 0)])
 # shield against claw: all his weight behind it, giving and taking a hand's breadth
 SWORD['Hunt_Clash'] = dict(length=1.2, loop=True, body=[(0, 'Push', 62, 0), (.55, 'Push', 69, 0), (1.2, 'Push', 62, 0)],

@@ -116,7 +116,7 @@ namespace FH.Game
                 Stage(name); yield return Hold(.5f); Pad(PadButton.A, w); yield return null; yield return null; Pad(PadButton.None); yield return Hold(1.3f);
             }
             Stage("A roll out of a run"); Pad(PadButton.None, new Vector2(1, 0)); yield return Hold(.9f); Pad(PadButton.A, new Vector2(1, 0)); yield return null; yield return null; Pad(PadButton.None, new Vector2(1, 0)); yield return Hold(1f); yield return Rest();
-            if (F.Class == WeaponClass.Lance || F.Class == WeaponClass.SwordShield) { Stage("Shield against claw"); yield return Hold(.4f); var own = F.ClashClip; H.Anim.Play(own, true, 1, true, .08f); for (int i = 0; i < 45; i++) { H.Anim.Play(own, true); yield return null; } H.Anim.Play("Idle"); yield return Hold(.8f); }
+            if (F.Class == WeaponClass.Lance || F.Class == WeaponClass.SwordShield) { Stage("Shield against claw"); yield return Hold(.4f); var own = F.ClashClip; H.Anim.Play(own, true, 1, true, .16f); for (int i = 0; i < 45; i++) { H.Anim.Play(own, true); yield return null; } H.Anim.Play("Idle"); yield return Hold(.8f); }
             Stage("Round a locked foe: left, right, back, in");
             S.ProvingRig.ClearMonsters(); S.ProvingRig.MonstersPassive = true; var m = S.ProvingRig.Spawn("gravebound", true);
             if (m) { m.Passive = true; H.Teleport(S.SafeGround(m.transform.position - new Vector3(4.5f, 0, 0)), 90); eye = H.transform.position; H.LockTarget = m; }
@@ -125,7 +125,7 @@ namespace FH.Game
             Pad(PadButton.None); yield return Hold(.7f);
             if (F.Class == WeaponClass.Lance || F.Class == WeaponClass.SwordShield)
             {
-                Stage("Behind the raised shield: left, right, back, in"); H.LockTarget = m; Pad(PadButton.RB); yield return Hold(.6f);
+                S.Hud?.Flash("Behind the raised shield: left, right, back, in"); H.LockTarget = m; Pad(PadButton.RB); yield return Hold(.6f);
                 foreach (var w in new[] { new Vector2(0, 1), new Vector2(0, -1), new Vector2(-1, 0), new Vector2(1, 0) }) { Pad(PadButton.RB, w); yield return Hold(1.1f); }
                 Pad(PadButton.RB); yield return Hold(.6f); Pad(PadButton.None); yield return Hold(.5f);
             }
