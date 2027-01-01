@@ -67,7 +67,7 @@ namespace FH.Game
             if (!lit)
             {   // the head is still coming down: the fire waits until it looks at the ground in front of it
                 if (way.y > -.12f && Time.time - born < .4f) return;
-                lit = true; born = Time.time; fire.Play(); core.Play();
+                lit = true; born = Time.time; var e = fire.emission; e.enabled = true; e = core.emission; e.enabled = true;
             }
             fire.transform.SetPositionAndRotation(m, Quaternion.LookRotation(way)); core.transform.SetPositionAndRotation(m, Quaternion.LookRotation(way));
             // where the stream comes down, and the stretch it rolls over from there
@@ -91,16 +91,17 @@ namespace FH.Game
             main.startLifetime = new ParticleSystem.MinMaxCurve(fly * .9f, fly * 1.7f); main.startSpeed = new ParticleSystem.MinMaxCurve(Speed * .8f, Speed * 1.1f);
             main.startSize = new ParticleSystem.MinMaxCurve(1.3f * Size, 2.3f * Size); main.maxParticles = 700; main.gravityModifier = -.06f;
             main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); main.startColor = Color.white;
-            var em = fire.emission; em.rateOverTime = 300;
+            var em = fire.emission; em.rateOverTime = 300; em.enabled = false;
             Throw(fire, .28f);
             var nz = fire.noise; nz.enabled = true; nz.strength = .7f; nz.frequency = .7f; nz.scrollSpeed = 1.5f;
             // the white-hot middle of the stream, close to the mouth
             core = Stream("White heat", transform, Heat, true); main = core.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(fly * .35f, fly * .7f); main.startSpeed = new ParticleSystem.MinMaxCurve(Speed * .95f, Speed * 1.15f);
             main.startSize = new ParticleSystem.MinMaxCurve(.5f * Size, .95f * Size); main.maxParticles = 300; main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); main.startColor = new Color(1, .8f, .5f, .55f);
-            em = core.emission; em.rateOverTime = 150; Throw(core, .12f);
+            em = core.emission; em.rateOverTime = 150; em.enabled = false; Throw(core, .12f);
+            fire.transform.position = core.transform.position = Mouth; fire.Play(); core.Play();
 
-            ground = Stream("Burning ground", transform, WardenLair.FireMat, true); var g = ground.main; g.maxParticles = 260; g.startColor = new Color(1, .7f, .4f, .8f); g.gravityModifier = -.08f;
+            ground = Stream("Burning ground", transform, Flame, false); var g = ground.main; g.maxParticles = 260; g.startColor = new Color(1, .9f, .8f, .8f); g.gravityModifier = -.08f;
             var ge = ground.emission; ge.enabled = false;
             var gz = ground.sizeOverLifetime; gz.enabled = true; gz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, .25f));
             ground.Play();
@@ -123,7 +124,8 @@ namespace FH.Game
         {
             var go = new GameObject(name); go.transform.SetParent(parent, false);
             var ps = go.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = ps.main; main.simulationSpace = ParticleSystemSimulationSpace.World; main.loop = true; main.playOnAwake = false;
+            var main = ps.main; main.simulationSpace = ParticleSystemSimulationSpace.World; main.loop = true; main.playOnAwake = false; main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;      // it waits unlit first: never put to sleep meanwhile
+           
             var col = ps.colorOverLifetime; col.enabled = true; var grad = new Gradient();
             if (light) grad.SetKeys(new[] { new GradientColorKey(new Color(1, .93f, .7f), 0), new GradientColorKey(new Color(1, .6f, .2f), .3f), new GradientColorKey(new Color(.85f, .25f, .06f), .7f), new GradientColorKey(new Color(.35f, .09f, .03f), 1) },
                                     new[] { new GradientAlphaKey(.0f, 0), new GradientAlphaKey(.9f, .08f), new GradientAlphaKey(.7f, .6f), new GradientAlphaKey(0, 1) });
