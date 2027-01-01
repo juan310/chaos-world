@@ -90,16 +90,19 @@ namespace FH.Game
             {
                 // the nock is the arrow's end nearer the string hand
                 var mfN = Nock.GetComponent<MeshFilter>();
-                Vector3 nock = StringHand.position;
+                Vector3 nock = StringHand.position, head = nock;
                 if (mfN && mfN.sharedMesh)
                 {
                     var bb = mfN.sharedMesh.bounds; var sz = bb.size; int ax = sz.x >= sz.y && sz.x >= sz.z ? 0 : sz.y >= sz.z ? 1 : 2;
                     Vector3 lo = bb.center, hi = bb.center; lo[ax] = bb.min[ax]; hi[ax] = bb.max[ax];
                     Vector3 wl = Nock.TransformPoint(lo), wh = Nock.TransformPoint(hi);
-                    nock = Vector3.Distance(wl, StringHand.position) < Vector3.Distance(wh, StringHand.position) ? wl : wh;
+                    bool low = Vector3.Distance(wl, StringHand.position) < Vector3.Distance(wh, StringHand.position);
+                    nock = low ? wl : wh; head = low ? wh : wl;
                 }
                 var mid = (a + b) * .5f;
-                if (Vector3.Distance(nock, mid) > .03f && Vector3.Distance(nock, mid) < Vector3.Distance(a, b)) PulledTo = nock;
+                // on the string only while the arrow lies across the bow (not while it is fetched from the quiver)
+                bool laid = Vector3.Angle(head - nock, transform.position - nock) < 32;
+                if (laid && Vector3.Distance(nock, mid) > .03f && Vector3.Distance(nock, mid) < Vector3.Distance(a, b)) PulledTo = nock;
             }
             if (PulledTo.HasValue) { line.positionCount = 3; line.SetPosition(0, a); line.SetPosition(1, PulledTo.Value); line.SetPosition(2, b); }
             else { line.positionCount = 2; line.SetPosition(0, a); line.SetPosition(1, b); }

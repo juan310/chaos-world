@@ -119,15 +119,16 @@ def katana():
         spine.append(Vector((sori + w * .45, 0, z)))
         edge.append(Vector((sori - w * .55, 0, z + (.0 if u < .93 else (u - .93) * .02))))
     th = .0035
-    def strip(a, b, sw, ta, tb):
+    def strip(a, b, sw, ta, tb, turn=False):
         for i in range(n):
             q = [a[i] + Vector((0, ta, 0)), a[i + 1] + Vector((0, ta, 0)), b[i + 1] + Vector((0, tb, 0)), b[i] + Vector((0, tb, 0))]
-            f = bm.faces.new([bm.verts.new(v) for v in q])
+            f = bm.faces.new([bm.verts.new(v) for v in (reversed(q) if turn else q)])
             for l in f.loops: l[uv].uv = uv_of(sw)
     mid = [s.lerp(e, .55) for s, e in zip(spine, edge)]
     for side in (1, -1):
-        strip(spine, mid, 'steel', side * th, side * th * .8)
-        strip(mid, edge, 'edge', side * th * .8, 0)
+        # Claude, 2027-01-01: the +Y flat faced inwards, so from that side the whole blade was see-through
+        strip(spine, mid, 'steel', side * th, side * th * .8, side > 0)
+        strip(mid, edge, 'edge', side * th * .8, 0, side > 0)
     strip(spine, spine, 'steel', th, -th)
     tube(bm, [Vector((0, 0, .018)), Vector((0, 0, .036))], [.021, .021], 'gold', sides=12)                  # collar
     tube(bm, [Vector((0, 0, .002)), Vector((0, 0, .012))], [.042, .042], 'gold', sides=20, flat=.8)          # guard
