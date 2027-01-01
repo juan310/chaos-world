@@ -110,6 +110,7 @@ namespace FH.Core
         public float skid;                 // metres it slides on when a charge ends
         public bool breath;                // a Cone poured out over the active time, along the way the head points
         public float breathAngle = 24;     // how wide the stream itself is
+        public float leapBack;             // a Leap away from the hunter, this many metres
         public AoeShape Shape => Enum.TryParse(aoe, true, out AoeShape s) ? s : AoeShape.None;
         public MonsterAttackDef Clone() => (MonsterAttackDef)MemberwiseClone();
     }

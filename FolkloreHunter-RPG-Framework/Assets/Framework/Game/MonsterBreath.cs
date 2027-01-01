@@ -10,7 +10,7 @@ namespace FH.Game
     public class MonsterBreath : MonoBehaviour
     {
         GameSession S; MonsterActor owner; MonsterAttackDef attack; MonsterAttackDef stream;
-        Transform head, jaw; ParticleSystem fire, ground; Light glow; float born; bool out_;
+        Transform head, jaw; ParticleSystem fire, core, ground; Light glow; float born; bool out_;
         const float Speed = 17;
 
         /// <summary>Between the front teeth.</summary>
@@ -47,21 +47,21 @@ namespace FH.Game
         public void End()
         {
             if (out_) return; out_ = true;
-            var e = fire.emission; e.enabled = false;
+            var e = fire.emission; e.enabled = false; e = core.emission; e.enabled = false;
             Destroy(gameObject, 3);
         }
 
         void LateUpdate()
         {
             if (!out_ && (!owner || !owner.Alive)) End();
-            if (glow) glow.intensity = Mathf.MoveTowards(glow.intensity, out_ ? 0 : 3.4f + Mathf.PerlinNoise(Time.time * 11, 0) * 1.6f, Time.deltaTime * 14);
+            if (glow) glow.intensity = Mathf.MoveTowards(glow.intensity, out_ ? 0 : 1.5f + Mathf.PerlinNoise(Time.time * 11, 0) * .8f, Time.deltaTime * 14);
             if (out_ || !head) return;
             var way = Way; var m = Mouth;
-            fire.transform.SetPositionAndRotation(m, Quaternion.LookRotation(way));
+            fire.transform.SetPositionAndRotation(m, Quaternion.LookRotation(way)); core.transform.SetPositionAndRotation(m, Quaternion.LookRotation(way));
             // where the stream comes down, and the stretch it rolls over from there
             float drop = way.y < -.05f ? Mathf.Min((m.y - S.GroundHeight(m)) / -way.y, stream.aoeLength) : stream.aoeLength;
             var land = m + way * drop; var flat = Flat(way).normalized; float left = stream.aoeLength - Flat(land - m).magnitude;
-            glow.transform.position = Vector3.Lerp(m, land, .6f) + Vector3.up * .5f;
+            glow.transform.position = Vector3.Lerp(m, land, .45f) + Vector3.up * 1.3f;
             if (Time.time - born < drop / Speed) return;
             float want = Time.deltaTime * 34; int n = (int)want + (Random.value < want % 1 ? 1 : 0);
             for (int i = 0; i < n; i++)
@@ -74,39 +74,74 @@ namespace FH.Game
 
         void Build()
         {
-            fire = Stream("Fire", transform); var main = fire.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(.5f, .5f + stream.aoeLength / Speed * .55f); main.startSpeed = new ParticleSystem.MinMaxCurve(Speed * .8f, Speed * 1.1f);
-            main.startSize = new ParticleSystem.MinMaxCurve(.9f * Size, 1.7f * Size); main.maxParticles = 500; main.gravityModifier = -.05f;
-            main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); main.startColor = new Color(1, .8f, .55f, .55f);
-            var em = fire.emission; em.rateOverTime = 210;
-            var sh = fire.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = attack.breathAngle * .28f; sh.radius = .1f * Size;
-            var sz = fire.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .22f), new Keyframe(.35f, .7f), new Keyframe(1, 1.25f)));
-            var ro = fire.rotationOverLifetime; ro.enabled = true; ro.z = new ParticleSystem.MinMaxCurve(-2.5f, 2.5f);
+            float fly = stream.aoeLength / Speed;
+            fire = Stream("Fire", transform, Flame, false); var main = fire.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(fly * .9f, fly * 1.7f); main.startSpeed = new ParticleSystem.MinMaxCurve(Speed * .8f, Speed * 1.1f);
+            main.startSize = new ParticleSystem.MinMaxCurve(1.1f * Size, 2.0f * Size); main.maxParticles = 600; main.gravityModifier = -.06f;
+            main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); main.startColor = Color.white;
+            var em = fire.emission; em.rateOverTime = 230;
+            Throw(fire, .28f);
             var nz = fire.noise; nz.enabled = true; nz.strength = .7f; nz.frequency = .7f; nz.scrollSpeed = 1.5f;
-            var co = fire.collision; co.enabled = true; co.type = ParticleSystemCollisionType.World; co.mode = ParticleSystemCollisionMode.Collision3D; co.collidesWith = Layers.WorldMask;
-            co.bounce = .04f; co.dampen = .22f; co.lifetimeLoss = .08f; co.radiusScale = .35f;
             fire.Play();
+            // the white-hot middle of the stream, close to the mouth
+            core = Stream("White heat", transform, Flame, true); main = core.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(fly * .35f, fly * .7f); main.startSpeed = new ParticleSystem.MinMaxCurve(Speed * .95f, Speed * 1.15f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.5f * Size, .95f * Size); main.maxParticles = 300; main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); main.startColor = new Color(1, .75f, .4f, .5f);
+            em = core.emission; em.rateOverTime = 150; Throw(core, .12f); core.Play();
 
-            ground = Stream("Burning ground", transform); var g = ground.main; g.maxParticles = 260; g.startColor = new Color(1, .7f, .4f, .8f); g.gravityModifier = -.08f;
+            ground = Stream("Burning ground", transform, WardenLair.FireMat, true); var g = ground.main; g.maxParticles = 260; g.startColor = new Color(1, .7f, .4f, .8f); g.gravityModifier = -.08f;
             var ge = ground.emission; ge.enabled = false;
             var gz = ground.sizeOverLifetime; gz.enabled = true; gz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, .25f));
             ground.Play();
 
             glow = new GameObject("Fire light").AddComponent<Light>(); glow.transform.SetParent(transform, false); glow.transform.position = Mouth;
-            glow.type = LightType.Point; glow.color = new Color(1f, .52f, .2f); glow.range = 15 * Size; glow.intensity = 0; glow.shadows = LightShadows.None;
+            glow.type = LightType.Point; glow.color = new Color(1f, .5f, .2f); glow.range = 18 * Size; glow.intensity = 0; glow.shadows = LightShadows.None;
         }
 
-        static ParticleSystem Stream(string name, Transform parent)
+        /// <summary>Out of the mouth in a narrow cone, swelling as it flies, sliding along whatever it meets.</summary>
+        void Throw(ParticleSystem ps, float spread)
+        {
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = attack.breathAngle * spread; sh.radius = .1f * Size;
+            var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .2f), new Keyframe(.3f, .65f), new Keyframe(1, 1.35f)));
+            var ro = ps.rotationOverLifetime; ro.enabled = true; ro.z = new ParticleSystem.MinMaxCurve(-2.5f, 2.5f);
+            var co = ps.collision; co.enabled = true; co.type = ParticleSystemCollisionType.World; co.mode = ParticleSystemCollisionMode.Collision3D; co.collidesWith = Layers.WorldMask;
+            co.bounce = .04f; co.dampen = .22f; co.lifetimeLoss = .08f; co.radiusScale = .35f;
+        }
+
+        static ParticleSystem Stream(string name, Transform parent, Material mat, bool light)
         {
             var go = new GameObject(name); go.transform.SetParent(parent, false);
             var ps = go.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main; main.simulationSpace = ParticleSystemSimulationSpace.World; main.loop = true; main.playOnAwake = false;
             var col = ps.colorOverLifetime; col.enabled = true; var grad = new Gradient();
-            grad.SetKeys(new[] { new GradientColorKey(new Color(1, .93f, .7f), 0), new GradientColorKey(new Color(1, .6f, .2f), .3f), new GradientColorKey(new Color(.85f, .25f, .06f), .7f), new GradientColorKey(new Color(.35f, .09f, .03f), 1) },
-                         new[] { new GradientAlphaKey(.0f, 0), new GradientAlphaKey(.9f, .08f), new GradientAlphaKey(.7f, .6f), new GradientAlphaKey(0, 1) });
+            if (light) grad.SetKeys(new[] { new GradientColorKey(new Color(1, .93f, .7f), 0), new GradientColorKey(new Color(1, .6f, .2f), .3f), new GradientColorKey(new Color(.85f, .25f, .06f), .7f), new GradientColorKey(new Color(.35f, .09f, .03f), 1) },
+                                    new[] { new GradientAlphaKey(.0f, 0), new GradientAlphaKey(.9f, .08f), new GradientAlphaKey(.7f, .6f), new GradientAlphaKey(0, 1) });
+            // the body of the flame covers what is behind it, so it shows in full daylight too; it goes out as dark smoke
+            else grad.SetKeys(new[] { new GradientColorKey(new Color(1, .9f, .5f), 0), new GradientColorKey(new Color(1, .62f, .14f), .22f), new GradientColorKey(new Color(.95f, .3f, .04f), .5f), new GradientColorKey(new Color(.42f, .1f, .03f), .72f), new GradientColorKey(new Color(.13f, .1f, .09f), 1) },
+                              new[] { new GradientAlphaKey(.1f, 0), new GradientAlphaKey(.85f, .08f), new GradientAlphaKey(.8f, .5f), new GradientAlphaKey(.35f, .78f), new GradientAlphaKey(0, 1) });
             col.color = grad;
-            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = WardenLair.FireMat;
+            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
             return ps;
+        }
+
+        /// <summary>A ragged ball of flame: soft at the rim, torn by noise inside.</summary>
+        static Material Flame
+        {
+            get
+            {
+                const string n = "Breath flame";
+                if (WorldKit.Materials.TryGetValue(n, out var m) && m) return m;
+                const int N = 128; var t = new Texture2D(N, N, TextureFormat.RGBA32, true) { name = n, wrapMode = TextureWrapMode.Clamp }; var px = new Color32[N * N];
+                for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+                {
+                    float u = (x + .5f) / N * 2 - 1, v = (y + .5f) / N * 2 - 1, r = Mathf.Sqrt(u * u + v * v);
+                    float q = 0, a = .55f, f = 2.3f; for (int o = 0; o < 4; o++) { q += a * Mathf.PerlinNoise(u * f + 7.3f * o + 5, v * f + 3.1f * o + 9); a *= .5f; f *= 2.05f; }
+                    float al = Mathf.Clamp01((1 - r) * 1.9f) * Mathf.SmoothStep(.28f, .62f, q + (1 - r) * .28f);
+                    byte l = (byte)(255 * Mathf.Clamp01(.72f + .5f * (q - .4f))); px[y * N + x] = new Color32(l, l, l, (byte)(255 * al));
+                }
+                t.SetPixels32(px); t.Apply(true, true);
+                m = new Material(Shader.Find("Legacy Shaders/Particles/Alpha Blended")) { name = n, mainTexture = t }; WorldKit.Materials[n] = m; return m;
+            }
         }
 
         /// <summary>Earth thrown up by a heavy foot, a landing or a pair of wings.</summary>

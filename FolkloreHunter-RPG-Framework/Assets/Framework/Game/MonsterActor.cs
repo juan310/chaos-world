@@ -214,7 +214,14 @@ namespace FH.Game
                         MonsterAoe.Begin(session, this, atk, new Vector3(x, hero.y, z), transform.forward, atk.telegraph + atk.aoeDelay, false);
                     break;
                 case AoeShape.Leap:
-                    leapFrom = transform.position; leapTo = hero; leapTo.y = transform.position.y;
+                    leapFrom = transform.position; leapTo = hero;
+                    if (atk.leapBack > 0)
+                    {   // away from the hunter, as far as the ground behind it is free
+                        var dir = Flat(transform.position - hero).normalized; var from = transform.position + Vector3.up * 1.5f; float far = atk.leapBack;
+                        if (Physics.SphereCast(from, Mathf.Min(1.2f, Def.bodyRadius), dir, out var wall, far, Layers.WorldMask, QueryTriggerInteraction.Ignore)) far = Mathf.Max(1, wall.distance - .5f);
+                        leapTo = transform.position + dir * far;
+                    }
+                    leapTo.y = transform.position.y;
                     leapHeight = 1.6f + Vector3.Distance(leapFrom, leapTo) * .12f;
                     MonsterAoe.Begin(session, this, atk, leapTo, transform.forward, atk.telegraph + atk.active, false);
                     break;

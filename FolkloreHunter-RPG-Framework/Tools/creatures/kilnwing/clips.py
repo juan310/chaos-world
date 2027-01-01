@@ -58,10 +58,11 @@ clip('WingSlam', 2.5, [(0, dict(ALERT)),
     (.45, dict(hy=.3, hz=.02, hp=26, cp=16, np=14, hdp=-44, jaw=-12, fold=.15, lift=8, wp=-34, tp=-10)),
     (.85, dict(hy=.42, hz=.12, hp=36, cp=18, np=8, hdp=-44, jaw=-26, fold=0, lift=6, wp=-58, sweep=0, tp=-12, Lp=-10, Lt=10, Rp=-10, Rt=10)),
     (.97, dict(hy=.3, hz=.1, hp=33, lift=8, wp=-56, sweep=0)),
-    (1.12, dict(hy=-.5, hz=-.5, hp=-10, cp=-14, np=14, hdp=-14, jaw=-34, fold=.2, lift=-78, wp=-8, sweep=30, tp=-2, Lp=0, Lt=0, Rp=0, Rt=0)),
-    (1.2, dict(hy=-.55, hz=-.58, hp=-13, cp=-16, np=18, lift=-88, wp=-6, sweep=32, tp=4, jaw=-36)),
-    (1.5, dict(hy=-.5, hz=-.52, hp=-11, cp=-14, np=22, hdp=-20, lift=-84, wp=-6, sweep=31, tp=-2, jaw=-20)),
-    (1.85, dict(hy=-.2, hz=-.3, hp=0, cp=0, lift=-26, wp=-8, sweep=8, fold=.5, jaw=-8)),
+    (1.12, dict(hy=-.42, hz=-.4, hp=-5, cp=-5, np=6, hdp=-8, jaw=-20, fold=.3, lift=-90, wp=-14, sweep=0, tp=-2, Lp=0, Lt=0, Rp=0, Rt=0)),
+    (1.2, dict(hy=-.48, hz=-.5, hp=-8, cp=-8, np=2, hdp=-2, lift=-100, wp=-10, tp=4)),
+    (1.36, dict(hz=-.44, hp=-4, cp=-4, np=26, hdp=-28, jaw=-38, lift=-97, tp=0)),
+    (1.6, dict(hy=-.44, hz=-.42, hp=-3, cp=-3, np=30, hdp=-32, lift=-96, wp=-11, tp=-2, jaw=-34)),
+    (1.98, dict(hy=-.2, hz=-.3, hp=2, cp=2, lift=-22, wp=-8, sweep=0, fold=.5, jaw=-8)),
     (2.5, dict(ALERT, hy=0, sweep=0))], hit=1.13)
 
 # ---- fire: breath drawn in with the neck coiled back, held a moment, then poured out from one side to the other
@@ -69,8 +70,8 @@ clip('FireBreath', 3.4, [(0, dict(ALERT)),
     (.5, dict(hy=.36, hz=-.22, hp=14, cp=16, np=50, hdp=-52, ny=16, hdy=6, jaw=-4, fold=.35, lift=12, wp=-24, tp=-6)),
     (.95, dict(hy=.48, hz=-.26, hp=18, cp=20, np=60, hdp=-56, ny=22, hdy=8, jaw=-8, fold=.2, lift=12, wp=-34, tp=-10, shake=0)),
     (1.02, dict(shake=.9)), (1.12, dict(hy=.42, np=52, jaw=-14)),
-    (1.27, dict(hy=-.34, hz=-.44, hp=-4, cp=-6, np=-4, hdp=-14, ny=32, hdy=16, jaw=-38, fold=.1, lift=10, tp=8, shake=1.6)),
-    (1.5, dict(hy=-.38, ny=30, hdy=14, np=-8, hdp=-12)), (2.35, dict(hy=-.36, ny=-34, hdy=-16, np=-8, hdp=-12, jaw=-38, shake=1.6, ty=10, lift=14)),
+    (1.27, dict(hy=-.34, hz=-.36, hp=2, cp=2, np=14, hdp=-16, ny=32, hdy=16, jaw=-38, fold=.1, lift=10, tp=8, shake=1.4)),
+    (1.5, dict(hy=-.38, ny=30, hdy=14, np=13, hdp=-15)), (2.35, dict(hy=-.36, ny=-34, hdy=-16, np=13, hdp=-15, jaw=-38, shake=1.4, ty=10, lift=14)),
     (2.5, dict(shake=0, jaw=-30)), (2.75, dict(hy=-.2, ny=-22, hdy=-8, np=6, hdp=-22, jaw=-10, fold=.5)),
     (3.4, dict(ALERT, hy=0, ny=0, hdy=0, ty=0, shake=0))], hit=1.3)
 

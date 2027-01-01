@@ -149,9 +149,11 @@ namespace FH.Game
             S.CameraRig.Yaw = -90; S.CameraRig.Pitch = 14; S.CameraRig.Distance = 8; S.CameraRig.Snap();
             S.ProvingRig.MonstersPassive = false; var m = S.ProvingRig.Spawn(foe); if (!m) { Debug.Log("FH_COMBAT_DEMO no model for " + foe); yield break; }
             m.Passive = false; H.LockTarget = m; fightFoe = m; eye = (H.transform.position + m.transform.position) * .5f;
+            var bd = CharacterFactory.ActualBounds(m.Visual.gameObject); var hb = CharacterFactory.ActualBounds(H.Visual.gameObject); var hd = WorldKit.Find(m.Visual, "head");
+            string size = ",\"foeBounds\":\"" + bd.size.ToString("0.00", CultureInfo.InvariantCulture) + "\",\"foeScale\":\"" + hd.lossyScale.ToString("0.000", CultureInfo.InvariantCulture) + "\",\"headAt\":" + (hd.position.y - m.transform.position.y).ToString("0.00", CultureInfo.InvariantCulture) + ",\"hunterTall\":" + hb.size.y.ToString("0.00", CultureInfo.InvariantCulture) + ",\"foeWalks\":" + m.Anim.NaturalSpeed("Walking_A", null, null, null).ToString("0.00", CultureInfo.InvariantCulture);
             yield return Hold(1f); m.Calm(.2f); m.Brain.ForceNext(m.Def.attacks.Find(a => a.id == m.Def.roarAttack)); 
             var beats = weapon == "katana" ? new[] { PadButton.Y, PadButton.Y, PadButton.Y, PadButton.RB, PadButton.RB, PadButton.RB } : weapon == "lance" ? new[] { PadButton.Y, PadButton.Y, PadButton.B } : new[] { PadButton.Y, PadButton.B, PadButton.Y | PadButton.B, PadButton.Y };
-            float reach = weapon == "lance" ? 2.6f : weapon == "bow" ? 9 : 1.5f, side = 1, drawn = -1; int beat = 0, seen = -1, press = 0, wait = 0, end = 75 * Fps, heals = 0, hitsTaken = 0; PadButton pressing = PadButton.None; float last = H.Health;
+            float reach = weapon == "lance" ? 2.6f : weapon == "bow" ? 9 : 1.5f, side = 1, drawn = -1; int beat = 0, seen = -1, press = 0, wait = 0, end = 75 * Fps, heals = 0, hitsTaken = 0, chain = 0, away = 0; PadButton pressing = PadButton.None; float last = H.Health;
             for (int f = 0; f < end && !H.Dead; f++)
             {
                 if (!m || !m.Alive) { end = Mathf.Min(end, f + 5 * Fps); Pad(PadButton.None); yield return null; if (f > end - 2) break; continue; }
@@ -189,16 +191,18 @@ namespace FH.Game
                     else if (wait-- > 0 || d < 4.5f) stick = (-way + left * side * .6f).normalized;
                     else drawn = 0;
                 }
-                else if (gap > reach) { stick = way; if (gap > 5 && H.Stamina.Current > 30) { } }
+                else if (away > 0) { away--; stick = d < 6.5f ? (-way + left * side * .7f).normalized : left * side; if (d > 9) away = 0; }      // a breath of distance after a string of cuts
+                else if (gap > reach) stick = way;
                 else if (H.Stamina.Current < 18 && F.Current == null) stick = (-way + left * side).normalized;
                 else if (!(meant && winding && lands < .45f) && (F.Current == null || HuntRoutes.CanChain(F.Current, H.Attack.Normalized + .1f)) && --wait <= 0)
                 {
                     pressing = held = beats[beat++ % beats.Length]; press = 1; wait = 4; stick = way * .5f;
+                    if (++chain >= beats.Length + 1) { chain = 0; away = b.Vulnerable ? 0 : (int)(Random.Range(1.4f, 2.6f) * Fps); if (Random.value < .5f) side = -side; }
                 }
                 if (held == PadButton.A && press <= 1) stick = dodgeWay;
                 Pad(held, new Vector2(stick.x, stick.z)); yield return null;
             }
-            Pad(PadButton.None); notes = ",\"foe\":\"" + foe + "\",\"hitsTaken\":" + hitsTaken + ",\"healedForTheFilm\":" + heals + ",\"foeWornOutForTheFilmAt\":55,\"foeHealthLeft\":" + (m ? m.Brain.Health : 0).ToString("0", CultureInfo.InvariantCulture);
+            Pad(PadButton.None); notes = size + ",\"foe\":\"" + foe + "\",\"hitsTaken\":" + hitsTaken + ",\"healedForTheFilm\":" + heals + ",\"foeWornOutForTheFilmAt\":55,\"foeHealthLeft\":" + (m ? m.Brain.Health : 0).ToString("0", CultureInfo.InvariantCulture);
         }
         Vector3 dodgeWay; MonsterActor fightFoe; bool wide; string notes = "";
 
@@ -243,13 +247,16 @@ namespace FH.Game
                 var mid = (a + z) * .5f; eye = Vector3.Lerp(eye, mid, .08f);
                 var across = Vector3.Cross(Vector3.up, span.normalized); if (across.sqrMagnitude > .1f) { if (Vector3.Dot(across, wideWay) < 0) across = -across; wideWay = Vector3.Slerp(wideWay, across, .035f); }
                 wideFar = Mathf.Lerp(wideFar, Mathf.Clamp(7.5f + span.magnitude * .55f, 9, 16), .05f);
-                c.position = eye + Vector3.up * 2.5f - wideWay * wideFar; c.rotation = Quaternion.LookRotation(eye + Vector3.up * 1.5f - c.position); return;
+                c.position = eye + Vector3.up * 2.5f - wideWay * wideFar; c.rotation = Quaternion.LookRotation(eye + Vector3.up * 1.5f - c.position);
+                foreach (var h in Physics.SphereCastAll(c.position, 1.2f, c.forward, wideFar - 2.5f, Layers.WorldMask, QueryTriggerInteraction.Ignore)) { var r = h.collider.GetComponent<Renderer>(); if (r && r.enabled && r.bounds.size.y > 1.5f && r.bounds.size.x < 6 && r.bounds.size.z < 6) { r.enabled = false; hidden.Add(r); } }
+                return;
             }
             eye = Vector3.Lerp(eye, H.transform.position, near ? .5f : .2f);
             var rot = Quaternion.Euler(near ? 6 : 10, view, 0);
             c.rotation = rot; c.position = eye + Vector3.up * (near ? 1.35f : 1.1f) - rot * Vector3.forward * (near ? 2.3f : 5f);
         }
-        void GiveBack() { if (!lent) return; lent = false; var c = S.CameraRig.Camera.transform; c.position = gamePos; c.rotation = gameRot; }
+        readonly System.Collections.Generic.List<Renderer> hidden = new System.Collections.Generic.List<Renderer>();
+        void GiveBack() { if (!lent) return; lent = false; foreach (var r in hidden) if (r) r.enabled = true; hidden.Clear(); var c = S.CameraRig.Camera.transform; c.position = gamePos; c.rotation = gameRot; }
 
         /// <summary>The stick for the game's camera: (1, 0) is always the way the hunter faces at the start, (0, 1) to the left of it (the rig looks along -Yaw).</summary>
         void Pad(PadButton b, Vector2 stick = default)
