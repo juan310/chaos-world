@@ -59,6 +59,7 @@ class Maker:
     def __init__(self, rig, src):
         self.rig, self.src = rig, src
         self.cache = {}
+        self.ready = {}
 
     def cap(self, name, frame):
         key = (name, round(frame, 3))
@@ -301,6 +302,27 @@ class Maker:
                 frames[q]['ankle' + S] = tuple(A[q] + c)
 
     def make(self, name, spec):
+        done = self.poses(name, spec); L = spec['length']; n = len(done) - 1
+
+        def fn(t): return done[max(0, min(n, int(round(t / L * n))))]
+        old = bpy.data.actions.get(name)
+        if old: bpy.data.actions.remove(old)
+        act = choreo.bake_fn(self.rig, name, fn, spec['length'], loop=spec.get('loop', False))
+        self.rig.arm.animation_data.action = None
+        return act
+
+    def home(self, name):
+        """How the forearms are turned in the ready stance of this clip's weapon: where a grip can be reached either way round,
+        every clip takes the same one, or the blend between two clips swings the weapon through a wrong angle."""
+        w = next((q for q, T in (('S', SWORD), ('K', KATANA), ('L', LANCE), ('B', BOW)) if name in T), name[-1] if name in REACT and name[-2:-1] == '_' else '')
+        idle = {'S': 'Idle_Combat', 'K': '2H_Melee_Idle', 'L': 'Lance_Idle', 'B': 'Bow_Idle'}.get(w)
+        if not idle or idle == name: return None
+        if idle not in self.ready:
+            P = self.poses(idle, tables()[idle])[0]; self.ready[idle] = {S: (P['roll' + S], P['turn' + S]) for S in 'LR'}
+        return self.ready[idle]
+
+    def poses(self, name, spec):
+        """The solver poses of a clip, one a frame."""
         spec = self.link(spec); scale = spec.get('scale', 1.0); k = self.rig.k
         steps = spec.get('steps') or self.steps(name, spec)
         over = choreo.fill(spec['over'], {}) if spec.get('over') else None      # a key keeps what the one before it set
@@ -350,14 +372,8 @@ class Maker:
         if spec.get('impact') and name in CUTS: self.edged(done)
         done = [dict(P) for P in done]
         if not loop: done = self.unsnapped(done, 125 if name in CUTS else 70)
-        self.rig.settle(done, loop)
-
-        def fn(t): return done[max(0, min(n, int(round(t / L * n))))]
-        old = bpy.data.actions.get(name)
-        if old: bpy.data.actions.remove(old)
-        act = choreo.bake_fn(self.rig, name, fn, spec['length'], loop=spec.get('loop', False))
-        self.rig.arm.animation_data.action = None
-        return act
+        self.rig.settle(done, loop, self.home(name))
+        return done
 
 
 # ---------------------------------------------------------------- sword and shield

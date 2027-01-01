@@ -206,10 +206,10 @@ class Rig:
         self.put(W, hd, Rh, Wp)
         self.put(W, sl, Rh @ self.R0[hd].inverted() @ self.R0[sl])
 
-    def settle(self, poses, loop=False):
+    def settle(self, poses, loop=False, home=None):
         """The arms' two free turns, made smooth along a whole clip (the hands stay exactly where they are). The elbow: where it
         would swing round the line from shoulder to hand within a frame or two, it takes about five. The forearm: the path that
-        keeps both the elbow and the wrist least wrung without turning fast."""
+        keeps both the elbow and the wrist least wrung without turning fast, and of two such paths the one nearer to `home`."""
         n = len(poses); wrap = lambda a: (a + 180) % 360 - 180
         seen = []
         for P in poses: self.solve(P); seen.append(dict(self.turned))
@@ -227,6 +227,10 @@ class Rig:
         R = [10 * a for a in range(-18, 18)]; wrung = lambda a: (a / 90) ** 2 + (a / 110) ** 6
         for s, S_ in (('l', 'L'), ('r', 'R')):
             turn = [x[s][0] for x in seen]; here = [[wrung(a) + wrung(wrap(t - a)) for a in R] for t in turn]
+            if home:        # the more the hand is held as in the ready stance, the more firmly the forearm is, too
+                for h, t in zip(here, turn):
+                    g = .2 + 3 * max(0.0, min(1.0, (75 - abs(wrap(t - home[S_][1]))) / 45))
+                    for a in range(36): h[a] += g * (wrap(R[a] - home[S_][0]) / 90) ** 2
             # how far the forearm's own zero turns from a frame to the next (a folded elbow can throw it right round)
             zero = [math.degrees(turn_about(b[s][3], swing(a[s][3], b[s][3]) @ a[s][2] @ Vector((0, 0, 1)), b[s][2] @ Vector((0, 0, 1)))) for a, b in zip(seen, seen[1:])]
             best = [here[0]]; back = []
@@ -241,6 +245,7 @@ class Rig:
             for i in range(1, n): base.append(base[-1] + zero[i - 1]); real.append(real[-1] + wrap(path[i] - path[i - 1] + zero[i - 1]))
             at = lambda i: i % (n - 1) if loop else min(n - 1, max(0, i))
             for i, P in enumerate(poses):        # the ten-degree steps smoothed away
+                P['turn' + S_] = turn[i]
                 P['roll' + S_] = wrap(sum(real[at(i + j)] * g for j, g in ((-1, .25), (0, .5), (1, .25))) - base[i]) if not loop or 0 < i < n - 1 else float(path[i])
                 P['rollup' + S_] = .3 * sum(path[at(i + j)] * math.exp(-(j * j) / 8) for j in range(-5, 6)) / sum(math.exp(-(j * j) / 8) for j in range(-5, 6))
 
