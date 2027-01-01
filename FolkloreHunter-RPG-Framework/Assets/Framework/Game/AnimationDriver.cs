@@ -70,6 +70,14 @@ namespace FH.Game
         AnimationState strikeState; float strikeStep, stepScale = 1;
         /// <summary>A fighting clip still has some of its recovery to play.</summary>
         public bool Striking => Strike != null && strikeState != null && strikeState.enabled && strikeState.time < strikeState.length - .02f;
+        float snapFrom;
+        /// <summary>Once a frame: from the end of the wind-up the blow goes at its own speed.</summary>
+        public void Pace()
+        {
+            if (snapFrom <= 0 || Strike == null || strikeState == null || Frozen || strikeState.time < snapFrom) return;
+            strikeState.time = snapFrom + (strikeState.time - snapFrom) / Mathf.Max(.05f, strikeState.speed);
+            strikeState.speed = 1; snapFrom = 0;
+        }
         /// <summary>Metres the body moved forward in the attack clip since the last call (zero when none plays).</summary>
         public float TakeSteps()
         {
@@ -180,8 +188,11 @@ namespace FH.Game
             var row = Packed(st.name) ? CombatClips.Of(st.name) : null;
             if (row != null && row.impact > 0)
             {
-                Play(name, false, row.impact / Mathf.Max(.05f, impactAt), true, .1f);
-                Strike = row; strikeState = State(name); strikeStep = CombatClips.StepAt(row, 0); stepScale = BodyScale();
+                // a longer wind-up slows the wind-up only: the last tenth of a second into the blow keeps its own speed, and
+                // so does the follow-through (slow back, quick down, the way a real blow goes)
+                const float snap = .1f; float lead = row.impact - snap; bool eased = impactAt > row.impact && lead > .03f;
+                Play(name, false, eased ? lead / (impactAt - snap) : row.impact / Mathf.Max(.05f, impactAt), true, .1f);
+                Strike = row; strikeState = State(name); strikeStep = CombatClips.StepAt(row, 0); stepScale = BodyScale(); snapFrom = eased ? lead : 0;
                 return;
             }
             float peak = PeakTime(name, tracked);

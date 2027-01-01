@@ -38,6 +38,7 @@ namespace FH.Game
             S.ProvingRig.SetWeapon(weapon);
             yield return new WaitForSecondsRealtime(1f);
             if (S.Hound) S.Hound.gameObject.SetActive(false);
+            foreach (var c in FindObjectsByType<Canvas>(FindObjectsInactive.Include)) c.enabled = false;      // the body, not the panels
             Bind();
             origin = S.World.ProvingOrigin + new Vector3(-20, 0, -20);
             Time.captureFramerate = Fps;

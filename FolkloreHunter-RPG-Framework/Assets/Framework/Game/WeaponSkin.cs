@@ -226,6 +226,24 @@ namespace FH.Game
             return true;
         }
 
+        /// <summary>The blade's wide direction (edge to back), measured on the half away from the hilt, pointing to the back
+        /// of a curved blade (a curved blade's tip bends to its back). On the stock piece (<paramref name="slot"/>) the back is
+        /// +Z: the hunter's two-handed cuts travel toward -Z of the hand slot (measured on the clips).</summary>
+        static Vector3 BladeWide(Vector3[] v, Bounds b, int[] axes, float tipEnd, bool slot = false)
+        {
+            int L = axes[0], A = axes[1], B = axes[2]; float half = b.extents[L];
+            float At(Vector3 p) => (p[L] - b.center[L]) * tipEnd / Mathf.Max(1e-6f, half);      // -1 at the pommel, 1 at the tip
+            float a0 = float.MaxValue, a1 = float.MinValue, b0 = float.MaxValue, b1 = float.MinValue;
+            foreach (var p in v) { if (At(p) < .2f) continue; a0 = Mathf.Min(a0, p[A]); a1 = Mathf.Max(a1, p[A]); b0 = Mathf.Min(b0, p[B]); b1 = Mathf.Max(b1, p[B]); }
+            if (a0 > a1) return Vector3.zero;
+            int wide = a1 - a0 >= b1 - b0 ? A : B;
+            if (slot) return Unit(wide, 1);
+            float tip = 0, mid = 0; int n = 0, k = 0;
+            foreach (var p in v) { float t = At(p); if (t > .9f) { tip += p[wide]; n++; } else if (t > -.1f && t < .5f) { mid += p[wide]; k++; } }
+            float bend = n > 0 && k > 0 ? tip / n - mid / k : 0;
+            return Unit(wide, bend < 0 ? -1 : 1);
+        }
+
         static Mesh Fit(Mesh src, Mesh old, Transform piece, Transform grip, Kind kind)
         {
             var nv = src.vertices; var nb = src.bounds; var ob = old.bounds; var ov = old.vertices;
@@ -235,6 +253,13 @@ namespace FH.Game
             // Decide, for two of the new mesh's axes, which old axis (and sign) each goes to.
             Vector3 nLong = Unit(na[0], 1), nMid = Unit(na[1], 1);
             Vector3 oLong = Unit(oa[0], 1), oMid = Unit(oa[1], 1);
+            if (kind == Kind.Blade)
+            {
+                // Claude, 2027-01-01: which way the edge faces is read from the blade alone. The katana's round guard is as wide
+                // as it is deep, so the whole sword's box could not tell, and the katana struck with its flat.
+                Vector3 m = BladeWide(nv, nb, na, -GuardEnd(nv, nb, na[0])), o = BladeWide(ov, ob, oa, -Mathf.Sign(hand[oa[0]] - ob.center[oa[0]] + 1e-6f), true);
+                if (m != Vector3.zero && o != Vector3.zero) { nMid = m; oMid = o; }
+            }
             switch (kind)
             {
                 case Kind.Blade:       // hilt toward the hand: the hilt is the end nearer the cross-guard (the widest band)

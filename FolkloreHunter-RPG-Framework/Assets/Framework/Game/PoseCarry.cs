@@ -137,6 +137,7 @@ namespace FH.Game
                 if (Carrying) { float u = time / length; Ease(u * u * (3 - 2 * u)); wrote = true; }
             }
             if (wrote) for (int i = 0; i < bones.Length; i++) { outP[i] = bones[i].localPosition; outR[i] = bones[i].localRotation; }
+            driver.Pace();
             Posed?.Invoke();
         }
 
