@@ -144,17 +144,47 @@ class Maker:
             if 'addankle' + S in O: P['ankle' + S] = tuple(Vector(P['ankle' + S]) + Vector(O['addankle' + S]) * k)
         ws = max(0.0, min(1.0, O.get('ws', 0)))
         if ws > 0:
-            W = rig.solve({q: v for q, v in P.items()}); aim = Vector(O['edgeL']).normalized(); up = Vector(O['bladeL']).normalized()
-            at = W['handslot.l'].translation - aim * O['string'] * k + up * O.get('nock', 0) * k - W['upperarm.r'].translation
+            W = rig.solve({q: v for q, v in P.items()}); aim = Vector(O['line']).normalized(); up = Vector(O['bladeL']).normalized()      # `line`: the arrow's way, also when the bow has tipped after the loose
+            at = W['handslot.l'].translation - aim * O['string'] * k + Vector(O.get('off', (0, 0, 0))) * k - W['upperarm.r'].translation
             P['handR'] = tuple(Vector(P['handR']).lerp(at, ws))
-            for n, v in (('blade', aim), ('edge', up)):
+            for n, v in (('blade', up), ('edge', aim)):       # the fingers hook the string, pointing along the arrow; the thumb side is up
                 c = Vector(P[n + 'R']).normalized(); v = c.lerp(v, ws); P[n + 'R'] = tuple(v.normalized() if v.length > .05 else c)
+        wq = max(0.0, min(1.0, O.get('wq', 0)))
+        if wq > 0:        # the string hand at the quiver's mouth, `pull` metres up along it, wherever the back has turned
+            q = P['qchest']; ax = Vector(QUIVER_AXIS).normalized(); at = q @ (Vector(QUIVER_MOUTH) + ax * O.get('pull', 0)) * k
+            P['handR'] = tuple(Vector(P['handR']).lerp(at, wq))
+            for n, v in (('blade', q @ Vector((1, .1, .3))), ('edge', -(q @ ax))):       # fingers down the quiver, thumb to the spine
+                c = Vector(P[n + 'R']).normalized(); v = c.lerp(v, wq); P[n + 'R'] = tuple(v.normalized() if v.length > .05 else c)
+        sh = O.get('shake', 0) * k
+        if sh: P['handR'] = tuple(Vector(P['handR']) + Vector((math.sin(t * 61) * .5, math.sin(t * 83 + 1), math.sin(t * 71 + 2))) * sh); P['handL'] = tuple(Vector(P['handL']) + Vector((math.sin(t * 57 + 3), 0, math.sin(t * 67))) * sh * .8)
         w = max(0.0, min(1.0, O.get('wf', 0)))
         for S in 'LR':
             if 'ankle' + S in O and w > 0:
                 v = rig.h0['foot.' + S.lower()] + Vector(O['ankle' + S]) * k
                 P['ankle' + S] = tuple(Vector(P['ankle' + S]).lerp(v, w))
         return P
+
+    def legs(self, P, g, t, L):
+        """The legs of a captured walk, sidestep or dodge under the archer's upper body, which stays on the target. The hips turn
+        half the way from the walk to the side-on chest, and ride steadier than the walk's own (`bob`) and lower (`drop`)."""
+        rig = self.rig; k = rig.k; arm, act = self.src.clips[g['cap']]; f0, f1 = act.frame_range; n = g.get('frames', f1 - f0)
+        u = (t / L) % 1.0 if g.get('loop', True) else min(1.0, t / L); u = (u + g.get('phase', 0)) % 1.0 if g.get('loop', True) else u
+        if g.get('rev'): u = 1 - u
+        G = self.src.pose(rig, arm, self.src.sample(arm, act, f0 + g.get('start', 0) + u * n), pin=True, track=True); P = dict(P)
+        yaw = Quaternion((0, 0, 1), math.radians(g.get('yaw', -28))); out = Quaternion((0, 0, 1), math.radians(g.get('toe', -24)))
+        N = {q: G[q] for q in FEET}; z = rig.h0['hips'].z
+        N['qhips'] = yaw @ G['qhips']; N['hipsAt'] = Vector((G['hipsAt'].x, G['hipsAt'].y + g.get('back', 0) * k, z + (G['hipsAt'].z - z) * g.get('bob', .6) + g.get('drop', -.05) * k))
+        N['qfootR'] = out @ G['qfootR']; N['qtoesR'] = out @ G['qtoesR']
+        for S in 'LR':
+            a = Vector(G['ankle' + S]); z0 = rig.h0['foot.' + S.lower()].z
+            if a.z > z0: a.z = z0 + (a.z - z0) * g.get('lift', 1)
+            N['ankle' + S] = tuple(a + Vector(g.get('foot' + S, (0, 0, 0))) * k)
+        w = 1.0
+        if not g.get('loop', True):      # out of the archer's stance and back into it
+            w = smooth(t / .08) * smooth((L - t) / .16)
+            for S in 'LR': P['ankle' + S] = tuple(rig.h0['foot.' + S.lower()] + Vector(ARCHER['ankle' + S]) * k)
+            P['hipsAt'] = P['hipsAt'] + Vector(ARCHER['addhips']) * k
+        P.update(mix({q: P[q] for q in N}, N, w)); return P
 
     def gaze(self, P):
         """Eyes on the enemy: the captures look at the floor in front of the feet. While the face points more or less ahead,
@@ -247,6 +277,7 @@ class Maker:
         for i in range(n + 1):
             t = L * i / n
             P = self.body(spec['body'], t, scale)
+            if spec.get('gait'): frames.append(self.legs(P, spec['gait'], t, L)); continue
             if spec.get('feet'):        # the feet of one captured stance, held until t1, then the body's own
                 t1, cap, fr, dy = spec['feet']; F = self.shifted(self.cap(cap, fr), dy, scale); w = smooth((t1 + .06 - t) / .06)
                 P.update(mix({q: P[q] for q in FEET}, {q: F[q] for q in FEET}, w))
@@ -258,7 +289,8 @@ class Maker:
                     v = (Vector(b['ankle' + S]) - Vector(a['ankle' + S])).xy.length / (2 * h)
                     P['ankle' + S] = tuple(Vector(P['ankle' + S]) + Vector((0, 0, LIFT * k * smooth((v - .5) / 2.5))))
             frames.append(P)
-        if loop:
+        if spec.get('gait'): pass
+        elif loop:
             for S in 'LR':
                 m = sum((Vector(P['ankle' + S]) for P in frames), Vector()) / len(frames)
                 for P in frames: P['ankle' + S] = (m.x, m.y, P['ankle' + S][2])
@@ -465,45 +497,78 @@ LANCE['Lance_Rend'] = dict(impact=.43, length=1.45, scale=1,
 # ---------------------------------------------------------------- bow
 # The body of a captured archer side-on, set into a wide, low stance. The string hand sits on the line behind the bow hand, so
 # the arrow always lies along the aim; the loose throws that hand back, then it goes over the shoulder for the next arrow.
-def aimed(pitch=0, cant=0, string=.6, **k):
+# (World Archery's guide to recurve technique, and the university club notes on follow-through: the bow goes up first and is
+# pushed while the string is pulled with the back elbow; the string hand ends under the jaw; at the loose the fingers open, the
+# hand runs straight back beside the neck, the bow hand stays pressed at the target, the bow jumps forward, all else is still.)
+BOW_AT = (-.045, 0, .035)      # the bow hand from its shoulder (arm lengths), apart from the push: the arrow passes under the jaw
+def aimed(pitch=0, cant=0, string=.6, push=.96, **k):
     p, c = math.radians(pitch), math.radians(cant)
-    aim = Vector((0, -math.cos(p), math.sin(p))); up = Quaternion(aim, -c) @ Vector((0, math.sin(p), math.cos(p)))
-    return dict(dict(wl=1, wr=1, ws=1, string=string, nock=0, handL=tuple(aim * .97 + Vector((-.06, 0, 0))), bladeL=tuple(up), edgeL=tuple(aim), elbowL=(.9, .2, -.5), elbowR=(-.5, 1, .35 + math.sin(p))), **k)
+    aim = Vector((0, -math.cos(p), math.sin(p))); over = Vector((0, math.sin(p), math.cos(p))); up = Quaternion(aim, -c) @ over
+    return dict(dict(wl=1, wr=1, ws=1, wq=0, pull=0, shake=0, string=string, off=(0, 0, 0), line=tuple(aim), handL=tuple(aim * push + Vector(BOW_AT)), bladeL=tuple(up), edgeL=tuple(aim), elbowL=(.9, .2, -.5), elbowR=tuple(Vector((-1.1, 0, 0)) - aim + over * .65)), **k)
+def back(f, lean=0, **k):
+    """The back's share of the draw (1 = anchored): the chest turned side-on, so that the drawing forearm lies behind the arrow."""
+    return dict(dict(addspineR=(0, 0, -13 * f), addchestR=(lean, 0, -30 * f)), **k)
 ARCHER = dict(addheadR=(0, 0, 0), wf=1, ankleL=(.05, -.3, 0), ankleR=(-.06, .27, 0), addhips=(0, .03, -.1), lift=0)
 LOW = dict(ARCHER, addhips=(0, .04, -.16))
 WL, WR = (.07, -.42, 0), (-.08, .4, 0)          # the wide stance's feet
-BOW_LOW = dict(wl=.0, wr=0, ws=0)
-def loosed(pitch=0, cant=0, far=.86, **k): return dict(aimed(pitch, cant, far), nock=.02, **k)
-QUIVER = dict(ws=0, handR=(-.3, .28, .42), bladeR=(.1, .35, -1), edgeR=(0, -1, -.3), elbowR=(-.8, .1, .9))
-def draw(at): return [(at, 'Bow Pull Back', 33, 0)]
-def after(t, pitch=0, cant=0):
-    """What follows a loose: the hand flies back, the bow tips forward, the next arrow comes out of the quiver onto the string."""
-    return [(t + .05, dict(loosed(pitch, cant, .84), addchestR=(0, 0, -6), handL=(-.06, -.99, math.sin(math.radians(pitch)) * .9 - .02))),
-            (t + .16, dict(loosed(pitch * .8, cant * .8, .8), bladeL=tuple(Vector(aimed(pitch * .8, cant * .8)['bladeL']) + Vector((0, -.35, 0))), addchestR=(0, 0, -4))),
-            (t + .36, dict(QUIVER, addchestR=(-4, 0, 4), **{q: v for q, v in aimed(-14, 12).items() if q.endswith('L')})),
-            (t + .5, dict(QUIVER, handR=(-.28, .24, .5))),
-            (t + .74, dict(aimed(-12, 10, .2), addchestR=(0, 0, 0)))]
+# the quiver's mouth from the right shoulder joint, and the way the arrows lie in it (both as the chest has them, in metres)
+QUIVER_MOUTH, QUIVER_AXIS = (-.09, .205, .225), (-.3, .21, .93)
+def loosed(pitch=0, cant=0, far=.86, **k): return dict(aimed(pitch, cant, far), **k)
+def tipped(pitch, cant, lean, push=.98):
+    """The bow let go of by the string: the arm stays at the target, the upper limb falls forward."""
+    o = aimed(pitch, cant); p = math.radians(pitch); aim = Vector((0, -math.cos(p), math.sin(p)))
+    return dict(handL=tuple(aim * push + Vector(BOW_AT)), bladeL=tuple((Vector(o['bladeL']) + aim * lean).normalized()), edgeL=tuple((aim - Vector(o['bladeL']) * lean).normalized()))
+def after(t, pitch=0, cant=0, hips=(0, .03, -.1), lean=0):
+    """What follows a loose: the hand runs back beside the neck, the bow jumps forward, one beat of stillness; then the hand
+    goes over the shoulder to the quiver, draws the next arrow out of it and lays it on the string."""
+    x, y, z = hips; low = lambda p, c: {q: v for q, v in aimed(p, c).items() if q.endswith('L')}
+    return [(t + .035, dict(loosed(pitch, cant, .77, off=(-.03, 0, -.004)), **back(1.12, lean), addhips=(x, y - .012, z), **tipped(pitch, cant, .05, .97))),
+            (t + .09, dict(loosed(pitch, cant, .86, off=(-.06, 0, -.012)), **back(1.25, lean), addhips=(x, y - .02, z + .012), **tipped(pitch, cant, .2))),
+            (t + .17, dict(loosed(pitch, cant, .885, off=(-.065, 0, -.02)), **back(1.22, lean), addhips=(x, y - .006, z + .004), **tipped(pitch * .95, cant * .9, .3))),
+            (t + .24, dict(loosed(pitch * .9, cant * .8, .875, off=(-.07, 0, -.01)), **back(1.1, lean * .8), addhips=(x, y, z), **tipped(pitch * .85, cant * .8, .24))),
+            (t + .38, dict(ws=0, wq=1, pull=.02, elbowR=(-.9, .25, .9), addspineR=(0, 0, -5), addchestR=(-4, 3, -8), addheadR=(3, 0, 4), addhips=(x - .012, y + .02, z - .008), **low(-10, 14))),
+            (t + .44, dict(pull=0, addchestR=(-5, 4, -5), **low(-15, 20))),
+            (t + .56, dict(pull=.3, elbowR=(-.9, -.15, .7), addspineR=(0, 0, 0), addchestR=(-1, 2, 4), **low(-20, 24))),
+            (t + .66, dict(wq=0, ws=0, handR=(.1, -.3, .34), bladeR=(.5, .35, .8), edgeR=(.1, -.85, -.5), elbowR=(-1, -.1, .1), addchestR=(4, 0, 13), addheadR=(-3, 0, -2), addhips=(x + .008, y + .008, z - .012), **low(-22, 22))),
+            (t + .78, dict(aimed(-20, 20, .2), elbowR=(-.9, .4, -.1), addchestR=(6, 0, 14), addheadR=(-4, 0, -4), addhips=(x, y, z - .01)))]
 def bow(impact, length, keys, body=None, **k):
     return dict(dict(impact=impact, length=length, steps=[(0, 0), (length, 0)], body=body or [(0, 'Bow Pull Back', 33, 0), (length, 'Bow Pull Back', 33, 0)], over=keys), **k)
+def drawing(anchor, length):
+    """The captured draw: both arms up in front, then the chest opens as the string comes back; square again for the next arrow."""
+    a = [(0, 'Bow Pull Back', 21, 0), (anchor, 'Bow Pull Back', 32, 0), (anchor + .3, 'Bow Pull Back', 33, 0)]
+    return a + [(anchor + .7, 'Bow Pull Back', 27, 0), (length, 'Bow Pull Back', 24, 0)] if length > anchor + .9 else a
 # lowered: the bow across the front knee, an arrow already on the string; the feet stay where they shoot from
-HOLD = dict(ARCHER, **aimed(-52, 42, .17, handL=(-.02, -.62, -.66), elbowL=(.9, .1, -.4), addchestR=(10, 0, 16), addheadR=(-6, 0, -6)))
+HOLD = dict(ARCHER, **aimed(-52, 42, .17, handL=(-.02, -.62, -.66), elbowL=(.9, .1, -.4), elbowR=(-.5, 1, .9), addspineR=(0, 0, 0), addchestR=(10, 0, 9), addheadR=(-6, 0, -3)))
 BOW = {
-    'Bow_Idle': dict(length=2.4, loop=True, body=[(0, 'Bow Pull Back', 33, 0), (2.4, 'Bow Pull Back', 33, 0)],
-        over=[(0, dict(HOLD)), (1.1, dict(handL=(-.02, -.62, -.685), addhips=(.005, .035, -.118), addchestR=(12, 0, 16))), (2.4, dict(HOLD))]),
-    'Bow_Draw': dict(length=1.2, loop=False, steps=[(0, 0), (1.2, 0)], body=[(0, 'Bow Pull Back', 24, 0), (.45, 'Bow Pull Back', 33, 0), (1.2, 'Bow Pull Back', 34, 0)],
-        over=[(0, dict(ARCHER, **aimed(-10, 14, .2), addchestR=(4, 0, 14))), (.16, dict(aimed(-2, 6, .24), addchestR=(2, 0, 10))), (.5, dict(aimed(0, 0, .6), addchestR=(0, 0, -2))), (.62, dict(aimed(0, 0, .63), addhips=(0, .05, -.11), addchestR=(0, 0, -5))),
-              (.9, dict(aimed(0, 0, .625))), (1.2, dict(aimed(0, 0, .635), addchestR=(0, 0, -6)))]),
-    'Bow_Shoot': bow(.1, 1.3, [(0, dict(ARCHER, **aimed(0, 0, .6), addchestR=(0, 0, -3))), (.075, dict(aimed(0, 0, .66), addchestR=(0, 0, -7)))] + after(.1) + [(1.05, dict(HOLD)), (1.3, dict(HOLD))]),
+    'Bow_Idle': dict(length=2.4, loop=True, body=[(0, 'Bow Pull Back', 24, 0), (2.4, 'Bow Pull Back', 24, 0)],
+        over=[(0, dict(HOLD)), (.7, dict(addhips=(.014, .032, -.108))), (1.1, dict(handL=(-.02, -.62, -.685), addhips=(.008, .036, -.12), addchestR=(12.5, .5, 9))), (1.8, dict(addhips=(-.01, .03, -.108), addchestR=(11, -.5, 9))), (2.4, dict(HOLD))]),
+    # the bow comes up first, the push and the pull meet on the way; anchored, the back goes on working until the loose
+    'Bow_Draw': dict(length=1.2, loop=False, steps=[(0, 0), (1.2, 0)], body=[(0, 'Bow Pull Back', 21, 0), (.12, 'Bow Pull Back', 23, 0), (.4, 'Bow Pull Back', 32, 0), (1.2, 'Bow Pull Back', 34, 0)],
+        over=[(0, dict(ARCHER, **aimed(-16, 20, .2, .8), **back(0, 5, addchestR=(5, 0, 12)))), (.13, dict(aimed(5, 8, .28, .9), **back(0, addchestR=(0, 0, 7)), addhips=(0, .015, -.085))), (.27, dict(aimed(3, 3, .5, .94), **back(.45), addhips=(0, .03, -.1))), (.4, dict(aimed(0, 0, .665), **back(.9), addhips=(0, .045, -.115))),
+              (.5, dict(aimed(0, 0, .69), **back(1), addhips=(0, .05, -.12))), (.85, dict(aimed(0, 0, .70), shake=.0012, **back(1.03))), (1.2, dict(aimed(0, 0, .71), shake=.0028, addhips=(0, .055, -.125), **back(1.08)))]),
+    'Bow_Shoot': bow(.1, 1.45, [(0, dict(ARCHER, **aimed(0, 0, .69), **dict(back(1), addhips=(0, .048, -.118)))), (.08, dict(aimed(0, 0, .72), **back(1.08)))] + after(.1) + [(1.15, dict(HOLD)), (1.45, dict(HOLD))], body=drawing(.1, 1.45)),
     # three arrows from a bow laid flat
-    'Bow_Power_Shoot': bow(.14, 1.35, [(0, dict(ARCHER, **aimed(-4, 30, .3), addchestR=(2, 0, 10))), (.1, dict(LOW, **aimed(0, 72, .66), addchestR=(2, 0, -8))), (.13, dict(aimed(0, 74, .67)))] + after(.14, 0, 74) + [(1.1, dict(HOLD)), (1.35, dict(HOLD))]),
+    'Bow_Power_Shoot': bow(.14, 1.5, [(0, dict(ARCHER, **aimed(-4, 30, .3, .88), **back(0, addchestR=(2, 0, 7)))), (.1, dict(LOW, **aimed(0, 72, .7), **back(1, 2))), (.13, dict(aimed(0, 74, .72), **back(1.06, 2)))] + after(.14, 0, 74, (0, .04, -.15)) + [(1.2, dict(HOLD)), (1.5, dict(HOLD))], body=drawing(.14, 1.5)),
     # high into the air: the whole body leans back under the bow
-    'Bow_Arc_Shoot': bow(.3, 1.5, [(0, dict(ARCHER, **aimed(5, 5, .25), addchestR=(0, 0, 8))), (.22, dict(aimed(54, 0, .64), addhips=(0, .12, -.1), addchestR=(-20, 0, -4))), (.285, dict(aimed(56, 0, .67), addchestR=(-22, 0, -6)))] + after(.3, 56) + [(1.24, dict(HOLD)), (1.5, dict(HOLD))]),
+    'Bow_Arc_Shoot': bow(.3, 1.65, [(0, dict(ARCHER, **aimed(5, 5, .25, .85), **back(0, addchestR=(0, 0, 7)))), (.22, dict(aimed(54, 0, .69), addhips=(0, .1, -.1), **back(.95, -20))), (.285, dict(aimed(56, 0, .72), **back(1.05, -22)))] + after(.3, 56, 0, (0, .1, -.1), -22) + [(1.36, dict(HOLD)), (1.65, dict(HOLD))], body=drawing(.24, 1.65)),
     # everything he has into one arrow: down low, the bow bent to the limit, thrown back by the loose
-    'Bow_Piercer': bow(.75, 2.1, [(0, dict(ARCHER, **aimed(-6, 20, .25), addchestR=(4, 0, 12))), (.08, dict(ankleL=(.06, -.36, .07))), (.16, dict(ankleL=WL)), (.2, dict(ankleR=ARCHER['ankleR'])), (.3, dict(aimed(0, 30, .6), ankleR=(-.07, .34, .05), addhips=(0, .05, -.17), addchestR=(2, 0, -2))),
-          (.38, dict(ankleR=WR)), (.55, dict(aimed(0, 34, .7), addhips=(0, .09, -.23), addchestR=(0, 0, -9))), (.64, dict(aimed(0, 34, .71), addhips=(0, .1, -.235))), (.735, dict(aimed(0, 34, .73), addhips=(0, .11, -.24), addchestR=(0, 0, -11), lift=0)), (.8, dict(aimed(4, 34, .85), lift=.05)), (.92, dict(lift=0))]
-        + [(t + .17, k) for t, k in after(.75, 0, 34)[1:]] + [(1.6, dict(ankleL=WL, ankleR=WR, addhips=(0, .06, -.18))), (1.68, dict(ankleL=(.06, -.36, .06))), (1.76, dict(ankleL=ARCHER['ankleL'], ankleR=WR)), (1.84, dict(ankleR=(-.07, .33, .05))), (1.94, dict(HOLD)), (2.1, dict(HOLD))], steps=[(0, 0), (.76, 0), (.92, -.34), (2.1, -.34)]),
-    'Bow_Tracer': bow(.32, 1.5, [(0, dict(ARCHER, **aimed(-6, 15, .25), addchestR=(4, 0, 12))), (.22, dict(LOW, **aimed(0, 22, .66), addchestR=(0, 0, -6))), (.3, dict(aimed(0, 24, .7), addchestR=(0, 0, -9)))] + after(.32, 0, 24) + [(1.25, dict(HOLD)), (1.5, dict(HOLD))]),
+    'Bow_Piercer': bow(.75, 2.25, [(0, dict(ARCHER, **aimed(-6, 20, .25, .85), **back(0, addchestR=(4, 0, 9)))), (.08, dict(ankleL=(.06, -.36, .07))), (.16, dict(ankleL=WL)), (.2, dict(ankleR=ARCHER['ankleR'])), (.3, dict(aimed(0, 30, .62), ankleR=(-.07, .34, .05), addhips=(0, .05, -.17), **back(.7))),
+          (.38, dict(ankleR=WR)), (.55, dict(aimed(0, 34, .72), shake=.0015, addhips=(0, .09, -.23), **back(1.05))), (.64, dict(aimed(0, 34, .73), shake=.003, addhips=(0, .1, -.235))), (.735, dict(aimed(0, 34, .745), shake=.0045, addhips=(0, .11, -.24), lift=0, **back(1.15))), (.8, dict(loosed(4, 34, .84, off=(-.05, 0, -.01)), lift=.05, **back(1.25))), (.92, dict(loosed(3, 32, .88, off=(-.065, 0, -.02)), lift=0))]
+        + [(t + .17, k) for t, k in after(.75, 0, 34, (0, .08, -.19))[1:]] + [(1.72, dict(ankleL=WL, ankleR=WR, addhips=(0, .06, -.18))), (1.8, dict(ankleL=(.06, -.36, .06))), (1.88, dict(ankleL=ARCHER['ankleL'], ankleR=WR)), (1.96, dict(ankleR=(-.07, .33, .05))), (2.08, dict(HOLD)), (2.25, dict(HOLD))], steps=[(0, 0), (.76, 0), (.92, -.34), (2.25, -.34)], body=drawing(.4, .5)),
+    'Bow_Tracer': bow(.32, 1.65, [(0, dict(ARCHER, **aimed(-6, 15, .25, .85), **back(0, addchestR=(4, 0, 9)))), (.22, dict(LOW, **aimed(0, 22, .69), **back(1))), (.3, dict(aimed(0, 24, .73), shake=.0015, **back(1.1)))] + after(.32, 0, 24, (0, .04, -.15)) + [(1.38, dict(HOLD)), (1.65, dict(HOLD))], body=drawing(.24, 1.65)),
 }
+# walking with the bow drawn: captured steps (forward, back, aside) under a chest that stays side-on to the target
+UPPER = dict(aimed(0, 0, .69), **back(1), addheadR=(0, 0, 0))
+def walking(length, **g): return dict(length=length, loop=True, gait=g, body=[(0, 'Bow Pull Back', 33, 0), (length, 'Bow Pull Back', 33, 0)], over=[(0, dict(UPPER)), (length, dict(UPPER))])
+BOW.update({
+    'Bow_Aim_Walk': walking(1.0, cap='Walk', bob=.45, drop=-.06, lift=.6),
+    'Bow_Aim_Back': walking(.8, cap='Walk_Backwards', lift=.75, bob=.45, drop=-.05),
+    'Bow_Aim_Left': walking(.7, cap='Strafe_left', bob=.5, drop=-.06),
+    'Bow_Aim_Right': walking(.7, cap='Strafe_left', rev=True, bob=.5, drop=-.06),       # the same steps back: the bow side stays in front
+})
+for S_, cap in (('L', 'Dodge_left'), ('R', 'Dodge_right')):        # the quick step aside with the bow half drawn
+    U = dict(aimed(-6, 12, .3), **back(0, addchestR=(2, 0, 2)), addheadR=(0, 0, 0)); M_ = dict(aimed(-2, 8, .42), **back(.2, addchestR=(4, -5 if S_ == 'L' else 5, -6)))
+    BOW['Bow_Step_' + S_] = dict(length=.6, steps=[(0, 0), (.6, 0)], gait=dict(cap=cap, loop=False, frames=18, bob=.8, drop=-.02, yaw=-20, toe=-15), body=[(0, 'Bow Pull Back', 30, 0), (.6, 'Bow Pull Back', 32, 0)], over=[(0, U), (.22, M_), (.45, dict(aimed(-2, 4, .5), **back(.4))), (.6, dict(aimed(0, 0, .58), **back(.6)))])
 
 
 # ---------------------------------------------------------------- rend, and a blow caught on the shield
