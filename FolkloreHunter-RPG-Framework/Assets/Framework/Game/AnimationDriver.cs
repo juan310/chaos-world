@@ -13,6 +13,7 @@ namespace FH.Game
         readonly Dictionary<string, float> peakCache = new Dictionary<string, float>();
         readonly Dictionary<string, float> strideCache = new Dictionary<string, float>();
         static readonly HashSet<string> Logged = new HashSet<string>();
+        readonly HashSet<string> pack = new HashSet<string>();
 
         public AnimationDriver(Transform visual, string resource)
         {
@@ -26,7 +27,12 @@ namespace FH.Game
                 foreach (var clip in Resources.LoadAll<AnimationClip>(res))
                 {
                     if (clip.name.StartsWith("__preview")) continue;
+                    if (!res.EndsWith("_Clips") && pack.Contains(Plain(clip.name))) continue;
                     clip.legacy = true;
+                    // the model comes with its own clips already on it: a pack clip takes the place of the one of its name
+                    // (Claude, 2027-01-01: until now only the pack's new names were used, the rest were left out silently)
+                    if (res.EndsWith("_Clips") && !pack.Contains(Plain(clip.name)))
+                        foreach (var own in Anim.Cast<AnimationState>().Where(x => Plain(x.name) == Plain(clip.name)).Select(x => x.name).ToList()) Anim.RemoveClip(own);
                     if (Anim.GetClip(clip.name) == null) { Anim.AddClip(clip, clip.name); if (res.EndsWith("_Clips")) { packed++; pack.Add(Plain(clip.name)); } }
                 }
             if (packed > 0 && Logged.Add(resource)) Debug.Log("FH_CLIPPACK " + resource + ": " + packed + " clip(s) from its pack");
@@ -34,7 +40,6 @@ namespace FH.Game
         }
 
         // ---------------- Claude, 2027-01-01: the fighting clips ----------------
-        readonly HashSet<string> pack = new HashSet<string>();
         readonly string model;
         static string Plain(string clip) { int bar = clip.LastIndexOf('|'); return bar >= 0 ? clip.Substring(bar + 1) : clip; }
         /// <summary>The body's pack brought this clip (an older body keeps its own clip of the same name, with its own timing).</summary>

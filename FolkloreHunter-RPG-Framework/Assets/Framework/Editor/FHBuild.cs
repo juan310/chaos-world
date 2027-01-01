@@ -87,6 +87,9 @@ public static class FHBuild
         AssetDatabase.SaveAssets();
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = Output, target = BuildTarget.StandaloneWindows64, options = BuildOptions.None });
         string result = "Version " + Version + "\nResult " + report.summary.result + "\nErrors " + report.summary.totalErrors + "\nWarnings " + report.summary.totalWarnings + "\nSize " + report.summary.totalSize + "\nOutput " + Path.GetFullPath(Output);
+        int told = 0;       // Claude, 2027-01-01: what the errors were (a build can "succeed" with a broken model in it)
+        foreach (var step in report.steps) foreach (var msg in step.messages)
+            if ((msg.type == LogType.Error || msg.type == LogType.Exception) && told++ < 8) result += "\nERROR " + msg.content.Split('\n')[0];
         Directory.CreateDirectory("Docs");
         File.WriteAllText("Docs/build-result.txt", result);
         Debug.Log("FH_BUILD " + result);
