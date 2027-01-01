@@ -13,6 +13,9 @@ public class FHModelImport : AssetPostprocessor
         var m = (ModelImporter)assetImporter;
         m.materialImportMode = ModelImporterMaterialImportMode.ImportStandard; m.importCameras = false; m.importLights = false; m.isReadable = true;
         string p = assetPath;
+        // Claude, 2027-01-01: a clip pack holds a skeleton and nothing else, and Unity makes a file's only object the model's
+        // root: the clips then turned the whole hunter on its back and reached none of its bones.
+        if (p.EndsWith("_Clips.fbx")) m.preserveHierarchy = true;
         if (p.EndsWith("Briarhound.fbx") || p.EndsWith("/Wolf.fbx") || p.EndsWith("CuSith.fbx") || p.EndsWith("Thornback.fbx") || p.EndsWith("Mirejaw.fbx") || p.EndsWith("Hunter.fbx") || p.Contains("/Hunter_") || p.Contains("/Gravebound_") || p.Contains("/Skel_") || p.Contains("/Villager_") || p.Contains("/Monster_") || p.EndsWith("GraveWarden.fbx") || p.EndsWith("Gravebound.fbx") || p.EndsWith("Herbalist.fbx") || p.EndsWith("Smith.fbx") || p.EndsWith("Noble.fbx"))
         {
             m.animationType = ModelImporterAnimationType.Legacy; m.importAnimation = true; m.animationCompression = ModelImporterAnimationCompression.Off;

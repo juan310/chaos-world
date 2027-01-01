@@ -72,10 +72,30 @@ public static class FHBuild
         Debug.Log("FH_SCENE generated: " + count + " generated assets, cottage parts " + parts);
     }
 
+    /// <summary>Claude, 2027-01-01. Every clip pack must move the bones of the body it is for.</summary>
+    static void CheckClipPacks()
+    {
+        foreach (var file in Directory.GetFiles("Assets/Resources/Models", "*_Clips.fbx"))
+        {
+            string path = file.Replace('\\', '/'), name = Path.GetFileNameWithoutExtension(path).Replace("_Clips", "");
+            var body = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/Models/" + name + ".fbx"); if (!body) continue;
+            int clips = 0, curves = 0; var lost = new HashSet<string>();
+            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(path))
+                if (o is AnimationClip c && !c.name.StartsWith("__preview"))
+                {
+                    clips++;
+                    foreach (var b in AnimationUtility.GetCurveBindings(c)) { curves++; if (b.path == "" || !body.transform.Find(b.path)) lost.Add(b.path); }
+                }
+            Debug.Log("FH_PACKCHECK " + name + " clips " + clips + " curves " + curves + " lost " + lost.Count);
+            if (clips == 0 || lost.Count > 0) throw new System.Exception(path + ": " + clips + " clips, " + lost.Count + " parts the body does not have: " + string.Join(", ", new List<string>(lost).GetRange(0, Mathf.Min(6, lost.Count))));
+        }
+    }
+
     [MenuItem("Folklore Hunter/Build Windows player")]
     public static void Build()
     {
         ReferenceMonsterAssets.PrepareCompanion();
+        CheckClipPacks();
         GenerateScene();
         PlayerSettings.companyName = "Folklore Hunter";
         PlayerSettings.productName = "Folklore Hunter - Rise of the Estate";

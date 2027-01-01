@@ -77,25 +77,72 @@ namespace FH.Game
 
         bool Gripping() => Vector3.Distance(r.Hand.position, l.Hand.position) < .33f;
 
-        void LateUpdate()
+        // ---- the weapon held while walking and running ----
+        class Ready { public Vector3 RP, RE, LP, LE, GripP; public Quaternion R, L, GripR; public bool Grip; }
+        readonly System.Collections.Generic.Dictionary<string, Ready> learned = new System.Collections.Generic.Dictionary<string, Ready>();
+        Ready ready; float readyFor, right, left;
+
+        /// <summary>Weapon out: in a stride the arms keep hold of it the way the stance does instead of swinging it about like
+        /// empty hands (<paramref name="r"/>, <paramref name="l"/>: how much of the stance each arm keeps). Null puts it away.</summary>
+        public void HoldReady(string stance, float r = 0, float l = 0)
         {
-            if (Carrying)
+            right = r; left = l;
+            if (string.IsNullOrEmpty(stance)) { ready = null; return; }
+            if (!learned.TryGetValue(stance, out var pose))
             {
-                if (driver == null || !driver.Frozen) time += Time.deltaTime;
-                if (Carrying) { float u = time / length; Ease(u * u * (3 - 2 * u)); }
+                driver.Sampled(stance, 0, () =>
+                {
+                    Arm ar = this.r, al = this.l; Seen(ref ar); Seen(ref al); var face = Quaternion.Inverse(transform.rotation);
+                    pose = new Ready
+                    {
+                        RP = ar.P, RE = ar.E, LP = al.P, LE = al.E, R = face * ar.Hand.rotation, L = face * al.Hand.rotation, Grip = Gripping(),
+                        GripP = ar.Hand.InverseTransformPoint(al.Hand.position), GripR = Quaternion.Inverse(ar.Hand.rotation) * al.Hand.rotation
+                    };
+                });
+                learned[stance] = pose;
             }
-            Posed?.Invoke();
+            if (ready == null) readyFor = 0;
+            ready = pose;
         }
 
-        void Ease(float w)
+        /// <summary>The place in the stride's own arm swing stays a little alive; the weapon's line stays as in the stance, seen
+        /// from the way the hunter faces, so the turning chest does not wave it.</summary>
+        void Hold(float w)
         {
-            // a bone the animation did not write this frame (it is paused) still has last frame's eased pose: back to the clip's
+            Arm ar = r, al = l; Seen(ref ar); Seen(ref al);
+            var face = Quaternion.Inverse(chest.rotation) * transform.rotation;
+            Vector3 front = Quaternion.Inverse(chest.rotation) * transform.forward;
+            LeadTo(r, chest, ar.P, ready.RP, ar.R, face * ready.R, ar.E, ready.RE, front, w * right, w * Mathf.Sqrt(right));
+            if (ready.Grip) { Vector3 g = Quaternion.Inverse(r.Hand.rotation) * transform.forward; var gp = r.Hand.InverseTransformPoint(l.Hand.position); LeadTo(l, r.Hand, gp, ready.GripP, Quaternion.Inverse(r.Hand.rotation) * l.Hand.rotation, ready.GripR, al.E, ready.LE, g, w, w); }
+            else LeadTo(l, chest, al.P, ready.LP, al.R, face * ready.L, al.E, ready.LE, front, w * left, w * Mathf.Sqrt(left));
+        }
+
+        void LateUpdate()
+        {
+            // a bone the animation did not write this frame (it is paused) still has last frame's pose from here: back to the clip's
             for (int i = 0; i < bones.Length; i++)
             {
                 if (wrote && bones[i].localPosition.Equals(outP[i]) && bones[i].localRotation.Equals(outR[i])) { bones[i].localPosition = clipP[i]; bones[i].localRotation = clipR[i]; }
                 clipP[i] = bones[i].localPosition; clipR[i] = bones[i].localRotation;
             }
-            // the new clip's arms, before anything is moved
+            wrote = false;
+            if (ready != null)
+            {
+                readyFor += Time.deltaTime;
+                if (driver.Striding) { Hold(Mathf.SmoothStep(0, 1, readyFor / .25f)); wrote = true; }
+            }
+            if (Carrying)
+            {
+                if (driver == null || !driver.Frozen) time += Time.deltaTime;
+                if (Carrying) { float u = time / length; Ease(u * u * (3 - 2 * u)); wrote = true; }
+            }
+            if (wrote) for (int i = 0; i < bones.Length; i++) { outP[i] = bones[i].localPosition; outR[i] = bones[i].localRotation; }
+            Posed?.Invoke();
+        }
+
+        void Ease(float w)
+        {
+            // the new pose's arms, before anything is moved
             Arm br = r, bl = l; Seen(ref br); Seen(ref bl);
             bool grip = gripFrom && Gripping();
             bl.GripP = r.Hand.InverseTransformPoint(l.Hand.position); bl.GripR = Quaternion.Inverse(r.Hand.rotation) * l.Hand.rotation;
@@ -105,19 +152,17 @@ namespace FH.Game
                 bones[i].localPosition = Vector3.Lerp(fromP[i], bones[i].localPosition, w);
                 bones[i].localRotation = Quaternion.Slerp(fromR[i], bones[i].localRotation, w);
             }
-            Lead(r, chest, r.P, br.P, r.R, br.R, br.E, front, w);
-            if (grip) Lead(l, r.Hand, l.GripP, bl.GripP, l.GripR, bl.GripR, bl.E, frontGrip, w);
-            else Lead(l, chest, l.P, bl.P, l.R, bl.R, bl.E, front, w);
-            for (int i = 0; i < bones.Length; i++) { outP[i] = bones[i].localPosition; outR[i] = bones[i].localRotation; }
-            wrote = true;
+            LeadTo(r, chest, r.P, br.P, r.R, br.R, r.E, br.E, front, w, w);
+            if (grip) LeadTo(l, r.Hand, l.GripP, bl.GripP, l.GripR, bl.GripR, l.E, bl.E, frontGrip, w, w);
+            else LeadTo(l, chest, l.P, bl.P, l.R, bl.R, l.E, bl.E, front, w, w);
         }
 
         /// <summary>Puts the hand where it belongs between the two poses (seen from <paramref name="seat"/>) and bends the arm to it.</summary>
-        void Lead(Arm a, Transform seat, Vector3 p0, Vector3 p1, Quaternion r0, Quaternion r1, Vector3 e1, Vector3 front, float w)
+        void LeadTo(Arm a, Transform seat, Vector3 p0, Vector3 p1, Quaternion r0, Quaternion r1, Vector3 e0, Vector3 e1, Vector3 front, float w, float turned)
         {
             Vector3 hand = seat.TransformPoint(Vector3.Lerp(p0, p1, w));
-            Quaternion turn = seat.rotation * Between(r0, r1, a.Blade, front, w);
-            Vector3 hint = chest.TransformPoint(Vector3.Lerp(a.E, e1, w)), s = a.Up.position;
+            Quaternion turn = seat.rotation * Between(r0, r1, a.Blade, front, turned);
+            Vector3 hint = chest.TransformPoint(Vector3.Lerp(e0, e1, w)), s = a.Up.position;
             float l1 = Vector3.Distance(s, a.Lo.position), l2 = Vector3.Distance(a.Lo.position, a.Hand.position);
             Vector3 d = hand - s; float D = Mathf.Clamp(d.magnitude, Mathf.Abs(l1 - l2) * 1.001f + 1e-4f, (l1 + l2) * .9995f); d.Normalize();
             float x = (l1 * l1 - l2 * l2 + D * D) / (2 * D), y = Mathf.Sqrt(Mathf.Max(0, l1 * l1 - x * x));

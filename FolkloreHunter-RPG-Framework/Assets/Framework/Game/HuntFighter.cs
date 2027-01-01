@@ -1345,10 +1345,17 @@ namespace FH.Game
         void SetStance(bool drawn)
         {
             var stances = H.Anim.Stances; stances.Clear();
+            if (H.Anim.Carry) H.Anim.Carry.HoldReady(null);
             if (!drawn || Set == null) return;
             void Use(string clip, string stance) { if (H.Anim.Packed(H.Anim.State(stance)?.name)) stances[clip] = stance; }
             Use("Idle", Class == WeaponClass.Katana ? "2H_Melee_Idle" : Class == WeaponClass.Lance ? "Lance_Idle" : Class == WeaponClass.Bow ? "Bow_Idle" : "Idle_Combat");
             if (Class == WeaponClass.Lance) { Use("Blocking", "Lance_Guard"); Use("Block_Hit", "Lance_Block_Hit"); }
+            // on the move the arms keep hold of the weapon too
+            if (H.Anim.Carry && stances.TryGetValue("Idle", out var ready))
+            {
+                float r = Class == WeaponClass.Bow ? .35f : Class == WeaponClass.Lance ? .85f : .75f, l = Class == WeaponClass.Lance ? .8f : .65f;
+                H.Anim.Carry.HoldReady(ready, r, l);
+            }
         }
         /// <summary>The guard made for the game goes straight up (the pose is carried); the stock raise only on older bodies.</summary>
         bool OwnGuard => H.Anim.Packed(H.Anim.State(Class == WeaponClass.Lance ? "Lance_Guard" : "Blocking")?.name);

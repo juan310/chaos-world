@@ -52,6 +52,18 @@ namespace FH.Game
         /// <summary>The stances and guards (loops a weapon is held in, not strides).</summary>
         static readonly HashSet<string> Held = new HashSet<string> { "Idle_Combat", "2H_Melee_Idle", "Lance_Idle", "Lance_Guard", "Bow_Idle", "Blocking", "Katana_Iai" };
         bool oneShot, holding;
+        static readonly HashSet<string> Strides = new HashSet<string> { "Walking_A", "Walking_Backwards", "Running_A", "Running_Strafe_Left", "Running_Strafe_Right", "Hunt_Jog", "Hunt_Sprint", "Gait_Walk", "Gait_Jog", "Gait_Sprint" };
+        /// <summary>A walking or running clip plays (arms free for what they hold).</summary>
+        public bool Striding { get; private set; }
+        /// <summary>Puts the body in one moment of a clip, lets <paramref name="look"/> measure it, and puts everything back.</summary>
+        public void Sampled(string name, float normalized, System.Action look)
+        {
+            var st = State(name); if (st == null) return;
+            var saved = SavePose();
+            st.enabled = true; st.weight = 1; st.time = st.length * normalized; Anim.Sample();
+            look();
+            st.enabled = false; RestorePose(saved);
+        }
 
         /// <summary>The attack clip being played, with its steps (null for clips without any): it lives until another clip starts.</summary>
         public CombatClips.Row Strike { get; private set; }
@@ -110,7 +122,7 @@ namespace FH.Game
                 Anim.CrossFade(st.name, fade);
             }
             oneShot = !loop; holding = held;
-            Current = st.name;
+            Current = st.name; Striding = Strides.Contains(Plain(st.name));
         }
 
         /// <summary>The current clip is <paramref name="clip"/> and has played to its end. One-shots clamp on their last
@@ -143,7 +155,7 @@ namespace FH.Game
             Strike = null; strikeState = null; oneShot = true;
             st.wrapMode = WrapMode.ClampForever; st.speed = -Mathf.Abs(speed); st.time = st.length;
             Anim.CrossFade(st.name, fade);
-            Current = st.name;
+            Current = st.name; Striding = Strides.Contains(Plain(st.name));
         }
 
         /// <summary>Shows one frame of a clip and keeps it there (a charge-up holds the raised sword).</summary>
@@ -154,7 +166,7 @@ namespace FH.Game
             Strike = null; strikeState = null; oneShot = true;
             st.wrapMode = WrapMode.ClampForever; st.speed = 0; st.time = st.length * normalized;
             if (Current != st.name) Anim.CrossFade(st.name, fade);
-            Current = st.name;
+            Current = st.name; Striding = Strides.Contains(Plain(st.name));
         }
 
         /// <summary>Plays a one-shot so that its fastest motion (the strike) lands at <paramref name="impactAt"/> seconds.</summary>

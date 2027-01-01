@@ -402,6 +402,10 @@ for img in bpy.data.images:
     if img.name == 'Model_Retopo_Normal': img.filepath_raw = str(mon / 'Wolf_normal.png'); img.file_format = 'PNG'; img.save()
 for pbn in arm.pose.bones: pbn.matrix_basis = Matrix()
 arm.animation_data.action = None
+# only the mount's own clips: the legs' IK helpers left 44 more, which the exporter laid over the rig as takes, and Unity
+# could not read the model it made of them (2027-01-01)
+for a in list(bpy.data.actions):
+    if a.name not in info: bpy.data.actions.remove(a)
 bpy.ops.object.select_all(action='DESELECT')
 for o in (arm, body, tack, blade): o.select_set(True)
 bpy.context.view_layer.objects.active = arm
