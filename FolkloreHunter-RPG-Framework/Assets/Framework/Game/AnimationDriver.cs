@@ -302,10 +302,13 @@ namespace FH.Game
             for (int f = 0; f < 2; f++)
             {
                 float low = 1e9f; for (int i = 0; i <= N; i++) low = Mathf.Min(low, p[f, i].y);
-                for (int i = 0; i < N; i++)
-                    if (p[f, i].y < low + .02f && p[f, i + 1].y < low + .02f) { var d = p[f, i + 1] - p[f, i]; d.y = 0; sum += d.magnitude; n++; }
+                int had = n;
+                for (float near = .02f; near < .07f && n - had < 3; near += .015f)       // (a short touch of the ground may hold fewer samples)
+                    for (int i = 0; i < N; i++)
+                        if (p[f, i].y < low + near && p[f, i + 1].y < low + near) { var d = p[f, i + 1] - p[f, i]; d.y = 0; sum += d.magnitude; n++; }
             }
             float speed = n > 0 ? sum / (n * st.length / N) : 0;
+            if (Logged.Add(model + key)) Debug.Log("FH_GROUND " + model + " " + name + ": made for " + speed.ToString("0.00") + " m/s (" + n + " samples, " + st.length.ToString("0.00") + " s, " + footL.name + ")");
             strideCache[key] = speed; return speed;
         }
 
