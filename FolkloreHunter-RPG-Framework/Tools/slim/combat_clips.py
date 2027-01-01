@@ -1,14 +1,15 @@
 # The hunters' fighting clips (Claude, 2027-01-01; Sir: "if we cant get good combating animations we cant proceed").
-# Each move is cut to the game's own timing: the strike lands when the move's active window is half over, at the clip's own
-# speed (moves with "steps" in content.json play at 1x, never squeezed 2x). The body comes from a captured swing (CC0), so
-# hips, chest, arm and blade follow one another the way a person swings; the weapon arm, the off hand and the feet can be
-# steered on top of it. The travel of the capture is kept: `steps` is the ground the hunter really covers, and the game moves
-# the hunter along the same curve, so a planted foot stays planted.
+# Each clip is a captured swing (CC0), so hips, chest, arm and blade follow one another the way a person swings; the weapon
+# arm, the off hand, the hips and the feet can be steered on top of it. It is cut so that the strike lands at `impact`
+# seconds; the game plays it at impact / (the move's own impact time), which is 1x for the move it was made for.
+# The capture's travel is kept: `steps` is the ground covered along the clip, written to Resources/Data/clip_steps.json.
+# The game moves the hunter along the same curve, so a planted foot stays planted.
 #
 # body : [(seconds, capture, frame, dy)]  the same capture twice in a row plays between the two frames; another capture
 #        cross-fades. dy (metres forward) lines its feet up with the one before.
-# steps: [(seconds, metres forward)]      where the game has the hunter at that time (written to content.json)
-# over : [(seconds, {...})]               steered parts, with the weights wr (right arm), wl (left arm), wf (feet), wh (hips)
+# scale: how much of the capture's travel (and stride) is used
+# over : [(seconds, {...})]  steered parts, with the weights wr (right arm), wl (left arm), wf (feet), wh (hips); `lift`
+#        raises the whole body (a leap), `tuck` draws the feet up under it
 # Metres are the male's; the female's are scaled by her height.
 import math
 import bpy
@@ -16,6 +17,8 @@ from mathutils import Vector, Quaternion
 import choreo
 
 FPS = choreo.FPS
+STEPS = {}         # clip -> its steps, measured once (on the male) and shared by both hunters, as the game has one table
+FEET = ['ankleL', 'ankleR', 'qfootL', 'qfootR', 'qtoesL', 'qtoesR', 'kneeL', 'kneeR']
 LIFT = .085      # metres a stepping foot clears the floor
 
 
@@ -103,6 +106,10 @@ class Maker:
                     P[n + S] = tuple(c.lerp(v, w))
         w = max(0.0, min(1.0, O.get('wh', 0)))
         if 'hips' in O and w > 0: P['hipsAt'] = P['hipsAt'].lerp(rig.h0['hips'] + Vector(O['hips']) * k, w)
+        up = O.get('lift', 0) * k
+        if up or O.get('tuck'):
+            P['hipsAt'] = P['hipsAt'] + Vector((0, 0, up))
+            for S in 'LR': P['ankle' + S] = tuple(Vector(P['ankle' + S]) + Vector((0, 0, up + O.get('tuck', 0) * k)))
         if 'addhips' in O: P['hipsAt'] = P['hipsAt'] + Vector(O['addhips']) * k
         for n in ('hips', 'spine', 'chest', 'neck', 'head'):        # extra turns (pitch, roll, yaw) on top of the capture's
             if 'add' + n + 'R' in O:
@@ -111,6 +118,8 @@ class Maker:
                     P['q' + m] = q @ P['q' + m]
                 if n in ('hips', 'spine', 'chest'):
                     for m in ('qshL', 'qshR'): P[m] = q @ P[m]
+        for S in 'LR':
+            if 'addankle' + S in O: P['ankle' + S] = tuple(Vector(P['ankle' + S]) + Vector(O['addankle' + S]) * k)
         w = max(0.0, min(1.0, O.get('wf', 0)))
         for S in 'LR':
             if 'ankle' + S in O and w > 0:
@@ -130,20 +139,80 @@ class Maker:
             P = dict(P); P['handR'] = tuple(Vector(P['handR']) - gap * .8)
         return P
 
+    def steps(self, name, spec):
+        """The ground the body covers along the clip (the pelvis' way forward), in metres, a key every 1/20 s."""
+        if name not in STEPS:
+            L = spec['length']; n = max(2, int(round(L * 20))); sc = spec.get('scale', 1.0); rows = []
+            for i in range(n + 1):
+                t = L * i / n; rows.append([round(t, 3), -self.body(spec['body'], t, sc)['hipsAt'].y])
+            y0 = rows[0][1]; v = [r[1] - y0 for r in rows]
+            v = [v[0]] + [(v[i - 1] + 2 * v[i] + v[i + 1]) / 4 for i in range(1, n)] + [v[n]]
+            STEPS[name] = [(r[0], round(x, 3)) for r, x in zip(rows, v)]
+        return STEPS[name]
+
+    @staticmethod
+    def lock_feet(frames):
+        """A foot that is down stays where it is: each stretch of a slow, low foot is held at its own middle place, and the
+        correction fades from one stretch to the next while the foot is in the air."""
+        N = len(frames)
+        for S in 'LR':
+            A = [Vector(P['ankle' + S]) for P in frames]
+            low = sorted(a.z for a in A)[N // 5]
+            v = [max((A[i] - A[max(0, i - 1)]).xy.length, (A[min(N - 1, i + 1)] - A[i]).xy.length) * FPS for i in range(N)]
+            down = [v[i] < 1.1 and A[i].z < low + .05 for i in range(N)]
+            fix = {}; i = 0
+            while i < N:
+                if not down[i]: i += 1; continue
+                j = i
+                while j + 1 < N and down[j + 1] and (A[j + 1] - A[i]).xy.length < .16: j += 1
+                if j > i:
+                    m = A[(i + j) // 2]
+                    for q in range(i, j + 1): fix[q] = Vector((m.x - A[q].x, m.y - A[q].y, 0))
+                i = j + 1
+            if not fix: continue
+            ks = sorted(fix)
+            for q in range(N):
+                if q in fix: c = fix[q]
+                else:
+                    a = max((x for x in ks if x < q), default=None); b = min((x for x in ks if x > q), default=None)
+                    c = fix[b] if a is None else fix[a] if b is None else fix[a].lerp(fix[b], smooth((q - a) / (b - a)))
+                frames[q]['ankle' + S] = tuple(A[q] + c)
+
     def make(self, name, spec):
-        scale = spec.get('scale', 1.0); steps = spec.get('steps') or [(0, 0.0), (1, 0.0)]; k = self.rig.k
+        scale = spec.get('scale', 1.0); k = self.rig.k
+        steps = spec.get('steps') or self.steps(name, spec)
+        over = choreo.fill(spec['over'], {}) if spec.get('over') else None      # a key keeps what the one before it set
+
+        L = spec['length']; n = max(2, int(round(L * FPS))); loop = spec.get('loop', False)
+        frames = []
+        for i in range(n + 1):
+            t = L * i / n
+            P = self.body(spec['body'], t, scale)
+            if spec.get('feet'):        # the feet of one captured stance, held until t1, then the body's own
+                t1, cap, fr, dy = spec['feet']; F = self.shifted(self.cap(cap, fr), dy, scale); w = smooth((t1 + .06 - t) / .06)
+                P.update(mix({q: P[q] for q in FEET}, {q: F[q] for q in FEET}, w))
+            if not loop:
+                # the captured feet skim the floor while they step: a foot that travels is picked up, as fast as it goes
+                h = 1 / 60; a, b = self.body(spec['body'], max(0, t - h), scale), self.body(spec['body'], min(L, t + h), scale)
+                for S in 'LR':
+                    if spec.get('feet') and t < spec['feet'][0] + .06: continue
+                    v = (Vector(b['ankle' + S]) - Vector(a['ankle' + S])).xy.length / (2 * h)
+                    P['ankle' + S] = tuple(Vector(P['ankle' + S]) + Vector((0, 0, LIFT * k * smooth((v - .5) / 2.5))))
+            frames.append(P)
+        if not loop:
+            self.lock_feet(frames)
+            # every clip starts over the spot the game has the hunter on (the ready stance sits 6 cm behind its middle)
+            off = Vector((0, self.rig.h0['hips'].y + .06 * k - frames[0]['hipsAt'].y, 0))
+            for P in frames:
+                P['hipsAt'] = P['hipsAt'] + off
+                for S in 'LR': P['ankle' + S] = tuple(Vector(P['ankle' + S]) + off)
 
         def fn(t):
-            P = self.body(spec['body'], t, scale)
-            # the captured feet skim the floor while they step: a foot that travels is picked up, as fast as it goes
-            h = 1 / 60; a, b = self.body(spec['body'], max(0, t - h), scale), self.body(spec['body'], min(spec['length'], t + h), scale)
-            for S in 'LR':
-                v = (Vector(b['ankle' + S]) - Vector(a['ankle' + S])).xy.length / (2 * h)
-                if not spec.get('loop'): P['ankle' + S] = tuple(Vector(P['ankle' + S]) + Vector((0, 0, LIFT * k * smooth((v - .5) / 2.5))))
-            r = curve(steps, t) * k
+            P = dict(frames[max(0, min(n, int(round(t / L * n))))])
+            r = curve(steps, t)
             P['hipsAt'] = P['hipsAt'] + Vector((0, r, 0))
             for S in 'LR': P['ankle' + S] = tuple(Vector(P['ankle' + S]) + Vector((0, r, 0)))
-            if spec.get('over'): P = self.steer(P, spec['over'], t)
+            if over: P = self.steer(P, over, t)
             return self.reach(P)
         old = bpy.data.actions.get(name)
         if old: bpy.data.actions.remove(old)
@@ -155,25 +224,25 @@ class Maker:
 # ---------------------------------------------------------------- sword and shield
 # One combo that runs on: a rising cut stepping through (A), the cut back across (B), the overhead chop (Attack). A and B end
 # with the right foot forward, where the next one starts. Every clip plays its recovery back into the ready stance; the game
-# lets any input cut it short.
+# lets any input cut it short. The shield's face is the left hand's "blade", its top the "edge".
 S = .75          # the captured lunges cover 0.9 m and more; three quarters of it suits the game's reach
-# the chop's feet: right foot forward as B leaves it, a stamp forward as the blade comes down
+AWAY = dict(bladeL=(0, -1, .05), edgeL=(0, .05, 1), elbowL=(.8, .3, -.6))          # the shield faces the enemy
+def rise(a, b, h, tuck=.1): return [(a, dict(lift=0, tuck=0)), ((a + b) / 2, dict(lift=h, tuck=tuck)), (b, dict(lift=0, tuck=0))]
 SWORD = {
     'Idle_Combat': dict(length=62 / 30, loop=True, body=[(0, 'Idle_Sword', 0, 0), (62 / 30, 'Idle_Sword', 62, 0)]),
-    '1H_Melee_Attack_Slice_Diagonal': dict(length=1.25, scale=S, steps=[(0, 0), (.06, .04), (.24, .62), (.34, .66), (.62, .68), (1.0, .95), (1.25, .95)],
+    '1H_Melee_Attack_Slice_Diagonal': dict(impact=.22, length=1.25, scale=S,
         body=[(0, 'Sword_Regular_A', .6, 0), (.22, 'Sword_Regular_A', 6.6, 0), (.36, 'Sword_Regular_A', 10.6, 0), (.44, 'Sword_Regular_A_Rec', 2.5, 0),
               (.95, 'Sword_Regular_A_Rec', 18, 0), (1.25, 'Idle_Sword', 0, 1.27)]),
-    '1H_Melee_Attack_Slice_Horizontal': dict(length=1.3, scale=S, steps=[(0, 0), (.1, .03), (.22, .12), (.62, .12), (1.05, .42), (1.3, .42)],
+    '1H_Melee_Attack_Slice_Horizontal': dict(impact=.2, length=1.3, scale=S,
         body=[(0, 'Sword_Regular_B', 1.4, -.84), (.2, 'Sword_Regular_B', 7.4, -.84), (.38, 'Sword_Regular_B', 13, -.84), (.46, 'Sword_Regular_B_Rec', 6, -.84),
               (1.0, 'Sword_Regular_B_Rec', 21, -.84), (1.3, 'Idle_Sword', 0, .43)]),
-    # wind-up .26 in the game (was .20): the blade hangs at the top before it falls
-    '1H_Melee_Attack_Chop': dict(length=1.45, scale=.8, steps=[(0, 0), (.16, 0), (.34, .35), (.75, .35), (1.15, .35), (1.45, .35)],
-        body=[(0, 'Sword_Attack', 6.5, .35), (.2, 'Sword_Attack', 11.6, .35), (.325, 'Sword_Attack', 15.5, .35), (.42, 'Sword_Attack', 18.4, .35),
-              (.72, 'Sword_Attack', 25, .35), (1.25, 'Sword_Attack', 44, .35), (1.45, 'Idle_Sword', 0, .42)],
-        over=[(0, dict(wf=1, ankleR=(0, -.36, .0), ankleL=(0, .50, .03), addhips=(0, .04, .10))), (.16, dict(ankleR=(0, -.44, .14), ankleL=(0, .50, .03), addhips=(0, .06, .06))),
-              (.31, dict(wf=1, ankleR=(0, -.44, 0), ankleL=(0, .48, .03), addhips=(0, 0, 0))), (.45, dict(wf=0)), (1.45, dict(wf=0))]),
-    # a real thrust: the lunge of the sword dash, the arm driven straight at the target with the point leading
-    '1H_Melee_Attack_Stab': dict(length=1.25, scale=S, steps=[(0, 0), (.05, .04), (.25, 1.05), (.32, 1.10), (.6, 1.10), (1.0, 1.38), (1.25, 1.38)],
+    # the third cut: the feet B leaves stay where they are, the blade hangs at the top, a stamp as it comes down
+    '1H_Melee_Attack_Chop': dict(impact=.325, length=1.5, scale=.8, feet=(.42, 'Sword_Attack_RM', 20, 0),
+        body=[(0, 'Sword_Attack_RM', 6.5, .92), (.2, 'Sword_Attack_RM', 11.6, .82), (.325, 'Sword_Attack_RM', 15.5, .16), (.42, 'Sword_Attack_RM', 18.4, 0),
+              (.72, 'Sword_Attack_RM', 25, 0), (1.25, 'Sword_Attack_RM', 43, 0), (1.5, 'Idle_Sword', 0, 1.64)],
+        over=[(0, dict(addankleR=(0, .08, 0), addhips=(0, .04, .06))), (.17, dict(addankleR=(0, .12, .13), addhips=(0, .07, .04))), (.3, dict(addankleR=(0, 0, 0), addhips=(0, 0, 0))), (1.5, dict())]),
+    # a real thrust: a long lunge, the arm driven straight at the target with the point leading
+    '1H_Melee_Attack_Stab': dict(impact=.24, length=1.25, scale=S, steps=[(0, 0), (.05, .04), (.25, 1.05), (.32, 1.10), (.6, 1.10), (1.0, 1.38), (1.25, 1.38)],
         body=[(0, 'Idle_Sword', 0, .07), (.11, 'Sword_Regular_A', 2.2, .1), (.24, 'Sword_Regular_B', 7.2, .36), (.34, 'Sword_Regular_B', 11, .40), (.46, 'Sword_Regular_B_Rec', 6, .40),
               (.95, 'Sword_Regular_B_Rec', 21, .40), (1.25, 'Idle_Sword', 0, 1.70)],
         over=[(0, dict(wr=0, handR=(-.1, .35, -.6), bladeR=(.05, -1, .1), edgeR=(0, .1, -1), elbowR=(-.5, .6, -.5), addchestR=(0, 0, 0))),
@@ -181,4 +250,51 @@ SWORD = {
               (.17, dict(wr=1, handR=(-.15, .2, -.3), bladeR=(.06, -1, .04))),
               (.245, dict(wr=1, handR=(.16, -.97, -.02), bladeR=(.03, -1, .03), elbowR=(-.6, .1, -.6), addchestR=(4, 0, 8))),
               (.42, dict(wr=1, handR=(.14, -.93, -.05), bladeR=(.02, -1, .0))), (.68, dict(wr=.6, handR=(0, -.6, -.35), addchestR=(0, 0, 0))), (.9, dict(wr=0)), (1.25, dict(wr=0))]),
+    # the heavies: the whole captured chop with its long step, from the coil to the knee-deep finish
+    'SnS_Heavy_Chop': dict(impact=.45, length=1.7, scale=.72,
+        body=[(0, 'Sword_Attack_RM', 2.5, 0), (.33, 'Sword_Attack_RM', 11.8, 0), (.45, 'Sword_Attack_RM', 15.5, 0), (.55, 'Sword_Attack_RM', 18.4, 0), (.9, 'Sword_Attack_RM', 25, 0),
+              (1.45, 'Sword_Attack_RM', 43, 0), (1.7, 'Idle_Sword', 0, 1.64)],
+        over=[(0, dict(addhips=(0, 0, 0), addchestR=(0, 0, 0))), (.3, dict(addhips=(0, .05, .05), addchestR=(-14, 0, 0))), (.45, dict(addhips=(0, 0, -.02), addchestR=(8, 0, 0))), (.6, dict(addhips=(0, 0, -.04), addchestR=(10, 0, 0))), (1.0, dict(addhips=(0, 0, 0), addchestR=(0, 0, 0)))]),
+    'SnS_Rising_Slash': dict(impact=.29, length=1.45, scale=S,
+        body=[(0, 'Sword_Regular_A', .6, 0), (.17, 'Sword_Regular_A', 4.2, 0), (.29, 'Sword_Regular_A', 6.9, 0), (.45, 'Sword_Regular_A', 10.6, 0), (.53, 'Sword_Regular_A_Rec', 2.5, 0),
+              (1.12, 'Sword_Regular_A_Rec', 18, 0), (1.45, 'Idle_Sword', 0, 1.27)],
+        over=[(0, dict(wr=0, handR=(.1, -.7, .5), bladeR=(0, -.4, 1), edgeR=(0, 1, .4), elbowR=(-.8, .2, -.4), addhips=(0, 0, 0), addchestR=(0, 0, 0))), (.17, dict(addhips=(0, .02, -.05), addchestR=(10, 0, -10))), (.3, dict(wr=.25, addhips=(0, 0, 0))),
+              (.42, dict(wr=1, handR=(.02, -.35, .9), bladeR=(.1, .45, 1), edgeR=(0, 1, -.4), addhips=(0, 0, .12), addchestR=(-14, 0, 4))), (.62, dict(wr=.9, addhips=(0, 0, .10))), (.95, dict(wr=0, addhips=(0, 0, 0), addchestR=(0, 0, 0))), (1.45, dict(wr=0))]),
+    # the leaping turn of the capture's own finisher
+    'SnS_Spin': dict(impact=.4, length=1.65, scale=.8,
+        body=[(0, 'Sword_Regular_C', 4, 0), (.4, 'Sword_Regular_C', 19.4, 0), (.53, 'Sword_Regular_C', 23.5, 0), (.85, 'Sword_Regular_C', 32, 0), (1.35, 'Sword_Regular_C', 47, 0), (1.65, 'Idle_Sword', 0, 1.1)]),
+    # a shoulder charge behind the shield
+    'Block_Attack': dict(impact=.2, length=1.15, scale=.62,
+        body=[(0, 'Shield_Dash_RM', 0, 0), (.2, 'Shield_Dash_RM', 6, 0), (.5, 'Shield_Dash_RM', 13, 0), (.9, 'Shield_Dash_RM', 25, 0), (1.15, 'Idle_Sword', 0, 1.11)],
+        over=[(0, dict(wl=.8, handL=(-.1, -.35, -.15), **AWAY)), (.1, dict(wl=1, handL=(-.12, -.22, -.12))), (.2, dict(wl=1, handL=(-.16, -.93, .0))), (.42, dict(wl=1, handL=(-.16, -.86, -.03))), (.7, dict(wl=.5, handL=(-.1, -.6, -.2))), (.95, dict(wl=0)), (1.15, dict(wl=0))]),
+    # the leap and the rush: overhead out of the air, across, up, and the turning finisher
+    'SnS_Leap_Slash': dict(impact=.29, length=1.45, scale=.8,
+        body=[(0, 'Sword_Attack_RM', 7, 0), (.17, 'Sword_Attack_RM', 11.8, .55), (.29, 'Sword_Attack_RM', 15.5, 1.5), (.39, 'Sword_Attack_RM', 18.4, 1.6), (.68, 'Sword_Attack_RM', 25, 1.6), (1.2, 'Sword_Attack_RM', 43, 1.6), (1.45, 'Idle_Sword', 0, 3.24)],
+        over=rise(.03, .29, .42, .16)),
+    'SnS_Rush_1': dict(impact=.22, length=1.3, scale=S,
+        body=[(0, 'Sword_Regular_B', 1.0, -.84), (.22, 'Sword_Regular_B', 7.4, .5), (.38, 'Sword_Regular_B', 12.5, .6), (.46, 'Sword_Regular_B_Rec', 6, .6), (1.0, 'Sword_Regular_B_Rec', 21, .6), (1.3, 'Idle_Sword', 0, 1.87)],
+        over=rise(.02, .22, .06, .05)),
+    'SnS_Rush_2': dict(impact=.24, length=1.3, scale=S,
+        body=[(0, 'Sword_Regular_A', .6, 0), (.24, 'Sword_Regular_A', 6.8, .5), (.38, 'Sword_Regular_A', 10.6, .55), (.46, 'Sword_Regular_A_Rec', 2.5, .55), (1.0, 'Sword_Regular_A_Rec', 18, .55), (1.3, 'Idle_Sword', 0, 1.82)]),
+    'SnS_Rush_3': dict(impact=.27, length=1.5, scale=.9,
+        body=[(0, 'Sword_Regular_C', 8.5, 0), (.27, 'Sword_Regular_C', 19.4, .25), (.4, 'Sword_Regular_C', 23.5, .3), (.7, 'Sword_Regular_C', 32, .3), (1.2, 'Sword_Regular_C', 47, .3), (1.5, 'Idle_Sword', 0, 1.4)]),
+    'SnS_Shield_Crash': dict(impact=.37, length=1.45, scale=.7,
+        body=[(0, 'Idle_Sword', 0, .04), (.14, 'Shield_Dash_RM', 0, 0), (.37, 'Shield_Dash_RM', 6, .5), (.75, 'Shield_Dash_RM', 13, .5), (1.2, 'Shield_Dash_RM', 25, .5), (1.45, 'Idle_Sword', 0, 1.61)],
+        over=[(0, dict(wl=.5, lift=0, tuck=0, handL=(-.1, -.35, -.15), **AWAY)), (.13, dict(wl=1, handL=(.0, -.15, .0), lift=0)), (.25, dict(wl=1, handL=(.0, -.45, .7), bladeL=(0, -.8, .6), edgeL=(0, .6, .8), lift=.34, tuck=.14)),
+              (.37, dict(wl=1, handL=(-.14, -.9, -.1), bladeL=(0, -1, -.25), edgeL=(0, -.25, 1), lift=0, tuck=0)), (.62, dict(wl=1, handL=(-.14, -.8, -.15), lift=0)), (.95, dict(wl=.4, handL=(-.1, -.6, -.2), bladeL=(0, -1, .05), edgeL=(0, .05, 1))), (1.2, dict(wl=0)), (1.45, dict(wl=0))]),
+    # the guard: low behind the shield, the sword drawn back ready
+    'Blocking': dict(length=62 / 30, loop=True, body=[(0, 'Idle_Sword', 0, 0), (62 / 30, 'Idle_Sword', 62, 0)],
+        over=[(0, dict(wl=1, handL=(-.22, -.62, -.02), **AWAY)), (1.03, dict(wl=1, handL=(-.22, -.62, -.04))), (62 / 30, dict(wl=1, handL=(-.22, -.62, -.02)))]),
 }
+
+
+def tables():
+    out = {}
+    for t in ('SWORD', 'KATANA', 'LANCE', 'BOW'): out.update(globals().get(t, {}))
+    return out
+
+
+def write_steps(path):
+    import json
+    T = tables(); D = {'clips': [{'clip': n, 'impact': T[n].get('impact', 0), 'steps': [x for p in (T[n].get('steps') or STEPS[n]) for x in p]} for n in sorted(T) if T[n].get('impact')]}
+    json.dump(D, open(path, 'w'), indent=None, separators=(',', ':')); return len(D['clips'])
