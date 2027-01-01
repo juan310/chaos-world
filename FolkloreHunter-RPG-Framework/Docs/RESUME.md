@@ -2,6 +2,20 @@
 
 Everything below is committed on `claude/new-session-xoe3g1`. On the PC, run `Tools\sync.ps1` first.
 
+## The hunter's combat: paused here (2027-01-01)
+- The owner asked: watch the player's combat and fix the animations before anything else moves on.
+- New fighting clips (`Tools/slim/combat_clips.py`, 47 per hunter) work in the game. Last build: `39b3b28`, 0 errors, 120 core tests pass.
+  In it: longer wind-ups and about 20% more damage per blow, cuts land with the edge, the katana rolled the right way.
+- `52aa849` is **not built or filmed yet**: between moves the feet step to their new place (`PoseCarry.Step`); before, they
+  skated up to 70 cm in 0.1 s, worst in the katana's ember cuts.
+- Films before `39b3b28` named `_Female` show the male hunter (the body's name was read wrongly). One film of the real
+  female hunter exists (`katana_Female_front`) and has not been looked at.
+- Next: `C:\AW\combat_lab\all.ps1` (sync, pack, build, film; `-Shows "katana,Female,front;..."`), look at every weapon on both
+  hunters, check that the katana's edge leads, measure the sliding (`game_slide.py`); then the clips that are still old
+  (Lance_Charge, Bow_Aim_Walk, Bow_Step_L/R, Hunt_Clash, Hit_A/B, Block, rolls), a real fight, the body gate and the Proving Grounds.
+- Not run on this build: the Proving Grounds. The December 9 run had 9 failures of 244.
+- `Tools/slim/lab`: the scripts that bake, picture and measure clips outside Unity (they need the hunter's .blend, not in git).
+
 ## The SightForge wolf as the mount, the run's foot track, the animation kit (2026-12-09, evening)
 - The owner asked: replace the Briarhound with the wolf made in SightForge (as big, with the saddle and blade), fix the
   hunter's run (legs open to the sides), and save the animations so other characters can use them.
