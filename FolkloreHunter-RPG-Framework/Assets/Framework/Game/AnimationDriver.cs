@@ -120,7 +120,7 @@ namespace FH.Game
             bool held = loop && Held.Contains(Plain(st.name)) && Packed(st.name);
             if (Carry && Carry.isActiveAndEnabled && (!loop || oneShot || held || holding))
             {
-                Carry.Begin(fade);
+                Carry.Begin(fade, held || (!loop && Packed(st.name) && CombatClips.Of(st.name) != null));
                 if (restart || !st.enabled) st.time = 0;
                 Anim.Play(st.name);
             }
