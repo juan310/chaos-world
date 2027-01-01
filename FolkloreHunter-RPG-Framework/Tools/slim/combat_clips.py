@@ -64,7 +64,7 @@ class Maker:
         key = (name, round(frame, 3))
         if key not in self.cache:
             arm, act = self.src.clips[name]; f0, f1 = act.frame_range
-            loop = name.startswith('Idle')
+            loop = (name.startswith('Idle') or name == 'Fighting Idle')
             f = f0 + (frame % (f1 - f0) if loop else max(0.0, min(frame, f1 - f0)))
             self.cache[key] = self.src.pose(self.rig, arm, self.src.sample(arm, act, f))
         return self.cache[key]
@@ -77,15 +77,33 @@ class Maker:
         for s in 'LR': P['ankle' + s] = tuple(f(P['ankle' + s]))
         return P
 
+    def link(self, spec):
+        """A key without a place (dy None) takes up where the key before it stands: the foot that moves least in both captures
+        keeps its spot through the cross-fade."""
+        keys = [list(k) for k in spec['body']]
+        for i, b in enumerate(keys):
+            if b[3] is not None: continue
+            a = keys[i - 1]
+            if a[1] == b[1]: b[3] = a[3]; continue
+            idle = b[1].startswith('Idle') or b[1] == 'Fighting Idle'
+            at = lambda q, t: self.cap(q[1], q[2] + (t - q[0]) * FPS if q[1] != b[1] or not idle else q[2])
+            best = None
+            for S in 'LR':
+                P, Q = [at(a, t) for t in (a[0], (a[0] + b[0]) / 2, b[0])], [self.cap(b[1], b[2] + (x if not idle else 0)) for x in (-2, 0, 2)]
+                move = sum((Vector(x[i + 1]['ankle' + S]) - Vector(x[i]['ankle' + S])).length for x in (P, Q) for i in (0, 1)) + sum(Vector(x['ankle' + S]).z for x in (P[1], Q[1]))
+                if best is None or move < best[0]: best = (move, (Q[1]['ankle' + S][1] - P[1]['ankle' + S][1]) / self.rig.k)
+            b[3] = a[3] + best[1]
+        return dict(spec, body=[tuple(k) for k in keys])
+
     def body(self, keys, t, scale):
         i = max([j for j in range(len(keys)) if keys[j][0] <= t + 1e-6] or [0])
         a = keys[i]
-        if i == len(keys) - 1: return self.shifted(self.cap(a[1], a[2] + (t - a[0]) * FPS * a[1].startswith('Idle')), a[3], scale)
+        if i == len(keys) - 1: return self.shifted(self.cap(a[1], a[2] + (t - a[0]) * FPS * (a[1].startswith('Idle') or a[1] == 'Fighting Idle')), a[3], scale)
         b = keys[i + 1]; u = (t - a[0]) / (b[0] - a[0])
         if a[1] == b[1]:
             return self.shifted(self.cap(a[1], a[2] + (b[2] - a[2]) * u), a[3] + (b[3] - a[3]) * u, scale)
         A = self.shifted(self.cap(a[1], a[2] + (t - a[0]) * FPS), a[3], scale)
-        B = self.shifted(self.cap(b[1], b[2] - (b[0] - t) * FPS if not b[1].startswith('Idle') else b[2] + 600 - (b[0] - t) * FPS), b[3], scale)
+        B = self.shifted(self.cap(b[1], b[2] - (b[0] - t) * FPS if not (b[1].startswith('Idle') or b[1] == 'Fighting Idle') else b[2] + 600 - (b[0] - t) * FPS), b[3], scale)
         return mix(A, B, smooth(u))
 
     def steer(self, P, over, t):
@@ -183,7 +201,7 @@ class Maker:
                 frames[q]['ankle' + S] = tuple(A[q] + c)
 
     def make(self, name, spec):
-        scale = spec.get('scale', 1.0); k = self.rig.k
+        spec = self.link(spec); scale = spec.get('scale', 1.0); k = self.rig.k
         steps = spec.get('steps') or self.steps(name, spec)
         over = choreo.fill(spec['over'], {}) if spec.get('over') else None      # a key keeps what the one before it set
 
@@ -318,7 +336,84 @@ KATANA = {
         body=[(0, 'Sword_Regular_B', 1.4, -.84), (.2, 'Sword_Regular_B', 7.4, -.84), (.36, 'Sword_Regular_B', 13, -.84), (.44, 'Sword_Regular_B_Rec', 6, -.84), (.95, 'Sword_Regular_B_Rec', 21, -.84), (1.25, 'Idle_Sword', 0, .43)],
         over=[(0, two(handR=(.1, -.5, -.3), bladeR=(.3, -.5, .8), edgeR=(-.5, -.7, -.3))), (.1, dict(handR=(.42, -.3, -.02), bladeR=(.75, .6, .2), edgeR=(.6, -.75, 0))), (.155, dict(handR=(.34, -.6, -.08), bladeR=(.95, -.3, .1), edgeR=(-.3, -.95, 0))), (.2, dict(handR=(-.02, -.86, -.12), bladeR=(.1, -1, .02), edgeR=(-1, -.1, 0))),
               (.28, dict(handR=(-.55, -.5, -.05), bladeR=(-1, -.1, .15), edgeR=(-.1, 1, 0))), (.5, dict(handR=(-.55, -.42, -.05), bladeR=(-.95, .25, .2), edgeR=(.25, .95, 0))), (.72, dict(handR=(-.3, -.5, -.4), bladeR=(-.6, -.7, .4), edgeR=(0, -.4, -.8))), (.98, dict(GUARD)), (1.25, dict(GUARD))]),
+    '2H_Melee_Attack_Spin': None, 'Katana_Fade': None, 'Katana_Rend': None, 'Katana_Iai': None,
 }
+# the way the chest faces along the capture's leaping turn (frame, degrees to the left)
+TURN = [(4, 40), (6, 96), (8, 161), (10, 194), (12, 217), (14, 241), (16, 264), (18, 292), (19.4, 350), (20, 396), (21.5, 432), (23.5, 446)]
+
+
+def turned(yaw, **k):
+    q = Quaternion((0, 0, 1), math.radians(yaw)); return {n: tuple(q @ Vector(v)) for n, v in k.items()}
+
+
+def turning(f0, t0, f1, t1, trail, lead, h0, h1, f2=23.5, t2=None):
+    """Arms out, the blade carried round with the body: it trails the chest at first and catches up at the strike."""
+    out = []
+    for f, yaw in TURN:
+        if f < f0 or f > f2: continue
+        t = t0 + (t1 - t0) * (f - f0) / (f1 - f0) if f <= f1 else t1 + (t2 - t1) * (f - f1) / (f2 - f1)
+        u = min(1, (t - t0) / (t1 - t0)); r = -trail + (trail + lead) * u * u
+        out.append((round(t, 3), turned(yaw + r, handR=(0, -.84, h0 + (h1 - h0) * u), bladeR=(0, -1, .12 - .1 * u), edgeR=(1, 0, 0))))
+    return out
+
+
+KATANA['2H_Melee_Attack_Spin'] = dict(impact=.33, length=1.55, scale=.8,
+    body=[(0, 'Sword_Regular_C', 4, 0), (.33, 'Sword_Regular_C', 19.4, 0), (.45, 'Sword_Regular_C', 23.5, 0), (.75, 'Sword_Regular_C', 32, 0), (1.25, 'Sword_Regular_C', 47, 0), (1.55, 'Idle_Sword', 0, None)],
+    over=[(0, two(elbowR=(-.6, .2, -.8), elbowL=(.6, .2, -.8)))] + turning(4, 0, 19.4, .33, 70, 12, -.1, -.22, 23.5, .45) +
+         [(.62, dict(turned(65, handR=(0, -.74, -.3), bladeR=(0, -1, .1), edgeR=(1, 0, 0)))), (1.05, dict(GUARD)), (1.55, dict(GUARD))])
+KATANA['2H_Melee_Attack_Spinning'] = dict(impact=.33, length=1.5, scale=.9,
+    body=[(0, 'Sword_Regular_C', 8.5, 0), (.33, 'Sword_Regular_C', 19.4, .2), (.45, 'Sword_Regular_C', 23.5, .25), (.75, 'Sword_Regular_C', 32, .25), (1.2, 'Sword_Regular_C', 47, .25), (1.5, 'Idle_Sword', 0, None)],
+    over=[(0, two(elbowR=(-.6, .2, -.8), elbowL=(.6, .2, -.8)))] + turning(8, 0, 19.4, .33, 55, 14, .25, -.4, 23.5, .45) +
+         [(.62, dict(turned(65, handR=(0, -.74, -.3), bladeR=(0, -1, .1), edgeR=(1, 0, 0)))), (1.0, dict(GUARD)), (1.5, dict(GUARD))])
+# the cut that carries him out of reach: a hop back with the blade drawn across in front of him
+KATANA['Katana_Fade'] = dict(impact=.18, length=1.15, scale=.75, steps=[(0, 0), (.06, 0), (.28, -1.1), (.36, -1.15), (.6, -1.2), (1.15, -1.2)],
+    body=[(0, 'Dodge_back_RM', 7, 0), (.06, 'Dodge_back_RM', 9, 0), (.28, 'Dodge_back_RM', 16, 0), (.5, 'Dodge_back_RM', 21, 0), (.75, 'Dodge_back_RM', 26, 0), (1.15, 'Idle_Sword', 0, None)],
+    over=[(0, two(lift=0, tuck=0, addchestR=(0, 0, 0), handR=(.1, -.5, -.3), bladeR=(.3, -.5, .8), edgeR=(-.5, -.7, -.3))), (.07, dict(addchestR=(0, 0, 24), handR=(.42, -.34, .1), bladeR=(.75, .6, .3), edgeR=(.6, -.75, 0))),
+          (.13, dict(lift=.1, tuck=.05, handR=(.32, -.62, .02), bladeR=(.95, -.3, .15), edgeR=(-.3, -.95, 0))), (.18, dict(lift=.13, tuck=.08, addchestR=(6, 0, -6), handR=(-.02, -.86, -.06), bladeR=(.1, -1, .02), edgeR=(-1, -.1, 0))),
+          (.26, dict(lift=.03, tuck=.02, addchestR=(8, 0, -26), handR=(-.5, -.5, -.2), bladeR=(-1, -.15, -.1), edgeR=(-.1, 1, 0))), (.3, dict(lift=0, tuck=0)), (.48, dict(handR=(-.5, -.45, -.25), bladeR=(-.95, .1, -.1))), (.78, dict(addchestR=(0, 0, 0), **GUARD)), (1.15, dict(GUARD))])
+# the low hold before the draw: the blade back at the left hip, the weight down and forward
+IAI = dict(handR=(.2, -.3, -.78), bladeR=(.35, .9, -.12), edgeR=(.9, -.35, 0), addhips=(0, -.03, -.13), addchestR=(12, 0, 26), addheadR=(-8, 0, -26))
+KATANA['Katana_Iai'] = dict(length=62 / 30, loop=True, body=[(0, 'Idle_Sword', 0, 0), (62 / 30, 'Idle_Sword', 62, 0)],
+    over=[(0, two(**IAI)), (1.03, dict(handR=(.2, -.3, -.8), addhips=(0, -.03, -.145))), (62 / 30, dict(handR=(.2, -.3, -.78), addhips=(0, -.03, -.13)))])
+# across through the wound, then down through the same spot
+KATANA['Katana_Rend'] = dict(impact=.31, length=1.6, scale=.7,
+    body=[(0, 'Sword_Regular_B', 1.4, 0), (.18, 'Sword_Regular_B', 7.4, 0), (.27, 'Sword_Regular_B', 11.5, 0), (.33, 'Sword_Attack_RM', 11.8, None), (.43, 'Sword_Attack_RM', 15.5, None), (.53, 'Sword_Attack_RM', 18.4, None), (.85, 'Sword_Attack_RM', 25, None), (1.35, 'Sword_Attack_RM', 43, None), (1.6, 'Idle_Sword', 0, None)],
+    over=[(0, two(handR=(.1, -.5, -.3), bladeR=(.3, -.5, .8), edgeR=(-.5, -.7, -.3))), (.09, dict(handR=(.42, -.3, -.02), bladeR=(.75, .6, .2), edgeR=(.6, -.75, 0))), (.14, dict(handR=(.34, -.6, -.08), bladeR=(.95, -.3, .1), edgeR=(-.3, -.95, 0))), (.18, dict(handR=(-.02, -.86, -.12), bladeR=(.1, -1, .02), edgeR=(-1, -.1, 0))),
+          (.235, dict(handR=(-.5, -.45, .05), bladeR=(-1, -.1, .25), edgeR=(-.1, 1, 0))), (.3, dict(handR=(-.32, -.1, .5), bladeR=(-.6, .5, .6), edgeR=(.1, -.8, .55))), (.35, dict(handR=(-.04, -.22, .64), bladeR=(-.05, .25, 1), edgeR=(0, -1, .25), addchestR=(-8, 0, 0))),
+          (.43, dict(handR=(0, -.86, -.08), bladeR=(0, -1, .1), edgeR=(0, -.1, -1), addchestR=(8, 0, 0))), (.51, dict(handR=(.04, -.66, -.66), bladeR=(.06, -.86, -.5), edgeR=(0, .5, -.86))), (.85, dict(handR=(.04, -.62, -.68), addchestR=(4, 0, 0))), (1.3, dict(addchestR=(0, 0, 0), **GUARD)), (1.6, dict(GUARD))])
+
+
+# ---------------------------------------------------------------- lance and tower shield
+# The body is a captured straight from a deep fighting stance: the rear hip and shoulder drive the arm. The lance stays level
+# and its point on the target the whole way; the shield stays up.
+LANCE_UP = dict(wr=1, wl=1, handR=(-.16, .12, -.72), bladeR=(.05, -1, .1), edgeR=(0, .1, 1), elbowR=(-.5, .9, .1), handL=(.05, -.62, -.18), **AWAY)
+def jab(impact, length, back, out, f=9.5, hold=.12, drive=(0, -.13, -.05), yaw=12):
+    return dict(impact=impact, length=length, scale=1,
+        body=[(0, 'Fighting Right Jab', 1, 0), (impact * .45, 'Fighting Right Jab', 3, 0), (impact, 'Fighting Right Jab', f, 0), (impact + hold, 'Fighting Right Jab', 13, 0), (impact + .42, 'Fighting Right Jab', 22, 0), (length, 'Fighting Idle', 0, None)],
+        over=[(0, dict(LANCE_UP, addhips=(0, 0, 0), addchestR=(0, 0, 0))), (impact * .45, dict(addhips=(0, .05, -.02), addchestR=(0, 0, -yaw), **back)), (impact, dict(addhips=drive, addchestR=(5, 0, yaw * .6), **out)),
+              (impact + hold, dict(addhips=tuple(x * .9 for x in drive))), (impact + .38, dict(LANCE_UP, addhips=(0, 0, 0), addchestR=(0, 0, 0))), (length, dict(LANCE_UP))])
+LANCE = {
+    'Lance_Idle': dict(length=50 / 30, loop=True, body=[(0, 'Fighting Idle', 0, 0), (50 / 30, 'Fighting Idle', 50, 0)], over=[(0, dict(LANCE_UP)), (50 / 30, dict(LANCE_UP))]),
+    'Lance_Guard': dict(length=50 / 30, loop=True, body=[(0, 'Fighting Idle', 0, 0), (50 / 30, 'Fighting Idle', 50, 0)],
+        over=[(0, dict(LANCE_UP, handL=(-.16, -.6, .0), addhips=(0, .02, -.09), addchestR=(8, 0, -8))), (50 / 30, dict())]),
+    'Lance_Thrust': jab(.18, .95, dict(handR=(-.2, .4, -.55), bladeR=(.06, -1, .04)), dict(handR=(.12, -.95, -.12), bladeR=(.02, -1, .03), elbowR=(-.6, .3, -.5))),
+    'Lance_High_Thrust': jab(.2, 1.0, dict(handR=(-.3, .28, -.1), bladeR=(.08, -1, .28), elbowR=(-.6, .8, .5)), dict(handR=(.1, -.82, .46), bladeR=(.03, -.9, .42), elbowR=(-.7, .3, 0)), drive=(0, -.1, .02)),
+    # the third one: a full lunge behind the point
+    'Lance_Drive': dict(impact=.205, length=1.15, scale=.55,
+        body=[(0, 'Sword_Regular_A', 2.0, 0), (.1, 'Sword_Regular_B', 4.5, None), (.205, 'Sword_Regular_B', 7.6, None), (.31, 'Sword_Regular_B', 11, None), (.42, 'Sword_Regular_B_Rec', 6, None), (.85, 'Sword_Regular_B_Rec', 21, None), (1.15, 'Fighting Idle', 0, None)],
+        over=[(0, dict(LANCE_UP, addchestR=(0, 0, 0))), (.09, dict(handR=(-.2, .42, -.5), bladeR=(.06, -1, .04), addchestR=(0, 0, -14))), (.205, dict(handR=(.1, -.97, -.05), bladeR=(.02, -1, .03), elbowR=(-.6, .3, -.5), addchestR=(5, 0, 8))),
+              (.38, dict(handR=(.1, -.93, -.08))), (.75, dict(LANCE_UP, addchestR=(0, 0, 0))), (1.15, dict(LANCE_UP))]),
+    # the shaft swung flat from the left all the way out to the right
+    'Lance_Sweep': dict(impact=.28, length=1.35, scale=.5,
+        body=[(0, 'Sword_Regular_B', 1.4, 0), (.28, 'Sword_Regular_B', 7.4, 0), (.44, 'Sword_Regular_B', 13, 0), (.53, 'Sword_Regular_B_Rec', 6, None), (1.05, 'Sword_Regular_B_Rec', 21, None), (1.35, 'Fighting Idle', 0, None)],
+        over=[(0, dict(LANCE_UP)), (.15, dict(handR=(.5, -.35, -.3), bladeR=(1, .25, .1), edgeR=(0, 0, 1), elbowR=(-.3, -.5, -.6))), (.22, dict(handR=(.4, -.7, -.22), bladeR=(.9, -.7, .04))), (.28, dict(handR=(.02, -.93, -.16), bladeR=(.05, -1, 0), elbowR=(-.7, .2, -.5))),
+              (.38, dict(handR=(-.72, -.5, -.18), bladeR=(-1, -.1, 0), elbowR=(-.6, .6, -.5))), (.6, dict(handR=(-.7, -.4, -.25), bladeR=(-1, -.05, .03))), (1.0, dict(LANCE_UP)), (1.35, dict(LANCE_UP))]),
+}
+R0, R1 = dict(handR=(-.2, .38, -.5), bladeR=(.06, -1, .04)), dict(handR=(.12, -.95, -.1), bladeR=(.02, -1, .02), elbowR=(-.6, .3, -.5))
+LANCE['Lance_Rend'] = dict(impact=.43, length=1.45, scale=1,
+    body=[(0, 'Fighting Right Jab', 1, 0), (.13, 'Fighting Right Jab', 3, 0), (.24, 'Fighting Right Jab', 9.5, 0), (.33, 'Fighting Right Jab', 4.5, 0), (.43, 'Fighting Right Jab', 9.5, 0), (.52, 'Fighting Right Jab', 4, 0), (.63, 'Fighting Right Jab', 10, 0), (.8, 'Fighting Right Jab', 13, 0), (1.1, 'Fighting Right Jab', 22, 0), (1.45, 'Fighting Idle', 0, None)],
+    over=[(0, dict(LANCE_UP, addhips=(0, 0, 0), addchestR=(0, 0, 0))), (.13, dict(R0, addhips=(0, .05, -.03), addchestR=(4, 0, -12))), (.24, dict(R1, addhips=(0, -.1, -.06), addchestR=(8, 0, 6))), (.33, dict(R0, addhips=(0, -.02, -.06), addchestR=(6, 0, -10))), (.43, dict(R1, addhips=(0, -.13, -.07), addchestR=(10, 0, 6))),
+          (.52, dict(R0, addhips=(0, -.02, -.08), addchestR=(8, 0, -14))), (.63, dict(R1, addhips=(0, -.2, -.12), addchestR=(14, 0, 8))), (.82, dict(addhips=(0, -.18, -.11))), (1.15, dict(LANCE_UP, addhips=(0, 0, 0), addchestR=(0, 0, 0))), (1.45, dict(LANCE_UP))])
 
 
 def tables():
