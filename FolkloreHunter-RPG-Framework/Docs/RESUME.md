@@ -21,8 +21,11 @@ Everything below is committed on `claude/new-session-xoe3g1`. On the PC, run `To
 - Proving Grounds on this work (2027-01-01): 268 checks, 6 fail: the full charge releases the second charged slash and not the third; the hound
   hopping clear (flaky); the sprint's foot slide (77 %, allowed 75 %); Unravel; the katana's Ember Rend out of Sight fills too little
   spirit; the hound's tail springs at their limit 67 % of the time.
-- Body gate: it does not pass against the December packs. The round shield goes up to 9 cm into the thigh or the arm in nine sword
-  clips (17 clips of the male had such faults before, 14 now), and the huntress' skin stretches most at the thrusts (18 %, before 24 %).
+- Body gate (before the shield was changed): failed, the round shield up to 9 cm in the thigh or the arm in nine sword clips, and the
+  huntress' skin stretching most at the thrusts (18 %, before 24 %).
+- After it the shield is carried in front of the body with the elbow bent (`Maker.carried` in Tools/slim/combat_clips.py). Measured in the
+  lab on the male: at most 6 cm, in three clips over 4 cm; the sword still meets the thigh in SnS_Rush_3 (8 cm) and SnS_Spin (5 cm). The
+  gate and the Proving Grounds have not been run again since.
 
 ## The SightForge wolf as the mount, the run's foot track, the animation kit (2026-12-09, evening)
 - The owner asked: replace the Briarhound with the wolf made in SightForge (as big, with the saddle and blade), fix the
