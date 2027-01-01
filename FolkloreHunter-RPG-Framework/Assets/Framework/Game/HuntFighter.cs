@@ -234,7 +234,16 @@ namespace FH.Game
         {
             clip = null; natural = 0;
             if (Guarding) { clip = "Blocking"; return true; }
-            if ((Drawing || Aiming) && !Sheathed) { clip = "Bow_Aim_Walk"; natural = 1.2f; return true; }
+            if ((Drawing || Aiming) && !Sheathed)
+            {
+                // Claude, 2027-01-01: the archer's steps go the way the hunter goes, the chest stays side-on to the target
+                float s = Vector3.Dot(dir, H.transform.right), f = Vector3.Dot(dir, H.transform.forward);
+                clip = Mathf.Abs(s) > Mathf.Abs(f) * 1.2f ? s > 0 ? "Bow_Aim_Right" : "Bow_Aim_Left" : f < -.05f ? "Bow_Aim_Back" : "Bow_Aim_Walk";
+                if (!H.Anim.Has(clip)) clip = "Bow_Aim_Walk";
+                natural = H.Anim.GroundSpeed(clip, H.FootL, H.FootR, H.transform);
+                if (natural < .2f) natural = 1.2f;
+                return true;
+            }
             if (!KeepFacing && !Sight || Sheathed) return false;
             float side = Vector3.Dot(dir, H.transform.right), front = Vector3.Dot(dir, H.transform.forward);
             if (front > Mathf.Abs(side)) return false;            // mostly forward: the normal walk/run
@@ -705,11 +714,61 @@ namespace FH.Game
                     if (want >= 1) glowRenderer.sharedMaterial = WorldKit.Glow(SpiritColor(want), 2.5f);
                 }
             }
-            if (nocked && Class == WeaponClass.Bow)
+        }
+
+        // ---------------- the arrow in the hand ----------------
+        // Claude, 2027-01-01 (Sir: check every detail of the bow): the arrow leaves the string the moment it is loosed, and the
+        // next one is there only once the string hand has reached the quiver (or is back at the string, for a quick follow-up).
+        bool handEmpty; float emptySince; Renderer nockedR; Vector3 quiverTop; bool quiverKnown;
+        Vector3 arrowMid; float arrowSeen = -9;
+        /// <summary>True from the loose until the next arrow is out of the quiver.</summary>
+        public bool StringHandEmpty => handEmpty;
+
+        void Loosed() { handEmpty = true; emptySince = Time.time; if (nockedR) nockedR.enabled = false; }
+
+        void UpdateNockedArrow()
+        {
+            if (!nocked || Class != WeaponClass.Bow) return;
+            if (!nockedR) nockedR = nocked.GetComponent<Renderer>();
+            if (!nockedR) return;
+            if (!quiverKnown && quiver)
             {
-                var r = nocked.GetComponent<Renderer>();
-                if (r) r.enabled = !Sheathed && now - lastShotAt > .3f && !(Current != null && Current.shot != null && Current.shot.arc);
+                var mf = quiver.GetComponent<MeshFilter>(); quiverKnown = true;
+                if (mf && mf.sharedMesh)
+                {
+                    var b = mf.sharedMesh.bounds; var z = b.size; int L = z.x >= z.y && z.x >= z.z ? 0 : z.y >= z.z ? 1 : 2;
+                    Vector3 lo = b.center, hi = b.center; lo[L] = b.min[L]; hi[L] = b.max[L];
+                    quiverTop = quiver.TransformPoint(lo).y > quiver.TransformPoint(hi).y ? lo : hi;
+                }
             }
+            if (handEmpty && H.Hand)
+            {
+                float t = Time.time - emptySince; var hand = H.Hand.position; var bowHand = pieces.Length > 0 && pieces[0] != null ? pieces[0].hand : null;
+                bool atQuiver = quiver && Vector3.Distance(hand, quiver.TransformPoint(quiverTop)) < .2f;
+                bool atString = t > .15f && bowHand && Vector3.Distance(hand, bowHand.position) < .34f;
+                if (atQuiver || atString || t > 1.5f) handEmpty = false;
+            }
+            nockedR.enabled = !Sheathed && !handEmpty;
+            if (nockedR.enabled && WeaponSkin.ArrowPoints(nocked, H.Hand, out var nock, out var tip)) { arrowMid = (nock + tip) * .5f - H.transform.position; arrowSeen = Time.time; }
+        }
+
+        // ---------------- the chest carries the bow to the target ----------------
+        float aimPitchVel, aimYawVel;
+        /// <summary>Claude, 2027-01-01: the drawn arrow points where it will fly: the spine turns the whole upper body up, down and
+        /// aside to the target while the bow is drawn or aimed and for the follow-through after the loose.</summary>
+        void AimBody()
+        {
+            bool after = Time.time - lastShotAt < .32f;
+            bool shooting = Current != null && Current.shot != null && !Current.shot.arc && (H.Attack.Phase == AttackPhase.Windup || after);
+            float pitch = 0, yaw = 0; bool on = Class == WeaponClass.Bow && !Sheathed && !H.Dodging && !H.Dead && !Downed && (Drawing || Aiming || shooting);
+            if (on)
+            {
+                var from = chest ? chest.position + Vector3.up * .12f : H.transform.position + Vector3.up * 1.35f;
+                var to = Quaternion.Inverse(H.transform.rotation) * ((after && shooting ? LastAimPoint : ShotTarget(from, out _)) - from);
+                if (to.z > .3f) { pitch = Mathf.Clamp(-Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg, -42, 34); yaw = Mathf.Clamp(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, -38, 38); }
+            }
+            float ease = on ? .07f : .16f;
+            H.AimPitch = Mathf.SmoothDamp(H.AimPitch, pitch, ref aimPitchVel, ease); H.AimYaw = Mathf.SmoothDamp(H.AimYaw, yaw, ref aimYawVel, ease);
         }
 
         // ---------------- bow ----------------
@@ -719,9 +778,9 @@ namespace FH.Game
             bool wantAim = InputRouter.Held(GameAction.Guard) && !H.Hurt && !Locked;
             if (wantAim && Sheathed && !H.Attack.Running) Draw();
             SetAim(wantAim && !Sheathed);
-            if (Aiming && !Drawing && !H.Attack.Running && !H.Dodging && !H.Anim.Current.EndsWith("Bow_Aim_Walk")) H.Anim.Play("Bow_Draw", false, 1.6f, false, .1f);
+            if (Aiming && !Drawing && !H.Attack.Running && !H.Dodging && !H.Anim.Current.Contains("Bow_Aim_")) H.Anim.Play("Bow_Draw", false, 1.6f, false, .1f);
             // Standing still while drawing or aiming: the held draw, not the aiming walk running in place.
-            if ((Aiming || Drawing) && H.Velocity.sqrMagnitude < .01f && H.Anim.Current.EndsWith("Bow_Aim_Walk")) H.Anim.Play("Bow_Draw", false, 2.5f, true, .1f);
+            if ((Aiming || Drawing) && H.Velocity.sqrMagnitude < .01f && H.Anim.Current.Contains("Bow_Aim_")) H.Anim.Play("Bow_Draw", false, 2.5f, true, .1f);
             if (Aiming) LastAimPoint = AimPoint(out _);
         }
 
@@ -830,6 +889,8 @@ namespace FH.Game
             // Loosed from the bow hand (the left), where the nocked arrow rests.
             var bowHand = pieces.Length > 0 && pieces[0] != null && pieces[0].hand ? pieces[0].hand : H.Hand;
             Vector3 origin = (bowHand ? bowHand.position : H.transform.position + Vector3.up * 1.2f) + H.transform.forward * .3f;
+            if (now - arrowSeen < .12f) origin = H.transform.position + arrowMid;      // the arrow that flies is the one that lay on the string
+            Loosed();
             Vector3 aimAt = ShotTarget(origin, out var target);
             LastAimPoint = aimAt;
             if (shot.arc)
@@ -998,8 +1059,10 @@ namespace FH.Game
 
         void LateUpdate()
         {
+            AimBody();
             H.ApplyLean();                 // Claude, 2026-12-09: the body's lean first, then the blade is kept off the ground
             KeepBladeOffGround();
+            UpdateNockedArrow();
             // Getting up after a knockdown that was not rolled out of: invulnerable while standing up.
             if (downUntil > 0 && Time.time >= downUntil && !H.Dead && !H.Dodging)
             {

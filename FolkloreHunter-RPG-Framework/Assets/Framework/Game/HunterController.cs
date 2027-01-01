@@ -103,6 +103,8 @@ namespace FH.Game
         /// <summary>Upper-body lean in degrees: roll into a turn (+ left), pitch forward (+) or back (-).</summary>
         public float LeanRoll => leanRoll;
         public float LeanPitch => leanPitch;
+        /// <summary>Claude, 2027-01-01: turns the upper body (degrees, pitch down and yaw right) so that the drawn arrow points at its target.</summary>
+        public float AimPitch, AimYaw;
         /// <summary>Turn rate (degrees a second) of the travel direction at a speed: quick on the spot, wide at a sprint.</summary>
         public static float TurnRate(float v) => v < JogSpeed ? Mathf.Lerp(780, 540, v / JogSpeed) : Mathf.Lerp(540, 320, Mathf.InverseLerp(JogSpeed, SprintSpeed, v));
 
@@ -493,9 +495,10 @@ namespace FH.Game
         /// calls this from its LateUpdate, before it keeps a long blade off the ground).</summary>
         public void ApplyLean()
         {
-            if (!spineBone || Riding || Dead || (Mathf.Abs(leanRoll) < .05f && Mathf.Abs(leanPitch) < .05f)) return;
+            bool aimed = Mathf.Abs(AimPitch) + Mathf.Abs(AimYaw) > .05f;
+            if (!spineBone || Riding || Dead || (!aimed && Mathf.Abs(leanRoll) < .05f && Mathf.Abs(leanPitch) < .05f)) return;
             spinePre = spineBone.localRotation;
-            spineBone.rotation = Quaternion.AngleAxis(leanRoll, transform.forward) * Quaternion.AngleAxis(leanPitch, transform.right) * spineBone.rotation;
+            spineBone.rotation = Quaternion.AngleAxis(leanRoll, transform.forward) * Quaternion.AngleAxis(leanPitch, transform.right) * Quaternion.AngleAxis(AimYaw, Vector3.up) * Quaternion.AngleAxis(AimPitch, transform.right) * spineBone.rotation;
             leanApplied = true;
         }
 
@@ -580,6 +583,8 @@ namespace FH.Game
         public void InvulnerableFor(float seconds) { invulnFrom = Time.time; invulnUntil = Mathf.Max(invulnUntil, Time.time + seconds); }
         public void CancelActions() { Attack.Cancel(); attackBuffered = false; comboIndex = 0; castAt = -1; }
         public Transform Hand => hand;
+        public Transform FootL => footL;
+        public Transform FootR => footR;
         public Transform SwordTransform => sword;
 
         /// <summary>The mesh whose length is swept for hits (the sword, or the lance in the Proving Grounds).</summary>

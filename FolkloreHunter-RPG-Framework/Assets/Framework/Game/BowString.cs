@@ -4,7 +4,9 @@ namespace FH.Game
 {
     /// <summary>A bow's string drawn live: from one limb tip to the other, straight at rest, and back to the nocked arrow's
     /// nock while the hunter draws (the rigid bow mesh cannot bend its string). The string's own part is taken out of the
-    /// bow's mesh (its last submesh) and its two ends kept, in the bow's space.</summary>
+    /// bow's mesh (its last submesh) and its two ends kept, in the bow's space.
+    /// Claude, 2027-01-01: the wood bends with it: both limbs curl toward the archer just as far as the string, which cannot
+    /// stretch, pulls them; loosed, they snap straight and shiver for a moment.</summary>
     [DefaultExecutionOrder(100)]   // Claude, 2026-12-09: after the hunter's lean bends the spine (HuntFighter.LateUpdate)
     public class BowString : MonoBehaviour
     {
@@ -54,9 +56,65 @@ namespace FH.Game
             s.EndA = a; s.EndB = c; s.Width = Mathf.Max(.007f, .004f * bow.lossyScale.x / Mathf.Max(1e-4f, bow.lossyScale.x));
         }
 
+        // ---------------- the limbs ----------------
+        const float Riser = .2f;              // the stiff middle, as a share of half the string's length
+        Mesh wood; Vector3[] rest, restN, now, nowN; Vector3 mid, along, toArcher; float half, plane, theta, shown = -1, drawn, loosedAt = -9, loosedFrom;
+        /// <summary>How far each limb is curled now (degrees at its tip).</summary>
+        public float Curl => theta * Mathf.Rad2Deg;
+
+        void ReadWood()
+        {
+            var mf = GetComponent<MeshFilter>(); if (!mf || !mf.sharedMesh || !mf.sharedMesh.isReadable) return;
+            rest = mf.sharedMesh.vertices; restN = mf.sharedMesh.normals; if (restN.Length != rest.Length) restN = null;
+            wood = Instantiate(mf.sharedMesh); wood.name = mf.sharedMesh.name + " (bends)"; wood.MarkDynamic(); mf.sharedMesh = wood;
+            now = (Vector3[])rest.Clone(); nowN = restN != null ? (Vector3[])restN.Clone() : null;
+            mid = (EndA + EndB) * .5f; along = (EndB - EndA).normalized; half = Vector3.Distance(EndA, EndB) * .5f;
+            Vector3 sum = Vector3.zero; int n = 0;
+            foreach (var p in rest) if (Mathf.Abs(Vector3.Dot(p - mid, along)) < half * Riser) { sum += p; n++; }
+            var grip = n > 0 ? sum / n : wood.bounds.center;
+            toArcher = mid - grip; toArcher -= along * Vector3.Dot(toArcher, along); plane = -toArcher.magnitude; toArcher.Normalize();
+            var b = wood.bounds; b.Expand(half); wood.bounds = b;
+        }
+
+        /// <summary>A point of the bow with both limbs curled by `t` radians at the string's ends (an even curve from the riser on).</summary>
+        Vector3 Curled(Vector3 p, float t)
+        {
+            float s = Vector3.Dot(p - mid, along), o = Vector3.Dot(p - mid, toArcher) - plane, l = Mathf.Abs(s) - half * Riser;
+            if (l <= 0 || Mathf.Abs(t) < 1e-4f) return p;
+            float k = t / (half * (1 - Riser)), a = k * l, sg = Mathf.Sign(s);
+            float s2 = half * Riser + Mathf.Sin(a) / k - o * Mathf.Sin(a), o2 = (1 - Mathf.Cos(a)) / k + o * Mathf.Cos(a);
+            return p + along * (sg * s2 - s) + toArcher * (o2 - o);
+        }
+
+        void Bend(float t)
+        {
+            if (wood == null || Mathf.Abs(t - shown) < 1e-3f) return;
+            shown = t; float k = t / (half * (1 - Riser)); var side = Vector3.Cross(along, toArcher);
+            for (int i = 0; i < rest.Length; i++)
+            {
+                now[i] = Curled(rest[i], t);
+                if (nowN == null) continue;
+                float s = Vector3.Dot(rest[i] - mid, along), l = Mathf.Abs(s) - half * Riser;
+                nowN[i] = l <= 0 ? restN[i] : Quaternion.AngleAxis(k * l * Mathf.Sign(s) * Mathf.Rad2Deg, side) * restN[i];
+            }
+            wood.vertices = now; if (nowN != null) wood.normals = nowN;
+        }
+
+        /// <summary>The curl at which the string, drawn to `nock`, keeps its length.</summary>
+        float CurlFor(Vector3 nock)
+        {
+            float lo = 0, hi = 1.15f, len = half * 2;
+            for (int i = 0; i < 14; i++)
+            {
+                float t = (lo + hi) * .5f;
+                if (Vector3.Distance(Curled(EndA, t), nock) + Vector3.Distance(Curled(EndB, t), nock) > len) lo = t; else hi = t;
+            }
+            return (lo + hi) * .5f;
+        }
+
         void Start()
         {
-            Seek();
+            Seek(); ReadWood();
             line = gameObject.AddComponent<LineRenderer>();
             line.useWorldSpace = true; line.widthMultiplier = Width; line.numCapVertices = 2;
             line.sharedMaterial = WorldKit.Mat("Bow string", new Color(.86f, .83f, .72f));
@@ -104,7 +162,25 @@ namespace FH.Game
                 bool laid = Vector3.Angle(head - nock, transform.position - nock) < 32;
                 if (laid && Vector3.Distance(nock, mid) > .03f && Vector3.Distance(nock, mid) < Vector3.Distance(a, b)) PulledTo = nock;
             }
-            if (PulledTo.HasValue) { line.positionCount = 3; line.SetPosition(0, a); line.SetPosition(1, PulledTo.Value); line.SetPosition(2, b); }
+            // the wood follows the string; loosed, it swings through and shivers out
+            if (wood != null)
+            {
+                if (PulledTo.HasValue) { theta = CurlFor(transform.InverseTransformPoint(PulledTo.Value)); drawn = theta; }
+                else
+                {
+                    if (drawn > .15f) { loosedAt = Time.time; loosedFrom = drawn; }
+                    drawn = 0; float s = Time.time - loosedAt;
+                    theta = s < .4f ? -.16f * loosedFrom * Mathf.Exp(-s * 11) * Mathf.Cos(s * 105) : 0;
+                }
+                Bend(theta); a = transform.TransformPoint(Curled(EndA, theta)); b = transform.TransformPoint(Curled(EndB, theta));
+            }
+            float hum = Time.time - loosedAt;
+            if (!PulledTo.HasValue && hum < .35f)
+            {
+                line.positionCount = 3; line.SetPosition(0, a); line.SetPosition(2, b);
+                line.SetPosition(1, (a + b) * .5f + transform.TransformDirection(toArcher) * (.035f * Mathf.Exp(-hum * 12) * Mathf.Cos(hum * 130)));
+            }
+            else if (PulledTo.HasValue) { line.positionCount = 3; line.SetPosition(0, a); line.SetPosition(1, PulledTo.Value); line.SetPosition(2, b); }
             else { line.positionCount = 2; line.SetPosition(0, a); line.SetPosition(1, b); }
         }
     }

@@ -11,7 +11,9 @@ namespace FH.Game
     /// Proving Grounds' open ground; the pad driven through GamePad.Inject (each press comes as the move under way lets the
     /// next one start, the way a player chains them); frames at a fixed 30 fps into Captures/CombatDemo/&lt;weapon&gt;_&lt;body&gt;, and
     /// pose.csv beside them (clip, its time, root, feet, toes, weapon tip) to measure foot sliding and weapon paths in the
-    /// game itself. Then the player quits.</summary>
+    /// game itself. Then the player quits. The film's camera is its own (side, front, close, closefront, or game = the player's):
+    /// the game's camera stays behind the hunter, where the player has it, so aiming works as it does in play.</summary>
+    [DefaultExecutionOrder(2000)]
     public class CombatDemo : MonoBehaviour
     {
         public string Show = "sword_shield";
@@ -28,7 +30,9 @@ namespace FH.Game
         {
             S = GetComponent<GameSession>();
             var part = Show.Split(','); string weapon = part[0], body = part.Length > 1 ? part[1] : "Male";
-            view = part.Length > 2 && part[2] == "front" ? 52 : 0;      // from the side, or from in front of the right shoulder
+            string from = part.Length > 2 ? part[2] : "side";
+            view = from.EndsWith("front") ? 52 : from == "behind" ? 90 : 0;      // from the side, or from in front of the right shoulder
+            near = from.StartsWith("close"); own = from != "game";
             dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Captures", "CombatDemo", Show.Replace(',', '_')));
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
@@ -119,7 +123,11 @@ namespace FH.Game
             Stage("Shot and power shot"); yield return Draw(.5f); yield return Hold(.2f); yield return Press(PadButton.B); yield return Rest();
             Stage("The arc shot"); yield return Press(PadButton.B); yield return Rest();
             Stage("The piercing shot"); yield return Press(PadButton.Y | PadButton.B); yield return Rest();
-            Stage("Aim, walk while aiming, shoot"); Pad(PadButton.RB); yield return Hold(.8f); Pad(PadButton.RB, new Vector2(1, 0)); yield return Hold(1f); Pad(PadButton.RB | PadButton.Y); yield return Hold(.6f); Pad(PadButton.RB); yield return Hold(.7f); Pad(PadButton.None); yield return Rest();
+            Stage("Aim and walk: forward, left, right, back, then shoot"); Pad(PadButton.RB); yield return Hold(.7f);
+            foreach (var w in new[] { new Vector2(1, 0), new Vector2(0, 1), new Vector2(0, -1), new Vector2(-1, 0) }) { Pad(PadButton.RB, w); yield return Hold(.9f); }
+            Pad(PadButton.RB | PadButton.Y); yield return Hold(.6f); Pad(PadButton.RB); yield return Hold(1f); Pad(PadButton.None); yield return Rest();
+            Stage("Draw, step aside, shoot"); Pad(PadButton.Y); yield return Hold(.4f); Pad(PadButton.Y | PadButton.A, new Vector2(0, -1)); yield return Hold(.1f); Pad(PadButton.Y); yield return Hold(.7f); Pad(PadButton.None); yield return Hold(.5f);
+            Pad(PadButton.Y); yield return Hold(.3f); Pad(PadButton.Y | PadButton.A, new Vector2(0, 1)); yield return Hold(.1f); Pad(PadButton.Y); yield return Hold(.6f); Pad(PadButton.None); yield return Rest();
         }
 
         /// <summary>Back to the open ground, weapon out, facing right; the camera looks from the side.</summary>
@@ -128,7 +136,7 @@ namespace FH.Game
             Pad(PadButton.None);
             H.Teleport(S.SafeGround(origin), 90); H.Stamina.Current = H.Stamina.Max;
             if (F.Sheathed) F.SetSheathed(false);
-            S.CameraRig.Yaw = view; S.CameraRig.Pitch = 10; S.CameraRig.Distance = 5; S.CameraRig.Snap();
+            S.CameraRig.Yaw = 90; S.CameraRig.Pitch = 12; S.CameraRig.Distance = 5; S.CameraRig.Snap(); eye = H.transform.position;
             S.Hud?.Flash(title);
         }
 
@@ -151,11 +159,21 @@ namespace FH.Game
             }
         }
 
-        static float view;
-        /// <summary>The stick as if the camera looked from the side: (1, 0) is always the way the hunter faces.</summary>
-        static void Pad(PadButton b, Vector2 stick = default)
+        float view; bool near, own; Vector3 eye, gamePos; Quaternion gameRot; bool lent;
+        void LateUpdate()
         {
-            var v = Quaternion.Euler(0, -view, 0) * new Vector3(stick.x, 0, stick.y); GamePad.Inject(b, new Vector2(v.x, v.z));
+            if (!recording || !own || lent) return;
+            var c = S.CameraRig.Camera.transform; gamePos = c.position; gameRot = c.rotation; lent = true;
+            eye = Vector3.Lerp(eye, H.transform.position, near ? .5f : .2f);
+            var rot = Quaternion.Euler(near ? 6 : 10, view, 0);
+            c.rotation = rot; c.position = eye + Vector3.up * (near ? 1.35f : 1.1f) - rot * Vector3.forward * (near ? 2.3f : 5f);
+        }
+        void GiveBack() { if (!lent) return; lent = false; var c = S.CameraRig.Camera.transform; c.position = gamePos; c.rotation = gameRot; }
+
+        /// <summary>The stick for the game's camera: (1, 0) is always the way the hunter faces at the start, (0, 1) to the left of it.</summary>
+        void Pad(PadButton b, Vector2 stick = default)
+        {
+            var v = Quaternion.Euler(0, -S.CameraRig.Yaw, 0) * new Vector3(stick.x, 0, stick.y); GamePad.Inject(b, new Vector2(v.x, v.z));
         }
         static IEnumerator Hold(float seconds) { int n = Mathf.Max(1, Mathf.RoundToInt(seconds * Fps)); for (int i = 0; i < n; i++) yield return null; }
 
@@ -171,7 +189,7 @@ namespace FH.Game
                 pose.Append('\n');
                 var tex = ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine(dir, "f" + frame.ToString("00000") + ".jpg"), tex.EncodeToJPG(88));
-                Destroy(tex); frame++;
+                Destroy(tex); frame++; GiveBack();
             }
         }
 

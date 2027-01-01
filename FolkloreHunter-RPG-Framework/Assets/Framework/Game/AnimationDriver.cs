@@ -271,6 +271,34 @@ namespace FH.Game
             return speed;
         }
 
+        /// <summary>Claude, 2027-01-01: the ground speed a captured step clip was made for, whichever way it goes (forward, back or
+        /// aside): how fast the planted foot (within 2 cm of its lowest point) slides under the body, on the flat.</summary>
+        public float GroundSpeed(string name, Transform footL, Transform footR, Transform space)
+        {
+            string key = name + "#ground";
+            if (strideCache.TryGetValue(key, out var cached)) return cached;
+            var st = State(name);
+            if (st == null || footL == null || footR == null) return 0;
+            var saved = SavePose();
+            const int N = 48; var p = new Vector3[2, N + 1];
+            st.enabled = true; st.weight = 1;
+            for (int i = 0; i <= N; i++)
+            {
+                st.time = st.length * i / N; Anim.Sample();
+                for (int f = 0; f < 2; f++) p[f, i] = Vector3.Scale(space.InverseTransformPoint((f == 0 ? footL : footR).position), space.lossyScale);
+            }
+            st.enabled = false; RestorePose(saved);
+            float sum = 0; int n = 0;
+            for (int f = 0; f < 2; f++)
+            {
+                float low = 1e9f; for (int i = 0; i <= N; i++) low = Mathf.Min(low, p[f, i].y);
+                for (int i = 0; i < N; i++)
+                    if (p[f, i].y < low + .02f && p[f, i + 1].y < low + .02f) { var d = p[f, i + 1] - p[f, i]; d.y = 0; sum += d.magnitude; n++; }
+            }
+            float speed = n > 0 ? sum / (n * st.length / N) : 0;
+            strideCache[key] = speed; return speed;
+        }
+
         // Sampling must isolate one clip: any other enabled state would blend in and distort the measurement.
         List<(AnimationState, bool, float, float)> savedStates;
         List<(Transform, Vector3, Quaternion)> SavePose()
