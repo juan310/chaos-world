@@ -128,8 +128,12 @@ namespace FH.Game
             Stage("Aim and walk: forward, left, right, back, then shoot"); Pad(PadButton.RB); yield return Hold(.7f);
             foreach (var w in new[] { new Vector2(1, 0), new Vector2(0, 1), new Vector2(0, -1), new Vector2(-1, 0) }) { Pad(PadButton.RB, w); yield return Hold(.9f); }
             Pad(PadButton.RB | PadButton.Y); yield return Hold(.6f); Pad(PadButton.RB); yield return Hold(1f); Pad(PadButton.None); yield return Rest();
-            Stage("Draw, step aside, shoot"); Pad(PadButton.Y); yield return Hold(.4f); Pad(PadButton.Y | PadButton.A, new Vector2(0, -1)); yield return Hold(.1f); Pad(PadButton.Y); yield return Hold(.7f); Pad(PadButton.None); yield return Hold(.5f);
-            Pad(PadButton.Y); yield return Hold(.3f); Pad(PadButton.Y | PadButton.A, new Vector2(0, 1)); yield return Hold(.1f); Pad(PadButton.Y); yield return Hold(.6f); Pad(PadButton.None); yield return Rest();
+            Stage("Draw, step aside, shoot");
+            foreach (var w in new[] { new Vector2(0, -1), new Vector2(0, 1), new Vector2(-1, 0), new Vector2(1, 0) })      // right, left, back, in
+            {
+                Pad(PadButton.Y); yield return Hold(.45f); Pad(PadButton.Y | PadButton.A, w); yield return null; yield return null; Pad(PadButton.Y); yield return Hold(.75f); Pad(PadButton.None); yield return Hold(1.1f);
+            }
+            yield return Rest();
         }
 
         /// <summary>Back to the open ground, weapon out, facing right; the camera looks from the side.</summary>
@@ -138,7 +142,7 @@ namespace FH.Game
             Pad(PadButton.None);
             H.Teleport(S.SafeGround(origin), 90); H.Stamina.Current = H.Stamina.Max;
             if (F.Sheathed) F.SetSheathed(false);
-            S.CameraRig.Yaw = 90; S.CameraRig.Pitch = 12; S.CameraRig.Distance = 5; S.CameraRig.Snap(); eye = H.transform.position;
+            S.CameraRig.Yaw = -90; S.CameraRig.Pitch = 12; S.CameraRig.Distance = 5; S.CameraRig.Snap(); eye = H.transform.position;
             S.Hud?.Flash(title);
         }
 
@@ -175,7 +179,7 @@ namespace FH.Game
         /// <summary>The stick for the game's camera: (1, 0) is always the way the hunter faces at the start, (0, 1) to the left of it.</summary>
         void Pad(PadButton b, Vector2 stick = default)
         {
-            var v = Quaternion.Euler(0, -S.CameraRig.Yaw, 0) * new Vector3(stick.x, 0, stick.y); GamePad.Inject(b, new Vector2(v.x, v.z));
+            var v = Quaternion.Euler(0, S.CameraRig.Yaw, 0) * new Vector3(stick.x, 0, stick.y);      // (the rig looks along -Yaw) GamePad.Inject(b, new Vector2(v.x, v.z));
         }
         static IEnumerator Hold(float seconds) { int n = Mathf.Max(1, Mathf.RoundToInt(seconds * Fps)); for (int i = 0; i < n; i++) yield return null; }
 

@@ -438,7 +438,11 @@ namespace FH.Game
             // Hops and sidesteps keep facing the front (or the target); with no stick the lance hops back.
             Vector3 d = dir.sqrMagnitude > .1f ? dir : Class == WeaponClass.Lance ? -H.transform.forward : H.transform.right;
             string clip = Class == WeaponClass.Bow && !Sheathed ? (Vector3.Dot(d, H.transform.right) >= 0 ? "Bow_Step_R" : "Bow_Step_L") : null;
-            if (Class == WeaponClass.Bow && Mathf.Abs(Vector3.Dot(d.normalized, H.transform.forward)) > .7f) clip = null;   // forward / back: the plain dodge clip
+            float ahead = Vector3.Dot(d.normalized, H.transform.forward);
+            if (clip != null && Mathf.Abs(ahead) > .72f)                  // Claude, 2027-01-01: in or back with the bow's own hop (was the old roll)
+            {
+                string hop = ahead > 0 ? "Bow_Step_F" : "Bow_Step_B"; clip = H.Anim.Has(hop) ? hop : null;
+            }
             if (!H.Roll(d, true, distance, time, spec.Stamina, spec.Invulnerable, spec.ClipSpeed, clip)) { dodges.Reset(); return; }
             dodgeEndAt = now + time; buffered = HuntInput.None; Guarding = false;
             LastEvade = kind; Evades++;

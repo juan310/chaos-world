@@ -566,9 +566,10 @@ BOW.update({
     'Bow_Aim_Left': walking(.7, cap='Strafe_left', bob=.5, drop=-.06),
     'Bow_Aim_Right': walking(.7, cap='Strafe_left', rev=True, bob=.5, drop=-.06),       # the same steps back: the bow side stays in front
 })
-for S_, cap in (('L', 'Dodge_left'), ('R', 'Dodge_right')):        # the quick step aside with the bow half drawn
-    U = dict(aimed(-6, 12, .3), **back(0, addchestR=(2, 0, 2)), addheadR=(0, 0, 0)); M_ = dict(aimed(-2, 8, .42), **back(.2, addchestR=(4, -5 if S_ == 'L' else 5, -6)))
-    BOW['Bow_Step_' + S_] = dict(length=.6, steps=[(0, 0), (.6, 0)], gait=dict(cap=cap, loop=False, frames=18, bob=.8, drop=-.02, yaw=-20, toe=-15), body=[(0, 'Bow Pull Back', 30, 0), (.6, 'Bow Pull Back', 32, 0)], over=[(0, U), (.22, M_), (.45, dict(aimed(-2, 4, .5), **back(.4))), (.6, dict(aimed(0, 0, .58), **back(.6)))])
+# the quick step (aside, back, or in toward the prey: the back hop played the other way round) with the bow half drawn
+for S_, cap, lean, tilt in (('L', 'Dodge_left', 4, -5), ('R', 'Dodge_right', 4, 5), ('B', 'Dodge_back', -5, 0), ('F', 'Dodge_back', 12, 0)):
+    U = dict(aimed(-6, 12, .3), **back(0, addchestR=(2, 0, 2)), addheadR=(0, 0, 0)); M_ = dict(aimed(-2, 8, .42), **back(.2, addchestR=(lean, tilt, -6)))
+    BOW['Bow_Step_' + S_] = dict(length=.6, steps=[(0, 0), (.6, 0)], gait=dict(cap=cap, loop=False, frames=18, bob=.8, drop=-.02, yaw=-20, toe=-15, rev=S_ == 'F'), body=[(0, 'Bow Pull Back', 30, 0), (.6, 'Bow Pull Back', 32, 0)], over=[(0, U), (.22, M_), (.45, dict(aimed(-2, 4, .5), **back(.4))), (.6, dict(aimed(0, 0, .58), **back(.6)))])
 
 
 # ---------------------------------------------------------------- rend, and a blow caught on the shield
