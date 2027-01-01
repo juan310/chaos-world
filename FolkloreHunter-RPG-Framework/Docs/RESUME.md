@@ -1,20 +1,28 @@
-# Where work stands (2026-10-27, afternoon)
+# Where work stands (2027-01-01)
 
 Everything below is committed on `claude/new-session-xoe3g1`. On the PC, run `Tools\sync.ps1` first.
 
-## The hunter's combat: paused here (2027-01-01)
-- The owner asked: watch the player's combat and fix the animations before anything else moves on.
-- New fighting clips (`Tools/slim/combat_clips.py`, 47 per hunter) work in the game. Last build: `39b3b28`, 0 errors, 120 core tests pass.
-  In it: longer wind-ups and about 20% more damage per blow, cuts land with the edge, the katana rolled the right way.
-- `52aa849` is **not built or filmed yet**: between moves the feet step to their new place (`PoseCarry.Step`); before, they
-  skated up to 70 cm in 0.1 s, worst in the katana's ember cuts.
-- Films before `39b3b28` named `_Female` show the male hunter (the body's name was read wrongly). One film of the real
-  female hunter exists (`katana_Female_front`) and has not been looked at.
-- Next: `C:\AW\combat_lab\all.ps1` (sync, pack, build, film; `-Shows "katana,Female,front;..."`), look at every weapon on both
-  hunters, check that the katana's edge leads, measure the sliding (`game_slide.py`); then the clips that are still old
-  (Lance_Charge, Bow_Aim_Walk, Bow_Step_L/R, Hunt_Clash, Hit_A/B, Block, rolls), a real fight, the body gate and the Proving Grounds.
-- Not run on this build: the Proving Grounds. The December 9 run had 9 failures of 244.
-- `Tools/slim/lab`: the scripts that bake, picture and measure clips outside Unity (they need the hunter's .blend, not in git).
+## The hunter's combat, remade (2027-01-01)
+- The owner asked: watch the player's combat and fix the animations before anything else moves on. Done in the game, filmed and
+  looked at picture by picture: sword and shield, katana, lance and bow on both hunters, the attacks and the movement.
+- All fighting clips are written in `Tools/slim/combat_clips.py` (155 in each pack with the older ones kept): CC0 captured moves
+  (Mesh2Motion, `Tools/slim/retarget.py`) steered by keys for the hands, the blade, the bow and the feet. `combat_pack.py` bakes them into
+  `Models/Hunter_*_Slim_Clips.fbx` (not in git) and writes `Data/clip_steps.json` (when each blow lands, the ground each clip covers).
+  **Commit the table when a clip with an impact is added**: a clip that is missing there is played on the old rules and its feet slide.
+- New beside the attacks: flinch, heavy hit, cover the ears, thrown down, get up, death, roll, dashes, blade clash for each weapon; circling a
+  locked foe at a jog (`Hunt_Circle_*`), walking behind the shield (`Hunt_Guard_*`), the run and sprint (`Gait_*`, `Hunt_Run_L`/`Hunt_Dart_L` with the
+  lance), aiming steps with the bow (`Bow_Aim_*`), each in eight ways.
+- The solver (`choreo.py`): limbs are swung from their parent, the knee always knows which way is forward, and `settle()` picks how each
+  forearm turns, the way the weapon's ready stance does, so that no blend swings a weapon round. Other bodies built with it (`build_slim.py`,
+  `troll_moves.py`) have not been rebuilt since; when they are, the body gate decides.
+- Measured in the game (the foot that stands, after a clip's first 0.2 s): runs 0-4 cm, circling 0-16 cm a foot over up to 2.3 m, guard walk
+  4-18 cm over 0.9 m. In the first 0.1-0.2 s of some katana cuts and dashes the feet still change place fast (30-75 cm).
+- Lab on the owner's PC: `C:\AW\combat_lab` (`all.ps1` sync, pack, build, film; `gate.ps1` body gate and Proving Grounds).
+- Proving Grounds on this work (2027-01-01): 268 checks, 6 fail: the full charge releases the second charged slash and not the third; the hound
+  hopping clear (flaky); the sprint's foot slide (77 %, allowed 75 %); Unravel; the katana's Ember Rend out of Sight fills too little
+  spirit; the hound's tail springs at their limit 67 % of the time.
+- Body gate: it does not pass against the December packs. The round shield goes up to 9 cm into the thigh or the arm in nine sword
+  clips (17 clips of the male had such faults before, 14 now), and the huntress' skin stretches most at the thrusts (18 %, before 24 %).
 
 ## The SightForge wolf as the mount, the run's foot track, the animation kit (2026-12-09, evening)
 - The owner asked: replace the Briarhound with the wolf made in SightForge (as big, with the saddle and blade), fix the

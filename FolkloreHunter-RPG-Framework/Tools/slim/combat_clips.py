@@ -55,6 +55,19 @@ def curve(keys, t):
     return ((2 * u3 - 3 * u2 + 1) * keys[i][1] + (u3 - 2 * u2 + u) * h * tan(i) + (-2 * u3 + 3 * u2) * keys[i + 1][1] + (u3 - u2) * h * tan(i + 1))
 
 
+def weapon_of(name):
+    """The letter of the weapon a clip is made for (S, K, L, B, N), or nothing."""
+    return next((q for q, T in (('S', SWORD), ('K', KATANA), ('L', LANCE), ('B', BOW)) if name in T), name[-1] if name in REACT and name[-2:-1] == '_' else '')
+
+
+# what each weapon puts in the hands, for Maker.clear: a shield (half width, bottom, top), a pole or blade (from, to, thickness)
+# (tried on the shields too: they came no freer of the legs than the arm allows, and the elbow turned over; so the blade and the lance only)
+HELD = {'S': {'R': ('pole', (.1, .72, .015))}, 'L': {'R': ('pole', (-.5, 1.7, .03))}}
+# the body they are kept out of: from bone to bone, its thickness, the balls it is made of
+TRUNK = [('upperleg.l', 'lowerleg.l', .105, 5), ('upperleg.r', 'lowerleg.r', .105, 5), ('lowerleg.l', 'foot.l', .065, 4), ('lowerleg.r', 'foot.r', .065, 4), ('hips', 'spine', .13, 1),
+         ('spine', 'chest', .14, 2), ('chest', 'neck', .145, 3), ('neck', 'head', .1, 1), ('upperarm.l', 'lowerarm.l', .07, 3), ('upperarm.r', 'lowerarm.r', .07, 3)]
+
+
 class Maker:
     def __init__(self, rig, src):
         self.rig, self.src = rig, src
@@ -314,8 +327,7 @@ class Maker:
     def home(self, name):
         """How the forearms are turned in the ready stance of this clip's weapon: where a grip can be reached either way round,
         every clip takes the same one, or the blend between two clips swings the weapon through a wrong angle."""
-        w = next((q for q, T in (('S', SWORD), ('K', KATANA), ('L', LANCE), ('B', BOW)) if name in T), name[-1] if name in REACT and name[-2:-1] == '_' else '')
-        idle = {'S': 'Idle_Combat', 'K': '2H_Melee_Idle', 'L': 'Lance_Idle', 'B': 'Bow_Idle'}.get(w)
+        w = weapon_of(name); idle = {'S': 'Idle_Combat', 'K': '2H_Melee_Idle', 'L': 'Lance_Idle', 'B': 'Bow_Idle'}.get(w)
         if not idle or idle == name: return None
         if idle not in self.ready:
             P = self.poses(idle, tables()[idle])[0]; self.ready[idle] = {S: (P['roll' + S], P['turn' + S]) for S in 'LR'}
@@ -372,8 +384,58 @@ class Maker:
         if spec.get('impact') and name in CUTS: self.edged(done)
         done = [dict(P) for P in done]
         if not loop: done = self.unsnapped(done, 125 if name in CUTS else 70)
+        done = self.clear(done, name, loop)
         self.rig.settle(done, loop, self.home(name))
         return done
+
+    def clear(self, poses, name, loop=False):
+        """What the hands hold stays out of the body (the captures were made with an empty left hand and a stick): where the
+        shield, the lance or the sword runs into a leg, the trunk or an arm, the hand that holds it is moved off, softly in
+        and out. Sizes in metres of a 1.9 m body; the pieces lie along the grip's Y axis, a shield faces along it."""
+        w = weapon_of(name); held = HELD.get(w)
+        if not held: return poses
+        rig = self.rig; k = rig.k; n = len(poses); off = {S: [Vector() for _ in poses] for S in 'LR'}; poses = [dict(P) for P in poses]
+        for turn in range(5):
+            most = 0
+            push = {S: [Vector() for _ in poses] for S in held}
+            for i, P in enumerate(poses):
+                W = rig.solve(P); balls = []
+                for a, b, rad, parts in TRUNK:
+                    if a not in W or b not in W: continue
+                    p, q = W[a].translation, W[b].translation
+                    balls += [(a, p.lerp(q, j / parts), rad * k) for j in range(parts + 1)]
+                for S, (kind, size) in held.items():
+                    if P.get('hand' + S) == 'twohand': continue
+                    s_ = S.lower(); M = W['handslot.' + s_]; q = M.to_quaternion(); at = M.translation; best = Vector()
+                    for a, c, rad in balls:
+                        if a == 'upperarm.' + s_ and kind != 'shield': continue
+                        v = q.inverted() @ (c - at)
+                        if kind == 'shield':
+                            x = max(0, abs(v.x) - size[0] * k); z = max(0, v.z - size[2] * k, size[1] * k - v.z); o = math.hypot(x, z)
+                            if o >= rad: continue
+                            e = math.sqrt(rad * rad - o * o); back = v.y + e
+                            if back <= 0 or v.y > .1 * k: continue          # (what is past the shield's face is left alone: it would be pushed the other way)
+                            d = Vector((0, back, 0))
+                        else:
+                            y = max(size[0] * k, min(size[1] * k, v.y)); g = Vector((v.x, v.y - y, v.z)); o = g.length; e = rad + size[2] * k - o
+                            if e <= 0: continue
+                            g.y = 0; d = -g.normalized() * e if g.length > 1e-4 else Vector((0, 0, e))
+                        if d.length > best.length: best = d
+                    push[S][i] = q @ best; most = max(most, best.length)
+            if most < .012: break
+            for S in held:
+                for i, P in enumerate(poses):
+                    # the deepest push near by counts here too, so that the hand is already there when the leg comes
+                    v = Vector(); g = 0
+                    for j in range(-5, 6):
+                        m = (i + j) % (n - 1) if loop else min(n - 1, max(0, i + j)); e = math.exp(-(j * j) / (2 * 2.0 ** 2)); v += push[S][m] * e; g += e
+                    near = v / g; mine = push[S][i]
+                    step = near if near.length > mine.length else near.lerp(mine, .6)
+                    if not loop: step = step * smooth((n - 1 - i) / 4)
+                    o = off[S][i] + step * .8
+                    if o.length > .1 * k: o = o.normalized() * .1 * k           # a hand's breadth at most: more, and the elbow turns over
+                    P['hand' + S] = tuple(Vector(P['hand' + S]) + o - off[S][i]); off[S][i] = o
+        return poses
 
 
 # ---------------------------------------------------------------- sword and shield
