@@ -228,7 +228,7 @@ namespace FH.Game
 
         /// <summary>The blade's wide direction (edge to back), measured on the half away from the hilt, pointing to the back
         /// of a curved blade (a curved blade's tip bends to its back). On the stock piece (<paramref name="slot"/>) the back is
-        /// +Z: the hunter's two-handed cuts travel toward -Z of the hand slot (measured on the clips).</summary>
+        /// -Z: the hunter's cuts all travel toward +Z of the hand slot (measured on the clips of combat_clips.py).</summary>
         static Vector3 BladeWide(Vector3[] v, Bounds b, int[] axes, float tipEnd, bool slot = false)
         {
             int L = axes[0], A = axes[1], B = axes[2]; float half = b.extents[L];
@@ -237,7 +237,7 @@ namespace FH.Game
             foreach (var p in v) { if (At(p) < .2f) continue; a0 = Mathf.Min(a0, p[A]); a1 = Mathf.Max(a1, p[A]); b0 = Mathf.Min(b0, p[B]); b1 = Mathf.Max(b1, p[B]); }
             if (a0 > a1) return Vector3.zero;
             int wide = a1 - a0 >= b1 - b0 ? A : B;
-            if (slot) return Unit(wide, 1);
+            if (slot) return Unit(wide, -1);
             float tip = 0, mid = 0; int n = 0, k = 0;
             foreach (var p in v) { float t = At(p); if (t > .9f) { tip += p[wide]; n++; } else if (t > -.1f && t < .5f) { mid += p[wide]; k++; } }
             float bend = n > 0 && k > 0 ? tip / n - mid / k : 0;

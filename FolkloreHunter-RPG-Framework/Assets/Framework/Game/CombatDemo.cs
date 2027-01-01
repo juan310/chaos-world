@@ -7,7 +7,7 @@ using FH.Core;
 
 namespace FH.Game
 {
-    /// <summary>Claude, 2027-01-01. --tour-combat "weapon[,Male|Female]": films a weapon's combos in the real player. The
+    /// <summary>Claude, 2027-01-01. --tour-combat "weapon[,Male|Female[,front]]": films a weapon's combos in the real player. The
     /// Proving Grounds' open ground; the pad driven through GamePad.Inject (each press comes as the move under way lets the
     /// next one start, the way a player chains them); frames at a fixed 30 fps into Captures/CombatDemo/&lt;weapon&gt;_&lt;body&gt;, and
     /// pose.csv beside them (clip, its time, root, feet, toes, weapon tip) to measure foot sliding and weapon paths in the
@@ -28,13 +28,14 @@ namespace FH.Game
         {
             S = GetComponent<GameSession>();
             var part = Show.Split(','); string weapon = part[0], body = part.Length > 1 ? part[1] : "Male";
-            dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Captures", "CombatDemo", weapon + "_" + body));
+            view = part.Length > 2 && part[2] == "front" ? -52 : 0;      // from the side, or from in front of the right shoulder
+            dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Captures", "CombatDemo", Show.Replace(',', '_')));
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
             for (int i = 0; i < 5; i++) yield return null;
             S.EnterProvingGrounds();
             yield return new WaitForSecondsRealtime(1.5f);
-            H.ApplyLook(Appearance.Models(body, S.Settings.lookHair));
+            H.ApplyLook(Appearance.Models(body.ToLowerInvariant(), S.Settings.lookHair));
             S.ProvingRig.SetWeapon(weapon);
             yield return new WaitForSecondsRealtime(1f);
             if (S.Hound) S.Hound.gameObject.SetActive(false);
@@ -107,7 +108,7 @@ namespace FH.Game
             Pad(PadButton.None);
             H.Teleport(S.SafeGround(origin), 90); H.Stamina.Current = H.Stamina.Max;
             if (F.Sheathed) F.SetSheathed(false);
-            S.CameraRig.Yaw = 0; S.CameraRig.Pitch = 10; S.CameraRig.Distance = 5; S.CameraRig.Snap();
+            S.CameraRig.Yaw = view; S.CameraRig.Pitch = 10; S.CameraRig.Distance = 5; S.CameraRig.Snap();
             S.Hud?.Flash(title);
         }
 
@@ -130,7 +131,12 @@ namespace FH.Game
             }
         }
 
-        static void Pad(PadButton b, Vector2 stick = default) => GamePad.Inject(b, stick);
+        static float view;
+        /// <summary>The stick as if the camera looked from the side: (1, 0) is always the way the hunter faces.</summary>
+        static void Pad(PadButton b, Vector2 stick = default)
+        {
+            var v = Quaternion.Euler(0, -view, 0) * new Vector3(stick.x, 0, stick.y); GamePad.Inject(b, new Vector2(v.x, v.z));
+        }
         static IEnumerator Hold(float seconds) { int n = Mathf.Max(1, Mathf.RoundToInt(seconds * Fps)); for (int i = 0; i < n; i++) yield return null; }
 
         IEnumerator Record()

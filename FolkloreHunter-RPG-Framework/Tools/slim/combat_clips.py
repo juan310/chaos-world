@@ -166,6 +166,26 @@ class Maker:
         P['qneck'] = Quaternion(ax, ang * .5) @ P['qneck']; P['qhead'] = Quaternion(ax, ang) @ P['qhead']
         return P
 
+    def edged(self, poses):
+        """A cut lands with the edge, not the flat: while the blade is fast the hand rolls it (60 degrees at most) until its
+        edge lies along the way it travels. The captures were made with a stick, which has no edge."""
+        n = len(poses); at = []
+        for P in poses:
+            W = self.rig.solve(P)['handslot.r']; b = (W.to_quaternion() @ Vector((0, 1, 0))).normalized()
+            at.append((W.translation + b * .8 * self.rig.k, b, W.to_quaternion() @ Vector((0, 0, 1))))
+        turn = []
+        for i in range(n):
+            a, c = at[max(0, i - 1)][0], at[min(n - 1, i + 1)][0]; b, e = at[i][1], at[i][2]
+            v = (c - a) * FPS / max(1, min(n - 1, i + 1) - max(0, i - 1)) / self.rig.k; v -= b * v.dot(b); w = smooth((v.length - 4) / 5)
+            ang = 0.0
+            if w > 0:
+                v.normalize(); v = v if v.dot(e) >= 0 else -v
+                ang = math.atan2(b.dot(e.cross(v)), e.dot(v)); ang = max(-math.radians(60), min(math.radians(60), ang))
+            turn.append((ang * w, w))
+        for i, P in enumerate(poses):
+            g = [(math.exp(-(j * j) / 4.5), turn[i + j][0]) for j in range(-4, 5) if 0 <= i + j < n]; ang = sum(x * y for x, y in g) / sum(x for x, _ in g)
+            if abs(ang) > 1e-3: P['edgeR'] = tuple(Quaternion(at[i][1], ang) @ Vector(P['edgeR']).normalized())
+
     def reach(self, P):
         """Both hands on the handle: when the left arm cannot get there, the right hand gives way toward it."""
         if P.get('handL') != 'twohand': return P
@@ -250,13 +270,18 @@ class Maker:
                 P['hipsAt'] = P['hipsAt'] + off
                 for S in 'LR': P['ankle' + S] = tuple(Vector(P['ankle' + S]) + off)
 
-        def fn(t):
-            P = dict(frames[max(0, min(n, int(round(t / L * n))))])
+        def posed(i):
+            t = L * i / n
+            P = dict(frames[i])
             r = curve(steps, t)
             P['hipsAt'] = P['hipsAt'] + Vector((0, r, 0))
             for S in 'LR': P['ankle' + S] = tuple(Vector(P['ankle' + S]) + Vector((0, r, 0)))
             if over: P = self.steer(P, over, t)
             return self.reach(self.gaze(P))
+        done = [posed(i) for i in range(n + 1)]
+        if spec.get('impact') and name in CUTS: self.edged(done)
+
+        def fn(t): return done[max(0, min(n, int(round(t / L * n))))]
         old = bpy.data.actions.get(name)
         if old: bpy.data.actions.remove(old)
         act = choreo.bake_fn(self.rig, name, fn, spec['length'], loop=spec.get('loop', False))
@@ -494,6 +519,10 @@ LG = dict(LANCE_UP, handL=(-.16, -.6, .0))
 LANCE['Lance_Block_Hit'] = dict(length=.5, steps=[(0, 0), (.5, 0)], body=[(0, 'Fighting Idle', 0, 0), (.5, 'Fighting Idle', 15, 0)],
     over=[(0, dict(LG, addhips=(0, .02, -.09), addchestR=(8, 0, -8), addheadR=(0, 0, 0))), (.07, dict(handL=(-.12, -.36, .05), bladeL=(0, -1, .2), addhips=(0, .15, -.13), addchestR=(-3, 0, 4), addheadR=(8, 0, -5))), (.2, dict(handL=(-.14, -.44, .03), addhips=(0, .11, -.13), addchestR=(2, 0, 0), addheadR=(3, 0, -2))),
           (.5, dict(LG, addhips=(0, .02, -.09), addchestR=(8, 0, -8), addheadR=(0, 0, 0)))])
+
+
+CUTS = {'1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop', 'SnS_Heavy_Chop', 'SnS_Rising_Slash', 'SnS_Spin', 'SnS_Leap_Slash', 'SnS_Rush_1', 'SnS_Rush_2', 'SnS_Rush_3',
+        'SnS_Rend', '2H_Melee_Attack_Chop', 'Katana_Rise', 'Katana_Fade', 'Katana_Cross', '2H_Melee_Attack_Spinning', '2H_Melee_Attack_Spin', 'Katana_Rend'}
 
 
 def tables():
